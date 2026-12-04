@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { fetchBuild, importRunes, importSpells, itemIcon, runeIcon, spellIcon } from "./api";
+import { fetchBuild, importItems, importRunes, importSpells, itemIcon, runeIcon, spellIcon } from "./api";
 import { percent, ROLE_LABEL } from "./tier";
 import type { Ability, BuildView, Item, RankFilter, Role, RuneStyleView } from "./types";
 
@@ -67,6 +67,9 @@ export function BuildPanel(props: Props) {
         </button>
         <button type="button" onClick={() => run(importSpells, "Summoner spells set.")}>
           Import spells
+        </button>
+        <button type="button" onClick={() => run(importItems, "Item set added to the shop.")}>
+          Import items
         </button>
         <Show when={status()}>
           {(text) => (

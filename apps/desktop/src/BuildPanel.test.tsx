@@ -14,7 +14,7 @@ afterEach(() => {
 function serve(fail?: string, importError?: string) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
-    if (cmd === "import_runes" || cmd === "import_spells") {
+    if (cmd === "import_runes" || cmd === "import_spells" || cmd === "import_items") {
       asked.push({ cmd, ...(args as object) });
       if (importError) throw importError;
       return null;
@@ -96,9 +96,12 @@ describe("importing into the client", () => {
     expect(screen.queryByRole("status")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Import spells" }));
     expect(await screen.findByText("Summoner spells set.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Import items" }));
+    expect(await screen.findByText("Item set added to the shop.")).toBeTruthy();
 
     expect(asked).toContainEqual({ cmd: "import_runes", slug: "Ahri", role: "MIDDLE", rank: "GOLD" });
     expect(asked).toContainEqual({ cmd: "import_spells", slug: "Ahri", role: "TOP", rank: "GOLD" });
+    expect(asked).toContainEqual({ cmd: "import_items", slug: "Ahri", role: "TOP", rank: "GOLD" });
   });
 
   test("shows why an import failed", async () => {

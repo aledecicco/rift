@@ -117,6 +117,19 @@ impl AppState {
         Ok(lcu::import::import_spells(rest, spells).await?)
     }
 
+    /// Adds the build's items to the shop as an item set for this champion, named after it and the role.
+    async fn import_items(&self, rest: &Rest, slug: &str, role: Role, rank: RankFilter) -> Result<(), Error> {
+        let build = self.build(slug, role, rank).await?;
+        let champion = self.champion(slug).await?;
+        let title = format!("{} {}", champion.name, role_label(role));
+        let block = |title: &str, items: &[ddragon::Item]| lcu::import::ItemBlock {
+            title: title.to_owned(),
+            items: items.iter().map(|i| i.id).collect(),
+        };
+        let blocks = [block("Starting items", &build.starting_items), block("Core build", &build.core_items)];
+        Ok(lcu::import::import_item_set(rest, &title, champion.id.0, &blocks).await?)
+    }
+
     /// What the overlay shows for a snapshot of the game. `None` outside Summoner's Rift's roles,
     /// such as ARAM, which has no builds.
     async fn overlay(&self, game: &LiveGame) -> Result<Option<Overlay>, Error> {
@@ -223,6 +236,16 @@ async fn import_spells(
     rank: RankFilter,
 ) -> Result<(), Error> {
     state.import_spells(&client_rest().await?, &slug, role, rank).await
+}
+
+#[tauri::command]
+async fn import_items(
+    state: tauri::State<'_, AppState>,
+    slug: String,
+    role: Role,
+    rank: RankFilter,
+) -> Result<(), Error> {
+    state.import_items(&client_rest().await?, &slug, role, rank).await
 }
 
 /// The champion select the client is in, if any. The watcher keeps it current and emits
@@ -381,6 +404,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             live_game,
             import_runes,
             import_spells,
+            import_items,
             profile,
             check_update,
             install_update
@@ -554,11 +578,27 @@ mod tests {
             .respond_with(ResponseTemplate::new(204))
             .mount(&lcu)
             .await;
+        Mock::given(method("GET"))
+            .and(path("/lol-summoner/v1/current-summoner"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "summonerId": 40 })))
+            .mount(&lcu)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/lol-item-sets/v1/item-sets/40/sets"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "itemSets": [] })))
+            .mount(&lcu)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/lol-item-sets/v1/item-sets/40/sets"))
+            .respond_with(ResponseTemplate::new(201))
+            .mount(&lcu)
+            .await;
         let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
         let rest = Rest::new(lcu.uri(), "Basic cmlvdDpwdw==".into()).unwrap();
 
         state.import_runes(&rest, "Ahri", Role::Middle, RankFilter::All).await.unwrap();
         state.import_spells(&rest, "Ahri", Role::Middle, RankFilter::All).await.unwrap();
+        state.import_items(&rest, "Ahri", Role::Middle, RankFilter::All).await.unwrap();
 
         let build = state.build("Ahri", Role::Middle, RankFilter::All).await.unwrap();
         let requests = lcu.received_requests().await.unwrap();
@@ -569,6 +609,18 @@ mod tests {
         let spells: serde_json::Value =
             requests.iter().find(|r| r.method.as_str() == "PATCH").unwrap().body_json().unwrap();
         assert_eq!(spells, serde_json::json!({ "spell1Id": 4, "spell2Id": 14 }), "Flash and Ignite for mid");
+        let sets: serde_json::Value =
+            requests.iter().find(|r| r.method.as_str() == "PUT").unwrap().body_json().unwrap();
+        let set = &sets["itemSets"][0];
+        assert_eq!(
+            (&set["title"], &set["associatedChampions"]),
+            (&serde_json::json!("Rift: Ahri Mid"), &serde_json::json!([103]))
+        );
+        let core: Vec<String> = build.core_items.iter().map(|i| i.id.to_string()).collect();
+        let shown: Vec<&str> =
+            set["blocks"][1]["items"].as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap()).collect();
+        assert_eq!(shown, core);
+        assert_eq!(set["blocks"][0]["type"], "Starting items");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 
 use rift_types::RunePage;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::lockfile::Lockfile;
 
@@ -109,6 +109,64 @@ pub async fn import_spells(rest: &Rest, spells: [u32; 2]) -> Result<(), Error> {
         return Err(Error::NotInChampSelect);
     }
     response.error_for_status()?;
+    Ok(())
+}
+
+/// A block of an item set, as the shop shows it: a heading over a row of items.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemBlock {
+    pub title: String,
+    pub items: Vec<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Summoner {
+    summoner_id: u64,
+}
+
+const SUMMONERS_RIFT: u32 = 11;
+
+/// Adds an item set named `Rift: <title>` to the shop for `champion` on Summoner's Rift,
+/// replacing Rift's earlier set of that name. The player's own sets are kept as they are.
+///
+/// # Errors
+/// When the client cannot be reached or refuses the sets.
+pub async fn import_item_set(rest: &Rest, title: &str, champion: u32, blocks: &[ItemBlock]) -> Result<(), Error> {
+    use reqwest::Method;
+
+    let me: Summoner =
+        rest.request(Method::GET, "/lol-summoner/v1/current-summoner").send().await?.error_for_status()?.json().await?;
+    let path = format!("/lol-item-sets/v1/item-sets/{}/sets", me.summoner_id);
+    // The client sends back the whole collection and takes it whole, so fields Rift does not know
+    // pass through untouched.
+    let mut sets: Value = rest.request(Method::GET, &path).send().await?.error_for_status()?.json().await?;
+
+    let name = format!("{PAGE_PREFIX}{title}");
+    let set = json!({
+        "title": name,
+        "type": "custom",
+        "map": "any",
+        "mode": "any",
+        "sortrank": 0,
+        "startedFrom": "blank",
+        "uid": format!("rift-{}", title.to_lowercase().replace(' ', "-")),
+        "associatedChampions": [champion],
+        "associatedMaps": [SUMMONERS_RIFT],
+        "preferredItemSlots": [],
+        "blocks": blocks.iter().map(|b| json!({
+            "type": b.title,
+            "items": b.items.iter().map(|id| json!({ "id": id.to_string(), "count": 1 })).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+    });
+    match sets.get_mut("itemSets").and_then(Value::as_array_mut) {
+        Some(list) => {
+            list.retain(|s| s.get("title").and_then(Value::as_str) != Some(name.as_str()));
+            list.push(set);
+        }
+        None => sets["itemSets"] = json!([set]),
+    }
+    rest.request(Method::PUT, &path).json(&sets).send().await?.error_for_status()?;
     Ok(())
 }
 
@@ -222,6 +280,99 @@ mod tests {
         Mock::given(wiremock::matchers::any()).respond_with(ResponseTemplate::new(500)).mount(&server).await;
         assert!(matches!(import_spells(&rest(&server), [4, 14]).await, Err(Error::Http(_))));
         assert!(matches!(import_runes(&rest(&server), "Ahri Mid", &page()).await, Err(Error::Http(_))));
+    }
+
+    fn blocks() -> Vec<ItemBlock> {
+        vec![
+            ItemBlock { title: "Starting items".into(), items: vec![1056, 2003] },
+            ItemBlock { title: "Core build".into(), items: vec![6655, 3020] },
+        ]
+    }
+
+    /// A client whose player has one set of their own and an older Rift set for Ahri mid.
+    async fn client_with_sets() -> MockServer {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/lol-summoner/v1/current-summoner"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({ "summonerId": 40, "accountId": 41, "gameName": "x" })),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/lol-item-sets/v1/item-sets/40/sets"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "accountId": 41,
+                "timestamp": 1_796_400_000_000_u64,
+                "itemSets": [
+                    { "title": "My Ahri", "uid": "mine", "blocks": [], "associatedChampions": [103] },
+                    { "title": "Rift: Ahri Mid", "uid": "old", "blocks": [] },
+                ],
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/lol-item-sets/v1/item-sets/40/sets"))
+            .respond_with(ResponseTemplate::new(201))
+            .expect(1)
+            .mount(&server)
+            .await;
+        server
+    }
+
+    #[tokio::test]
+    async fn adds_an_item_set_and_replaces_only_rifts_earlier_one() {
+        let server = client_with_sets().await;
+
+        import_item_set(&rest(&server), "Ahri Mid", 103, &blocks()).await.unwrap();
+
+        let requests = server.received_requests().await.unwrap();
+        let put: Value = requests.iter().find(|r| r.method.as_str() == "PUT").unwrap().body_json().unwrap();
+        assert_eq!(put["accountId"], 41, "the rest of the collection goes back untouched");
+        assert_eq!(put["timestamp"], 1_796_400_000_000_u64);
+        let sets = put["itemSets"].as_array().unwrap();
+        let titles: Vec<_> = sets.iter().map(|s| s["title"].as_str().unwrap()).collect();
+        assert_eq!(titles, ["My Ahri", "Rift: Ahri Mid"]);
+        assert_eq!(sets[0]["uid"], "mine");
+        let new = &sets[1];
+        assert_eq!(new["associatedChampions"], json!([103]));
+        assert_eq!(new["associatedMaps"], json!([11]));
+        assert_eq!(new["uid"], "rift-ahri-mid");
+        assert_eq!(
+            new["blocks"],
+            json!([
+                { "type": "Starting items", "items": [{ "id": "1056", "count": 1 }, { "id": "2003", "count": 1 }] },
+                { "type": "Core build", "items": [{ "id": "6655", "count": 1 }, { "id": "3020", "count": 1 }] },
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn starts_a_collection_when_the_player_has_none() {
+        let server = MockServer::start().await;
+        Mock::given(path("/lol-summoner/v1/current-summoner"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "summonerId": 7 })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/lol-item-sets/v1/item-sets/7/sets"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "accountId": 8 })))
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT")).respond_with(ResponseTemplate::new(201)).mount(&server).await;
+
+        import_item_set(&rest(&server), "Ahri Mid", 103, &blocks()).await.unwrap();
+
+        let requests = server.received_requests().await.unwrap();
+        let put: Value = requests.iter().find(|r| r.method.as_str() == "PUT").unwrap().body_json().unwrap();
+        assert_eq!(put["itemSets"].as_array().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn item_set_failures_are_http_errors() {
+        let server = MockServer::start().await;
+        Mock::given(wiremock::matchers::any()).respond_with(ResponseTemplate::new(500)).mount(&server).await;
+        assert!(matches!(import_item_set(&rest(&server), "Ahri Mid", 103, &blocks()).await, Err(Error::Http(_))));
     }
 
     #[test]
