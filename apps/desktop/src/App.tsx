@@ -1,5 +1,6 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchCatalog, fetchStats } from "./api";
+import { ChampionPage } from "./ChampionPage";
 import { percent, ROLE_LABEL, type SortKey, sortRows, tierRows, titleCase } from "./tier";
 import { RANKS, type RankFilter, ROLES, type Role } from "./types";
 import { UpdateBanner } from "./UpdateBanner";
@@ -9,13 +10,13 @@ export function App() {
   const [role, setRole] = createSignal<Role | null>(null);
   const [query, setQuery] = createSignal("");
   const [sort, setSort] = createSignal<SortKey>("winRate");
+  const [selected, setSelected] = createSignal<string | null>(null);
 
   const catalog = createMemo(() => fetchCatalog());
   const stats = createMemo(() => fetchStats(rank()));
 
-  const rows = createMemo(() => {
-    return sortRows(tierRows(catalog(), stats().snapshot), { role: role(), query: query(), sort: sort() });
-  });
+  const allRows = createMemo(() => tierRows(catalog(), stats().snapshot));
+  const rows = createMemo(() => sortRows(allRows(), { role: role(), query: query(), sort: sort() }));
 
   const SortHeader = (props: { key: SortKey; label: string }) => (
     <th class="num">
@@ -69,45 +70,61 @@ export function App() {
       <main>
         <Errored fallback={(err) => <p class="error">Could not load data. {String(err())}</p>}>
           <Loading fallback={<p class="meta">Loading champions…</p>}>
-            <table>
-              <thead>
-                <tr>
-                  <th class="num">#</th>
-                  <th>Champion</th>
-                  <th>Role</th>
-                  <SortHeader key="winRate" label="Win rate" />
-                  <SortHeader key="pickRate" label="Pick rate" />
-                  <SortHeader key="banRate" label="Ban rate" />
-                  <SortHeader key="games" label="Games" />
-                </tr>
-              </thead>
-              <tbody>
-                <For each={rows()} keyed={(row) => `${row.champion.id}:${row.role}`}>
-                  {(row, i) => (
+            <Show
+              when={selected()}
+              fallback={
+                <table>
+                  <thead>
                     <tr>
-                      <td class="num dim">{i() + 1}</td>
-                      <td class="champ">
-                        <img
-                          src={championIcon(catalog().version, row().champion.slug)}
-                          alt=""
-                          width="32"
-                          height="32"
-                          loading="lazy"
-                        />
-                        <span>{row().champion.name}</span>
-                      </td>
-                      <td class="dim">{ROLE_LABEL[row().role]}</td>
-                      <td class={["num", { good: row().winRate >= 0.52, bad: row().winRate < 0.48 }]}>
-                        {percent(row().winRate)}
-                      </td>
-                      <td class="num">{percent(row().pickRate)}</td>
-                      <td class="num">{percent(row().banRate)}</td>
-                      <td class="num dim">{row().games.toLocaleString()}</td>
+                      <th class="num">#</th>
+                      <th>Champion</th>
+                      <th>Role</th>
+                      <SortHeader key="winRate" label="Win rate" />
+                      <SortHeader key="pickRate" label="Pick rate" />
+                      <SortHeader key="banRate" label="Ban rate" />
+                      <SortHeader key="games" label="Games" />
                     </tr>
-                  )}
-                </For>
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    <For each={rows()} keyed={(row) => `${row.champion.id}:${row.role}`}>
+                      {(row, i) => (
+                        <tr>
+                          <td class="num dim">{i() + 1}</td>
+                          <td class="champ">
+                            <img
+                              src={championIcon(catalog().version, row().champion.slug)}
+                              alt=""
+                              width="32"
+                              height="32"
+                              loading="lazy"
+                            />
+                            <button type="button" class="link" onClick={() => setSelected(row().champion.slug)}>
+                              {row().champion.name}
+                            </button>
+                          </td>
+                          <td class="dim">{ROLE_LABEL[row().role]}</td>
+                          <td class={["num", { good: row().winRate >= 0.52, bad: row().winRate < 0.48 }]}>
+                            {percent(row().winRate)}
+                          </td>
+                          <td class="num">{percent(row().pickRate)}</td>
+                          <td class="num">{percent(row().banRate)}</td>
+                          <td class="num dim">{row().games.toLocaleString()}</td>
+                        </tr>
+                      )}
+                    </For>
+                  </tbody>
+                </table>
+              }
+            >
+              {(slug) => (
+                <ChampionPage
+                  slug={slug()}
+                  version={catalog().version}
+                  roles={allRows().filter((r) => r.champion.slug === slug())}
+                  onBack={() => setSelected(null)}
+                />
+              )}
+            </Show>
           </Loading>
         </Errored>
       </main>

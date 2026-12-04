@@ -43,6 +43,18 @@ function serve(handlers: { stats?: (rank: RankFilter) => StatsResponse; failCata
     }
     if (cmd === "stats") return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
     if (cmd === "check_update") return null;
+    if (cmd === "champion") {
+      const slug = (args as { slug: string }).slug;
+      const summary = catalog.champions.find((c) => c.slug === slug);
+      return {
+        ...summary,
+        tags: [],
+        blurb: "",
+        resource: "Mana",
+        passive: { name: "P", description: "", image: "p.png" },
+        spells: [],
+      };
+    }
     throw new Error(`unexpected command ${cmd}`);
   });
 }
@@ -51,7 +63,7 @@ const championOrder = () =>
   screen
     .getAllByRole("row")
     .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[1]?.textContent);
+    .map((row) => within(row).getAllByRole("cell")[1]?.textContent?.trim());
 
 beforeEach(() => {
   calls = [];
@@ -135,5 +147,19 @@ describe("App", () => {
     serve();
     render(() => <App />);
     expect(screen.getByText(/isn't endorsed by Riot Games/)).toBeTruthy();
+  });
+
+  test("opens a champion page from the list and comes back", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(() => <App />);
+
+    await user.click(await screen.findByRole("button", { name: "Wukong" }));
+    expect(await screen.findByRole("heading", { name: "Wukong" })).toBeTruthy();
+    expect(calls.find((c) => c.cmd === "champion")?.args).toEqual({ slug: "MonkeyKing" });
+    expect(screen.queryByRole("button", { name: "Ahri" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "← All champions" }));
+    expect(await screen.findByRole("button", { name: "Ahri" })).toBeTruthy();
   });
 });

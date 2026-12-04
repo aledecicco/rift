@@ -5,11 +5,13 @@ mod ddragon;
 mod stats;
 mod updater;
 
-use ddragon::Catalog;
+use std::collections::HashMap;
+
+use ddragon::{Catalog, ChampionDetail};
 use rift_types::{ChampionId, RankFilter, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
-use tokio::sync::OnceCell;
+use tokio::sync::{Mutex, OnceCell};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -36,6 +38,7 @@ struct AppState {
     http: reqwest::Client,
     ddragon_url: String,
     catalog: OnceCell<Catalog>,
+    champions: Mutex<HashMap<String, ChampionDetail>>,
     stats: StatsSource,
 }
 
@@ -47,11 +50,24 @@ struct StatsResponse {
 
 impl AppState {
     fn new(http: reqwest::Client, ddragon_url: String, stats: StatsSource) -> Self {
-        Self { http, ddragon_url, catalog: OnceCell::new(), stats }
+        Self { http, ddragon_url, catalog: OnceCell::new(), champions: Mutex::default(), stats }
     }
 
     async fn catalog(&self) -> Result<&Catalog, Error> {
         self.catalog.get_or_try_init(|| ddragon::fetch_catalog(&self.http, &self.ddragon_url)).await
+    }
+
+    async fn champion(&self, slug: &str) -> Result<ChampionDetail, Error> {
+        if let Some(detail) = self.champions.lock().await.get(slug) {
+            return Ok(detail.clone());
+        }
+        let catalog = self.catalog().await?;
+        if !catalog.champions.iter().any(|c| c.slug == slug) {
+            return Err(Error::Malformed("no such champion"));
+        }
+        let detail = ddragon::fetch_champion(&self.http, &self.ddragon_url, &catalog.version, slug).await?;
+        self.champions.lock().await.insert(slug.to_owned(), detail.clone());
+        Ok(detail)
     }
 
     async fn stats(&self, rank: RankFilter) -> Result<StatsResponse, Error> {
@@ -65,6 +81,11 @@ impl AppState {
 #[tauri::command]
 async fn catalog(state: tauri::State<'_, AppState>) -> Result<Catalog, Error> {
     state.catalog().await.cloned()
+}
+
+#[tauri::command]
+async fn champion(state: tauri::State<'_, AppState>, slug: String) -> Result<ChampionDetail, Error> {
+    state.champion(&slug).await
 }
 
 #[tauri::command]
@@ -93,7 +114,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .manage(updater::PendingUpdate::default())
-        .invoke_handler(tauri::generate_handler![catalog, stats, check_update, install_update])
+        .invoke_handler(tauri::generate_handler![catalog, champion, stats, check_update, install_update])
         .run(tauri::generate_context!())?;
     Ok(())
 }
@@ -133,6 +154,21 @@ mod tests {
         champions.sort();
         champions.dedup();
         assert_eq!(champions, vec![ChampionId(62), ChampionId(103)]);
+    }
+
+    #[tokio::test]
+    async fn champion_details_are_fetched_once_and_only_for_known_champions() {
+        let server = ddragon::tests::fake_ddragon().await;
+        wiremock::Mock::given(wiremock::matchers::path("/cdn/16.23.1/data/en_US/champion/Ahri.json"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(ddragon::tests::ahri_file(4)))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+
+        assert_eq!(state.champion("Ahri").await.unwrap().name, "Ahri");
+        assert_eq!(state.champion("Ahri").await.unwrap().name, "Ahri");
+        assert!(matches!(state.champion("../../etc").await, Err(Error::Malformed("no such champion"))));
     }
 
     #[test]
