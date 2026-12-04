@@ -118,9 +118,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let listener = tokio::net::TcpListener::bind(bind).await?;
     tracing::info!(%bind, "listening");
-    axum::serve(listener, router(app))
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(listener, router(app)).with_graceful_shutdown(shutdown()).await?;
     Ok(())
 }
 
