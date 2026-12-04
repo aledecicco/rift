@@ -427,3 +427,53 @@ footer {
   padding: 3px 10px;
   cursor: pointer;
 }
+
+/* In-game overlay: a transparent window over the game. */
+.overlay-window,
+.overlay-window body {
+  background: transparent;
+}
+.overlay {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  background: rgb(11 18 32 / 0.78);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.overlay p {
+  margin: 0;
+}
+.overlay kbd {
+  display: inline-block;
+  min-width: 22px;
+  text-align: center;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.overlay .skill.now kbd {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.overlay .path {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.overlay .path li {
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.overlay .path li.owned {
+  opacity: 0.35;
+}
+.overlay .path li.next {
+  border-color: var(--accent);
+}
+.overlay .path img {
+  display: block;
+}

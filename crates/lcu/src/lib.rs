@@ -4,6 +4,7 @@
 pub mod champ_select;
 pub mod client;
 pub mod import;
+pub mod live;
 pub mod lockfile;
 pub mod redact;
 pub mod wamp;

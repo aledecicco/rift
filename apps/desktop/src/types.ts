@@ -153,3 +153,13 @@ export interface ChampSelect {
   ally_bans: ChampionId[];
   enemy_bans: ChampionId[];
 }
+
+/** What the in-game overlay shows, sent every second while a game runs. */
+export interface Overlay {
+  version: string;
+  champion: string;
+  role: Role;
+  cs_per_minute: number;
+  next_skill: { ability: Ability; now: boolean } | null;
+  items: { item: Item; owned: boolean }[];
+}

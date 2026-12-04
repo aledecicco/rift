@@ -1,6 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { BuildView, Catalog, ChampionDetail, ChampSelect, RankFilter, Role, StatsResponse } from "./types";
+import type {
+  BuildView,
+  Catalog,
+  ChampionDetail,
+  ChampSelect,
+  Overlay,
+  RankFilter,
+  Role,
+  StatsResponse,
+} from "./types";
 
 const DDRAGON = "https://ddragon.leagueoflegends.com/cdn";
 
@@ -19,6 +28,10 @@ export const fetchChampSelect = () => invoke<ChampSelect | null>("champ_select")
 /** Calls back on every change of champion select. Resolves to the function that stops listening. */
 export const onChampSelect = (callback: (select: ChampSelect | null) => void) =>
   listen<ChampSelect | null>("champ-select", (event) => callback(event.payload));
+
+/** Calls back with each overlay update, and `null` once the game ends. */
+export const onOverlay = (callback: (overlay: Overlay | null) => void) =>
+  listen<Overlay | null>("overlay", (event) => callback(event.payload));
 
 export const checkUpdate = () => invoke<string | null>("check_update");
 export const installUpdate = () => invoke<void>("install_update");
