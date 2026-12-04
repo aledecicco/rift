@@ -10,6 +10,7 @@ import {
 } from "./api";
 import { ChampionPage } from "./ChampionPage";
 import { ChampSelectPanel } from "./ChampSelectPanel";
+import { DraftHelp } from "./DraftHelp";
 import { GoalCard } from "./GoalCard";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { PatchNotesPage } from "./PatchNotesPage";
@@ -157,7 +158,18 @@ export function App() {
         <Errored fallback={(err) => <p class="error">Could not load data. {String(err())}</p>}>
           <Loading fallback={<p class="meta">Loading champions…</p>}>
             <Show when={champSelect()}>
-              {(select) => <ChampSelectPanel select={select()} catalog={catalog()} onOpen={openChampion} />}
+              {(select) => (
+                <>
+                  <ChampSelectPanel select={select()} catalog={catalog()} onOpen={openChampion} />
+                  <DraftHelp
+                    select={select()}
+                    catalog={catalog()}
+                    snapshot={stats().snapshot}
+                    rank={rank()}
+                    onOpen={openChampion}
+                  />
+                </>
+              )}
             </Show>
             <Show when={liveGame()}>
               {(players) => (

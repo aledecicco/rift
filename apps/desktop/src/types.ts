@@ -334,3 +334,18 @@ export interface PatchNotes {
   champions: ChampionNotes[];
   items: ItemNotes[];
 }
+
+export interface Matchup {
+  opponent: ChampionId;
+  games: number;
+  /** Wins for the champion, not the opponent. */
+  wins: number;
+}
+
+export interface Matchups {
+  champion: ChampionId;
+  role: Role;
+  patch: string;
+  rank: RankFilter;
+  opponents: Matchup[];
+}

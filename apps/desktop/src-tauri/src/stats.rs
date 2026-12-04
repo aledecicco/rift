@@ -2,8 +2,8 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, Patch, Profile, RankFilter, Region, RiotId, Role, Spread,
-    StatsSnapshot, routes,
+    Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, Profile, RankFilter, Region,
+    RiotId, Role, Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -115,6 +115,30 @@ impl StatsSource {
             }
         }
     }
+
+    /// A champion's record against each lane opponent in a role. The mock covers every champion
+    /// in `champions`.
+    pub async fn matchups(
+        &self,
+        http: &reqwest::Client,
+        champion: ChampionId,
+        role: Role,
+        patch: &Patch,
+        rank: RankFilter,
+        champions: &[ChampionId],
+    ) -> Result<Matchups, Error> {
+        match self {
+            Self::Mock => Ok(mock_matchups(champion, role, patch, rank, champions)),
+            Self::Remote { base_url } => Ok(http
+                .get(format!("{base_url}{}/{}/{}", routes::MATCHUPS, champion.0, role.as_str()))
+                .query(&StatsQuery { patch, rank })
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?),
+        }
+    }
 }
 
 /// Minutes of play the mock covers.
@@ -143,6 +167,28 @@ fn mock_benchmark(champion: ChampionId, role: Role, patch: &Patch, rank: RankFil
         gold: minutes().map(|m| spread(500.0 + m * gold_rate)).collect(),
         core_item_times: [11.0, 18.0, 24.0, 30.0].map(|m: f64| spread((m + jitter) * 60.0)).to_vec(),
     }
+}
+
+/// Records between 44% and 56%, on 30 to 430 games, the same for a pair across runs.
+fn mock_matchups(
+    champion: ChampionId,
+    role: Role,
+    patch: &Patch,
+    rank: RankFilter,
+    champions: &[ChampionId],
+) -> Matchups {
+    let mut opponents: Vec<Matchup> = champions
+        .iter()
+        .filter(|&&opponent| opponent != champion)
+        .map(|&opponent| {
+            let seed = splitmix64((u64::from(champion.0) << 32) ^ u64::from(opponent.0) ^ ((rank as u64) << 56));
+            let games = 30 + u32::try_from(seed % 400).unwrap_or(0);
+            let basis_points = 4_400 + u32::try_from((seed >> 20) % 1_200).unwrap_or(0);
+            Matchup { opponent, games, wins: games * basis_points / 10_000 }
+        })
+        .collect();
+    opponents.sort_by_key(|m| (std::cmp::Reverse(m.games), m.opponent.0));
+    Matchups { champion, role, patch: patch.clone(), rank, opponents }
 }
 
 impl StatsSource {
@@ -267,6 +313,53 @@ mod benchmark_tests {
         let got = remote.benchmark(&http, ChampionId(103), Role::Middle, &patch, RankFilter::Gold).await.unwrap();
         assert_eq!(got, Some(expected));
         assert_eq!(remote.benchmark(&http, ChampionId(1), Role::Top, &patch, RankFilter::Gold).await.unwrap(), None);
+    }
+}
+
+#[cfg(test)]
+mod matchup_tests {
+    use wiremock::matchers::{path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+
+    fn patch() -> Patch {
+        Patch::from_ddragon_version("16.23.1").unwrap()
+    }
+
+    #[tokio::test]
+    async fn the_mock_covers_every_other_champion_and_stays_the_same() {
+        let (http, patch) = (reqwest::Client::new(), patch());
+        let all = [ChampionId(103), ChampionId(238), ChampionId(61)];
+        let first = StatsSource::Mock.matchups(&http, ChampionId(103), Role::Middle, &patch, RankFilter::All, &all);
+        let first = first.await.unwrap();
+        let ids: Vec<u32> = first.opponents.iter().map(|m| m.opponent.0).collect();
+        assert_eq!(ids.len(), 2);
+        assert!(!ids.contains(&103));
+        assert!(first.opponents.windows(2).all(|w| w[0].games >= w[1].games), "most played first");
+        for m in &first.opponents {
+            let rate = f64::from(m.wins) / f64::from(m.games);
+            assert!((0.43..0.57).contains(&rate), "{m:?}");
+        }
+        let again = StatsSource::Mock.matchups(&http, ChampionId(103), Role::Middle, &patch, RankFilter::All, &all);
+        assert_eq!(again.await.unwrap(), first);
+    }
+
+    #[tokio::test]
+    async fn asks_the_server_for_one_champion_and_role() {
+        let expected = mock_matchups(ChampionId(103), Role::Middle, &patch(), RankFilter::Gold, &[ChampionId(238)]);
+        let server = MockServer::start().await;
+        Mock::given(path("/v1/matchups/103/MIDDLE"))
+            .and(query_param("rank", "GOLD"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&expected))
+            .mount(&server)
+            .await;
+        let remote = StatsSource::Remote { base_url: server.uri() };
+        let got = remote
+            .matchups(&reqwest::Client::new(), ChampionId(103), Role::Middle, &patch(), RankFilter::Gold, &[])
+            .await
+            .unwrap();
+        assert_eq!(got, expected);
     }
 }
 
