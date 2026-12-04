@@ -1,0 +1,25 @@
+[package]
+name = "lcu-recorder"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+lcu.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+reqwest.workspace = true
+tokio = { workspace = true, features = ["time", "fs", "io-util", "sync"] }
+tokio-tungstenite = { version = "0.30.0", features = ["native-tls"] }
+native-tls = "0.2.18"
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+
+[dev-dependencies]
+wiremock.workspace = true
+tempfile = "3.27.0"
