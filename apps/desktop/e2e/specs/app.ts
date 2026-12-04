@@ -31,7 +31,7 @@ describe("Rift", () => {
 
     await expect($(".profile-header h2")).toHaveText("Caps #EUW");
     await expect($$(".matches > li")).toBeElementsArrayOfSize(20);
-    await expect($(".matches > li .score")).toHaveText(/^\d+ \/ \d+ \/ \d+/);
+    await expect($(".matches > li:first-child .spells + .score")).toHaveText(/^\d+ \/ \d+ \/ \d+/);
 
     await $("button=← All champions").click();
     await expect($("main table")).toBeDisplayed();
