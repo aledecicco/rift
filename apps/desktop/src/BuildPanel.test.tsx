@@ -11,9 +11,14 @@ afterEach(() => {
   clearMocks();
 });
 
-function serve(fail?: string) {
+function serve(fail?: string, importError?: string) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
+    if (cmd === "import_runes" || cmd === "import_spells") {
+      asked.push({ cmd, ...(args as object) });
+      if (importError) throw importError;
+      return null;
+    }
     if (cmd !== "build") throw new Error(`unexpected command ${cmd}`);
     asked.push(args);
     if (fail) throw fail;
@@ -74,6 +79,35 @@ describe("BuildPanel", () => {
     serve("unexpected data: unknown rune style");
     render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} />);
     expect(await screen.findByText(/Could not load the build\. .*unknown rune style/)).toBeTruthy();
+  });
+});
+
+describe("importing into the client", () => {
+  test("imports runes and spells for the chosen role on click", async () => {
+    const asked = serve();
+    const user = userEvent.setup();
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="GOLD" roles={["MIDDLE", "TOP"]} />);
+    await screen.findByText("Ignite");
+
+    await user.click(screen.getByRole("button", { name: "Import runes" }));
+    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Rune page imported into the client.");
+
+    await user.click(screen.getByRole("button", { name: "Top" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Import spells" }));
+    expect(await screen.findByText("Summoner spells set.")).toBeTruthy();
+
+    expect(asked).toContainEqual({ cmd: "import_runes", slug: "Ahri", role: "MIDDLE", rank: "GOLD" });
+    expect(asked).toContainEqual({ cmd: "import_spells", slug: "Ahri", role: "TOP", rank: "GOLD" });
+  });
+
+  test("shows why an import failed", async () => {
+    serve(undefined, "the League client is not running");
+    const user = userEvent.setup();
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} />);
+
+    await user.click(screen.getByRole("button", { name: "Import runes" }));
+    expect(await screen.findByText("the League client is not running")).toBeTruthy();
   });
 });
 

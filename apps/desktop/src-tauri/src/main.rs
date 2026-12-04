@@ -13,6 +13,7 @@ use std::time::Duration;
 use builds::BuildView;
 use ddragon::{Catalog, ChampionDetail, GameData};
 use lcu::champ_select::ChampSelect;
+use lcu::import::Rest;
 use rift_types::{ChampionId, RankFilter, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
@@ -31,6 +32,10 @@ pub enum Error {
     Updater(#[from] tauri_plugin_updater::Error),
     #[error("no update to install; check for one first")]
     NoPendingUpdate,
+    #[error("the League client is not running")]
+    ClientNotRunning,
+    #[error("{0}")]
+    Import(#[from] lcu::import::Error),
 }
 
 impl Serialize for Error {
@@ -84,6 +89,19 @@ impl AppState {
         builds::resolve(&build, data)
     }
 
+    /// Writes the build's rune page into the client, named after the champion and role.
+    async fn import_runes(&self, rest: &Rest, slug: &str, role: Role, rank: RankFilter) -> Result<(), Error> {
+        let build = self.build(slug, role, rank).await?;
+        let title = format!("{} {}", self.champion(slug).await?.name, role_label(role));
+        Ok(lcu::import::import_runes(rest, &title, &build.page).await?)
+    }
+
+    async fn import_spells(&self, rest: &Rest, slug: &str, role: Role, rank: RankFilter) -> Result<(), Error> {
+        let build = self.build(slug, role, rank).await?;
+        let spells = [build.summoner_spells[0].id, build.summoner_spells[1].id];
+        Ok(lcu::import::import_spells(rest, spells).await?)
+    }
+
     async fn champion(&self, slug: &str) -> Result<ChampionDetail, Error> {
         if let Some(detail) = self.champions.lock().await.get(slug) {
             return Ok(detail.clone());
@@ -128,6 +146,45 @@ async fn build(
     rank: RankFilter,
 ) -> Result<BuildView, Error> {
     state.build(&slug, role, rank).await
+}
+
+/// As the UI labels roles.
+const fn role_label(role: Role) -> &'static str {
+    match role {
+        Role::Top => "Top",
+        Role::Jungle => "Jungle",
+        Role::Middle => "Mid",
+        Role::Bottom => "Bot",
+        Role::Utility => "Support",
+    }
+}
+
+/// The running client's REST API, from the lockfile it writes while it runs.
+async fn client_rest() -> Result<Rest, Error> {
+    let contents =
+        tokio::fs::read_to_string(lcu::client::lockfile_path()).await.map_err(|_| Error::ClientNotRunning)?;
+    let lockfile = lcu::lockfile::Lockfile::parse(&contents).map_err(|_| Error::ClientNotRunning)?;
+    Ok(Rest::for_lockfile(&lockfile)?)
+}
+
+#[tauri::command]
+async fn import_runes(
+    state: tauri::State<'_, AppState>,
+    slug: String,
+    role: Role,
+    rank: RankFilter,
+) -> Result<(), Error> {
+    state.import_runes(&client_rest().await?, &slug, role, rank).await
+}
+
+#[tauri::command]
+async fn import_spells(
+    state: tauri::State<'_, AppState>,
+    slug: String,
+    role: Role,
+    rank: RankFilter,
+) -> Result<(), Error> {
+    state.import_spells(&client_rest().await?, &slug, role, rank).await
 }
 
 /// The champion select the client is in, if any. The watcher keeps it current and emits
@@ -201,6 +258,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stats,
             build,
             champ_select,
+            import_runes,
+            import_spells,
             check_update,
             install_update
         ])
@@ -279,6 +338,55 @@ mod tests {
             server.received_requests().await.unwrap().iter().filter(|r| r.url.path().ends_with("item.json")).count();
         assert_eq!(item_hits, 1);
         assert!(state.build("Nobody", Role::Top, RankFilter::All).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn imports_the_builds_runes_and_spells_into_the_client() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, ResponseTemplate};
+
+        let server = ddragon::tests::fake_ddragon().await;
+        ddragon::tests::serve_game_data(&server).await;
+        Mock::given(path("/cdn/16.23.1/data/en_US/champion/Ahri.json"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(ddragon::tests::ahri_file(4)))
+            .mount(&server)
+            .await;
+        let lcu = wiremock::MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/lol-perks/v1/pages"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+            .mount(&lcu)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/lol-perks/v1/inventory"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "canAddCustomPage": true })))
+            .mount(&lcu)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/lol-perks/v1/pages"))
+            .respond_with(ResponseTemplate::new(200))
+            .mount(&lcu)
+            .await;
+        Mock::given(method("PATCH"))
+            .and(path("/lol-champ-select/v1/session/my-selection"))
+            .respond_with(ResponseTemplate::new(204))
+            .mount(&lcu)
+            .await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+        let rest = Rest::new(lcu.uri(), "Basic cmlvdDpwdw==".into()).unwrap();
+
+        state.import_runes(&rest, "Ahri", Role::Middle, RankFilter::All).await.unwrap();
+        state.import_spells(&rest, "Ahri", Role::Middle, RankFilter::All).await.unwrap();
+
+        let build = state.build("Ahri", Role::Middle, RankFilter::All).await.unwrap();
+        let requests = lcu.received_requests().await.unwrap();
+        let page: serde_json::Value =
+            requests.iter().find(|r| r.method.as_str() == "POST").unwrap().body_json().unwrap();
+        assert_eq!(page["name"], "Rift: Ahri Mid");
+        assert_eq!(page["selectedPerkIds"], serde_json::json!(build.page.perks));
+        let spells: serde_json::Value =
+            requests.iter().find(|r| r.method.as_str() == "PATCH").unwrap().body_json().unwrap();
+        assert_eq!(spells, serde_json::json!({ "spell1Id": 4, "spell2Id": 14 }), "Flash and Ignite for mid");
     }
 
     #[test]
