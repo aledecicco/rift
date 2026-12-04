@@ -2,6 +2,7 @@ import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js"
 import { championIcon, fetchCatalog, fetchStats } from "./api";
 import { percent, ROLE_LABEL, type SortKey, sortRows, tierRows, titleCase } from "./tier";
 import { RANKS, type RankFilter, ROLES, type Role } from "./types";
+import { UpdateBanner } from "./UpdateBanner";
 
 export function App() {
   const [rank, setRank] = createSignal<RankFilter>("ALL");
@@ -26,6 +27,7 @@ export function App() {
 
   return (
     <div class="app">
+      <UpdateBanner />
       <header>
         <h1>Rift</h1>
         <Errored fallback={null}>

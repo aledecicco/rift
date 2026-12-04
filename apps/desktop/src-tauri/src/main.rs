@@ -3,6 +3,7 @@
 
 mod ddragon;
 mod stats;
+mod updater;
 
 use ddragon::Catalog;
 use rift_types::{ChampionId, RankFilter, StatsSnapshot};
@@ -18,6 +19,10 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error("unexpected data: {0}")]
     Malformed(&'static str),
+    #[error("update: {0}")]
+    Updater(#[from] tauri_plugin_updater::Error),
+    #[error("no update to install; check for one first")]
+    NoPendingUpdate,
 }
 
 impl Serialize for Error {
@@ -67,13 +72,28 @@ async fn stats(state: tauri::State<'_, AppState>, rank: RankFilter) -> Result<St
     state.stats(rank).await
 }
 
+#[tauri::command]
+async fn check_update(
+    app: tauri::AppHandle,
+    pending: tauri::State<'_, updater::PendingUpdate>,
+) -> Result<Option<String>, Error> {
+    updater::check(&app, &pending).await
+}
+
+#[tauri::command]
+async fn install_update(pending: tauri::State<'_, updater::PendingUpdate>) -> Result<(), Error> {
+    updater::install(&pending).await
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let http = reqwest::Client::builder().user_agent(concat!("Rift/", env!("CARGO_PKG_VERSION"))).build()?;
     let state = AppState::new(http, ddragon::BASE_URL.to_owned(), StatsSource::from_env());
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
-        .invoke_handler(tauri::generate_handler![catalog, stats])
+        .manage(updater::PendingUpdate::default())
+        .invoke_handler(tauri::generate_handler![catalog, stats, check_update, install_update])
         .run(tauri::generate_context!())?;
     Ok(())
 }

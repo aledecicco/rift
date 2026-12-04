@@ -19,7 +19,9 @@ reqwest.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 tauri = { version = "2.13.0", features = [] }
+tauri-plugin-updater = "2.14.1"
 
 [dev-dependencies]
+tauri = { version = "2.13.0", features = ["test"] }
 wiremock.workspace = true
 tokio = { workspace = true, features = ["sync", "macros", "rt-multi-thread"] }

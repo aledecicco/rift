@@ -31,8 +31,8 @@ input {
 }
 
 .app {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   height: 100vh;
 }
 
@@ -88,6 +88,7 @@ input[type="search"] {
 }
 
 main {
+  flex: 1;
   overflow: auto;
   padding: 0 20px;
 }
@@ -152,4 +153,21 @@ footer {
   font-size: 11px;
   color: var(--dim);
   border-top: 1px solid var(--line);
+}
+
+.update {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--accent);
+}
+.update button {
+  background: var(--accent);
+  color: var(--bg);
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 12px;
+  cursor: pointer;
 }
