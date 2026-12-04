@@ -73,6 +73,17 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.event_name == 'pull_request' && '16' || '1' }}
         run: pnpm tauri build --config src-tauri/tauri.ci.conf.json
 
+      - name: Build LCU recorder
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: cargo build --release --locked -p lcu-recorder
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lcu-recorder
+          path: target/release/lcu-recorder.exe
+
       - uses: actions/upload-artifact@v7
         with:
           name: rift-windows
