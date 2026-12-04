@@ -5,6 +5,7 @@ import type {
   Catalog,
   ChampionDetail,
   ChampSelect,
+  LivePlayer,
   Overlay,
   ProfileView,
   RankFilter,
@@ -36,6 +37,11 @@ export const onChampSelect = (callback: (select: ChampSelect | null) => void) =>
 /** Calls back with each overlay update, and `null` once the game ends. */
 export const onOverlay = (callback: (overlay: Overlay | null) => void) =>
   listen<Overlay | null>("overlay", (event) => callback(event.payload));
+
+export const fetchLiveGame = () => invoke<LivePlayer[] | null>("live_game");
+/** Calls back when the players of the running game change, and with `null` once it ends. */
+export const onLiveGame = (callback: (players: LivePlayer[] | null) => void) =>
+  listen<LivePlayer[] | null>("live-game", (event) => callback(event.payload));
 
 export const checkUpdate = () => invoke<string | null>("check_update");
 export const installUpdate = () => invoke<void>("install_update");

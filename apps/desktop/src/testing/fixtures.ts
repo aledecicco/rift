@@ -1,4 +1,4 @@
-import type { BuildView, Catalog, ChampSelect, ProfileView, Role } from "../types";
+import type { BuildView, Catalog, ChampSelect, LivePlayer, ProfileView, Role } from "../types";
 
 const rune = (id: number, name: string) => ({ id, name, icon: `perk-images/${id}.png`, summary: `${name} summary` });
 
@@ -135,4 +135,14 @@ export function caps(now = Date.now()): ProfileView {
       },
     ],
   };
+}
+
+/** The loading screen of a game: Caps on Ahri with a bot ally, against Wukong. */
+export function loadingScreen(): LivePlayer[] {
+  const id = (game_name: string) => ({ game_name, tag_line: "EUW" });
+  return [
+    { riot_id: id("Caps"), champion: "Ahri", position: "MIDDLE", ally: true, is_me: true },
+    { riot_id: null, champion: "MonkeyKing", position: "TOP", ally: true, is_me: false },
+    { riot_id: id("Rekkles"), champion: "MonkeyKing", position: "BOTTOM", ally: false, is_me: false },
+  ];
 }

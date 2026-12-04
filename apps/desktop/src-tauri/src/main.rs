@@ -17,7 +17,7 @@ use builds::BuildView;
 use ddragon::{Catalog, ChampionDetail, GameData};
 use lcu::champ_select::ChampSelect;
 use lcu::import::Rest;
-use lcu::live::LiveGame;
+use lcu::live::{LiveGame, LivePlayer};
 use overlay::Overlay;
 use rift_types::{ChampionId, RankFilter, Region, RiotId, Role, StatsSnapshot};
 use serde::Serialize;
@@ -233,6 +233,17 @@ fn champ_select(live: tauri::State<'_, LiveClient>) -> Option<ChampSelect> {
     live.0.lock().ok().and_then(|current| current.clone())
 }
 
+/// The players of the game running now, from the loading screen on. The poller keeps it current
+/// and emits `live-game` on each change; the UI reads it once on start.
+#[derive(Debug, Default)]
+struct LiveGamePlayers(std::sync::Mutex<Option<Vec<LivePlayer>>>);
+
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn live_game(live: tauri::State<'_, LiveGamePlayers>) -> Option<Vec<LivePlayer>> {
+    live.0.lock().ok().and_then(|current| current.clone())
+}
+
 /// The in-game overlay: a small, transparent window over the game that the mouse passes through
 /// and that never takes focus from it. Hidden until a game runs.
 fn overlay_window(app: &tauri::App, browser_args: Option<&str>) -> tauri::Result<tauri::WebviewWindow> {
@@ -310,6 +321,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .manage(state)
         .manage(updater::PendingUpdate::default())
         .manage(LiveClient::default())
+        .manage(LiveGamePlayers::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(client::watch(
@@ -337,6 +349,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             tauri::async_runtime::spawn(async move {
                 while snapshots.changed().await.is_ok() {
                     let game = snapshots.borrow_and_update().clone();
+                    let players = game.as_ref().map(|g| g.players.clone());
+                    let changed = handle.state::<LiveGamePlayers>().0.lock().is_ok_and(|mut current| {
+                        let changed = *current != players;
+                        current.clone_from(&players);
+                        changed
+                    });
+                    if changed {
+                        let _ = handle.emit_to("main", "live-game", players);
+                    }
                     let shown = match game {
                         Some(game) => handle.state::<AppState>().overlay(&game).await.ok().flatten(),
                         None => None,
@@ -353,6 +374,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stats,
             build,
             champ_select,
+            live_game,
             import_runes,
             import_spells,
             profile,
@@ -453,6 +475,7 @@ mod tests {
             ranks: [1, 0, 0, 0],
             creep_score: 14,
             items: vec![],
+            players: vec![],
         };
 
         let first = state.overlay(&game).await.unwrap().unwrap();

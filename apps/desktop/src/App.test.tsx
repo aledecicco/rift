@@ -4,8 +4,8 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
-import { ahriBuild, caps, midDraft } from "./testing/fixtures";
-import type { Catalog, ChampSelect, RankFilter, StatsResponse } from "./types";
+import { ahriBuild, caps, loadingScreen, midDraft } from "./testing/fixtures";
+import type { Catalog, ChampSelect, LivePlayer, RankFilter, StatsResponse } from "./types";
 
 const catalog: Catalog = {
   version: "16.23.1",
@@ -37,7 +37,12 @@ function statsFor(rank: RankFilter, mocked = true): StatsResponse {
 let calls: { cmd: string; args: unknown }[];
 
 function serve(
-  handlers: { stats?: (rank: RankFilter) => StatsResponse; failCatalog?: boolean; champSelect?: ChampSelect } = {},
+  handlers: {
+    stats?: (rank: RankFilter) => StatsResponse;
+    failCatalog?: boolean;
+    champSelect?: ChampSelect;
+    liveGame?: LivePlayer[];
+  } = {},
 ) {
   mockIPC(
     (cmd, args) => {
@@ -49,6 +54,7 @@ function serve(
       if (cmd === "stats") return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
       if (cmd === "check_update") return null;
       if (cmd === "champ_select") return handlers.champSelect ?? null;
+      if (cmd === "live_game") return handlers.liveGame ?? null;
       if (cmd === "profile") return caps();
       if (cmd === "build") return ahriBuild((args as { role: "TOP" }).role);
       if (cmd === "champion") {
@@ -210,6 +216,23 @@ describe("App", () => {
     await user.type(screen.getByRole("searchbox", { name: "Riot ID" }), "Caps#EUW{Enter}");
     await user.click(await screen.findByRole("button", { name: "← All champions" }));
     expect(await screen.findByRole("table")).toBeTruthy();
+  });
+
+  test("shows the running game's players, follows the game, and opens a player's profile", async () => {
+    serve({ liveGame: loadingScreen() });
+    const user = userEvent.setup();
+    render(() => <App />);
+
+    const panel = within(await screen.findByRole("region", { name: "Live game" }));
+    expect(await panel.findAllByText("Gold II · 54 LP")).toHaveLength(2);
+    await user.click(panel.getByRole("button", { name: "Rekkles" }));
+    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(calls.filter((c) => c.cmd === "profile").at(-1)?.args).toEqual({ region: "EUW1", riotId: "Rekkles#EUW" });
+
+    await emit("live-game", null);
+    await expect.poll(() => screen.queryByRole("region", { name: "Live game" })).toBeNull();
+    await emit("live-game", loadingScreen().slice(0, 1));
+    expect(await screen.findByRole("region", { name: "Live game" })).toBeTruthy();
   });
 
   test("shows champion select from the client as it changes, and opens the player's build", async () => {

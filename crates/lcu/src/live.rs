@@ -1,8 +1,9 @@
 //! The game client's Live Client Data API on `https://127.0.0.1:2999`, which answers only while a
 //! game runs. Reads what the overlay needs about the local player.
 
-use rift_types::{Ability, Role};
+use rift_types::{Ability, RiotId, Role};
 use serde::Deserialize;
+use serde::Serialize;
 use serde_json::Value;
 
 pub const ALL_GAME_DATA_URL: &str = "https://127.0.0.1:2999/liveclientdata/allgamedata";
@@ -20,6 +21,20 @@ pub struct LiveGame {
     pub ranks: [u8; 4],
     pub creep_score: u32,
     pub items: Vec<u32>,
+    /// All ten players, the local player's team first, each team from top to support.
+    pub players: Vec<LivePlayer>,
+}
+
+/// A player as the loading screen and scoreboard show them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LivePlayer {
+    /// `None` for bots.
+    pub riot_id: Option<RiotId>,
+    /// Data Dragon's champion id.
+    pub champion: String,
+    pub position: Option<Role>,
+    pub ally: bool,
+    pub is_me: bool,
 }
 
 impl LiveGame {
@@ -76,9 +91,12 @@ struct RawAbility {
 #[serde(rename_all = "camelCase")]
 struct RawPlayer {
     riot_id: String,
+    #[serde(default)]
+    is_bot: bool,
     raw_champion_name: String,
     #[serde(default)]
     position: String,
+    team: String,
     scores: RawScores,
     items: Vec<RawItem>,
 }
@@ -103,24 +121,49 @@ const CHAMPION_PREFIX: &str = "game_character_displayname_";
 #[must_use]
 pub fn parse(data: &Value) -> Option<LiveGame> {
     let raw = Raw::deserialize(data).ok()?;
-    let me = raw.all_players.into_iter().find(|p| p.riot_id == raw.active_player.riot_id)?;
+    let mine = raw.active_player.riot_id;
+    let me = raw.all_players.iter().find(|p| p.riot_id == mine)?;
+    let mut players = raw
+        .all_players
+        .iter()
+        .map(|p| {
+            Some(LivePlayer {
+                riot_id: if p.is_bot { None } else { RiotId::parse(&p.riot_id) },
+                champion: champion(p)?,
+                position: role(&p.position),
+                ally: p.team == me.team,
+                is_me: p.riot_id == mine,
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    // The API lists players in no fixed order, so each team goes top to support.
+    players.sort_by_key(|p| (!p.ally, p.position.map_or(Role::ALL.len(), |r| r as usize)));
     let abilities = raw.active_player.abilities;
     Some(LiveGame {
         game_time: raw.game_data.game_time,
-        champion: me.raw_champion_name.strip_prefix(CHAMPION_PREFIX)?.to_owned(),
-        position: match me.position.as_str() {
-            "TOP" => Some(Role::Top),
-            "JUNGLE" => Some(Role::Jungle),
-            "MIDDLE" => Some(Role::Middle),
-            "BOTTOM" => Some(Role::Bottom),
-            "UTILITY" => Some(Role::Utility),
-            _ => None,
-        },
+        champion: champion(me)?,
+        position: role(&me.position),
         level: raw.active_player.level,
         ranks: [abilities.q, abilities.w, abilities.e, abilities.r].map(|a| a.ability_level),
         creep_score: me.scores.creep_score,
-        items: me.items.into_iter().map(|i| i.item_id).collect(),
+        items: me.items.iter().map(|i| i.item_id).collect(),
+        players,
     })
+}
+
+fn champion(player: &RawPlayer) -> Option<String> {
+    Some(player.raw_champion_name.strip_prefix(CHAMPION_PREFIX)?.to_owned())
+}
+
+fn role(position: &str) -> Option<Role> {
+    match position {
+        "TOP" => Some(Role::Top),
+        "JUNGLE" => Some(Role::Jungle),
+        "MIDDLE" => Some(Role::Middle),
+        "BOTTOM" => Some(Role::Bottom),
+        "UTILITY" => Some(Role::Utility),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -160,6 +203,33 @@ mod tests {
         let mut game = parse(&fixture("early")).unwrap();
         game.game_time = 30.0;
         assert!(game.cs_per_minute().abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn lists_every_player_from_the_loading_screen_on_with_the_local_team_first() {
+        let game = parse(&fixture("loading")).unwrap();
+
+        assert!(game.game_time < 1.0, "the loading screen");
+        let line = |p: &LivePlayer| {
+            let id = p.riot_id.as_ref().map_or("bot", |id| id.game_name.as_str()).to_owned();
+            (id, p.champion.clone(), p.position, p.ally, p.is_me)
+        };
+        let lines: Vec<_> = game.players.iter().map(line).collect();
+        assert_eq!(lines.len(), 10);
+        assert_eq!(lines[1], ("Myself".into(), "Viego".into(), Some(Role::Jungle), true, true));
+        assert_eq!(lines[5], ("Player1".into(), "Pantheon".into(), Some(Role::Top), false, false));
+        assert!(lines[..5].iter().all(|l| l.3) && lines[5..].iter().all(|l| !l.3));
+        assert_eq!(game.players[0].riot_id.as_ref().unwrap().tag_line, "RIFT");
+        let champions = |g: &LiveGame| g.players.iter().map(|p| p.champion.clone()).collect::<Vec<_>>();
+        assert_eq!(champions(&game), champions(&parse(&fixture("mid")).unwrap()), "the same order all game");
+    }
+
+    #[test]
+    fn bots_have_no_riot_id() {
+        let mut data = fixture("loading");
+        data["allPlayers"][0]["isBot"] = true.into();
+        let game = parse(&data).unwrap();
+        assert_eq!(game.players.iter().filter(|p| p.riot_id.is_none()).count(), 1);
     }
 
     #[test]

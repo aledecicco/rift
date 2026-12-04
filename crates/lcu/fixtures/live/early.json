@@ -3,7 +3,7 @@
     "gameTime": 60.33389282226563
   },
   "activePlayer": {
-    "riotId": "me",
+    "riotId": "Myself#RIFT",
     "level": 1,
     "abilities": {
       "E": {
@@ -22,7 +22,8 @@
   },
   "allPlayers": [
     {
-      "riotId": "player-0",
+      "riotId": "Player0#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Pantheon",
       "position": "TOP",
       "team": "ORDER",
@@ -32,7 +33,8 @@
       "items": []
     },
     {
-      "riotId": "player-1",
+      "riotId": "Player1#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Jax",
       "position": "JUNGLE",
       "team": "ORDER",
@@ -42,7 +44,8 @@
       "items": []
     },
     {
-      "riotId": "player-2",
+      "riotId": "Player2#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Akali",
       "position": "MIDDLE",
       "team": "ORDER",
@@ -62,7 +65,8 @@
       ]
     },
     {
-      "riotId": "player-3",
+      "riotId": "Player3#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Caitlyn",
       "position": "BOTTOM",
       "team": "ORDER",
@@ -72,7 +76,8 @@
       "items": []
     },
     {
-      "riotId": "player-4",
+      "riotId": "Player4#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Lux",
       "position": "UTILITY",
       "team": "ORDER",
@@ -82,7 +87,8 @@
       "items": []
     },
     {
-      "riotId": "player-5",
+      "riotId": "Player5#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Ahri",
       "position": "TOP",
       "team": "CHAOS",
@@ -102,7 +108,8 @@
       ]
     },
     {
-      "riotId": "me",
+      "riotId": "Myself#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Viego",
       "position": "JUNGLE",
       "team": "CHAOS",
@@ -119,7 +126,8 @@
       ]
     },
     {
-      "riotId": "player-7",
+      "riotId": "Player7#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Jayce",
       "position": "MIDDLE",
       "team": "CHAOS",
@@ -139,7 +147,8 @@
       ]
     },
     {
-      "riotId": "player-8",
+      "riotId": "Player8#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Lissandra",
       "position": "BOTTOM",
       "team": "CHAOS",
@@ -159,7 +168,8 @@
       ]
     },
     {
-      "riotId": "player-9",
+      "riotId": "Player9#RIFT",
+      "isBot": false,
       "rawChampionName": "game_character_displayname_Brand",
       "position": "UTILITY",
       "team": "CHAOS",

@@ -93,11 +93,11 @@ API keys matter sooner. Development keys expire every 24 hours, and personal key
 0. **Register** on the Developer Portal and send Riot the open questions below.
 1. **Scaffold** (done). Tier list with role and rank filters, real Data Dragon champions, mock stats, strict tests.
 2. **GitHub** repo, CI, updater, first release `v0.1.0`, end-to-end tests.
-3. **Champion pages.** Abilities and descriptions from Data Dragon, mock build and runes from `ChampionBuild`.
-4. **Profiles and match history.** Needs a small backend to hold the API key.
-5. **Champ select** with one-click rune and spell import. Tested on Windows.
-6. **Loading screen stats.**
-7. **Overlay** with build path, skill order, and CS per minute.
+3. **Champion pages** (done). Abilities and descriptions from Data Dragon, mock build and runes from `ChampionBuild`.
+4. **Profiles and match history** (done against the mock). The real data needs the small backend that holds the API key.
+5. **Champ select** with one-click rune and spell import (done). Still to try against a real client on Windows.
+6. **Loading screen stats** (done against the mock). Players come from port 2999, which answers from the loading screen on. Bots are skipped.
+7. **Overlay** with build path, skill order, and CS per minute (done). Gold diff waits on Riot.
 8. **Crawler** once the production key is granted.
 
 ## Open questions for Riot
