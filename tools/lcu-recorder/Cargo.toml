@@ -17,7 +17,6 @@ thiserror.workspace = true
 reqwest.workspace = true
 tokio = { workspace = true, features = ["time", "fs", "io-util", "sync"] }
 tokio-tungstenite = { version = "0.30.0", features = ["native-tls"] }
-native-tls = "0.2.18"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 
 [dev-dependencies]

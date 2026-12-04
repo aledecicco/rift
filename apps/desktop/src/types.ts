@@ -131,3 +131,25 @@ export interface BuildView {
   starting_items: Item[];
   core_items: Item[];
 }
+
+export type ChampSelectPhase = "PLANNING" | "BAN_PICK" | "FINALIZATION" | "GAME_STARTING" | "UNKNOWN";
+export type PickState = "none" | "intent" | "hovering" | "locked";
+
+export interface ChampSelectPlayer {
+  cell_id: number;
+  position: Role | null;
+  champion: ChampionId | null;
+  pick: PickState;
+  is_me: boolean;
+  acting: boolean;
+  summoner_spells: [number, number] | null;
+}
+
+export interface ChampSelect {
+  phase: ChampSelectPhase;
+  queue_id: number;
+  allies: ChampSelectPlayer[];
+  enemies: ChampSelectPlayer[];
+  ally_bans: ChampionId[];
+  enemy_bans: ChampionId[];
+}

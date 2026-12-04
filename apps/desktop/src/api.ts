@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { BuildView, Catalog, ChampionDetail, RankFilter, Role, StatsResponse } from "./types";
+import { listen } from "@tauri-apps/api/event";
+import type { BuildView, Catalog, ChampionDetail, ChampSelect, RankFilter, Role, StatsResponse } from "./types";
 
 const DDRAGON = "https://ddragon.leagueoflegends.com/cdn";
 
@@ -8,6 +9,11 @@ export const fetchChampion = (slug: string) => invoke<ChampionDetail>("champion"
 export const fetchStats = (rank: RankFilter) => invoke<StatsResponse>("stats", { rank });
 export const fetchBuild = (slug: string, role: Role, rank: RankFilter) =>
   invoke<BuildView>("build", { slug, role, rank });
+
+export const fetchChampSelect = () => invoke<ChampSelect | null>("champ_select");
+/** Calls back on every change of champion select. Resolves to the function that stops listening. */
+export const onChampSelect = (callback: (select: ChampSelect | null) => void) =>
+  listen<ChampSelect | null>("champ-select", (event) => callback(event.payload));
 
 export const checkUpdate = () => invoke<string | null>("check_update");
 export const installUpdate = () => invoke<void>("install_update");

@@ -1,4 +1,4 @@
-import type { BuildView, Role } from "../types";
+import type { BuildView, Catalog, ChampSelect, Role } from "../types";
 
 const rune = (id: number, name: string) => ({ id, name, icon: `perk-images/${id}.png`, summary: `${name} summary` });
 
@@ -43,5 +43,50 @@ export function ahriBuild(role: Role = "MIDDLE"): BuildView {
       { id: 3089, name: "Rabadon's Deathcap", gold: 3500 },
       { id: 3135, name: "Void Staff", gold: 3000 },
     ],
+  };
+}
+
+export const catalog: Catalog = {
+  version: "16.23.1",
+  patch: "16.23",
+  champions: [
+    { id: 103, slug: "Ahri", name: "Ahri", title: "the Nine-Tailed Fox" },
+    { id: 62, slug: "MonkeyKing", name: "Wukong", title: "the Monkey King" },
+  ],
+};
+
+const player = (cell_id: number, overrides: Partial<ChampSelect["allies"][number]> = {}) => ({
+  cell_id,
+  position: null,
+  champion: null,
+  pick: "none" as const,
+  is_me: false,
+  acting: false,
+  summoner_spells: null,
+  ...overrides,
+});
+
+/** Mid-draft: the player hovers Ahri, a teammate is picking, one has planned Wukong, one locked a champion the catalog lacks. */
+export function midDraft(): ChampSelect {
+  return {
+    phase: "BAN_PICK",
+    queue_id: 420,
+    allies: [
+      player(5, {
+        position: "TOP",
+        champion: 103,
+        pick: "hovering",
+        is_me: true,
+        acting: true,
+        summoner_spells: [4, 12],
+      }),
+      player(6, { position: "JUNGLE", acting: true, summoner_spells: [4, 11] }),
+      player(7, { position: "MIDDLE", champion: 62, pick: "intent" }),
+      player(8, { position: "BOTTOM", champion: 999, pick: "locked" }),
+      player(9, { position: "UTILITY" }),
+    ],
+    enemies: [player(0, { champion: 62, pick: "locked" }), player(1), player(2), player(3), player(4)],
+    ally_bans: [62],
+    enemy_bans: [103, 999],
   };
 }

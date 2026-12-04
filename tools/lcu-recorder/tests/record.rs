@@ -139,7 +139,7 @@ async fn waits_for_the_client_to_write_its_lockfile() {
         tokio::fs::write(writer_path, "LeagueClient:1:54011:pw:https").await.unwrap();
     });
 
-    let lockfile = lcu_recorder::wait_for_lockfile(&path, Duration::from_millis(10)).await.unwrap();
+    let lockfile = lcu::client::wait_for_lockfile(&path, Duration::from_millis(10)).await.unwrap();
     let endpoints = Endpoints::for_client(&lockfile);
 
     assert_eq!(endpoints.lcu_ws, "wss://127.0.0.1:54011");
@@ -152,7 +152,7 @@ async fn rejects_a_malformed_lockfile() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("lockfile");
     tokio::fs::write(&path, "garbage").await.unwrap();
-    assert!(lcu_recorder::wait_for_lockfile(&path, Duration::from_millis(10)).await.is_err());
+    assert!(lcu::client::wait_for_lockfile(&path, Duration::from_millis(10)).await.is_err());
 }
 
 #[tokio::test]

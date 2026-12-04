@@ -1,8 +1,9 @@
-import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchCatalog, fetchStats } from "./api";
+import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
+import { championIcon, fetchCatalog, fetchChampSelect, fetchStats, onChampSelect } from "./api";
 import { ChampionPage } from "./ChampionPage";
+import { ChampSelectPanel } from "./ChampSelectPanel";
 import { percent, ROLE_LABEL, type SortKey, sortRows, tierRows, titleCase } from "./tier";
-import { RANKS, type RankFilter, ROLES, type Role } from "./types";
+import { type ChampSelect, RANKS, type RankFilter, ROLES, type Role } from "./types";
 import { UpdateBanner } from "./UpdateBanner";
 
 export function App() {
@@ -11,6 +12,16 @@ export function App() {
   const [query, setQuery] = createSignal("");
   const [sort, setSort] = createSignal<SortKey>("winRate");
   const [selected, setSelected] = createSignal<string | null>(null);
+  const [champSelect, setChampSelect] = createSignal<ChampSelect | null>(null);
+
+  // Listen before reading the current state, so no change between the two is missed.
+  const stopListening = onChampSelect(setChampSelect).then((stop) => {
+    fetchChampSelect().then(setChampSelect, () => {});
+    return stop;
+  });
+  onCleanup(() => {
+    stopListening.then((stop) => stop());
+  });
 
   const catalog = createMemo(() => fetchCatalog());
   const stats = createMemo(() => fetchStats(rank()));
@@ -70,6 +81,9 @@ export function App() {
       <main>
         <Errored fallback={(err) => <p class="error">Could not load data. {String(err())}</p>}>
           <Loading fallback={<p class="meta">Loading champions…</p>}>
+            <Show when={champSelect()}>
+              {(select) => <ChampSelectPanel select={select()} catalog={catalog()} onOpen={setSelected} />}
+            </Show>
             <Show
               when={selected()}
               fallback={
