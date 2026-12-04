@@ -10,6 +10,7 @@ import {
 } from "./api";
 import { ChampionPage } from "./ChampionPage";
 import { ChampSelectPanel } from "./ChampSelectPanel";
+import { GoalCard } from "./GoalCard";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { ProfilePage } from "./ProfilePage";
 import {
@@ -165,62 +166,65 @@ export function App() {
                 <Show
                   when={selected()}
                   fallback={
-                    <table>
-                      <thead>
-                        <tr>
-                          <th class="num">#</th>
-                          <th>Champion</th>
-                          <th>Role</th>
-                          <SortHeader key="winLow" label="Tier" title={TIER_RULE} />
-                          <SortHeader key="winRate" label="Win rate" />
-                          <SortHeader key="pickRate" label="Pick rate" />
-                          <SortHeader key="banRate" label="Ban rate" />
-                          <SortHeader key="games" label="Games" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <For each={rows()} keyed={(row) => `${row.champion.id}:${row.role}`}>
-                          {(row, i) => (
-                            <tr>
-                              <td class="num dim">{i() + 1}</td>
-                              <td class="champ">
-                                <img
-                                  src={championIcon(catalog().version, row().champion.slug)}
-                                  alt=""
-                                  width="32"
-                                  height="32"
-                                  loading="lazy"
-                                />
-                                <button type="button" class="link" onClick={() => setSelected(row().champion.slug)}>
-                                  {row().champion.name}
-                                </button>
-                              </td>
-                              <td class="dim">{ROLE_LABEL[row().role]}</td>
-                              <td class="num">
-                                <span
-                                  class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}
-                                  title={row().tier ? TIER_RULE : "Too few games to place it yet."}
+                    <>
+                      <GoalCard />
+                      <table>
+                        <thead>
+                          <tr>
+                            <th class="num">#</th>
+                            <th>Champion</th>
+                            <th>Role</th>
+                            <SortHeader key="winLow" label="Tier" title={TIER_RULE} />
+                            <SortHeader key="winRate" label="Win rate" />
+                            <SortHeader key="pickRate" label="Pick rate" />
+                            <SortHeader key="banRate" label="Ban rate" />
+                            <SortHeader key="games" label="Games" />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <For each={rows()} keyed={(row) => `${row.champion.id}:${row.role}`}>
+                            {(row, i) => (
+                              <tr>
+                                <td class="num dim">{i() + 1}</td>
+                                <td class="champ">
+                                  <img
+                                    src={championIcon(catalog().version, row().champion.slug)}
+                                    alt=""
+                                    width="32"
+                                    height="32"
+                                    loading="lazy"
+                                  />
+                                  <button type="button" class="link" onClick={() => setSelected(row().champion.slug)}>
+                                    {row().champion.name}
+                                  </button>
+                                </td>
+                                <td class="dim">{ROLE_LABEL[row().role]}</td>
+                                <td class="num">
+                                  <span
+                                    class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}
+                                    title={row().tier ? TIER_RULE : "Too few games to place it yet."}
+                                  >
+                                    {row().tier ?? "–"}
+                                  </span>
+                                </td>
+                                <td
+                                  class={[
+                                    "num",
+                                    { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier },
+                                  ]}
+                                  title={intervalText(row())}
                                 >
-                                  {row().tier ?? "–"}
-                                </span>
-                              </td>
-                              <td
-                                class={[
-                                  "num",
-                                  { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier },
-                                ]}
-                                title={intervalText(row())}
-                              >
-                                {withMargin(row())}
-                              </td>
-                              <td class="num">{percent(row().pickRate)}</td>
-                              <td class="num">{percent(row().banRate)}</td>
-                              <td class="num dim">{row().games.toLocaleString()}</td>
-                            </tr>
-                          )}
-                        </For>
-                      </tbody>
-                    </table>
+                                  {withMargin(row())}
+                                </td>
+                                <td class="num">{percent(row().pickRate)}</td>
+                                <td class="num">{percent(row().banRate)}</td>
+                                <td class="num dim">{row().games.toLocaleString()}</td>
+                              </tr>
+                            )}
+                          </For>
+                        </tbody>
+                      </table>
+                    </>
                   }
                 >
                   {(slug) => (

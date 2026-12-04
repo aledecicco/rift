@@ -20,6 +20,7 @@ pub struct LiveGame {
     /// Ranks of Q, W, E and R.
     pub ranks: [u8; 4],
     pub creep_score: u32,
+    pub deaths: u32,
     pub items: Vec<u32>,
     /// All ten players, the local player's team first, each team from top to support.
     pub players: Vec<LivePlayer>,
@@ -105,6 +106,8 @@ struct RawPlayer {
 #[serde(rename_all = "camelCase")]
 struct RawScores {
     creep_score: u32,
+    #[serde(default)]
+    deaths: u32,
 }
 
 #[derive(Deserialize)]
@@ -146,6 +149,7 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
         level: raw.active_player.level,
         ranks: [abilities.q, abilities.w, abilities.e, abilities.r].map(|a| a.ability_level),
         creep_score: me.scores.creep_score,
+        deaths: me.scores.deaths,
         items: me.items.iter().map(|i| i.item_id).collect(),
         players,
     })
@@ -186,6 +190,7 @@ mod tests {
         assert_eq!(game.ranks, [4, 1, 1, 1]);
         assert_eq!(game.rank(Ability::Q), 4);
         assert_eq!(game.creep_score, 60);
+        assert_eq!(game.deaths, 1);
         assert!(game.items.contains(&6690));
         assert!((game.cs_per_minute() - 6.0).abs() < 0.01, "{}", game.cs_per_minute());
     }

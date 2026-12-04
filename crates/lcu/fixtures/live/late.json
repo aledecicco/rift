@@ -28,7 +28,8 @@
       "position": "TOP",
       "team": "ORDER",
       "scores": {
-        "creepScore": 180
+        "creepScore": 180,
+        "deaths": 3
       },
       "items": [
         {
@@ -61,7 +62,8 @@
       "position": "JUNGLE",
       "team": "ORDER",
       "scores": {
-        "creepScore": 100
+        "creepScore": 100,
+        "deaths": 7
       },
       "items": [
         {
@@ -91,7 +93,8 @@
       "position": "MIDDLE",
       "team": "ORDER",
       "scores": {
-        "creepScore": 170
+        "creepScore": 170,
+        "deaths": 4
       },
       "items": [
         {
@@ -124,7 +127,8 @@
       "position": "BOTTOM",
       "team": "ORDER",
       "scores": {
-        "creepScore": 190
+        "creepScore": 190,
+        "deaths": 3
       },
       "items": [
         {
@@ -154,7 +158,8 @@
       "position": "UTILITY",
       "team": "ORDER",
       "scores": {
-        "creepScore": 70
+        "creepScore": 70,
+        "deaths": 7
       },
       "items": [
         {
@@ -187,7 +192,8 @@
       "position": "TOP",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 190
+        "creepScore": 190,
+        "deaths": 4
       },
       "items": [
         {
@@ -217,7 +223,8 @@
       "position": "JUNGLE",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 200
+        "creepScore": 200,
+        "deaths": 5
       },
       "items": [
         {
@@ -244,7 +251,8 @@
       "position": "MIDDLE",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 210
+        "creepScore": 210,
+        "deaths": 8
       },
       "items": [
         {
@@ -277,7 +285,8 @@
       "position": "BOTTOM",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 150
+        "creepScore": 150,
+        "deaths": 10
       },
       "items": [
         {
@@ -307,7 +316,8 @@
       "position": "UTILITY",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 70
+        "creepScore": 70,
+        "deaths": 7
       },
       "items": [
         {

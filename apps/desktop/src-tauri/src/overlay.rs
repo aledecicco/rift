@@ -17,6 +17,8 @@ pub struct Overlay {
     pub cs_per_minute: f64,
     pub next_skill: Option<NextSkill>,
     pub items: Vec<BuildItem>,
+    /// The player's focus goal, filled in by the caller.
+    pub goal: Option<crate::goals::Progress>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,6 +47,7 @@ pub fn derive(game: &LiveGame, version: &str, champion: &str, build: &BuildView)
             .iter()
             .map(|item| BuildItem { item: item.clone(), owned: game.items.contains(&item.id) })
             .collect(),
+        goal: None,
     }
 }
 
@@ -76,6 +79,7 @@ mod tests {
             level,
             ranks,
             creep_score: 75,
+            deaths: 0,
             items: items.to_vec(),
             players: vec![],
         }

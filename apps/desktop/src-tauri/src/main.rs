@@ -5,6 +5,7 @@ mod builds;
 mod client;
 mod ddragon;
 mod game;
+mod goals;
 mod overlay;
 mod profiles;
 mod stats;
@@ -45,6 +46,8 @@ pub enum Error {
     InvalidRiotId,
     #[error("no player {0} on this server")]
     NoSuchPlayer(String),
+    #[error("could not save: {0}")]
+    Io(#[from] std::io::Error),
 }
 
 impl Serialize for Error {
@@ -197,6 +200,70 @@ async fn build(
     rank: RankFilter,
 ) -> Result<BuildView, Error> {
     state.build(&slug, role, rank).await
+}
+
+/// The focus goal, its past results, and the game being tracked.
+#[derive(Debug)]
+struct Goals {
+    path: std::path::PathBuf,
+    book: std::sync::Mutex<goals::GoalBook>,
+    tracker: std::sync::Mutex<goals::Tracker>,
+}
+
+impl Goals {
+    fn open(path: std::path::PathBuf) -> Self {
+        let book = goals::GoalBook::load(&path);
+        Self { path, book: std::sync::Mutex::new(book), tracker: std::sync::Mutex::default() }
+    }
+
+    /// A panic elsewhere never loses the player's goal.
+    fn book(&self) -> std::sync::MutexGuard<'_, goals::GoalBook> {
+        self.book.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn tracker(&self) -> std::sync::MutexGuard<'_, goals::Tracker> {
+        self.tracker.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn summary(&self) -> goals::GoalSummary {
+        goals::GoalSummary::from(&*self.book())
+    }
+
+    /// Follows one snapshot of the running game, and says where the goal stands.
+    fn follow(&self, game: &LiveGame) -> Option<goals::Progress> {
+        let goal = self.book().goal?;
+        let mut tracker = self.tracker();
+        tracker.update(game);
+        tracker.progress(goal)
+    }
+
+    /// Records the goal's result for the game that just ended, and starts afresh.
+    fn finish_game(&self) -> std::io::Result<()> {
+        let tracker = std::mem::take(&mut *self.tracker());
+        let mut book = self.book();
+        let Some(result) = book.goal.and_then(|goal| tracker.finish(goal)) else { return Ok(()) };
+        book.record(result);
+        book.save(&self.path)
+    }
+
+    fn set(&self, goal: Option<goals::Goal>) -> std::io::Result<goals::GoalSummary> {
+        let mut book = self.book();
+        book.goal = goal;
+        book.save(&self.path)?;
+        Ok(goals::GoalSummary::from(&*book))
+    }
+}
+
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn goals(goals: tauri::State<'_, Goals>) -> goals::GoalSummary {
+    goals.summary()
+}
+
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn set_goal(goals: tauri::State<'_, Goals>, goal: Option<goals::Goal>) -> Result<goals::GoalSummary, Error> {
+    Ok(goals.set(goal)?)
 }
 
 /// As the UI labels roles.
@@ -363,6 +430,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 },
             ));
 
+            let data_dir = app.path().app_data_dir()?;
+            app.manage(Goals::open(goals::book_path(&data_dir)));
             let window = overlay_window(app, args.as_deref())?;
             let (games, mut snapshots) = tokio::sync::watch::channel(None);
             tauri::async_runtime::spawn(game::watch(
@@ -385,9 +454,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if changed {
                         let _ = handle.emit_to("main", "live-game", players);
                     }
-                    let shown = match game {
-                        Some(game) => handle.state::<AppState>().overlay(&game).await.ok().flatten(),
-                        None => None,
+                    let goals = handle.state::<Goals>();
+                    let shown = if let Some(game) = game {
+                        handle.state::<AppState>().overlay(&game).await.ok().flatten().map(|mut o| {
+                            o.goal = goals.follow(&game);
+                            o
+                        })
+                    } else {
+                        if let Err(e) = goals.finish_game() {
+                            eprintln!("could not save the goal's result: {e}");
+                        }
+                        let _ = handle.emit_to("main", "goals", goals.summary());
+                        None
                     };
                     let _ = if shown.is_some() { window.show() } else { window.hide() };
                     let _ = handle.emit_to("overlay", "overlay", shown);
@@ -406,6 +484,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             import_spells,
             import_items,
             profile,
+            goals,
+            set_goal,
             check_update,
             install_update
         ])
@@ -416,6 +496,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_goal_is_followed_through_a_game_and_its_result_kept() {
+        let dir = std::env::temp_dir().join(format!("rift-app-goals-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = goals::book_path(&dir);
+        let goal = goals::Goal::CsAtTen { target: 50 };
+        let fixture = format!("{}/../../../crates/lcu/fixtures/live/mid.json", env!("CARGO_MANIFEST_DIR"));
+        let ten_minutes =
+            lcu::live::parse(&serde_json::from_str(&std::fs::read_to_string(fixture).unwrap()).unwrap()).unwrap();
+        let mut late = ten_minutes.clone();
+        late.game_time = 1_800.0;
+
+        let app = Goals::open(path.clone());
+        assert_eq!(app.follow(&ten_minutes), None, "no goal set");
+        assert_eq!(app.set(Some(goal)).unwrap().goal, Some(goal));
+        let progress = app.follow(&ten_minutes).unwrap();
+        assert_eq!((progress.value, progress.state), (60.0, goals::State::Met));
+        app.follow(&late);
+        app.finish_game().unwrap();
+        app.finish_game().unwrap();
+
+        let reopened = Goals::open(path);
+        let summary = reopened.summary();
+        assert_eq!((summary.results.len(), summary.streak), (1, 1), "one game, recorded once");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[tokio::test]
     async fn catalog_is_fetched_once() {
@@ -502,6 +609,7 @@ mod tests {
             level: 2,
             ranks: [1, 0, 0, 0],
             creep_score: 14,
+            deaths: 0,
             items: vec![],
             players: vec![],
         };

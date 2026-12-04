@@ -56,6 +56,7 @@ function serve(
       if (cmd === "champ_select") return handlers.champSelect ?? null;
       if (cmd === "live_game") return handlers.liveGame ?? null;
       if (cmd === "profile") return caps();
+      if (cmd === "goals") return { goal: null, results: [], streak: 0 };
       if (cmd === "build") return ahriBuild((args as { role: "TOP" }).role);
       if (cmd === "champion") {
         const slug = (args as { slug: string }).slug;
