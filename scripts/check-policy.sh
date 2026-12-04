@@ -4,7 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if grep -rnE 'RGAPI-|api\.riotgames\.com|X-Riot-Token' apps/desktop/src apps/desktop/src-tauri/src apps/desktop/src-tauri/tauri.conf.json; then
-  echo "error: the desktop app must not call the Riot Web API or hold a Riot API key" >&2
-  exit 1
-fi
+status=0
+grep -rniE 'RGAPI-|api\.riotgames\.com|X-Riot-Token' \
+  apps/desktop/src apps/desktop/src-tauri/src apps/desktop/src-tauri/tauri.conf.json || status=$?
+
+case $status in
+  1) ;;
+  0) echo "error: the desktop app must not call the Riot Web API or hold a Riot API key" >&2; exit 1 ;;
+  *) echo "error: policy scan failed; a scanned path may have moved" >&2; exit "$status" ;;
+esac
