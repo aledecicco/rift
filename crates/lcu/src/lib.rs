@@ -1,0 +1,6 @@
+//! Reading the League client (LCU) on the player's PC: where it listens, and what its events look like.
+//! Riot does not support or document this API, so every shape here comes from recorded traffic.
+
+pub mod lockfile;
+pub mod redact;
+pub mod wamp;
