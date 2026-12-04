@@ -195,3 +195,33 @@ async fn write_line<W: AsyncWrite + Unpin>(out: &mut W, line: &Line) -> Result<(
 fn elapsed_ms(start: Instant) -> u64 {
     u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, ErrorKind};
+
+    use tokio_tungstenite::tungstenite::Error;
+    use tokio_tungstenite::tungstenite::error::ProtocolError;
+
+    use super::is_disconnect;
+
+    #[test]
+    fn every_way_the_client_can_go_away_counts_as_a_disconnect() {
+        for error in [
+            Error::ConnectionClosed,
+            Error::AlreadyClosed,
+            Error::Protocol(ProtocolError::ResetWithoutClosingHandshake),
+            Error::Io(io::Error::from(ErrorKind::ConnectionAborted)),
+            Error::Io(io::Error::from(ErrorKind::ConnectionReset)),
+            Error::Io(io::Error::from(ErrorKind::UnexpectedEof)),
+        ] {
+            assert!(is_disconnect(&error), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn other_failures_are_not_disconnects() {
+        assert!(!is_disconnect(&Error::Io(io::Error::from(ErrorKind::PermissionDenied))));
+        assert!(!is_disconnect(&Error::Utf8("bad frame".into())));
+    }
+}
