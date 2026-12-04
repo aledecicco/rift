@@ -95,7 +95,7 @@ API keys matter sooner. Development keys expire every 24 hours, and personal key
 2. **GitHub** repo, CI, updater, first release `v0.1.0`, end-to-end tests.
 3. **Champion pages** (done). Abilities and descriptions from Data Dragon, mock build and runes from `ChampionBuild`.
 4. **Profiles and match history** (done). `apps/server` holds the API key and serves profiles from account-v1, summoner-v4, league-v4 and match-v5. The desktop app uses it when `RIFT_SERVER_URL` is set and the mock otherwise. Hosting it publicly waits on the production key.
-5. **Champ select** with one-click rune and spell import (done). Still to try against a real client on Windows.
+5. **Champ select** with one-click rune, spell and item set import (done). Still to try against a real client on Windows.
 6. **Loading screen stats** (done against the mock). Players come from port 2999, which answers from the loading screen on. Bots are skipped.
 7. **Overlay** with build path, skill order, and CS per minute (done). Gold diff waits on Riot.
 8. **Crawler** once the production key is granted.

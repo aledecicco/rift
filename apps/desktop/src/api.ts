@@ -26,6 +26,8 @@ export const importRunes = (slug: string, role: Role, rank: RankFilter) =>
   invoke<void>("import_runes", { slug, role, rank });
 export const importSpells = (slug: string, role: Role, rank: RankFilter) =>
   invoke<void>("import_spells", { slug, role, rank });
+export const importItems = (slug: string, role: Role, rank: RankFilter) =>
+  invoke<void>("import_items", { slug, role, rank });
 
 export const fetchProfile = (region: Region, riotId: string) => invoke<ProfileView>("profile", { region, riotId });
 
