@@ -1,5 +1,6 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { itemIcon, onOverlay } from "./api";
+import { progressText, STATE_LABEL } from "./goals";
 import type { Overlay as OverlayData } from "./types";
 
 /** The in-game overlay window. It only repeats the build picked before the game. */
@@ -17,6 +18,13 @@ export function Overlay() {
           <p class="cs">
             <span class="dim">CS/min</span> {o().cs_per_minute.toFixed(1)}
           </p>
+          <Show when={o().goal}>
+            {(goal) => (
+              <p class={["goal", goal().state]}>
+                <span class="state">{STATE_LABEL[goal().state]}</span> {progressText(goal())}
+              </p>
+            )}
+          </Show>
           <Show when={o().next_skill}>
             {(skill) => (
               <p class={{ skill: true, now: skill().now }}>

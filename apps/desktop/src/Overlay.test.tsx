@@ -25,6 +25,7 @@ function midGame(): OverlayData {
       { item: { id: 3020, name: "Sorcerer's Shoes", gold: 1100 }, owned: false },
       { item: { id: 4645, name: "Shadowflame", gold: 3200 }, owned: false },
     ],
+    goal: null,
   };
 }
 
@@ -63,6 +64,23 @@ describe("Overlay", () => {
     await update({ ...midGame(), next_skill: null });
     expect(screen.queryByText("Next level")).toBeNull();
     expect(screen.queryByText("Level up")).toBeNull();
+  });
+
+  test("tracks the focus goal with its pace, and shows nothing without one", async () => {
+    render(() => <Overlay />);
+    await update(midGame());
+    expect(document.querySelector(".goal")).toBeNull();
+
+    await update({
+      ...midGame(),
+      goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 38, pace: 75.6, state: "on_track" },
+    });
+    const goal = document.querySelector(".goal");
+    expect(goal?.textContent).toBe("On track 38 CS, on pace for 76 / 70");
+    expect(goal?.className).toBe("goal on_track");
+
+    await update({ ...midGame(), goal: { goal: { kind: "deaths", max: 3 }, value: 4, pace: null, state: "missed" } });
+    expect(document.querySelector(".goal")?.textContent).toBe("Missed 4 / 3 deaths");
   });
 
   test("clears when the game ends", async () => {

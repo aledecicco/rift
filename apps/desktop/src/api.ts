@@ -5,6 +5,8 @@ import type {
   Catalog,
   ChampionDetail,
   ChampSelect,
+  Goal,
+  GoalSummary,
   LivePlayer,
   Overlay,
   ProfileView,
@@ -44,6 +46,12 @@ export const fetchLiveGame = () => invoke<LivePlayer[] | null>("live_game");
 /** Calls back when the players of the running game change, and with `null` once it ends. */
 export const onLiveGame = (callback: (players: LivePlayer[] | null) => void) =>
   listen<LivePlayer[] | null>("live-game", (event) => callback(event.payload));
+
+export const fetchGoals = () => invoke<GoalSummary>("goals");
+export const setGoal = (goal: Goal | null) => invoke<GoalSummary>("set_goal", { goal });
+/** Calls back with the goals after each game, once its result is recorded. */
+export const onGoals = (callback: (goals: GoalSummary) => void) =>
+  listen<GoalSummary>("goals", (event) => callback(event.payload));
 
 export const checkUpdate = () => invoke<string | null>("check_update");
 export const installUpdate = () => invoke<void>("install_update");

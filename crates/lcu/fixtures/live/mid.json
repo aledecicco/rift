@@ -28,7 +28,8 @@
       "position": "TOP",
       "team": "ORDER",
       "scores": {
-        "creepScore": 80
+        "creepScore": 80,
+        "deaths": 0
       },
       "items": [
         {
@@ -52,7 +53,8 @@
       "position": "JUNGLE",
       "team": "ORDER",
       "scores": {
-        "creepScore": 30
+        "creepScore": 30,
+        "deaths": 1
       },
       "items": [
         {
@@ -79,7 +81,8 @@
       "position": "MIDDLE",
       "team": "ORDER",
       "scores": {
-        "creepScore": 70
+        "creepScore": 70,
+        "deaths": 0
       },
       "items": [
         {
@@ -109,7 +112,8 @@
       "position": "BOTTOM",
       "team": "ORDER",
       "scores": {
-        "creepScore": 90
+        "creepScore": 90,
+        "deaths": 0
       },
       "items": [
         {
@@ -142,7 +146,8 @@
       "position": "UTILITY",
       "team": "ORDER",
       "scores": {
-        "creepScore": 10
+        "creepScore": 10,
+        "deaths": 1
       },
       "items": [
         {
@@ -166,7 +171,8 @@
       "position": "TOP",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 70
+        "creepScore": 70,
+        "deaths": 0
       },
       "items": [
         {
@@ -196,7 +202,8 @@
       "position": "JUNGLE",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 60
+        "creepScore": 60,
+        "deaths": 1
       },
       "items": [
         {
@@ -229,7 +236,8 @@
       "position": "MIDDLE",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 60
+        "creepScore": 60,
+        "deaths": 4
       },
       "items": [
         {
@@ -259,7 +267,8 @@
       "position": "BOTTOM",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 60
+        "creepScore": 60,
+        "deaths": 2
       },
       "items": [
         {
@@ -283,7 +292,8 @@
       "position": "UTILITY",
       "team": "CHAOS",
       "scores": {
-        "creepScore": 10
+        "creepScore": 10,
+        "deaths": 1
       },
       "items": [
         {

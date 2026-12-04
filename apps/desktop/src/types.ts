@@ -162,6 +162,35 @@ export interface Overlay {
   cs_per_minute: number;
   next_skill: { ability: Ability; now: boolean } | null;
   items: { item: Item; owned: boolean }[];
+  goal: GoalProgress | null;
+}
+
+export type Goal =
+  | { kind: "cs_at_ten"; target: number }
+  | { kind: "cs_per_minute"; target: number }
+  | { kind: "deaths_before_ten"; max: number }
+  | { kind: "deaths"; max: number };
+
+export type GoalState = "on_track" | "behind" | "met" | "missed";
+
+export interface GoalProgress {
+  goal: Goal;
+  value: number;
+  /** Where the value is heading at this pace, for goals decided later in the game. */
+  pace: number | null;
+  state: GoalState;
+}
+
+export interface GoalResult {
+  goal: Goal;
+  value: number;
+  met: boolean;
+}
+
+export interface GoalSummary {
+  goal: Goal | null;
+  results: GoalResult[];
+  streak: number;
 }
 
 export const REGIONS = [
