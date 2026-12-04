@@ -151,6 +151,25 @@ pub struct ChampionBuild {
     pub core_items: Vec<u32>,
 }
 
+/// How a champion in one role fares against each lane opponent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Matchups {
+    pub champion: ChampionId,
+    pub role: Role,
+    pub patch: Patch,
+    pub rank: RankFilter,
+    /// Most played opponents first.
+    pub opponents: Vec<Matchup>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Matchup {
+    pub opponent: ChampionId,
+    pub games: u32,
+    /// Wins for the champion, not the opponent.
+    pub wins: u32,
+}
+
 /// A player's name and tag, `Name#TAG`. Riot IDs compare without regard to case.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RiotId {
@@ -300,6 +319,8 @@ pub mod routes {
     pub const STATS: &str = "/v1/stats";
     /// Build for one champion in one role, e.g. `/v1/builds/103/MIDDLE`. Takes `patch` and `rank` in the query.
     pub const BUILDS: &str = "/v1/builds";
+    /// A champion's results against each lane opponent, e.g. `/v1/matchups/103/MIDDLE`. Takes `patch` and `rank`.
+    pub const MATCHUPS: &str = "/v1/matchups";
     /// A player's profile, e.g. `/v1/profiles/EUW1/Faker/KR1`. Answers 404 for an unknown player.
     pub const PROFILES: &str = "/v1/profiles";
 }

@@ -35,6 +35,9 @@ pub struct Pick {
     pub skill_priority: Option<[Ability; 3]>,
     pub starting_items: Vec<u32>,
     pub core_items: Vec<u32>,
+    /// The enemy in the same role.
+    #[serde(default)]
+    pub opponent: Option<ChampionId>,
 }
 
 #[derive(Deserialize)]
@@ -78,6 +81,8 @@ struct Ban {
 #[expect(clippy::struct_field_names, reason = "named after match-v5's fields")]
 struct Participant {
     participant_id: u32,
+    #[serde(default)]
+    team_id: u32,
     champion_id: u32,
     #[serde(default)]
     team_position: String,
@@ -168,7 +173,16 @@ pub fn game(m: &Match, timeline: &Timeline, kinds: &ItemKinds) -> Option<Game> {
     }
     let events: Vec<&Event> = timeline.info.frames.iter().flat_map(|f| &f.events).collect();
     // A player without a role or a full rune page is left out, not the whole game.
-    let picks: Vec<Pick> = m.info.participants.iter().filter_map(|p| pick(p, &events, kinds)).collect();
+    let teams: Vec<(u32, Pick)> =
+        m.info.participants.iter().filter_map(|p| Some((p.team_id, pick(p, &events, kinds)?))).collect();
+    let picks: Vec<Pick> = teams
+        .iter()
+        .map(|(team, pick)| {
+            let opponent =
+                teams.iter().find(|(t, other)| t != team && other.role == pick.role).map(|(_, o)| o.champion);
+            Pick { opponent, ..pick.clone() }
+        })
+        .collect();
     if picks.is_empty() {
         return None;
     }
@@ -228,6 +242,7 @@ fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {
         skill_priority: skill_priority(&skills),
         starting_items,
         core_items,
+        opponent: None,
     })
 }
 
@@ -304,6 +319,7 @@ pub mod tests {
                 skill_priority: Some([Q, E, W]),
                 starting_items: vec![1056, 2003, 2003],
                 core_items: vec![3020, 6655, 3089, 4645],
+                opponent: Some(ChampionId(61)),
             }
         );
         assert_eq!(game.picks[1].core_items, [3047], "everyone's purchases are their own");

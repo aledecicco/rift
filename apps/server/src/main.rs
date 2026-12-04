@@ -41,6 +41,7 @@ fn router(app: Arc<App>) -> Router {
         .route(&format!("{}/{{region}}/{{name}}/{{tag}}", routes::PROFILES), get(get_profile))
         .route(routes::STATS, get(get_stats))
         .route(&format!("{}/{{champion}}/{{role}}", routes::BUILDS), get(get_build))
+        .route(&format!("{}/{{champion}}/{{role}}", routes::MATCHUPS), get(get_matchups))
         .with_state(app)
 }
 
@@ -57,6 +58,14 @@ async fn get_build(
         Some(build) => Json(build).into_response(),
         None => (StatusCode::NOT_FOUND, "no games crawled for this champion and role yet").into_response(),
     }
+}
+
+async fn get_matchups(
+    State(app): State<Arc<App>>,
+    Path((champion, role)): Path<(u32, Role)>,
+    Query(q): Query<StatsQuery>,
+) -> Response {
+    Json(app.store.matchups(ChampionId(champion), role, &q.patch, q.rank)).into_response()
 }
 
 async fn get_profile(
@@ -234,6 +243,12 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         let build: rift_types::ChampionBuild = serde_json::from_str(&body).unwrap();
         assert_eq!((build.champion, build.games), (ChampionId(103), 3));
+
+        let (status, _, body) =
+            call_with(&riot, Arc::clone(&store), "/v1/matchups/103/MIDDLE?patch=16.23&rank=ALL").await;
+        assert_eq!(status, StatusCode::OK);
+        let matchups: rift_types::Matchups = serde_json::from_str(&body).unwrap();
+        assert_eq!(matchups.opponents.len(), 1);
 
         let missing = call_with(&riot, Arc::clone(&store), "/v1/builds/103/TOP?patch=16.23&rank=ALL").await;
         assert_eq!(missing.0, StatusCode::NOT_FOUND);

@@ -60,6 +60,7 @@ The crawler uses at most 70% of each rate-limit window, so profile lookups alway
 
 | `GET /v1/stats?patch=16.23&rank=GOLD` | A `rift_types::StatsSnapshot`: pick, win and ban rates per champion and role. `rank` defaults to `ALL` |
 | `GET /v1/builds/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::ChampionBuild`. `404` until a game with that pick is crawled |
+| `GET /v1/matchups/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::Matchups`: games and wins against each lane opponent, most played first |
 
 A profile costs four calls plus one per match (20 matches), and matches are cached for good. A development key allows 100 calls every 2 minutes, so a cold profile uses about a quarter of that. Profiles are reused for 2 minutes.
 
