@@ -18,9 +18,11 @@ const QUEUE_NAME = { RANKED_SOLO_5x5: "Ranked Solo/Duo", RANKED_FLEX_SR: "Ranked
 export function ProfilePage(props: Props) {
   const profile = createMemo(() => fetchProfile(props.region, props.riotId));
   const champion = (id: number) => props.catalog.champions.find((c) => c.id === id);
+  /** Remakes count for neither side. */
   const record = () => {
-    const wins = profile().matches.filter((m) => m.win).length;
-    return { wins, losses: profile().matches.length - wins };
+    const counted = profile().matches.filter((m) => !m.remake);
+    const wins = counted.filter((m) => m.win).length;
+    return { wins, losses: counted.length - wins };
   };
 
   return (
@@ -45,6 +47,11 @@ export function ProfilePage(props: Props) {
               <p class="meta">
                 Level {profile().level} · {profile().region}
               </p>
+              <Show when={profile().mocked}>
+                <span class="badge" title="No Rift server configured. Set RIFT_SERVER_URL to look players up on Riot.">
+                  Mock profile
+                </span>
+              </Show>
             </div>
           </header>
 
@@ -71,9 +78,9 @@ export function ProfilePage(props: Props) {
           <ol class="matches" aria-label="Match history">
             <For each={profile().matches} fallback={<p class="meta">No recent games</p>}>
               {(m) => (
-                <li class={{ match: true, win: m.win, loss: !m.win }}>
+                <li class={{ match: true, win: m.win && !m.remake, loss: !m.win && !m.remake, remake: m.remake }}>
                   <div class="match-meta">
-                    <strong>{m.win ? "Victory" : "Defeat"}</strong>
+                    <strong>{m.remake ? "Remake" : m.win ? "Victory" : "Defeat"}</strong>
                     <span>{queueLabel(m.queue_id)}</span>
                     <span class="dim">
                       {duration(m.duration_seconds)} · {ago(m.started_at)}

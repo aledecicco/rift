@@ -213,6 +213,8 @@ export interface MatchView {
   champion: ChampionId;
   role: Role | null;
   win: boolean;
+  /** Ended early without counting, as after an AFK at the start. */
+  remake: boolean;
   kills: number;
   deaths: number;
   assists: number;
@@ -223,6 +225,8 @@ export interface MatchView {
 }
 
 export interface ProfileView {
+  /** Made up by the mock, not looked up on Riot. */
+  mocked: boolean;
   riot_id: { game_name: string; tag_line: string };
   region: Region;
   level: number;

@@ -33,6 +33,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText("#EUW")).toBeTruthy();
     expect(calls).toEqual([{ region: "EUW1", riotId: "Caps#EUW" }]);
     expect(screen.getByText("Level 412 · EUW1")).toBeTruthy();
+    expect(screen.queryByText("Mock profile"), "a real profile").toBeNull();
     const solo = within(screen.getByRole("region", { name: "Ranked Solo/Duo" }));
     expect(solo.getByText("Gold II · 54 LP")).toBeTruthy();
     expect(solo.getByText("120W 110L · 52.2%")).toBeTruthy();
@@ -76,6 +77,23 @@ describe("ProfilePage", () => {
     await user.click(screen.getByRole("button", { name: "← All champions" }));
     expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
     expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  test("marks remakes and leaves them out of the record", async () => {
+    const profile = caps();
+    profile.matches[1] = { ...profile.matches[1], remake: true } as (typeof profile.matches)[number];
+    serve(profile);
+    page();
+
+    expect(await screen.findByText("Remake")).toBeTruthy();
+    expect(screen.getByText("Remake").closest("li")?.className).toBe("match remake");
+    expect(screen.getByText("1W 0L")).toBeTruthy();
+  });
+
+  test("labels made-up profiles", async () => {
+    serve({ ...caps(), mocked: true });
+    page();
+    expect(await screen.findByText("Mock profile")).toBeTruthy();
   });
 
   test("says when a player is unranked or has no games", async () => {

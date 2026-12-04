@@ -249,6 +249,8 @@ pub struct MatchSummary {
     /// `None` outside Summoner's Rift's roles.
     pub role: Option<Role>,
     pub win: bool,
+    /// Ended by an early surrender before the game counted, as after an AFK at the start.
+    pub remake: bool,
     pub kills: u16,
     pub deaths: u16,
     pub assists: u16,

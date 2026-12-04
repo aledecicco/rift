@@ -10,6 +10,8 @@ use crate::stats::splitmix64;
 /// A profile with its item and spell ids resolved for display.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ProfileView {
+    /// Made up by the mock, not looked up on Riot.
+    pub mocked: bool,
     pub riot_id: RiotId,
     pub region: Region,
     pub level: u32,
@@ -27,6 +29,7 @@ pub struct MatchView {
     pub champion: ChampionId,
     pub role: Option<Role>,
     pub win: bool,
+    pub remake: bool,
     pub kills: u16,
     pub deaths: u16,
     pub assists: u16,
@@ -39,9 +42,10 @@ pub struct MatchView {
 
 /// Leaves out ids the current patch no longer has, such as items removed since the match.
 #[must_use]
-pub fn resolve(profile: Profile, data: &GameData) -> ProfileView {
+pub fn resolve(profile: Profile, data: &GameData, mocked: bool) -> ProfileView {
     let item = |id: &u32| data.items.get(id).cloned();
     ProfileView {
+        mocked,
         riot_id: profile.riot_id,
         region: profile.region,
         level: profile.level,
@@ -65,6 +69,7 @@ pub fn resolve(profile: Profile, data: &GameData) -> ProfileView {
                 champion: m.champion,
                 role: m.role,
                 win: m.win,
+                remake: m.remake,
                 kills: m.kills,
                 deaths: m.deaths,
                 assists: m.assists,
@@ -138,6 +143,7 @@ pub fn mock(riot_id: &RiotId, region: Region, now: i64, champions: &[ChampionId]
                 champion: pool[next(pool.len() as u64) as usize],
                 role,
                 win: next(100) < 52,
+                remake: false,
                 kills: next(14) as u16,
                 deaths: next(11) as u16,
                 assists: next(18) as u16,
@@ -260,7 +266,7 @@ mod tests {
         first.items = [3089, 0, 999_999, 0, 0, 0, STEALTH_WARD];
         first.summoner_spells = [FLASH, 999];
 
-        let view = resolve(profile, &data);
+        let view = resolve(profile, &data, true);
 
         let m = &view.matches[0];
         assert_eq!(m.items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Rabadon's Deathcap"]);

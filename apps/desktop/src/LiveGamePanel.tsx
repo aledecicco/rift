@@ -18,7 +18,8 @@ const riotIdText = (id: NonNullable<LivePlayer["riot_id"]>) => `${id.game_name}#
 function Standing(props: { riotId: string; region: Region }) {
   const profile = createMemo(() => fetchProfile(props.region, props.riotId));
   const solo = () => profile().ranked.find((r) => r.queue === "RANKED_SOLO_5x5");
-  const wins = () => profile().matches.filter((m) => m.win).length;
+  const counted = () => profile().matches.filter((m) => !m.remake);
+  const wins = () => counted().filter((m) => m.win).length;
   return (
     <Errored fallback={<span class="dim">No profile</span>}>
       <Loading fallback={<span class="dim">…</span>}>
@@ -28,7 +29,7 @@ function Standing(props: { riotId: string; region: Region }) {
           </Show>
         </span>
         <span class="dim">
-          {wins()}W {profile().matches.length - wins()}L recently
+          {wins()}W {counted().length - wins()}L recently
         </span>
       </Loading>
     </Errored>

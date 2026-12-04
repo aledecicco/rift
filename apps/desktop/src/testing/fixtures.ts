@@ -95,6 +95,7 @@ export function midDraft(): ChampSelect {
 export function caps(now = Date.now()): ProfileView {
   const flash = { id: 4, name: "Flash", image: "SummonerFlash.png" };
   return {
+    mocked: false,
     riot_id: { game_name: "Caps", tag_line: "EUW" },
     region: "EUW1",
     level: 412,
@@ -109,6 +110,7 @@ export function caps(now = Date.now()): ProfileView {
         champion: 103,
         role: "MIDDLE",
         win: true,
+        remake: false,
         kills: 5,
         deaths: 2,
         assists: 9,
@@ -125,6 +127,7 @@ export function caps(now = Date.now()): ProfileView {
         champion: 62,
         role: null,
         win: false,
+        remake: false,
         kills: 3,
         deaths: 0,
         assists: 1,
