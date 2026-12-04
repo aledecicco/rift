@@ -138,3 +138,18 @@ jobs:
           $env:TAURI_DRIVER = (Get-Command tauri-driver).Source
           $env:RIFT_APP = "${{ github.workspace }}\target\debug\rift-desktop.exe"
           pnpm e2e
+
+      - name: Diagnose WebView2 debugging
+        if: failure()
+        shell: pwsh
+        run: |
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
+          $app = Start-Process "${{ github.workspace }}\target\debug\rift-desktop.exe" -PassThru `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\app.out" -RedirectStandardError "$env:RUNNER_TEMP\app.err"
+          Start-Sleep 20
+          Write-Output "app exited: $($app.HasExited) code: $($app.ExitCode)"
+          Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Id, StartTime | Format-Table
+          try { (Invoke-WebRequest http://127.0.0.1:9222/json/version -TimeoutSec 5).Content } catch { "port 9222: $_" }
+          Get-ChildItem "$env:LOCALAPPDATA\gg.rift.desktop" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 20 FullName
+          Write-Output "--- stdout"; Get-Content "$env:RUNNER_TEMP\app.out" -Tail 30
+          Write-Output "--- stderr"; Get-Content "$env:RUNNER_TEMP\app.err" -Tail 30
