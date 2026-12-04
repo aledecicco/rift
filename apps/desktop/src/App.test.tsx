@@ -57,6 +57,8 @@ function serve(
       if (cmd === "live_game") return handlers.liveGame ?? null;
       if (cmd === "profile") return caps();
       if (cmd === "goals") return { goal: null, results: [], streak: 0 };
+      if (cmd === "patch_notes") return { from: "16.22", to: "16.23", champions: [], items: [] };
+      if (cmd === "my_champions") return [];
       if (cmd === "build") return ahriBuild((args as { role: "TOP" }).role);
       if (cmd === "champion") {
         const slug = (args as { slug: string }).slug;
@@ -93,6 +95,17 @@ afterEach(async () => {
 });
 
 describe("App", () => {
+  test("opens what changed this patch, and a champion from there", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(() => <App />);
+
+    await user.click(await screen.findByRole("button", { name: "What changed" }));
+    expect(await screen.findByText("What changed in 16.23")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "← All champions" }));
+    expect(championOrder()).toEqual(["Ahri", "Wukong"]);
+  });
+
   test("lists champions with derived rates, best proven win rate first", async () => {
     serve();
     render(() => <App />);

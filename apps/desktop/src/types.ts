@@ -275,3 +275,35 @@ export interface LivePlayer {
   ally: boolean;
   is_me: boolean;
 }
+
+export type Verdict = "buff" | "nerf" | "changed";
+
+export interface Change {
+  what: string;
+  /** Both null when only the text changed. */
+  before: string | null;
+  after: string | null;
+  verdict: Verdict;
+}
+
+export interface ChampionNotes {
+  id: ChampionId;
+  slug: string;
+  name: string;
+  new: boolean;
+  changes: Change[];
+}
+
+export interface ItemNotes {
+  id: number;
+  name: string;
+  new: boolean;
+  changes: Change[];
+}
+
+export interface PatchNotes {
+  from: string;
+  to: string;
+  champions: ChampionNotes[];
+  items: ItemNotes[];
+}

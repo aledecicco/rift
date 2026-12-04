@@ -4,11 +4,13 @@ import type {
   BuildView,
   Catalog,
   ChampionDetail,
+  ChampionId,
   ChampSelect,
   Goal,
   GoalSummary,
   LivePlayer,
   Overlay,
+  PatchNotes,
   ProfileView,
   RankFilter,
   Region,
@@ -32,6 +34,10 @@ export const importItems = (slug: string, role: Role, rank: RankFilter) =>
   invoke<void>("import_items", { slug, role, rank });
 
 export const fetchProfile = (region: Region, riotId: string) => invoke<ProfileView>("profile", { region, riotId });
+
+export const fetchPatchNotes = () => invoke<PatchNotes>("patch_notes");
+/** The champions the signed-in player plays lately, most recent first. Empty without a client. */
+export const fetchMyChampions = () => invoke<ChampionId[]>("my_champions");
 
 export const fetchChampSelect = () => invoke<ChampSelect | null>("champ_select");
 /** Calls back on every change of champion select. Resolves to the function that stops listening. */

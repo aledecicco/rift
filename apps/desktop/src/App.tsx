@@ -12,6 +12,7 @@ import { ChampionPage } from "./ChampionPage";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { GoalCard } from "./GoalCard";
 import { LiveGamePanel } from "./LiveGamePanel";
+import { PatchNotesPage } from "./PatchNotesPage";
 import { ProfilePage } from "./ProfilePage";
 import {
   intervalText,
@@ -47,13 +48,18 @@ export function App() {
   const [riotId, setRiotId] = createSignal("");
   const [player, setPlayer] = createSignal<{ region: Region; riotId: string } | null>(null);
 
+  const [patchNotes, setPatchNotes] = createSignal(false);
+
   const openChampion = (slug: string) => {
+    setPatchNotes(false);
     setPlayer(null);
     setSelected(slug);
   };
   const searchPlayer = (e: SubmitEvent) => {
     e.preventDefault();
-    if (riotId().trim()) setPlayer({ region: region(), riotId: riotId().trim() });
+    if (!riotId().trim()) return;
+    setPatchNotes(false);
+    setPlayer({ region: region(), riotId: riotId().trim() });
   };
 
   // Listen before reading the current state, so no change between the two is missed.
@@ -98,6 +104,9 @@ export function App() {
         <Errored fallback={null}>
           <Loading fallback={null}>
             <span class="meta">Patch {catalog().patch}</span>
+            <button type="button" class="link" onClick={() => setPatchNotes(true)}>
+              What changed
+            </button>
             <Show when={stats().mocked}>
               <span class="badge" title="No stats server configured. Set RIFT_STATS_URL to use real data.">
                 Mock stats
@@ -161,93 +170,100 @@ export function App() {
               )}
             </Show>
             <Show
-              when={player()}
+              when={!patchNotes()}
               fallback={
-                <Show
-                  when={selected()}
-                  fallback={
-                    <>
-                      <GoalCard />
-                      <table>
-                        <thead>
-                          <tr>
-                            <th class="num">#</th>
-                            <th>Champion</th>
-                            <th>Role</th>
-                            <SortHeader key="winLow" label="Tier" title={TIER_RULE} />
-                            <SortHeader key="winRate" label="Win rate" />
-                            <SortHeader key="pickRate" label="Pick rate" />
-                            <SortHeader key="banRate" label="Ban rate" />
-                            <SortHeader key="games" label="Games" />
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <For each={rows()} keyed={(row) => `${row.champion.id}:${row.role}`}>
-                            {(row, i) => (
-                              <tr>
-                                <td class="num dim">{i() + 1}</td>
-                                <td class="champ">
-                                  <img
-                                    src={championIcon(catalog().version, row().champion.slug)}
-                                    alt=""
-                                    width="32"
-                                    height="32"
-                                    loading="lazy"
-                                  />
-                                  <button type="button" class="link" onClick={() => setSelected(row().champion.slug)}>
-                                    {row().champion.name}
-                                  </button>
-                                </td>
-                                <td class="dim">{ROLE_LABEL[row().role]}</td>
-                                <td class="num">
-                                  <span
-                                    class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}
-                                    title={row().tier ? TIER_RULE : "Too few games to place it yet."}
-                                  >
-                                    {row().tier ?? "–"}
-                                  </span>
-                                </td>
-                                <td
-                                  class={[
-                                    "num",
-                                    { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier },
-                                  ]}
-                                  title={intervalText(row())}
-                                >
-                                  {withMargin(row())}
-                                </td>
-                                <td class="num">{percent(row().pickRate)}</td>
-                                <td class="num">{percent(row().banRate)}</td>
-                                <td class="num dim">{row().games.toLocaleString()}</td>
-                              </tr>
-                            )}
-                          </For>
-                        </tbody>
-                      </table>
-                    </>
-                  }
-                >
-                  {(slug) => (
-                    <ChampionPage
-                      slug={slug()}
-                      version={catalog().version}
-                      rank={rank()}
-                      roles={allRows().filter((r) => r.champion.slug === slug())}
-                      onBack={() => setSelected(null)}
-                    />
-                  )}
-                </Show>
+                <PatchNotesPage catalog={catalog()} onBack={() => setPatchNotes(false)} onOpen={openChampion} />
               }
             >
-              {(p) => (
-                <ProfilePage
-                  region={p().region}
-                  riotId={p().riotId}
-                  catalog={catalog()}
-                  onBack={() => setPlayer(null)}
-                  onOpen={openChampion}
-                />
-              )}
+              <Show
+                when={player()}
+                fallback={
+                  <Show
+                    when={selected()}
+                    fallback={
+                      <>
+                        <GoalCard />
+                        <table>
+                          <thead>
+                            <tr>
+                              <th class="num">#</th>
+                              <th>Champion</th>
+                              <th>Role</th>
+                              <SortHeader key="winLow" label="Tier" title={TIER_RULE} />
+                              <SortHeader key="winRate" label="Win rate" />
+                              <SortHeader key="pickRate" label="Pick rate" />
+                              <SortHeader key="banRate" label="Ban rate" />
+                              <SortHeader key="games" label="Games" />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <For each={rows()} keyed={(row) => `${row.champion.id}:${row.role}`}>
+                              {(row, i) => (
+                                <tr>
+                                  <td class="num dim">{i() + 1}</td>
+                                  <td class="champ">
+                                    <img
+                                      src={championIcon(catalog().version, row().champion.slug)}
+                                      alt=""
+                                      width="32"
+                                      height="32"
+                                      loading="lazy"
+                                    />
+                                    <button type="button" class="link" onClick={() => setSelected(row().champion.slug)}>
+                                      {row().champion.name}
+                                    </button>
+                                  </td>
+                                  <td class="dim">{ROLE_LABEL[row().role]}</td>
+                                  <td class="num">
+                                    <span
+                                      class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}
+                                      title={row().tier ? TIER_RULE : "Too few games to place it yet."}
+                                    >
+                                      {row().tier ?? "–"}
+                                    </span>
+                                  </td>
+                                  <td
+                                    class={[
+                                      "num",
+                                      { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier },
+                                    ]}
+                                    title={intervalText(row())}
+                                  >
+                                    {withMargin(row())}
+                                  </td>
+                                  <td class="num">{percent(row().pickRate)}</td>
+                                  <td class="num">{percent(row().banRate)}</td>
+                                  <td class="num dim">{row().games.toLocaleString()}</td>
+                                </tr>
+                              )}
+                            </For>
+                          </tbody>
+                        </table>
+                      </>
+                    }
+                  >
+                    {(slug) => (
+                      <ChampionPage
+                        slug={slug()}
+                        version={catalog().version}
+                        rank={rank()}
+                        roles={allRows().filter((r) => r.champion.slug === slug())}
+                        onBack={() => setSelected(null)}
+                      />
+                    )}
+                  </Show>
+                }
+              >
+                {(p) => (
+                  <ProfilePage
+                    region={p().region}
+                    riotId={p().riotId}
+                    catalog={catalog()}
+                    onBack={() => setPlayer(null)}
+                    onOpen={openChampion}
+                  />
+                )}
+              </Show>
             </Show>
           </Loading>
         </Errored>

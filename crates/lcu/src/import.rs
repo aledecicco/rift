@@ -43,7 +43,7 @@ impl Rest {
         Ok(Self { http, base_url, auth })
     }
 
-    fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+    pub(crate) fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
         self.http.request(method, format!("{}{path}", self.base_url)).header("Authorization", &self.auth)
     }
 }
