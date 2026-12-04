@@ -589,3 +589,31 @@ footer {
 .match.remake {
   opacity: 0.6;
 }
+.tier {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-weight: 700;
+  text-align: center;
+}
+.tier-S {
+  background: var(--accent);
+  color: #1a1400;
+}
+.tier-A {
+  background: var(--good);
+  color: #04140a;
+}
+.tier-B {
+  background: var(--line);
+}
+.tier-C {
+  color: var(--dim);
+}
+.tier-D {
+  color: var(--bad);
+}
+.tier.unsure {
+  color: var(--dim);
+}

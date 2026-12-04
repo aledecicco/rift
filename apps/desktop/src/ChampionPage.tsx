@@ -1,7 +1,7 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchChampion, passiveIcon, spellIcon } from "./api";
 import { BuildPanel } from "./BuildPanel";
-import { percent, ROLE_LABEL, type TierRow } from "./tier";
+import { intervalText, percent, ROLE_LABEL, type TierRow, withMargin } from "./tier";
 import type { RankFilter } from "./types";
 
 interface Props {
@@ -50,7 +50,9 @@ export function ChampionPage(props: Props) {
                 {(row) => (
                   <tr>
                     <td>{ROLE_LABEL[row.role]}</td>
-                    <td class="num">{percent(row.winRate)}</td>
+                    <td class="num" title={intervalText(row)}>
+                      {withMargin(row)}
+                    </td>
                     <td class="num">{percent(row.pickRate)}</td>
                     <td class="num dim">{row.games.toLocaleString()}</td>
                   </tr>
