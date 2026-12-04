@@ -52,3 +52,33 @@ export interface StatsResponse {
   mocked: boolean;
   snapshot: StatsSnapshot;
 }
+
+export type Ability = "Q" | "W" | "E" | "R";
+
+export interface Passive {
+  name: string;
+  description: string;
+  image: string;
+}
+
+export interface Spell {
+  key: Ability;
+  name: string;
+  description: string;
+  cooldown: string;
+  cost: string | null;
+  range: string | null;
+  image: string;
+}
+
+export interface ChampionDetail {
+  id: ChampionId;
+  slug: string;
+  name: string;
+  title: string;
+  tags: string[];
+  blurb: string;
+  resource: string;
+  passive: Passive;
+  spells: Spell[];
+}
