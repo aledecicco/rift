@@ -670,6 +670,8 @@ footer {
 }
 .goal.behind .state,
 .goal.missed .state {
+  color: var(--bad);
+}
 .note {
   display: flex;
   gap: 12px;
