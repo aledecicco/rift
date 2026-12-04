@@ -1,0 +1,61 @@
+# Riot production key application
+
+A draft for the Developer Portal's product registration. Copy the sections into the form. Anything in brackets is yours to fill in before you submit.
+
+## Product name
+
+Rift
+
+## Product description
+
+Rift is a free, open-source League of Legends companion app for Windows (AGPL-3.0, [github.com/aledecicco/rift](https://github.com/aledecicco/rift)). It has:
+
+- **Champion pages:** abilities and descriptions from Data Dragon, plus the most common runes, spells, skill order and items, with win, pick and ban rates per role and rank.
+- **Champ select:** shows the picks and bans the client already shows. The player can import a build's runes, spells and item set with one click. Nothing is imported without a click.
+- **Loading screen:** rank and recent results for players whose names the loading screen shows. Hidden players are never looked up.
+- **In-game overlay:** a separate always-on-top window that does not inject into the game. It shows the pre-game build path with finished items checked off, the skill order chart with the current level highlighted, and the player's own CS per minute.
+- **Profiles:** rank and recent match history, looked up by Riot ID.
+
+Rift is free, with no ads and no paid tier.
+
+## How it uses the Riot API
+
+The API key stays on our server (`apps/server`) and never reaches the desktop app. CI fails any desktop build that contains a Riot API host or key.
+
+| API | Use |
+|---|---|
+| `account-v1` by Riot ID | Profiles and loading-screen lookups |
+| `summoner-v4` by PUUID | Profile icon and level |
+| `league-v4` entries by PUUID | Ranks on profiles and the loading screen |
+| `league-v4` entries by tier and division, apex leagues | Seeding the stats crawler |
+| `match-v5` ids, match, timeline | Match history, and ranked solo games (queue 420) of the current patch for aggregate stats |
+
+Responses are cached: matches for good, profiles for 2 minutes. The server keeps its own count of every rate-limit window. Background crawling uses at most 70% of each window, so player lookups always fit.
+
+## Policy points we have designed for
+
+- No MMR or Elo estimates. Only league-v4's official ranks.
+- No Arena or Augment stats.
+- No lookups of players hidden in champ select.
+- Custom games are never served.
+- The overlay shows only static, pre-game data plus the player's own visible stats. No live "buy this now" prompts, and no enemy gold estimate until Riot says it is allowed.
+- Imports happen only on a click, and every build shows alternatives.
+- The Riot legal notice is shown in the app.
+
+## Questions for Riot
+
+1. Is an estimated enemy gold diff, computed from items visible on the scoreboard, allowed?
+2. Is a build overlay with checked-off progress and 2 or 3 options acceptable, compared with a single "next item" pick?
+3. Do loading-screen stats on visible players meet the hidden-player rule?
+4. Is LCU auto-import of runes, spells and item sets acceptable for this product?
+
+## Rate limits requested
+
+[One region at first, such as EUW1.] The current crawl rate is modest. Covering a patch on one region at around 100,000 ranked games over two weeks takes roughly 2 calls per game (match and timeline) plus the id lists, which comes to about 0.2 requests per second on average. Profile lookups take about 25 calls cold and are cached after that. The standard production limits are enough.
+
+## Working prototype
+
+- Source: [github.com/aledecicco/rift](https://github.com/aledecicco/rift)
+- Releases: [github.com/aledecicco/rift/releases](https://github.com/aledecicco/rift/releases)
+- [Screenshots or a short video of champ select, the overlay and a profile, recorded on your Windows machine.]
+- [Where the server is hosted, once it is.]
