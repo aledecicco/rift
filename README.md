@@ -45,7 +45,7 @@ cargo llvm-cov --workspace --fail-under-lines 90
 cd apps/desktop && pnpm lint && pnpm coverage
 ```
 
-The `build` job also runs end-to-end tests (`apps/desktop/e2e`) against the built Windows exe through tauri-driver and msedgedriver. Locally, set `RIFT_APP`, `TAURI_DRIVER` and `MSEDGEDRIVER` and run `pnpm e2e`.
+The `e2e` job runs end-to-end tests (`apps/desktop/e2e`) against a debug Windows build through tauri-driver and msedgedriver. Locally, set `RIFT_APP`, `TAURI_DRIVER` and `MSEDGEDRIVER` and run `pnpm e2e`.
 
 Every change lands through a pull request, and `frontend`, `rust` and `build` must pass before merging.
 
