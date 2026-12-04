@@ -42,6 +42,7 @@ function serve(handlers: { stats?: (rank: RankFilter) => StatsResponse; failCata
       return catalog;
     }
     if (cmd === "stats") return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
+    if (cmd === "check_update") return null;
     throw new Error(`unexpected command ${cmd}`);
   });
 }
