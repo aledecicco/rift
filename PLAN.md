@@ -46,55 +46,29 @@ Volume. Development and personal keys allow roughly 100 requests per 2 minutes (
 
 ### Rules that apply everywhere
 
-- **Never put the API key in the desktop app.** All Riot Web API calls go through your backend.
-- **Never inject into the game or read its memory.** Vanguard runs at kernel level. Overlays are a separate transparent always-on-top window, which works over borderless or windowed games. No Overwolf.
+Enforced by CI, so not repeated here: no Riot API key or Riot API host in the desktop app (`scripts/check-policy.sh`), no `unsafe` code, which rules out reading game memory from our own code (workspace lints), and the Riot legal notice on screen (`App.test.tsx`).
+
+Judgment calls that no check catches:
+
+- **Never inject into the game.** Overlays are a separate transparent always-on-top window. No Overwolf.
 - **Register the product** on the Developer Portal before players use it, and get every new feature audited.
-- **Post the Riot disclaimer** where players can see it. Copy the exact text from the General policy.
 - **Money:** a free tier is mandatory. No ads in game, on the loading screen, or in the Riot Client. Paid content must add something new.
 
 ## Platform
 
-Windows only. Development happens on Linux. The app also runs there for UI work, but Linux is not a supported target. The LCU and port 2999 exist only on a Windows PC running League, so champ select, import, loading screen, and overlay are tested on a separate Windows machine.
+Windows only. The LCU and port 2999 exist only on a Windows PC running League, so champ select, import, loading screen and overlay are tested on a separate Windows machine.
 
-## Stack
-
-All versions were the latest stable on 2026-12-04.
-
-| Layer | Choice |
-|---|---|
-| Toolchain | Rust 1.100.1, Node 26.14.0 LTS, pnpm 12.26.0 |
-| Desktop shell | Tauri 2.13. Uses WebView2 on Windows and ships no browser |
-| UI | SolidJS 2.0.4, Vite 8.4, TypeScript 7.0 |
-| HTTP | reqwest 0.13 with native TLS, which is SChannel on Windows (no bundled crypto) |
-| Shared types | `crates/rift-types`, used by the app now and by the stats server later |
-| Installer | NSIS, per-user install, no admin prompt. Downloads WebView2 only if missing |
-
-Layout:
-
-```
-crates/rift-types/        wire types: Role, RankFilter, StatsSnapshot, ChampionBuild
-apps/desktop/src/         Solid UI
-apps/desktop/src-tauri/   Rust core: Data Dragon, stats source, commands
-.github/workflows/        Windows build, signed on version tags
-```
-
-## Stats server
-
-Winrates come from our own crawler, `match-v5` on a production key, built later. Its contract is `StatsSnapshot` in `rift-types`, served at `GET /v1/stats?patch=&rank=`. Until it exists the app generates mock snapshots with the same shape (`apps/desktop/src-tauri/src/stats.rs`). Setting `RIFT_STATS_URL` switches the app to a real server with no other change. Cost depends on crawl volume. One region, Emerald and above, one patch is a sensible first budget.
+Winrates will come from our own crawler on a production key. Until then the app serves mock snapshots of the same shape, and `RIFT_STATS_URL` switches it to a real server. Cost depends on crawl volume. One region, Emerald and above, one patch is a sensible first budget.
 
 ## Testing
 
-Every change lands through a PR whose checks pass. CI enforces all of it, so none of it depends on anyone remembering.
+Current gates live in `.github/workflows/ci.yml`, `Cargo.toml` lints and `apps/desktop/vite.config.ts` thresholds. Planned, and not yet built:
 
-| Layer | Tooling | Gate |
-|---|---|---|
-| Rust core | `cargo test`, `wiremock` fake servers for Data Dragon and the stats server | clippy pedantic with `-D warnings`, `rustfmt`, line coverage of at least 90% |
-| Frontend | Vitest, happy-dom, Solid Testing Library, Tauri `mockIPC` | Biome, `tsc` strict, coverage of at least 95% lines and 90% branches |
-| App end to end | `tauri-driver` with WebdriverIO against the real built app on the Windows runner | All specs pass (next PR) |
-| LoL client (LCU) | A fake LCU in the test suite: a lockfile, self-signed HTTPS REST and a WAMP WebSocket, replaying fixtures recorded from a real client | Built with the champ select feature |
-| Live game (port 2999) | A fake Live Client server replaying recorded `allgamedata` timelines | Built with the overlay feature |
+- **End to end:** `tauri-driver` with WebdriverIO against the built app on the Windows runner.
+- **LoL client (LCU):** a fake LCU in the test suite (lockfile, self-signed HTTPS REST, WAMP WebSocket) replaying fixtures recorded once from a real client.
+- **Live game (port 2999):** a fake Live Client server replaying recorded `allgamedata` timelines.
 
-LoL fixtures are recorded once on the Windows test machine, then checked in. Tests never need League running.
+Tests never need League running.
 
 ## Releases and updates
 
