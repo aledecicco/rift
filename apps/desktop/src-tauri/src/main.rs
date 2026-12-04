@@ -1,14 +1,16 @@
 // No console window behind the app in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod builds;
 mod ddragon;
 mod stats;
 mod updater;
 
 use std::collections::HashMap;
 
-use ddragon::{Catalog, ChampionDetail};
-use rift_types::{ChampionId, RankFilter, StatsSnapshot};
+use builds::BuildView;
+use ddragon::{Catalog, ChampionDetail, GameData};
+use rift_types::{ChampionId, RankFilter, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
 use tokio::sync::{Mutex, OnceCell};
@@ -38,6 +40,7 @@ struct AppState {
     http: reqwest::Client,
     ddragon_url: String,
     catalog: OnceCell<Catalog>,
+    game_data: OnceCell<GameData>,
     champions: Mutex<HashMap<String, ChampionDetail>>,
     stats: StatsSource,
 }
@@ -50,11 +53,31 @@ struct StatsResponse {
 
 impl AppState {
     fn new(http: reqwest::Client, ddragon_url: String, stats: StatsSource) -> Self {
-        Self { http, ddragon_url, catalog: OnceCell::new(), champions: Mutex::default(), stats }
+        Self {
+            http,
+            ddragon_url,
+            catalog: OnceCell::new(),
+            game_data: OnceCell::new(),
+            champions: Mutex::default(),
+            stats,
+        }
     }
 
     async fn catalog(&self) -> Result<&Catalog, Error> {
         self.catalog.get_or_try_init(|| ddragon::fetch_catalog(&self.http, &self.ddragon_url)).await
+    }
+
+    async fn game_data(&self) -> Result<&GameData, Error> {
+        let version = &self.catalog().await?.version;
+        self.game_data.get_or_try_init(|| ddragon::fetch_game_data(&self.http, &self.ddragon_url, version)).await
+    }
+
+    async fn build(&self, slug: &str, role: Role, rank: RankFilter) -> Result<BuildView, Error> {
+        let champion = self.champion(slug).await?;
+        let patch = &self.catalog().await?.patch;
+        let data = self.game_data().await?;
+        let build = self.stats.build(&self.http, &champion, role, patch, rank, data).await?;
+        builds::resolve(&build, data)
     }
 
     async fn champion(&self, slug: &str) -> Result<ChampionDetail, Error> {
@@ -94,6 +117,16 @@ async fn stats(state: tauri::State<'_, AppState>, rank: RankFilter) -> Result<St
 }
 
 #[tauri::command]
+async fn build(
+    state: tauri::State<'_, AppState>,
+    slug: String,
+    role: Role,
+    rank: RankFilter,
+) -> Result<BuildView, Error> {
+    state.build(&slug, role, rank).await
+}
+
+#[tauri::command]
 async fn check_update(
     app: tauri::AppHandle,
     pending: tauri::State<'_, updater::PendingUpdate>,
@@ -114,7 +147,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .manage(updater::PendingUpdate::default())
-        .invoke_handler(tauri::generate_handler![catalog, champion, stats, check_update, install_update])
+        .invoke_handler(tauri::generate_handler![catalog, champion, stats, build, check_update, install_update])
         .run(tauri::generate_context!())?;
     Ok(())
 }
@@ -169,6 +202,27 @@ mod tests {
         assert_eq!(state.champion("Ahri").await.unwrap().name, "Ahri");
         assert_eq!(state.champion("Ahri").await.unwrap().name, "Ahri");
         assert!(matches!(state.champion("../../etc").await, Err(Error::Malformed("no such champion"))));
+    }
+
+    #[tokio::test]
+    async fn builds_resolve_and_static_data_is_fetched_once() {
+        let server = ddragon::tests::fake_ddragon().await;
+        ddragon::tests::serve_game_data(&server).await;
+        wiremock::Mock::given(wiremock::matchers::path("/cdn/16.23.1/data/en_US/champion/Ahri.json"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(ddragon::tests::ahri_file(4)))
+            .mount(&server)
+            .await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+
+        let mid = state.build("Ahri", Role::Middle, RankFilter::All).await.unwrap();
+        let top = state.build("Ahri", Role::Top, RankFilter::All).await.unwrap();
+
+        assert_eq!((mid.role, top.role), (Role::Middle, Role::Top));
+        assert_eq!(mid.starting_items[0].name, "Doran's Ring", "Ahri's first tag is Mage");
+        let item_hits =
+            server.received_requests().await.unwrap().iter().filter(|r| r.url.path().ends_with("item.json")).count();
+        assert_eq!(item_hits, 1);
+        assert!(state.build("Nobody", Role::Top, RankFilter::All).await.is_err());
     }
 
     #[test]

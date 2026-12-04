@@ -120,6 +120,7 @@ export function App() {
                 <ChampionPage
                   slug={slug()}
                   version={catalog().version}
+                  rank={rank()}
                   roles={allRows().filter((r) => r.champion.slug === slug())}
                   onBack={() => setSelected(null)}
                 />

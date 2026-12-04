@@ -82,3 +82,52 @@ export interface ChampionDetail {
   passive: Passive;
   spells: Spell[];
 }
+
+export interface Rune {
+  id: number;
+  name: string;
+  /** Path under Data Dragon's unversioned `img/`. */
+  icon: string;
+  summary: string;
+}
+
+export interface RuneStyleView {
+  id: number;
+  name: string;
+  icon: string;
+  runes: Rune[];
+}
+
+export interface RunePage {
+  primary_style: number;
+  sub_style: number;
+  perks: number[];
+}
+
+export interface Item {
+  id: number;
+  name: string;
+  gold: number;
+}
+
+export interface SummonerSpell {
+  id: number;
+  name: string;
+  image: string;
+}
+
+export interface BuildView {
+  role: Role;
+  rank: RankFilter;
+  games: number;
+  wins: number;
+  page: RunePage;
+  primary: RuneStyleView;
+  secondary: RuneStyleView;
+  shards: Rune[];
+  summoner_spells: SummonerSpell[];
+  /** One ability per champion level, 1 to 18. */
+  skill_order: Ability[];
+  starting_items: Item[];
+  core_items: Item[];
+}

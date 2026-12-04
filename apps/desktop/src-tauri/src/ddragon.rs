@@ -1,6 +1,6 @@
 //! Static game data from Data Dragon, fetched once per app run.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rift_types::{Ability, ChampionId, Patch};
 use serde::{Deserialize, Serialize};
@@ -219,6 +219,228 @@ pub async fn fetch_catalog(http: &reqwest::Client, base_url: &str) -> Result<Cat
     Ok(Catalog { version, patch, champions })
 }
 
+/// Runes, Summoner's Rift store items and summoner spells for one patch.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GameData {
+    pub rune_styles: Vec<RuneStyle>,
+    pub items: BTreeMap<u32, Item>,
+    pub summoner_spells: BTreeMap<u32, SummonerSpell>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RuneStyle {
+    pub id: u32,
+    pub name: String,
+    /// Path under `img/`, unversioned.
+    pub icon: String,
+    /// Row 0 holds the keystones.
+    #[serde(skip)]
+    pub slots: Vec<Vec<Rune>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Rune {
+    pub id: u32,
+    pub name: String,
+    /// Path under `img/`, unversioned.
+    pub icon: String,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Item {
+    pub id: u32,
+    pub name: String,
+    pub gold: u32,
+    #[serde(skip)]
+    pub tags: Vec<String>,
+    /// Nothing builds out of it.
+    #[serde(skip)]
+    pub finished: bool,
+    #[serde(skip)]
+    pub depth: u8,
+}
+
+impl Item {
+    pub fn has_tag(&self, tag: &str) -> bool {
+        self.tags.iter().any(|t| t == tag)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SummonerSpell {
+    pub id: u32,
+    pub name: String,
+    /// File name under `img/spell/`.
+    pub image: String,
+}
+
+/// Stat shards by row. Data Dragon does not list them, so the client's perk IDs live here.
+pub const SHARD_ROWS: [&[(u32, &str, &str)]; 3] = [
+    &[
+        (5008, "Adaptive Force", "StatModsAdaptiveForceIcon.png"),
+        (5005, "Attack Speed", "StatModsAttackSpeedIcon.png"),
+        (5007, "Ability Haste", "StatModsCDRScalingIcon.png"),
+    ],
+    &[
+        (5008, "Adaptive Force", "StatModsAdaptiveForceIcon.png"),
+        (5010, "Move Speed", "StatModsMovementSpeedIcon.png"),
+        (5001, "Health Scaling", "StatModsHealthPlusIcon.png"),
+    ],
+    &[
+        (5011, "Health", "StatModsHealthScalingIcon.png"),
+        (5013, "Tenacity and Slow Resist", "StatModsTenacityIcon.png"),
+        (5001, "Health Scaling", "StatModsHealthPlusIcon.png"),
+    ],
+];
+
+/// The shard with this ID in this row, as a rune the UI can show.
+pub fn shard(row: usize, id: u32) -> Option<Rune> {
+    SHARD_ROWS.get(row)?.iter().find(|(shard, ..)| *shard == id).map(|&(id, name, icon)| Rune {
+        id,
+        name: name.to_owned(),
+        icon: format!("perk-images/StatMods/{icon}"),
+        summary: String::new(),
+    })
+}
+
+#[derive(Deserialize)]
+struct RawStyle {
+    id: u32,
+    name: String,
+    icon: String,
+    slots: Vec<RawSlot>,
+}
+
+#[derive(Deserialize)]
+struct RawSlot {
+    runes: Vec<RawRune>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawRune {
+    id: u32,
+    name: String,
+    icon: String,
+    short_desc: String,
+}
+
+#[derive(Deserialize)]
+struct ItemFile {
+    data: HashMap<String, RawItem>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawItem {
+    name: String,
+    gold: RawGold,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    maps: HashMap<String, bool>,
+    into: Option<Vec<String>>,
+    depth: Option<u8>,
+    required_champion: Option<String>,
+    required_ally: Option<String>,
+    in_store: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct RawGold {
+    total: u32,
+    purchasable: bool,
+}
+
+/// Data Dragon repeats items for other modes under IDs of six digits or more.
+const LAST_BASE_ITEM_ID: u32 = 9_999;
+const SUMMONERS_RIFT: &str = "11";
+
+impl RawItem {
+    fn in_rift_store(&self) -> bool {
+        self.gold.purchasable
+            && self.maps.get(SUMMONERS_RIFT).copied().unwrap_or(false)
+            && self.required_champion.is_none()
+            && self.required_ally.is_none()
+            && self.in_store != Some(false)
+    }
+}
+
+#[derive(Deserialize)]
+struct SummonerFile {
+    data: HashMap<String, RawSummoner>,
+}
+
+#[derive(Deserialize)]
+struct RawSummoner {
+    key: String,
+    name: String,
+    modes: Vec<String>,
+    image: RawImage,
+}
+
+async fn get_json<T: serde::de::DeserializeOwned>(http: &reqwest::Client, url: String) -> Result<T, Error> {
+    Ok(http.get(url).send().await?.error_for_status()?.json().await?)
+}
+
+pub async fn fetch_game_data(http: &reqwest::Client, base_url: &str, version: &str) -> Result<GameData, Error> {
+    let data = format!("{base_url}/cdn/{version}/data/en_US");
+    let (styles, items, summoners) = tokio::try_join!(
+        get_json::<Vec<RawStyle>>(http, format!("{data}/runesReforged.json")),
+        get_json::<ItemFile>(http, format!("{data}/item.json")),
+        get_json::<SummonerFile>(http, format!("{data}/summoner.json")),
+    )?;
+
+    let rune_styles = styles
+        .into_iter()
+        .map(|s| RuneStyle {
+            id: s.id,
+            name: s.name,
+            icon: s.icon,
+            slots: s
+                .slots
+                .into_iter()
+                .map(|slot| {
+                    slot.runes
+                        .into_iter()
+                        .map(|r| Rune { id: r.id, name: r.name, icon: r.icon, summary: plain_text(&r.short_desc) })
+                        .collect()
+                })
+                .collect(),
+        })
+        .collect();
+
+    let items = items
+        .data
+        .into_iter()
+        .filter_map(|(id, raw)| {
+            let id: u32 = id.parse().ok().filter(|&id| id <= LAST_BASE_ITEM_ID)?;
+            raw.in_rift_store().then(|| Item {
+                id,
+                name: raw.name,
+                gold: raw.gold.total,
+                tags: raw.tags,
+                finished: raw.into.is_none_or(|into| into.is_empty()),
+                depth: raw.depth.unwrap_or(1),
+            })
+        })
+        .map(|item| (item.id, item))
+        .collect();
+
+    let summoner_spells = summoners
+        .data
+        .into_values()
+        .filter(|s| s.modes.iter().any(|m| m == "CLASSIC"))
+        .map(|s| {
+            let id = s.key.parse().map_err(|_| Error::Malformed("summoner spell key is not a number"))?;
+            Ok((id, SummonerSpell { id, name: s.name, image: s.image.full }))
+        })
+        .collect::<Result<_, Error>>()?;
+
+    Ok(GameData { rune_styles, items, summoner_spells })
+}
+
 #[cfg(test)]
 pub mod tests {
     use serde_json::json;
@@ -327,6 +549,23 @@ pub mod tests {
         }}})
     }
 
+    /// Ahri's kit as `fetch_champion` returns it from `ahri_file(4)`.
+    pub fn ahri() -> ChampionDetail {
+        let raw: DetailFile = serde_json::from_value(ahri_file(4)).unwrap();
+        let raw = raw.data.into_values().next().unwrap();
+        ChampionDetail {
+            id: ChampionId(103),
+            slug: raw.id,
+            name: raw.name,
+            title: raw.title,
+            tags: raw.tags,
+            blurb: String::new(),
+            resource: raw.partype,
+            passive: Passive { name: raw.passive.name, description: String::new(), image: raw.passive.image.full },
+            spells: vec![],
+        }
+    }
+
     async fn serve_champion(body: serde_json::Value) -> MockServer {
         let server = MockServer::start().await;
         Mock::given(path("/cdn/16.23.1/data/en_US/champion/Ahri.json"))
@@ -391,5 +630,85 @@ pub mod tests {
         Mock::given(path("/api/versions.json")).respond_with(ResponseTemplate::new(503)).mount(&server).await;
         let err = fetch_catalog(&reqwest::Client::new(), &server.uri()).await.unwrap_err();
         assert!(matches!(err, Error::Http(_)));
+    }
+
+    /// Mounts the trimmed 16.23.1 rune, item and summoner files from `fixtures/ddragon`.
+    pub async fn serve_game_data(server: &MockServer) {
+        for file in ["runesReforged.json", "item.json", "summoner.json"] {
+            let body = std::fs::read(format!("{}/fixtures/ddragon/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+            Mock::given(path(format!("/cdn/16.23.1/data/en_US/{file}")))
+                .respond_with(ResponseTemplate::new(200).set_body_raw(body, "application/json"))
+                .mount(server)
+                .await;
+        }
+    }
+
+    pub async fn game_data() -> GameData {
+        let server = MockServer::start().await;
+        serve_game_data(&server).await;
+        fetch_game_data(&reqwest::Client::new(), &server.uri(), "16.23.1").await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn game_data_keeps_the_rift_store_and_classic_spells() {
+        let data = game_data().await;
+
+        let precision = data.rune_styles.iter().find(|s| s.id == 8000).unwrap();
+        assert_eq!(precision.name, "Precision");
+        assert_eq!(precision.slots.len(), 4);
+        assert!(precision.slots[0].iter().any(|r| r.name == "Conqueror"));
+        assert!(precision.slots.iter().flatten().all(|r| !r.summary.contains('<')));
+
+        assert_eq!(data.items[&3089].name, "Rabadon's Deathcap");
+        assert!(data.items[&3089].finished);
+        assert!(!data.items[&1001].finished, "Boots build into other boots");
+        assert!(!data.items.contains_key(&323_003), "Arena copies are left out");
+        assert!(data.items.keys().all(|&id| id <= LAST_BASE_ITEM_ID));
+
+        assert_eq!(data.summoner_spells[&4].name, "Flash");
+        assert_eq!(data.summoner_spells[&4].image, "SummonerFlash.png");
+        assert!(!data.summoner_spells.contains_key(&74), "mode-only copies are left out");
+    }
+
+    #[test]
+    fn rift_store_filter() {
+        let item = |maps: bool, champion: Option<&str>, in_store: Option<bool>| RawItem {
+            name: String::new(),
+            gold: RawGold { total: 0, purchasable: true },
+            tags: vec![],
+            maps: HashMap::from([(SUMMONERS_RIFT.to_owned(), maps)]),
+            into: None,
+            depth: None,
+            required_champion: champion.map(str::to_owned),
+            required_ally: None,
+            in_store,
+        };
+        assert!(item(true, None, None).in_rift_store());
+        assert!(!item(false, None, None).in_rift_store());
+        assert!(!item(true, Some("Gangplank"), None).in_rift_store());
+        assert!(!item(true, None, Some(false)).in_rift_store());
+    }
+
+    #[tokio::test]
+    async fn game_data_rejects_a_bad_summoner_key() {
+        let server = MockServer::start().await;
+        serve_game_data(&server).await;
+        Mock::given(path("/cdn/16.23.1/data/en_US/summoner.json"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "data": { "SummonerFlash": {
+                "key": "four", "name": "Flash", "modes": ["CLASSIC"], "image": { "full": "SummonerFlash.png" }
+            }}})))
+            .with_priority(1)
+            .mount(&server)
+            .await;
+        let err = fetch_game_data(&reqwest::Client::new(), &server.uri(), "16.23.1").await.unwrap_err();
+        assert!(matches!(err, Error::Malformed("summoner spell key is not a number")));
+    }
+
+    #[test]
+    fn shards_are_found_by_row() {
+        assert_eq!(shard(0, 5008).unwrap().icon, "perk-images/StatMods/StatModsAdaptiveForceIcon.png");
+        assert_eq!(shard(2, 5013).unwrap().name, "Tenacity and Slow Resist");
+        assert!(shard(0, 5011).is_none(), "health is a defense shard");
+        assert!(shard(3, 5008).is_none());
     }
 }

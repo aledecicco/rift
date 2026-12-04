@@ -3,6 +3,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ChampionPage } from "./ChampionPage";
+import { ahriBuild } from "./testing/fixtures";
 import type { TierRow } from "./tier";
 import type { ChampionDetail } from "./types";
 
@@ -53,8 +54,9 @@ afterEach(() => {
 function serve(response: ChampionDetail | string) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
+    asked.push({ cmd, ...(args as object) });
+    if (cmd === "build") return ahriBuild();
     if (cmd !== "champion") throw new Error(`unexpected command ${cmd}`);
-    asked.push(args);
     if (typeof response === "string") throw response;
     return response;
   });
@@ -64,10 +66,10 @@ function serve(response: ChampionDetail | string) {
 describe("ChampionPage", () => {
   test("shows the kit with costs in the champion's resource", async () => {
     const asked = serve(ahri);
-    render(() => <ChampionPage slug="Ahri" version="16.23.1" roles={roles} onBack={() => {}} />);
+    render(() => <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} onBack={() => {}} />);
 
     expect(await screen.findByRole("heading", { name: "Ahri" })).toBeTruthy();
-    expect(asked).toEqual([{ slug: "Ahri" }]);
+    expect(asked).toContainEqual({ cmd: "champion", slug: "Ahri" });
     expect(screen.getByText("the Nine-Tailed Fox · Mage, Assassin")).toBeTruthy();
     expect(screen.getByText("Cooldown 7s · Cost 55/65/75 Mana · Range 970")).toBeTruthy();
     expect(screen.getByText("Cooldown 130s")).toBeTruthy();
@@ -78,9 +80,9 @@ describe("ChampionPage", () => {
     expect(icons[1]).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/AhriQ.png");
   });
 
-  test("lists roles by games played", async () => {
-    serve(ahri);
-    render(() => <ChampionPage slug="Ahri" version="16.23.1" roles={roles} onBack={() => {}} />);
+  test("lists roles by games played and builds the most played", async () => {
+    const asked = serve(ahri);
+    render(() => <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} onBack={() => {}} />);
     await screen.findByRole("heading", { name: "Ahri" });
 
     const table = screen.getAllByRole("table")[0] as HTMLElement;
@@ -90,19 +92,23 @@ describe("ChampionPage", () => {
       .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
     expect(firstCells).toEqual(["Mid", "Support"]);
     expect(within(table).getByText("52.3%")).toBeTruthy();
+    expect(await screen.findByText("Q › E › W")).toBeTruthy();
+    expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
   });
 
-  test("says when a champion has no games at this rank", async () => {
-    serve(ahri);
-    render(() => <ChampionPage slug="Ahri" version="16.23.1" roles={[]} onBack={() => {}} />);
+  test("says when a champion has no games at this rank, and shows no build", async () => {
+    const asked = serve(ahri);
+    render(() => <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={[]} onBack={() => {}} />);
     expect(await screen.findByText("No games recorded for this champion at this rank.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Build" })).toBeNull();
+    expect(asked.map((a) => (a as { cmd: string }).cmd)).not.toContain("build");
   });
 
   test("reports a failed load and still lets the user go back", async () => {
     serve("network: offline");
     const onBack = vi.fn();
     const user = userEvent.setup();
-    render(() => <ChampionPage slug="Ahri" version="16.23.1" roles={roles} onBack={onBack} />);
+    render(() => <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} onBack={onBack} />);
 
     expect(await screen.findByText(/Could not load this champion\. .*offline/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "← All champions" }));

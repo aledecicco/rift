@@ -246,3 +246,86 @@ footer {
   color: var(--accent);
   margin-right: 4px;
 }
+
+.build-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tabs button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.tabs button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.build h4 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  color: var(--dim);
+  font-weight: 500;
+}
+.build-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.rune-columns {
+  display: flex;
+  gap: 24px;
+}
+.runes,
+.icons {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.runes li,
+.icons li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.runes .style {
+  color: var(--accent);
+}
+.shards {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.icons img {
+  border-radius: 6px;
+}
+.max-order {
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.skills {
+  width: auto;
+}
+.skills th,
+.skills td {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  text-align: center;
+  font-size: 11px;
+  border: 1px solid var(--line);
+}
+.skills td.taken {
+  background: var(--panel);
+  color: var(--accent);
+  font-weight: 600;
+}
