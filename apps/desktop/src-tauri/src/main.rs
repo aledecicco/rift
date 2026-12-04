@@ -69,8 +69,11 @@ struct AppState {
     profiles: StatsSource,
     patch_notes: OnceCell<patch_notes::PatchNotes>,
     /// The build the overlay follows, chosen once per game.
-    overlay_build: Mutex<Option<(String, Role, BuildView)>>,
+    overlay_build: Mutex<Option<OverlayPlan>>,
 }
+
+/// What the overlay follows for one champion and role: its build, and pace when known.
+type OverlayPlan = (String, Role, BuildView, Option<rift_types::Benchmark>);
 
 #[derive(Debug, Serialize)]
 struct StatsResponse {
@@ -141,13 +144,28 @@ impl AppState {
     async fn overlay(&self, game: &LiveGame) -> Result<Option<Overlay>, Error> {
         let Some(role) = game.position else { return Ok(None) };
         let mut cached = self.overlay_build.lock().await;
-        if !cached.as_ref().is_some_and(|(slug, r, _)| *slug == game.champion && *r == role) {
+        if !cached.as_ref().is_some_and(|(slug, r, ..)| *slug == game.champion && *r == role) {
             let build = self.build(&game.champion, role, RankFilter::default()).await?;
-            *cached = Some((game.champion.clone(), role, build));
+            // Pace is extra: without a benchmark the overlay still shows the build.
+            let benchmark = self.benchmark(&game.champion, role, RankFilter::default()).await.ok().flatten();
+            *cached = Some((game.champion.clone(), role, build, benchmark));
         }
         let name = self.champion(&game.champion).await?.name;
         let version = &self.catalog().await?.version;
-        Ok(cached.as_ref().map(|(_, _, build)| overlay::derive(game, version, &name, build)))
+        Ok(cached
+            .as_ref()
+            .map(|(_, _, build, benchmark)| overlay::derive(game, version, &name, build, benchmark.as_ref())))
+    }
+
+    async fn benchmark(
+        &self,
+        slug: &str,
+        role: Role,
+        rank: RankFilter,
+    ) -> Result<Option<rift_types::Benchmark>, Error> {
+        let champion = self.champion(slug).await?;
+        let patch = &self.catalog().await?.patch;
+        self.stats.benchmark(&self.http, champion.id, role, patch, rank).await
     }
 
     async fn champion(&self, slug: &str) -> Result<ChampionDetail, Error> {
@@ -284,6 +302,16 @@ async fn patch_notes(state: tauri::State<'_, AppState>) -> Result<patch_notes::P
 async fn my_champions() -> Result<Vec<ChampionId>, Error> {
     let Ok(rest) = client_rest().await else { return Ok(Vec::new()) };
     Ok(lcu::mastery::played_champions(&rest).await?.into_iter().map(ChampionId).collect())
+}
+
+#[tauri::command]
+async fn benchmark(
+    state: tauri::State<'_, AppState>,
+    slug: String,
+    role: Role,
+    rank: RankFilter,
+) -> Result<Option<rift_types::Benchmark>, Error> {
+    state.benchmark(&slug, role, rank).await
 }
 
 /// As the UI labels roles.
@@ -498,6 +526,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             champion,
             stats,
             build,
+            benchmark,
             champ_select,
             live_game,
             import_runes,

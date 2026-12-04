@@ -163,6 +163,7 @@ export interface Overlay {
   next_skill: { ability: Ability; now: boolean } | null;
   items: { item: Item; owned: boolean }[];
   goal: GoalProgress | null;
+  pace: Pace | null;
 }
 
 export type Goal =
@@ -191,6 +192,32 @@ export interface GoalSummary {
   goal: Goal | null;
   results: GoalResult[];
   streak: number;
+}
+
+/** Where a number usually lands: the median, and the middle half of players around it. */
+export interface Spread {
+  low: number;
+  mid: number;
+  high: number;
+}
+
+export interface Pace {
+  cs: number;
+  typical: Spread;
+  standing: "ahead" | "even" | "behind";
+}
+
+export interface Benchmark {
+  champion: ChampionId;
+  role: Role;
+  patch: string;
+  rank: RankFilter;
+  games: number;
+  /** By the end of each minute, from minute 1. */
+  cs: Spread[];
+  gold: Spread[];
+  /** Seconds into the game when each core item was bought. */
+  core_item_times: Spread[];
 }
 
 export const REGIONS = [

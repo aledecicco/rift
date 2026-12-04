@@ -2,8 +2,8 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    ChampionBuild, ChampionId, ChampionRoleStats, Patch, Profile, RankFilter, Region, RiotId, Role, StatsSnapshot,
-    routes,
+    Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, Patch, Profile, RankFilter, Region, RiotId, Role, Spread,
+    StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -91,6 +91,61 @@ impl StatsSource {
 }
 
 impl StatsSource {
+    /// How games on a champion in a role usually go. `None` until the server has enough of them.
+    pub async fn benchmark(
+        &self,
+        http: &reqwest::Client,
+        champion: ChampionId,
+        role: Role,
+        patch: &Patch,
+        rank: RankFilter,
+    ) -> Result<Option<Benchmark>, Error> {
+        match self {
+            Self::Mock => Ok(Some(mock_benchmark(champion, role, patch, rank))),
+            Self::Remote { base_url } => {
+                let response = http
+                    .get(format!("{base_url}{}/{}/{}", routes::BENCHMARKS, champion.0, role.as_str()))
+                    .query(&StatsQuery { patch, rank })
+                    .send()
+                    .await?;
+                if response.status() == reqwest::StatusCode::NOT_FOUND {
+                    return Ok(None);
+                }
+                Ok(Some(response.error_for_status()?.json().await?))
+            }
+        }
+    }
+}
+
+/// Minutes of play the mock covers.
+const MOCK_MINUTES: u32 = 30;
+
+/// Curves of the usual shape: minions from about 90 seconds in, supports far below, the middle
+/// half of players about 12% either side of the median.
+fn mock_benchmark(champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Benchmark {
+    let seed = splitmix64(u64::from(champion.0) ^ ((role as u64) << 40) ^ ((rank as u64) << 48));
+    #[expect(clippy::cast_precision_loss, reason = "a value below 100")]
+    let jitter = ((seed % 100) as f64 - 50.0) / 100.0;
+    let (cs_rate, gold_rate) = match role {
+        Role::Utility => (1.1, 310.0),
+        Role::Jungle => (5.6 + jitter, 390.0),
+        _ => (7.0 + jitter, 400.0),
+    };
+    let spread = |mid: f64| Spread { low: (mid * 0.88).round(), mid: mid.round(), high: (mid * 1.12).round() };
+    let minutes = || (1..=MOCK_MINUTES).map(f64::from);
+    Benchmark {
+        champion,
+        role,
+        patch: patch.clone(),
+        rank,
+        games: 2_000 + u32::try_from(seed % 8_000).unwrap_or(0),
+        cs: minutes().map(|m| spread((m - 1.5).max(0.0) * cs_rate)).collect(),
+        gold: minutes().map(|m| spread(500.0 + m * gold_rate)).collect(),
+        core_item_times: [11.0, 18.0, 24.0, 30.0].map(|m: f64| spread((m + jitter) * 60.0)).to_vec(),
+    }
+}
+
+impl StatsSource {
     /// A player's ranks and recent matches. `None` when no such player exists.
     pub async fn profile(
         &self,
@@ -170,6 +225,49 @@ pub fn splitmix64(x: u64) -> u64 {
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     z ^ (z >> 31)
+}
+
+#[cfg(test)]
+mod benchmark_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn the_mock_has_a_full_game_and_supports_farm_less() {
+        let patch = Patch::from_ddragon_version("16.23.1").unwrap();
+        let http = reqwest::Client::new();
+        let mid = StatsSource::Mock.benchmark(&http, ChampionId(103), Role::Middle, &patch, RankFilter::All).await;
+        let mid = mid.unwrap().unwrap();
+        assert_eq!((mid.cs.len(), mid.gold.len(), mid.core_item_times.len()), (30, 30, 4));
+        assert!(mid.cs[0].mid.abs() < f64::EPSILON, "no minions in the first minute");
+        assert!((55.0..=72.0).contains(&mid.cs[9].mid), "{:?}", mid.cs[9]);
+        assert!(mid.cs[9].low < mid.cs[9].mid && mid.cs[9].mid < mid.cs[9].high);
+
+        let support = StatsSource::Mock.benchmark(&http, ChampionId(412), Role::Utility, &patch, RankFilter::All).await;
+        assert!(support.unwrap().unwrap().cs[9].mid < 15.0);
+    }
+
+    #[tokio::test]
+    async fn the_server_answers_or_has_too_few_games() {
+        use wiremock::matchers::{path, query_param};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let patch = Patch::from_ddragon_version("16.23.1").unwrap();
+        let expected = mock_benchmark(ChampionId(103), Role::Middle, &patch, RankFilter::Gold);
+        let server = MockServer::start().await;
+        Mock::given(path("/v1/benchmarks/103/MIDDLE"))
+            .and(query_param("patch", "16.23"))
+            .and(query_param("rank", "GOLD"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&expected))
+            .mount(&server)
+            .await;
+        Mock::given(path("/v1/benchmarks/1/TOP")).respond_with(ResponseTemplate::new(404)).mount(&server).await;
+        let remote = StatsSource::Remote { base_url: server.uri() };
+        let http = reqwest::Client::new();
+
+        let got = remote.benchmark(&http, ChampionId(103), Role::Middle, &patch, RankFilter::Gold).await.unwrap();
+        assert_eq!(got, Some(expected));
+        assert_eq!(remote.benchmark(&http, ChampionId(1), Role::Top, &patch, RankFilter::Gold).await.unwrap(), None);
+    }
 }
 
 #[cfg(test)]
