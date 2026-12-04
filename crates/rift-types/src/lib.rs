@@ -41,6 +41,18 @@ pub enum Role {
 
 impl Role {
     pub const ALL: [Role; 5] = [Role::Top, Role::Jungle, Role::Middle, Role::Bottom, Role::Utility];
+
+    /// The serialized name, for URL paths.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Role::Top => "TOP",
+            Role::Jungle => "JUNGLE",
+            Role::Middle => "MIDDLE",
+            Role::Bottom => "BOTTOM",
+            Role::Utility => "UTILITY",
+        }
+    }
 }
 
 /// Tier bucket of the players a stat was sampled from. `All` until the crawler splits by rank.
@@ -90,7 +102,8 @@ pub enum Ability {
     R,
 }
 
-/// A full rune page: keystone plus three primary runes, two secondary runes, three shards.
+/// A full rune page in the order the client's perk API takes it: keystone, the three other primary
+/// runes by row, two secondary runes, then one shard per row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunePage {
     pub primary_style: u32,
@@ -104,6 +117,7 @@ pub struct ChampionBuild {
     pub champion: ChampionId,
     pub role: Role,
     pub patch: Patch,
+    pub rank: RankFilter,
     pub games: u32,
     pub wins: u32,
     pub runes: RunePage,
@@ -117,7 +131,8 @@ pub struct ChampionBuild {
 /// Paths the stats server serves. The desktop app builds its URLs from these.
 pub mod routes {
     pub const STATS: &str = "/v1/stats";
-    pub const BUILD: &str = "/v1/builds/{champion}/{role}";
+    /// Build for one champion in one role, e.g. `/v1/builds/103/MIDDLE`. Takes `patch` and `rank` in the query.
+    pub const BUILDS: &str = "/v1/builds";
 }
 
 #[cfg(test)]
@@ -132,6 +147,8 @@ mod tests {
 
     #[test]
     fn role_uses_match_v5_names() {
-        assert_eq!(serde_json::to_string(&Role::Utility).unwrap(), "\"UTILITY\"");
+        for role in Role::ALL {
+            assert_eq!(serde_json::to_string(&role).unwrap(), format!("\"{}\"", role.as_str()));
+        }
     }
 }

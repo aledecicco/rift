@@ -1,10 +1,12 @@
 //! Champion stats. Comes from the Rift stats server once it exists; until then from a
 //! deterministic mock with the same shape.
 
-use rift_types::{ChampionId, ChampionRoleStats, Patch, RankFilter, Role, StatsSnapshot, routes};
+use rift_types::{ChampionBuild, ChampionId, ChampionRoleStats, Patch, RankFilter, Role, StatsSnapshot, routes};
 use serde::Serialize;
 
 use crate::Error;
+use crate::builds;
+use crate::ddragon::{ChampionDetail, GameData};
 
 #[derive(Debug)]
 pub enum StatsSource {
@@ -40,6 +42,35 @@ impl StatsSource {
             Self::Mock => Ok(mock_snapshot(patch, rank, champions)),
             Self::Remote { base_url } => Ok(http
                 .get(format!("{base_url}{}", routes::STATS))
+                .query(&StatsQuery { patch, rank })
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?),
+        }
+    }
+}
+
+impl StatsSource {
+    /// The most played build for a champion in a role. The mock picks from `data`, so it is
+    /// always valid for the patch; a remote build is checked when it is resolved.
+    pub async fn build(
+        &self,
+        http: &reqwest::Client,
+        champion: &ChampionDetail,
+        role: Role,
+        patch: &Patch,
+        rank: RankFilter,
+        data: &GameData,
+    ) -> Result<ChampionBuild, Error> {
+        match self {
+            Self::Mock => {
+                let class = champion.tags.first().map_or("Fighter", String::as_str);
+                builds::mock(champion.id, class, role, patch, rank, data)
+            }
+            Self::Remote { base_url } => Ok(http
+                .get(format!("{base_url}{}/{}/{}", routes::BUILDS, champion.id.0, role.as_str()))
                 .query(&StatsQuery { patch, rank })
                 .send()
                 .await?
@@ -91,7 +122,7 @@ fn mock_row(champion: ChampionId, role: Role, seed: u64, min_games: u32, spread:
     ChampionRoleStats { champion, role, games, wins }
 }
 
-fn splitmix64(x: u64) -> u64 {
+pub fn splitmix64(x: u64) -> u64 {
     let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
@@ -165,5 +196,31 @@ mod tests {
         let source = StatsSource::from_url(Some(server.uri()));
         let err = source.snapshot(&reqwest::Client::new(), &patch(), RankFilter::All, &[]).await.unwrap_err();
         assert!(matches!(err, Error::Http(_)));
+    }
+
+    #[tokio::test]
+    async fn remote_build_is_fetched_by_champion_and_role() {
+        use wiremock::matchers::{method, path, query_param};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let data = crate::ddragon::tests::game_data().await;
+        let expected = builds::mock(ChampionId(103), "Mage", Role::Middle, &patch(), RankFilter::Gold, &data).unwrap();
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/builds/103/MIDDLE"))
+            .and(query_param("patch", "16.23"))
+            .and(query_param("rank", "GOLD"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&expected))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let source = StatsSource::from_url(Some(server.uri()));
+        let ahri = crate::ddragon::tests::ahri();
+        let got = source
+            .build(&reqwest::Client::new(), &ahri, Role::Middle, &patch(), RankFilter::Gold, &data)
+            .await
+            .unwrap();
+        assert_eq!(got, expected);
     }
 }

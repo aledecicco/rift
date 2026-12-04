@@ -1,10 +1,13 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchChampion, passiveIcon, spellIcon } from "./api";
+import { BuildPanel } from "./BuildPanel";
 import { percent, ROLE_LABEL, type TierRow } from "./tier";
+import type { RankFilter } from "./types";
 
 interface Props {
   slug: string;
   version: string;
+  rank: RankFilter;
   /** This champion's rows from the current stats snapshot, one per role. */
   roles: TierRow[];
   onBack: () => void;
@@ -12,6 +15,7 @@ interface Props {
 
 export function ChampionPage(props: Props) {
   const champion = createMemo(() => fetchChampion(props.slug));
+  const byGames = () => [...props.roles].sort((a, b) => b.games - a.games);
 
   return (
     <article class="champion">
@@ -42,7 +46,7 @@ export function ChampionPage(props: Props) {
               </tr>
             </thead>
             <tbody>
-              <For each={[...props.roles].sort((a, b) => b.games - a.games)} fallback={<NoRoles />}>
+              <For each={byGames()} fallback={<NoRoles />}>
                 {(row) => (
                   <tr>
                     <td>{ROLE_LABEL[row.role]}</td>
@@ -54,6 +58,15 @@ export function ChampionPage(props: Props) {
               </For>
             </tbody>
           </table>
+
+          <Show when={byGames().length > 0}>
+            <BuildPanel
+              slug={props.slug}
+              version={props.version}
+              rank={props.rank}
+              roles={byGames().map((r) => r.role)}
+            />
+          </Show>
 
           <h3>Abilities</h3>
           <ul class="abilities">

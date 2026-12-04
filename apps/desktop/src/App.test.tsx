@@ -3,6 +3,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
+import { ahriBuild } from "./testing/fixtures";
 import type { Catalog, RankFilter, StatsResponse } from "./types";
 
 const catalog: Catalog = {
@@ -43,6 +44,7 @@ function serve(handlers: { stats?: (rank: RankFilter) => StatsResponse; failCata
     }
     if (cmd === "stats") return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
     if (cmd === "check_update") return null;
+    if (cmd === "build") return ahriBuild((args as { role: "TOP" }).role);
     if (cmd === "champion") {
       const slug = (args as { slug: string }).slug;
       const summary = catalog.champions.find((c) => c.slug === slug);
@@ -157,6 +159,8 @@ describe("App", () => {
     await user.click(await screen.findByRole("button", { name: "Wukong" }));
     expect(await screen.findByRole("heading", { name: "Wukong" })).toBeTruthy();
     expect(calls.find((c) => c.cmd === "champion")?.args).toEqual({ slug: "MonkeyKing" });
+    expect(await screen.findByText("Teleport")).toBeTruthy();
+    expect(calls.find((c) => c.cmd === "build")?.args).toEqual({ slug: "MonkeyKing", role: "TOP", rank: "ALL" });
     expect(screen.queryByRole("button", { name: "Ahri" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "← All champions" }));
