@@ -1,10 +1,6 @@
-<p align="center">
-  <img src="apps/desktop/src-tauri/icons/source.svg" width="120" alt="Rift logo">
-</p>
+# Rift
 
-<h1 align="center">Rift</h1>
-
-<p align="center">A light, fast League of Legends companion for Windows.</p>
+A light, fast League of Legends companion for Windows.
 
 Rift shows champion win, pick and ban rates by role and rank. It is a native Tauri app of a few megabytes, not a bundled browser and not an Overwolf app.
 
