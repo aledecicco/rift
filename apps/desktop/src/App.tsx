@@ -1,10 +1,28 @@
 import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
-import { championIcon, fetchCatalog, fetchChampSelect, fetchStats, onChampSelect } from "./api";
+import {
+  championIcon,
+  fetchCatalog,
+  fetchChampSelect,
+  fetchLiveGame,
+  fetchStats,
+  onChampSelect,
+  onLiveGame,
+} from "./api";
 import { ChampionPage } from "./ChampionPage";
 import { ChampSelectPanel } from "./ChampSelectPanel";
+import { LiveGamePanel } from "./LiveGamePanel";
 import { ProfilePage } from "./ProfilePage";
 import { percent, ROLE_LABEL, type SortKey, sortRows, tierRows, titleCase } from "./tier";
-import { type ChampSelect, RANKS, type RankFilter, REGIONS, type Region, ROLES, type Role } from "./types";
+import {
+  type ChampSelect,
+  type LivePlayer,
+  RANKS,
+  type RankFilter,
+  REGIONS,
+  type Region,
+  ROLES,
+  type Role,
+} from "./types";
 import { UpdateBanner } from "./UpdateBanner";
 
 export function App() {
@@ -32,8 +50,14 @@ export function App() {
     fetchChampSelect().then(setChampSelect, () => {});
     return stop;
   });
+  const [liveGame, setLiveGame] = createSignal<LivePlayer[] | null>(null);
+  const stopLiveGame = onLiveGame(setLiveGame).then((stop) => {
+    fetchLiveGame().then(setLiveGame, () => {});
+    return stop;
+  });
   onCleanup(() => {
     stopListening.then((stop) => stop());
+    stopLiveGame.then((stop) => stop());
   });
 
   const catalog = createMemo(() => fetchCatalog());
@@ -109,6 +133,16 @@ export function App() {
           <Loading fallback={<p class="meta">Loading champions…</p>}>
             <Show when={champSelect()}>
               {(select) => <ChampSelectPanel select={select()} catalog={catalog()} onOpen={openChampion} />}
+            </Show>
+            <Show when={liveGame()}>
+              {(players) => (
+                <LiveGamePanel
+                  players={players()}
+                  region={region()}
+                  catalog={catalog()}
+                  onOpenPlayer={(riotId) => setPlayer({ region: region(), riotId })}
+                />
+              )}
             </Show>
             <Show
               when={player()}

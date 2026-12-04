@@ -77,6 +77,7 @@ mod tests {
             ranks,
             creep_score: 75,
             items: items.to_vec(),
+            players: vec![],
         }
     }
 

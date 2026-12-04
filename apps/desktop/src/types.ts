@@ -231,3 +231,14 @@ export interface ProfileView {
   /** Newest first. */
   matches: MatchView[];
 }
+
+/** A player in the running game, as the loading screen shows them. */
+export interface LivePlayer {
+  /** `null` for bots. */
+  riot_id: { game_name: string; tag_line: string } | null;
+  /** Data Dragon id, the same as a champion's slug. */
+  champion: string;
+  position: Role | null;
+  ally: boolean;
+  is_me: boolean;
+}
