@@ -6,7 +6,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use rift_types::{
-    Ability, ChampionBuild, ChampionId, ChampionRoleStats, Patch, RankFilter, Role, RunePage, StatsSnapshot,
+    Ability, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, RankFilter, Role, RunePage,
+    StatsSnapshot,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -215,6 +216,30 @@ impl Store {
             core_items,
         })
     }
+
+    /// Results against each lane opponent, most played first.
+    pub fn matchups(&self, champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Matchups {
+        let picks: Vec<Pick> = self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT p.pick FROM picks p JOIN matches m ON m.id = p.match_id
+                 WHERE p.champion = ?1 AND p.role = ?2 AND m.counted = 1 AND m.patch = ?3 AND (?4 = 'ALL' OR m.rank = ?4)",
+            )?;
+            let rows = stmt.query_map(params![champion.0, text(role), patch.as_str(), text(rank)], |r| r.get::<_, String>(0))?;
+            Ok(rows.filter_map(|r| r.ok().and_then(|json| serde_json::from_str(&json).ok())).collect())
+        });
+        let mut tally: BTreeMap<ChampionId, (u32, u32)> = BTreeMap::new();
+        for pick in &picks {
+            if let Some(opponent) = pick.opponent {
+                let entry = tally.entry(opponent).or_default();
+                entry.0 += 1;
+                entry.1 += u32::from(pick.win);
+            }
+        }
+        let mut opponents: Vec<Matchup> =
+            tally.into_iter().map(|(opponent, (games, wins))| Matchup { opponent, games, wins }).collect();
+        opponents.sort_by_key(|m| (std::cmp::Reverse(m.games), m.opponent.0));
+        Matchups { champion, role, patch: patch.clone(), rank, opponents }
+    }
 }
 
 type Choices = (RunePage, [u32; 2], [Ability; 3], Vec<u32>, Vec<u32>);
@@ -285,6 +310,16 @@ pub mod tests {
         assert_eq!(gold.rows.iter().find(|r| r.champion == ChampionId(103)).map(|r| r.wins), Some(2));
 
         assert_eq!(store.snapshot(&Patch::from_ddragon_version("16.22.1").unwrap(), RankFilter::All).total_matches, 0);
+    }
+
+    #[tokio::test]
+    async fn tallies_results_against_each_lane_opponent() {
+        let store = crawled().await;
+        let ahri = store.matchups(ChampionId(103), Role::Middle, &patch(), RankFilter::All);
+        assert_eq!(ahri.opponents, [Matchup { opponent: ChampionId(61), games: 3, wins: 2 }], "Orianna in all three");
+        let orianna = store.matchups(ChampionId(61), Role::Middle, &patch(), RankFilter::All);
+        assert_eq!(orianna.opponents, [Matchup { opponent: ChampionId(103), games: 3, wins: 1 }]);
+        assert_eq!(store.matchups(ChampionId(103), Role::Top, &patch(), RankFilter::All).opponents, []);
     }
 
     #[tokio::test]
