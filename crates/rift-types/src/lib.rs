@@ -128,11 +128,155 @@ pub struct ChampionBuild {
     pub core_items: Vec<u32>,
 }
 
+/// A player's name and tag, `Name#TAG`. Riot IDs compare without regard to case.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RiotId {
+    pub game_name: String,
+    pub tag_line: String,
+}
+
+impl RiotId {
+    /// Reads `Name#TAG`: a name of 3 to 16 characters and a tag of 3 to 5 letters or digits.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let (name, tag) = text.trim().rsplit_once('#')?;
+        let (name, tag) = (name.trim(), tag.trim());
+        let name_ok = (3..=16).contains(&name.chars().count());
+        let tag_ok = (3..=5).contains(&tag.chars().count()) && tag.chars().all(char::is_alphanumeric);
+        (name_ok && tag_ok).then(|| Self { game_name: name.to_owned(), tag_line: tag.to_owned() })
+    }
+}
+
+/// A platform routing value, as in `na1.api.riotgames.com`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum Region {
+    Br1,
+    Eun1,
+    Euw1,
+    Jp1,
+    Kr,
+    La1,
+    La2,
+    Me1,
+    Na1,
+    Oc1,
+    Ru,
+    Sg2,
+    Tr1,
+    Tw2,
+    Vn2,
+}
+
+impl Region {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Region::Br1 => "BR1",
+            Region::Eun1 => "EUN1",
+            Region::Euw1 => "EUW1",
+            Region::Jp1 => "JP1",
+            Region::Kr => "KR",
+            Region::La1 => "LA1",
+            Region::La2 => "LA2",
+            Region::Me1 => "ME1",
+            Region::Na1 => "NA1",
+            Region::Oc1 => "OC1",
+            Region::Ru => "RU",
+            Region::Sg2 => "SG2",
+            Region::Tr1 => "TR1",
+            Region::Tw2 => "TW2",
+            Region::Vn2 => "VN2",
+        }
+    }
+}
+
+/// league-v4 `queueType`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RankedQueue {
+    #[serde(rename = "RANKED_SOLO_5x5")]
+    Solo,
+    #[serde(rename = "RANKED_FLEX_SR")]
+    Flex,
+}
+
+/// league-v4 `tier`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Tier {
+    Iron,
+    Bronze,
+    Silver,
+    Gold,
+    Platinum,
+    Emerald,
+    Diamond,
+    Master,
+    Grandmaster,
+    Challenger,
+}
+
+impl Tier {
+    /// Master and above have no divisions.
+    #[must_use]
+    pub const fn has_divisions(self) -> bool {
+        !matches!(self, Tier::Master | Tier::Grandmaster | Tier::Challenger)
+    }
+}
+
+/// A player's standing in one ranked queue this season, from league-v4.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RankedEntry {
+    pub queue: RankedQueue,
+    pub tier: Tier,
+    /// 1 to 4, 1 the highest. Always 1 from Master up.
+    pub division: u8,
+    pub league_points: u16,
+    pub wins: u32,
+    pub losses: u32,
+}
+
+/// The local player's side of one match, from match-v5.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MatchSummary {
+    /// match-v5 id, e.g. `EUW1_7212345678`.
+    pub id: String,
+    pub queue_id: u16,
+    /// Unix time in milliseconds.
+    pub started_at: i64,
+    pub duration_seconds: u32,
+    pub champion: ChampionId,
+    /// `None` outside Summoner's Rift's roles.
+    pub role: Option<Role>,
+    pub win: bool,
+    pub kills: u16,
+    pub deaths: u16,
+    pub assists: u16,
+    pub creep_score: u32,
+    /// Six slots and the trinket, 0 for an empty slot.
+    pub items: [u32; 7],
+    pub summoner_spells: [u32; 2],
+}
+
+/// A player looked up by Riot ID: their account, ranks and recent matches.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Profile {
+    pub riot_id: RiotId,
+    pub region: Region,
+    pub level: u32,
+    pub profile_icon: u32,
+    pub ranked: Vec<RankedEntry>,
+    /// Newest first. Custom games are never included.
+    pub matches: Vec<MatchSummary>,
+}
+
 /// Paths the stats server serves. The desktop app builds its URLs from these.
 pub mod routes {
     pub const STATS: &str = "/v1/stats";
     /// Build for one champion in one role, e.g. `/v1/builds/103/MIDDLE`. Takes `patch` and `rank` in the query.
     pub const BUILDS: &str = "/v1/builds";
+    /// A player's profile, e.g. `/v1/profiles/EUW1/Faker/KR1`. Answers 404 for an unknown player.
+    pub const PROFILES: &str = "/v1/profiles";
 }
 
 #[cfg(test)]
@@ -143,6 +287,23 @@ mod tests {
     fn patch_keeps_major_minor() {
         assert_eq!(Patch::from_ddragon_version("16.23.1").unwrap().as_str(), "16.23");
         assert!(Patch::from_ddragon_version("lolpatch_7.20").is_none());
+    }
+
+    #[test]
+    fn riot_ids_need_a_name_and_a_tag() {
+        let id = RiotId::parse("  Hide on bush #KR1 ").unwrap();
+        assert_eq!((id.game_name.as_str(), id.tag_line.as_str()), ("Hide on bush", "KR1"));
+        assert_eq!(RiotId::parse("a#b#EUW").map(|i| i.game_name), Some("a#b".into()), "the tag follows the last #");
+        for bad in ["NoTag", "ab#EUW", "Name#E", "Name#EUWEST", "Name#E W", "#EUW", "Seventeen chars!!#EUW"] {
+            assert_eq!(RiotId::parse(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn regions_and_queues_use_riot_names() {
+        assert_eq!(serde_json::to_string(&Region::Euw1).unwrap(), format!("\"{}\"", Region::Euw1.as_str()));
+        assert_eq!(serde_json::to_string(&RankedQueue::Solo).unwrap(), "\"RANKED_SOLO_5x5\"");
+        assert!(Tier::Diamond.has_divisions() && !Tier::Master.has_divisions());
     }
 
     #[test]

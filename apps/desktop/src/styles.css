@@ -477,3 +477,86 @@ footer {
 .overlay .path img {
   display: block;
 }
+
+/* Player search and profiles. */
+.player-search {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.player-search input {
+  width: 180px;
+}
+.profile-header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.profile-header .avatar {
+  border-radius: 50%;
+}
+.profile-header h2 {
+  margin: 0;
+}
+.ranks {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0;
+}
+.rank {
+  padding: 8px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rank h3,
+.rank p {
+  margin: 0;
+}
+.matches {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.match {
+  display: grid;
+  grid-template-columns: 150px 180px 48px 100px 100px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-left: 3px solid var(--line);
+  border-radius: 6px;
+}
+.match.win {
+  border-left-color: var(--good);
+}
+.match.loss {
+  border-left-color: var(--bad);
+}
+.match-meta,
+.match .score {
+  display: grid;
+}
+.match.win strong {
+  color: var(--good);
+}
+.match.loss strong {
+  color: var(--bad);
+}
+.match .spells {
+  display: grid;
+  gap: 2px;
+}
+.match .items {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.match .items .trinket {
+  margin-left: 6px;
+}
