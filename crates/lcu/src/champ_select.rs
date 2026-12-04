@@ -1,0 +1,258 @@
+//! Champion select as `/lol-champ-select/v1/session` describes it: both teams, what each player has
+//! locked, hovered or planned, the bans, and who is acting now.
+//!
+//! It shows only what the client itself shows the player. Enemy hovers arrive as champion 0, and
+//! names hidden in ranked arrive empty; neither is read here.
+
+use rift_types::{ChampionId, Role};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+pub const SESSION_URI: &str = "/lol-champ-select/v1/session";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Phase {
+    /// Players show the champion they intend to play.
+    Planning,
+    BanPick,
+    /// Picks are in; players swap and choose runes and skins.
+    Finalization,
+    GameStarting,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Pick {
+    None,
+    /// Shown during planning; teammates only.
+    Intent,
+    /// Selected but not locked; teammates only.
+    Hovering,
+    Locked,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Player {
+    pub cell_id: i64,
+    pub position: Option<Role>,
+    pub champion: Option<ChampionId>,
+    pub pick: Pick,
+    /// The local player.
+    pub is_me: bool,
+    /// Has a ban or pick in progress.
+    pub acting: bool,
+    /// Teammates only; `None` while the client reports none.
+    pub summoner_spells: Option<[u32; 2]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ChampSelect {
+    pub phase: Phase,
+    pub queue_id: i64,
+    pub allies: Vec<Player>,
+    pub enemies: Vec<Player>,
+    pub ally_bans: Vec<ChampionId>,
+    pub enemy_bans: Vec<ChampionId>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawSession {
+    local_player_cell_id: i64,
+    timer: RawTimer,
+    #[serde(default)]
+    queue_id: i64,
+    my_team: Vec<RawMember>,
+    their_team: Vec<RawMember>,
+    actions: Vec<Vec<RawAction>>,
+}
+
+#[derive(Deserialize)]
+struct RawTimer {
+    phase: Phase,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawMember {
+    cell_id: i64,
+    #[serde(default)]
+    assigned_position: String,
+    #[serde(default)]
+    champion_id: u32,
+    #[serde(default)]
+    champion_pick_intent: u32,
+    #[serde(default)]
+    spell1_id: u32,
+    #[serde(default)]
+    spell2_id: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawAction {
+    actor_cell_id: i64,
+    champion_id: u32,
+    completed: bool,
+    is_in_progress: bool,
+    is_ally_action: bool,
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+/// Reads a champion select session payload.
+///
+/// # Errors
+/// When the payload lacks the fields every session carries.
+pub fn parse(session: &Value) -> Result<ChampSelect, serde_json::Error> {
+    let raw = RawSession::deserialize(session)?;
+    let actions: Vec<&RawAction> = raw.actions.iter().flatten().collect();
+
+    let bans = |ally: bool| {
+        actions
+            .iter()
+            .filter(|a| a.kind == "ban" && a.completed && a.is_ally_action == ally)
+            .filter_map(|a| champion(a.champion_id))
+            .collect()
+    };
+    let players = |members: &[RawMember], allies: bool| {
+        members.iter().map(|m| player(m, &actions, raw.local_player_cell_id, allies)).collect()
+    };
+
+    Ok(ChampSelect {
+        phase: raw.timer.phase,
+        queue_id: raw.queue_id,
+        allies: players(&raw.my_team, true),
+        enemies: players(&raw.their_team, false),
+        ally_bans: bans(true),
+        enemy_bans: bans(false),
+    })
+}
+
+fn player(member: &RawMember, actions: &[&RawAction], me: i64, ally: bool) -> Player {
+    let own = || actions.iter().filter(|a| a.actor_cell_id == member.cell_id);
+    let picks = || own().filter(|a| a.kind == "pick");
+
+    let (pick, champion_id) = if let Some(locked) = picks().find(|a| a.completed) {
+        (Pick::Locked, locked.champion_id)
+    } else if let Some(hover) = picks().find(|a| a.is_in_progress && a.champion_id != 0) {
+        (Pick::Hovering, hover.champion_id)
+    } else if member.champion_pick_intent != 0 {
+        (Pick::Intent, member.champion_pick_intent)
+    } else if member.champion_id != 0 {
+        // Picks swapped or locked outside the action list, as in finalization.
+        (Pick::Locked, member.champion_id)
+    } else {
+        (Pick::None, 0)
+    };
+
+    Player {
+        cell_id: member.cell_id,
+        position: position(&member.assigned_position),
+        champion: champion(champion_id),
+        pick,
+        is_me: ally && member.cell_id == me,
+        acting: own().any(|a| a.is_in_progress),
+        summoner_spells: (ally && member.spell1_id != 0).then_some([member.spell1_id, member.spell2_id]),
+    }
+}
+
+fn champion(id: u32) -> Option<ChampionId> {
+    (id != 0).then_some(ChampionId(id))
+}
+
+fn position(name: &str) -> Option<Role> {
+    match name {
+        "top" => Some(Role::Top),
+        "jungle" => Some(Role::Jungle),
+        "middle" => Some(Role::Middle),
+        "bottom" => Some(Role::Bottom),
+        "utility" => Some(Role::Utility),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Session snapshots from a recorded ranked solo queue game, trimmed to the fields read here.
+    fn fixture(name: &str) -> Value {
+        let path = format!("{}/fixtures/champ-select/{name}.json", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    fn champions(players: &[Player]) -> Vec<(Pick, Option<u32>)> {
+        players.iter().map(|p| (p.pick, p.champion.map(|c| c.0))).collect()
+    }
+
+    #[test]
+    fn planning_starts_empty_with_positions_and_me() {
+        let select = parse(&fixture("planning")).unwrap();
+
+        assert_eq!(select.phase, Phase::Planning);
+        assert_eq!(select.queue_id, 420);
+        assert_eq!((select.allies.len(), select.enemies.len()), (5, 5));
+        assert!(champions(&select.allies).iter().chain(&champions(&select.enemies)).all(|c| *c == (Pick::None, None)));
+        assert!(select.ally_bans.is_empty() && select.enemy_bans.is_empty());
+        assert_eq!(select.allies.iter().filter(|p| p.is_me).count(), 1);
+        assert!(select.allies.iter().all(|p| p.position.is_some()));
+        assert!(select.enemies.iter().all(|p| p.summoner_spells.is_none() && !p.is_me && p.position.is_none()));
+    }
+
+    #[test]
+    fn mid_draft_has_bans_an_enemy_lock_and_two_teammates_on_the_clock() {
+        let select = parse(&fixture("ban-pick")).unwrap();
+
+        assert_eq!(select.phase, Phase::BanPick);
+        assert_eq!((select.ally_bans.len(), select.enemy_bans.len()), (5, 5));
+        assert_eq!(select.enemies[0].pick, Pick::Locked);
+        assert_eq!(select.enemies[0].champion, Some(ChampionId(84)));
+
+        let acting: Vec<_> =
+            select.allies.iter().filter(|p| p.acting).map(|p| (p.cell_id, p.pick, p.champion)).collect();
+        assert_eq!(acting, [(5, Pick::None, None), (6, Pick::Hovering, Some(ChampionId(99)))]);
+        assert!(select.enemies.iter().all(|p| !p.acting));
+    }
+
+    #[test]
+    fn an_intent_shows_until_the_teammate_hovers() {
+        let mut session = fixture("ban-pick");
+        session["myTeam"][2]["championPickIntent"] = 103.into();
+
+        let select = parse(&session).unwrap();
+        assert_eq!((select.allies[2].pick, select.allies[2].champion), (Pick::Intent, Some(ChampionId(103))));
+    }
+
+    #[test]
+    fn finalization_has_every_champion_locked() {
+        let select = parse(&fixture("finalization")).unwrap();
+
+        assert_eq!(select.phase, Phase::Finalization);
+        for team in [&select.allies, &select.enemies] {
+            assert_eq!(team.len(), 5);
+            assert!(champions(team).iter().all(|(pick, id)| *pick == Pick::Locked && id.is_some()));
+        }
+        assert!(select.allies.iter().all(|p| p.summoner_spells.is_some_and(|s| s[0] != 0)));
+        assert!(select.allies.iter().chain(&select.enemies).all(|p| !p.acting));
+    }
+
+    #[test]
+    fn unknown_phases_and_positions_do_not_fail() {
+        let mut session = fixture("planning");
+        session["timer"]["phase"] = "SOMETHING_NEW".into();
+        session["myTeam"][0]["assignedPosition"] = "".into();
+
+        let select = parse(&session).unwrap();
+        assert_eq!(select.phase, Phase::Unknown);
+        assert_eq!(select.allies[0].position, None);
+    }
+
+    #[test]
+    fn rejects_a_payload_that_is_not_a_session() {
+        assert!(parse(&serde_json::json!({ "errorCode": "RPC_ERROR" })).is_err());
+    }
+}

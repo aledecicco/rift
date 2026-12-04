@@ -1,10 +1,11 @@
 import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
-import { ahriBuild } from "./testing/fixtures";
-import type { Catalog, RankFilter, StatsResponse } from "./types";
+import { ahriBuild, midDraft } from "./testing/fixtures";
+import type { Catalog, ChampSelect, RankFilter, StatsResponse } from "./types";
 
 const catalog: Catalog = {
   version: "16.23.1",
@@ -35,30 +36,36 @@ function statsFor(rank: RankFilter, mocked = true): StatsResponse {
 
 let calls: { cmd: string; args: unknown }[];
 
-function serve(handlers: { stats?: (rank: RankFilter) => StatsResponse; failCatalog?: boolean } = {}) {
-  mockIPC((cmd, args) => {
-    calls.push({ cmd, args });
-    if (cmd === "catalog") {
-      if (handlers.failCatalog) throw "network: offline";
-      return catalog;
-    }
-    if (cmd === "stats") return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
-    if (cmd === "check_update") return null;
-    if (cmd === "build") return ahriBuild((args as { role: "TOP" }).role);
-    if (cmd === "champion") {
-      const slug = (args as { slug: string }).slug;
-      const summary = catalog.champions.find((c) => c.slug === slug);
-      return {
-        ...summary,
-        tags: [],
-        blurb: "",
-        resource: "Mana",
-        passive: { name: "P", description: "", image: "p.png" },
-        spells: [],
-      };
-    }
-    throw new Error(`unexpected command ${cmd}`);
-  });
+function serve(
+  handlers: { stats?: (rank: RankFilter) => StatsResponse; failCatalog?: boolean; champSelect?: ChampSelect } = {},
+) {
+  mockIPC(
+    (cmd, args) => {
+      calls.push({ cmd, args });
+      if (cmd === "catalog") {
+        if (handlers.failCatalog) throw "network: offline";
+        return catalog;
+      }
+      if (cmd === "stats") return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
+      if (cmd === "check_update") return null;
+      if (cmd === "champ_select") return handlers.champSelect ?? null;
+      if (cmd === "build") return ahriBuild((args as { role: "TOP" }).role);
+      if (cmd === "champion") {
+        const slug = (args as { slug: string }).slug;
+        const summary = catalog.champions.find((c) => c.slug === slug);
+        return {
+          ...summary,
+          tags: [],
+          blurb: "",
+          resource: "Mana",
+          passive: { name: "P", description: "", image: "p.png" },
+          spells: [],
+        };
+      }
+      throw new Error(`unexpected command ${cmd}`);
+    },
+    { shouldMockEvents: true },
+  );
 }
 
 const championOrder = () =>
@@ -70,8 +77,10 @@ const championOrder = () =>
 beforeEach(() => {
   calls = [];
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // App stops listening to the client asynchronously; let it finish before the event mock goes.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   clearMocks();
 });
 
@@ -165,5 +174,30 @@ describe("App", () => {
 
     await user.click(screen.getByRole("button", { name: "← All champions" }));
     expect(await screen.findByRole("button", { name: "Ahri" })).toBeTruthy();
+  });
+
+  test("shows champion select from the client as it changes, and opens the player's build", async () => {
+    serve({ champSelect: midDraft() });
+    const user = userEvent.setup();
+    render(() => <App />);
+
+    const panel = await screen.findByRole("region", { name: "Champion select" });
+    expect(within(panel).getByText("Bans and picks")).toBeTruthy();
+
+    await emit("champ-select", { ...midDraft(), phase: "FINALIZATION" });
+    expect(await within(panel).findByText("Finalizing")).toBeTruthy();
+
+    await user.click(within(panel).getByRole("button", { name: "Ahri build" }));
+    expect(await screen.findByRole("heading", { name: "Ahri" })).toBeTruthy();
+
+    await emit("champ-select", null);
+    await expect.poll(() => screen.queryByRole("region", { name: "Champion select" })).toBeNull();
+  });
+
+  test("shows no champion select outside one", async () => {
+    serve();
+    render(() => <App />);
+    await screen.findByText("Ahri");
+    expect(screen.queryByRole("region", { name: "Champion select" })).toBeNull();
   });
 });

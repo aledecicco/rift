@@ -5,3 +5,6 @@ dist/
 *.pfx
 coverage/
 apps/desktop/src-tauri/gen/
+
+# Raw LCU recordings. Never committed.
+fixtures-inbox/

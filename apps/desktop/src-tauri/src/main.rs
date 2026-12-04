@@ -2,17 +2,21 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod builds;
+mod client;
 mod ddragon;
 mod stats;
 mod updater;
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use builds::BuildView;
 use ddragon::{Catalog, ChampionDetail, GameData};
+use lcu::champ_select::ChampSelect;
 use rift_types::{ChampionId, RankFilter, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
+use tauri::{Emitter, Manager};
 use tokio::sync::{Mutex, OnceCell};
 
 #[derive(Debug, thiserror::Error)]
@@ -126,6 +130,17 @@ async fn build(
     state.build(&slug, role, rank).await
 }
 
+/// The champion select the client is in, if any. The watcher keeps it current and emits
+/// `champ-select` on each change; the UI reads it once on start.
+#[derive(Debug, Default)]
+struct LiveClient(std::sync::Mutex<Option<ChampSelect>>);
+
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn champ_select(live: tauri::State<'_, LiveClient>) -> Option<ChampSelect> {
+    live.0.lock().ok().and_then(|current| current.clone())
+}
+
 #[tauri::command]
 async fn check_update(
     app: tauri::AppHandle,
@@ -164,7 +179,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .manage(updater::PendingUpdate::default())
-        .invoke_handler(tauri::generate_handler![catalog, champion, stats, build, check_update, install_update])
+        .manage(LiveClient::default())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(client::watch(
+                lcu::client::lockfile_path(),
+                Duration::from_secs(2),
+                move |select| {
+                    if let Ok(mut current) = handle.state::<LiveClient>().0.lock() {
+                        current.clone_from(&select);
+                    }
+                    // Only fails once the app is closing.
+                    let _ = handle.emit("champ-select", select);
+                },
+            ));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            catalog,
+            champion,
+            stats,
+            build,
+            champ_select,
+            check_update,
+            install_update
+        ])
         .run(context)?;
     Ok(())
 }

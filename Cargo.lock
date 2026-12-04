@@ -1938,9 +1938,14 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 name = "lcu"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
+ "native-tls",
+ "rift-types",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]
@@ -1949,7 +1954,6 @@ version = "0.1.0"
 dependencies = [
  "futures-util",
  "lcu",
- "native-tls",
  "reqwest",
  "serde",
  "serde_json",
@@ -2898,6 +2902,8 @@ dependencies = [
 name = "rift-desktop"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
+ "lcu",
  "reqwest",
  "rift-types",
  "serde",
@@ -2907,6 +2913,7 @@ dependencies = [
  "tauri-plugin-updater",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-tungstenite",
  "wiremock",
 ]
 

@@ -13,15 +13,19 @@ tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 rift-types.workspace = true
+lcu.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+tokio-tungstenite = "0.30.0"
 serde.workspace = true
 serde_json.workspace = true
 reqwest.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["sync", "macros"] }
+tokio = { workspace = true, features = ["sync", "macros", "time"] }
 tauri = { version = "2.13.0", features = [] }
 tauri-plugin-updater = "2.14.1"
 
 [dev-dependencies]
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 tauri = { version = "2.13.0", features = ["test"] }
 wiremock.workspace = true
 tokio = { workspace = true, features = ["sync", "macros", "rt-multi-thread"] }

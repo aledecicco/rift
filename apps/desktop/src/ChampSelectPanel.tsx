@@ -1,0 +1,98 @@
+import { For, Show } from "solid-js";
+import { championIcon } from "./api";
+import { ROLE_LABEL } from "./tier";
+import type { Catalog, ChampionId, ChampSelect, ChampSelectPhase, ChampSelectPlayer, PickState } from "./types";
+
+interface Props {
+  select: ChampSelect;
+  catalog: Catalog;
+  /** Opens a champion's page. */
+  onOpen: (slug: string) => void;
+}
+
+const PHASE_LABEL: Record<ChampSelectPhase, string> = {
+  PLANNING: "Planning",
+  BAN_PICK: "Bans and picks",
+  FINALIZATION: "Finalizing",
+  GAME_STARTING: "Game starting",
+  UNKNOWN: "Champion select",
+};
+
+const PICK_LABEL: Record<PickState, string> = {
+  none: "",
+  intent: "Planned",
+  hovering: "Hovering",
+  locked: "Locked",
+};
+
+export function ChampSelectPanel(props: Props) {
+  const champion = (id: ChampionId | null) => props.catalog.champions.find((c) => c.id === id);
+  const me = () => props.select.allies.find((p) => p.is_me);
+  const mine = () => champion(me()?.champion ?? null);
+
+  const Bans = (bansProps: { ids: ChampionId[]; label: string }) => (
+    <ul class="bans" aria-label={bansProps.label}>
+      <For each={bansProps.ids}>
+        {(id) => (
+          <li title={champion(id)?.name}>
+            <Show when={champion(id)} fallback={<span class="dim">?</span>}>
+              {(c) => <img src={championIcon(props.catalog.version, c().slug)} alt={c().name} width="24" height="24" />}
+            </Show>
+          </li>
+        )}
+      </For>
+    </ul>
+  );
+
+  const Team = (teamProps: { players: ChampSelectPlayer[]; label: string }) => (
+    <ul class="team" aria-label={teamProps.label}>
+      <For each={teamProps.players}>
+        {(player) => (
+          <li class={{ me: player.is_me, acting: player.acting }}>
+            <span class="dim position">{player.position ? ROLE_LABEL[player.position] : ""}</span>
+            <Show when={champion(player.champion)} fallback={<span class="slot" />}>
+              {(c) => (
+                <button type="button" class="link pick" onClick={() => props.onOpen(c().slug)}>
+                  <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
+                  {c().name}
+                </button>
+              )}
+            </Show>
+            <span class="dim state">
+              {player.acting && player.pick !== "hovering" ? "Picking…" : PICK_LABEL[player.pick]}
+              {player.is_me ? " · You" : ""}
+            </span>
+          </li>
+        )}
+      </For>
+    </ul>
+  );
+
+  return (
+    <section class="champ-select" aria-label="Champion select">
+      <header>
+        <h2>Champion select</h2>
+        <span class="meta">{PHASE_LABEL[props.select.phase]}</span>
+        <Show when={mine()}>
+          {(c) => (
+            <button type="button" class="open-mine" onClick={() => props.onOpen(c().slug)}>
+              {c().name} build
+            </button>
+          )}
+        </Show>
+      </header>
+      <div class="teams">
+        <div>
+          <h3>Your team</h3>
+          <Bans ids={props.select.ally_bans} label="Your bans" />
+          <Team players={props.select.allies} label="Your team" />
+        </div>
+        <div>
+          <h3>Enemy team</h3>
+          <Bans ids={props.select.enemy_bans} label="Enemy bans" />
+          <Team players={props.select.enemies} label="Enemy team" />
+        </div>
+      </div>
+    </section>
+  );
+}
