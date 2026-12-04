@@ -89,8 +89,15 @@ export function ChampionPage(props: Props) {
                     </h4>
                     <p class="meta">
                       Cooldown {spell.cooldown}s
-                      <Show when={spell.cost}>{(cost) => ` · Cost ${cost()} ${champion().resource}`}</Show>
-                      <Show when={spell.range}>{(range) => ` · Range ${range()}`}</Show>
+                      <Show when={spell.cost}>
+                        {(cost) => (
+                          <>
+                            {" "}
+                            · Cost {cost()} {champion().resource}
+                          </>
+                        )}
+                      </Show>
+                      <Show when={spell.range}>{(range) => <> · Range {range()}</>}</Show>
                     </p>
                     <p>{spell.description}</p>
                   </div>
