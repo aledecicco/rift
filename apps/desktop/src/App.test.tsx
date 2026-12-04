@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
-import { ahriBuild, midDraft } from "./testing/fixtures";
+import { ahriBuild, caps, midDraft } from "./testing/fixtures";
 import type { Catalog, ChampSelect, RankFilter, StatsResponse } from "./types";
 
 const catalog: Catalog = {
@@ -49,6 +49,7 @@ function serve(
       if (cmd === "stats") return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
       if (cmd === "check_update") return null;
       if (cmd === "champ_select") return handlers.champSelect ?? null;
+      if (cmd === "profile") return caps();
       if (cmd === "build") return ahriBuild((args as { role: "TOP" }).role);
       if (cmd === "champion") {
         const slug = (args as { slug: string }).slug;
@@ -143,7 +144,7 @@ describe("App", () => {
     render(() => <App />);
     await screen.findByText("Ahri");
 
-    await user.selectOptions(screen.getByRole("combobox"), "DIAMOND");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Rank" }), "DIAMOND");
     await expect.poll(championOrder).toEqual(["Wukong", "Ahri"]);
     expect(calls.filter((c) => c.cmd === "stats").map((c) => c.args)).toContainEqual({ rank: "DIAMOND" });
   });
@@ -174,6 +175,41 @@ describe("App", () => {
 
     await user.click(screen.getByRole("button", { name: "← All champions" }));
     expect(await screen.findByRole("button", { name: "Ahri" })).toBeTruthy();
+  });
+
+  test("finds a player by Riot ID and region, and opens a champion from their games", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(() => <App />);
+    await screen.findByRole("button", { name: "Ahri" });
+
+    const search = within(screen.getByRole("form", { name: "Find a player" }));
+    await user.click(search.getByRole("button", { name: "Find player" }));
+    expect(
+      calls.some((c) => c.cmd === "profile"),
+      "an empty Riot ID looks nobody up",
+    ).toBe(false);
+
+    await user.selectOptions(search.getByRole("combobox", { name: "Region" }), "KR");
+    await user.type(search.getByRole("searchbox", { name: "Riot ID" }), " Caps#EUW {Enter}");
+    expect(await screen.findByText("#EUW")).toBeTruthy();
+    expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Caps#EUW" });
+    expect(screen.queryByRole("table")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: /Wukong/ }));
+    expect(await screen.findByRole("heading", { name: "Wukong" })).toBeTruthy();
+    expect(screen.queryByText("#EUW")).toBeNull();
+  });
+
+  test("goes back from a profile to the champion list", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(() => <App />);
+    await screen.findByRole("button", { name: "Ahri" });
+
+    await user.type(screen.getByRole("searchbox", { name: "Riot ID" }), "Caps#EUW{Enter}");
+    await user.click(await screen.findByRole("button", { name: "← All champions" }));
+    expect(await screen.findByRole("table")).toBeTruthy();
   });
 
   test("shows champion select from the client as it changes, and opens the player's build", async () => {

@@ -163,3 +163,71 @@ export interface Overlay {
   next_skill: { ability: Ability; now: boolean } | null;
   items: { item: Item; owned: boolean }[];
 }
+
+export const REGIONS = [
+  "BR1",
+  "EUN1",
+  "EUW1",
+  "JP1",
+  "KR",
+  "LA1",
+  "LA2",
+  "ME1",
+  "NA1",
+  "OC1",
+  "RU",
+  "SG2",
+  "TR1",
+  "TW2",
+  "VN2",
+] as const;
+export type Region = (typeof REGIONS)[number];
+
+export type Tier =
+  | "IRON"
+  | "BRONZE"
+  | "SILVER"
+  | "GOLD"
+  | "PLATINUM"
+  | "EMERALD"
+  | "DIAMOND"
+  | "MASTER"
+  | "GRANDMASTER"
+  | "CHALLENGER";
+
+export interface RankedEntry {
+  queue: "RANKED_SOLO_5x5" | "RANKED_FLEX_SR";
+  tier: Tier;
+  division: number;
+  league_points: number;
+  wins: number;
+  losses: number;
+}
+
+export interface MatchView {
+  id: string;
+  queue_id: number;
+  /** Unix time in milliseconds. */
+  started_at: number;
+  duration_seconds: number;
+  champion: ChampionId;
+  role: Role | null;
+  win: boolean;
+  kills: number;
+  deaths: number;
+  assists: number;
+  creep_score: number;
+  items: Item[];
+  trinket: Item | null;
+  summoner_spells: SummonerSpell[];
+}
+
+export interface ProfileView {
+  riot_id: { game_name: string; tag_line: string };
+  region: Region;
+  level: number;
+  profile_icon: number;
+  ranked: RankedEntry[];
+  /** Newest first. */
+  matches: MatchView[];
+}

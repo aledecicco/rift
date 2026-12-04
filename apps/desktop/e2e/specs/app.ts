@@ -11,7 +11,7 @@ describe("Rift", () => {
   });
 
   it("opens a champion page with its kit and build, then goes back", async () => {
-    await $('input[type="search"]').setValue("Ahri");
+    await $('input[placeholder="Search champion"]').setValue("Ahri");
     await $("button.link=Ahri").click();
 
     await expect($("h2=Ahri")).toBeDisplayed();
@@ -23,5 +23,17 @@ describe("Rift", () => {
 
     await $("button=← All champions").click();
     await expect($("button.link=Ahri")).toBeDisplayed();
+  });
+
+  it("finds a player and lists their recent games", async () => {
+    await $('input[aria-label="Riot ID"]').setValue("Caps#EUW");
+    await $("button=Find player").click();
+
+    await expect($(".profile-header h2")).toHaveText("Caps #EUW");
+    await expect($$(".matches > li")).toBeElementsArrayOfSize(20);
+    await expect($(".matches > li:first-child .spells + .score")).toHaveText(/^\d+ \/ \d+ \/ \d+/);
+
+    await $("button=← All champions").click();
+    await expect($("main table")).toBeDisplayed();
   });
 });

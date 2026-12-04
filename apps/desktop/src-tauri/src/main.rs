@@ -6,6 +6,7 @@ mod client;
 mod ddragon;
 mod game;
 mod overlay;
+mod profiles;
 mod stats;
 mod updater;
 
@@ -18,7 +19,7 @@ use lcu::champ_select::ChampSelect;
 use lcu::import::Rest;
 use lcu::live::LiveGame;
 use overlay::Overlay;
-use rift_types::{ChampionId, RankFilter, Role, StatsSnapshot};
+use rift_types::{ChampionId, RankFilter, Region, RiotId, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
 use tauri::{Emitter, Manager};
@@ -40,6 +41,10 @@ pub enum Error {
     ClientNotRunning,
     #[error("{0}")]
     Import(#[from] lcu::import::Error),
+    #[error("enter a Riot ID as Name#TAG")]
+    InvalidRiotId,
+    #[error("no player {0} on this server")]
+    NoSuchPlayer(String),
 }
 
 impl Serialize for Error {
@@ -134,6 +139,15 @@ impl AppState {
         let detail = ddragon::fetch_champion(&self.http, &self.ddragon_url, &catalog.version, slug).await?;
         self.champions.lock().await.insert(slug.to_owned(), detail.clone());
         Ok(detail)
+    }
+
+    async fn profile(&self, region: Region, riot_id: &str) -> Result<profiles::ProfileView, Error> {
+        let id = RiotId::parse(riot_id).ok_or(Error::InvalidRiotId)?;
+        let champions: Vec<ChampionId> = self.catalog().await?.champions.iter().map(|c| c.id).collect();
+        let data = self.game_data().await?;
+        let profile = self.stats.profile(&self.http, region, &id, &champions, data).await?;
+        let profile = profile.ok_or_else(|| Error::NoSuchPlayer(format!("{}#{}", id.game_name, id.tag_line)))?;
+        Ok(profiles::resolve(profile, data))
     }
 
     async fn stats(&self, rank: RankFilter) -> Result<StatsResponse, Error> {
@@ -248,6 +262,15 @@ fn overlay_window(app: &tauri::App, browser_args: Option<&str>) -> tauri::Result
 }
 
 #[tauri::command]
+async fn profile(
+    state: tauri::State<'_, AppState>,
+    region: Region,
+    riot_id: String,
+) -> Result<profiles::ProfileView, Error> {
+    state.profile(region, &riot_id).await
+}
+
+#[tauri::command]
 async fn check_update(
     app: tauri::AppHandle,
     pending: tauri::State<'_, updater::PendingUpdate>,
@@ -332,6 +355,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             champ_select,
             import_runes,
             import_spells,
+            profile,
             check_update,
             install_update
         ])
@@ -442,6 +466,32 @@ mod tests {
         assert_eq!(ids(&first.items), expected.core_items.iter().map(|i| i.id).collect::<Vec<_>>());
         game.position = None;
         assert_eq!(state.overlay(&game).await.unwrap(), None, "no build outside a role");
+    }
+
+    #[tokio::test]
+    async fn profiles_need_a_riot_id_and_resolve_against_the_patch() {
+        let server = ddragon::tests::fake_ddragon().await;
+        ddragon::tests::serve_game_data(&server).await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+
+        let view = state.profile(Region::Euw1, "Caps#EUW").await.unwrap();
+
+        assert_eq!(view.riot_id.game_name, "Caps");
+        assert!(view.matches.iter().all(|m| [ChampionId(62), ChampionId(103)].contains(&m.champion)));
+        assert!(matches!(state.profile(Region::Euw1, "Caps").await, Err(Error::InvalidRiotId)));
+    }
+
+    #[tokio::test]
+    async fn an_unknown_player_is_named_in_the_error() {
+        let server = ddragon::tests::fake_ddragon().await;
+        ddragon::tests::serve_game_data(&server).await;
+        let stats_server = wiremock::MockServer::start().await;
+        let state =
+            AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Remote { base_url: stats_server.uri() });
+
+        let err = state.profile(Region::Na1, "Nobody#NA1").await.unwrap_err();
+
+        assert_eq!(err.to_string(), "no player Nobody#NA1 on this server");
     }
 
     #[tokio::test]

@@ -1,12 +1,15 @@
 //! Champion stats. Comes from the Rift stats server once it exists; until then from a
 //! deterministic mock with the same shape.
 
-use rift_types::{ChampionBuild, ChampionId, ChampionRoleStats, Patch, RankFilter, Role, StatsSnapshot, routes};
+use rift_types::{
+    ChampionBuild, ChampionId, ChampionRoleStats, Patch, Profile, RankFilter, Region, RiotId, Role, StatsSnapshot,
+    routes,
+};
 use serde::Serialize;
 
 use crate::Error;
-use crate::builds;
 use crate::ddragon::{ChampionDetail, GameData};
+use crate::{builds, profiles};
 
 #[derive(Debug)]
 pub enum StatsSource {
@@ -77,6 +80,40 @@ impl StatsSource {
                 .error_for_status()?
                 .json()
                 .await?),
+        }
+    }
+}
+
+impl StatsSource {
+    /// A player's ranks and recent matches. `None` when no such player exists.
+    pub async fn profile(
+        &self,
+        http: &reqwest::Client,
+        region: Region,
+        riot_id: &RiotId,
+        champions: &[ChampionId],
+        data: &GameData,
+    ) -> Result<Option<Profile>, Error> {
+        match self {
+            Self::Mock => {
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+                let now = i64::try_from(now.as_millis()).unwrap_or(i64::MAX);
+                Ok(Some(profiles::mock(riot_id, region, now, champions, data)))
+            }
+            Self::Remote { base_url } => {
+                let mut url: reqwest::Url = base_url.parse().map_err(|_| Error::Malformed("stats server URL"))?;
+                // Names can hold spaces and any script, so each part is its own encoded segment.
+                url.path_segments_mut()
+                    .map_err(|()| Error::Malformed("stats server URL"))?
+                    .pop_if_empty()
+                    .extend(routes::PROFILES.trim_start_matches('/').split('/'))
+                    .extend([region.as_str(), &riot_id.game_name, &riot_id.tag_line]);
+                let response = http.get(url).send().await?;
+                if response.status() == reqwest::StatusCode::NOT_FOUND {
+                    return Ok(None);
+                }
+                Ok(Some(response.error_for_status()?.json().await?))
+            }
         }
     }
 }
@@ -222,5 +259,43 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(got, expected);
+    }
+
+    #[tokio::test]
+    async fn remote_profiles_are_looked_up_by_encoded_riot_id() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let data = crate::ddragon::tests::game_data().await;
+        let id = RiotId::parse("Hide on bush#KR1").unwrap();
+        let expected = profiles::mock(&id, Region::Kr, 0, &[ChampionId(103)], &data);
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/profiles/KR/Hide%20on%20bush/KR1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&expected))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET")).respond_with(ResponseTemplate::new(404)).mount(&server).await;
+
+        let source = StatsSource::from_url(Some(format!("{}/", server.uri())));
+        let http = reqwest::Client::new();
+        assert_eq!(source.profile(&http, Region::Kr, &id, &[], &data).await.unwrap(), Some(expected));
+        let nobody = RiotId::parse("Nobody#0000").unwrap();
+        assert_eq!(source.profile(&http, Region::Kr, &nobody, &[], &data).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn mock_profiles_end_now() {
+        let data = crate::ddragon::tests::game_data().await;
+        let id = RiotId::parse("Caps#EUW").unwrap();
+        let profile = StatsSource::Mock
+            .profile(&reqwest::Client::new(), Region::Euw1, &id, &[ChampionId(103)], &data)
+            .await
+            .unwrap()
+            .unwrap();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+        let newest = u128::try_from(profile.matches[0].started_at).unwrap();
+        assert!(newest < now && now - newest < 12 * 3_600_000);
     }
 }

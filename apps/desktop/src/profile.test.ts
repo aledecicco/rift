@@ -1,0 +1,27 @@
+import { describe, expect, test } from "vitest";
+import { ago, duration, kda, queueLabel, rankLabel, winRate } from "./profile";
+
+describe("profile labels", () => {
+  test("ranks show divisions below Master only", () => {
+    const entry = { queue: "RANKED_SOLO_5x5", wins: 1, losses: 1 } as const;
+    expect(rankLabel({ ...entry, tier: "GOLD", division: 2, league_points: 54 })).toBe("Gold II · 54 LP");
+    expect(rankLabel({ ...entry, tier: "IRON", division: 4, league_points: 0 })).toBe("Iron IV · 0 LP");
+    expect(rankLabel({ ...entry, tier: "GRANDMASTER", division: 1, league_points: 612 })).toBe("Grandmaster · 612 LP");
+  });
+
+  test("queues, KDA, durations and win rates", () => {
+    expect([queueLabel(420), queueLabel(450), queueLabel(0)]).toEqual(["Ranked Solo/Duo", "ARAM", "Other"]);
+    expect(kda({ kills: 5, deaths: 2, assists: 9 })).toBe("7.0");
+    expect(kda({ kills: 3, deaths: 0, assists: 1 })).toBe("Perfect");
+    expect([duration(1694), duration(900)]).toEqual(["28:14", "15:00"]);
+    expect([winRate(3, 1), winRate(0, 0)]).toEqual([0.75, 0]);
+  });
+
+  test("times read relative to now", () => {
+    const now = 1_796_400_000_000;
+    expect(ago(now - 5 * 60_000, now)).toBe("5 min ago");
+    expect(ago(now - 3 * 3_600_000 - 1, now)).toBe("3 h ago");
+    expect(ago(now - 50 * 3_600_000, now)).toBe("2 d ago");
+    expect(ago(now + 60_000, now)).toBe("0 min ago");
+  });
+});

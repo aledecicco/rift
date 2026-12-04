@@ -1,4 +1,4 @@
-import type { BuildView, Catalog, ChampSelect, Role } from "../types";
+import type { BuildView, Catalog, ChampSelect, ProfileView, Role } from "../types";
 
 const rune = (id: number, name: string) => ({ id, name, icon: `perk-images/${id}.png`, summary: `${name} summary` });
 
@@ -88,5 +88,51 @@ export function midDraft(): ChampSelect {
     enemies: [player(0, { champion: 62, pick: "locked" }), player(1), player(2), player(3), player(4)],
     ally_bans: [62],
     enemy_bans: [103, 999],
+  };
+}
+
+/** A ranked solo player with one win on Ahri and one loss on Wukong, an hour and a day ago. */
+export function caps(now = Date.now()): ProfileView {
+  const flash = { id: 4, name: "Flash", image: "SummonerFlash.png" };
+  return {
+    riot_id: { game_name: "Caps", tag_line: "EUW" },
+    region: "EUW1",
+    level: 412,
+    profile_icon: 7,
+    ranked: [{ queue: "RANKED_SOLO_5x5", tier: "GOLD", division: 2, league_points: 54, wins: 120, losses: 110 }],
+    matches: [
+      {
+        id: "EUW1_7200000014",
+        queue_id: 420,
+        started_at: now - 3_600_000,
+        duration_seconds: 1694,
+        champion: 103,
+        role: "MIDDLE",
+        win: true,
+        kills: 5,
+        deaths: 2,
+        assists: 9,
+        creep_score: 211,
+        items: [{ id: 3089, name: "Rabadon's Deathcap", gold: 3500 }],
+        trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
+        summoner_spells: [flash, { id: 14, name: "Ignite", image: "SummonerDot.png" }],
+      },
+      {
+        id: "EUW1_7200000007",
+        queue_id: 450,
+        started_at: now - 26 * 3_600_000,
+        duration_seconds: 1200,
+        champion: 62,
+        role: null,
+        win: false,
+        kills: 3,
+        deaths: 0,
+        assists: 1,
+        creep_score: 60,
+        items: [],
+        trinket: null,
+        summoner_spells: [flash],
+      },
+    ],
   };
 }

@@ -6,7 +6,9 @@ import type {
   ChampionDetail,
   ChampSelect,
   Overlay,
+  ProfileView,
   RankFilter,
+  Region,
   Role,
   StatsResponse,
 } from "./types";
@@ -24,6 +26,8 @@ export const importRunes = (slug: string, role: Role, rank: RankFilter) =>
 export const importSpells = (slug: string, role: Role, rank: RankFilter) =>
   invoke<void>("import_spells", { slug, role, rank });
 
+export const fetchProfile = (region: Region, riotId: string) => invoke<ProfileView>("profile", { region, riotId });
+
 export const fetchChampSelect = () => invoke<ChampSelect | null>("champ_select");
 /** Calls back on every change of champion select. Resolves to the function that stops listening. */
 export const onChampSelect = (callback: (select: ChampSelect | null) => void) =>
@@ -40,4 +44,5 @@ export const championIcon = (version: string, slug: string) => `${DDRAGON}/${ver
 export const spellIcon = (version: string, file: string) => `${DDRAGON}/${version}/img/spell/${file}`;
 export const passiveIcon = (version: string, file: string) => `${DDRAGON}/${version}/img/passive/${file}`;
 export const itemIcon = (version: string, id: number) => `${DDRAGON}/${version}/img/item/${id}.png`;
+export const profileIcon = (version: string, id: number) => `${DDRAGON}/${version}/img/profileicon/${id}.png`;
 export const runeIcon = (path: string) => `${DDRAGON}/img/${path}`;
