@@ -76,6 +76,7 @@ function serve(response: ChampionDetail | string) {
   mockIPC((cmd, args) => {
     asked.push({ cmd, ...(args as object) });
     if (cmd === "build") return ahriBuild();
+    if (cmd === "benchmark") return null;
     if (cmd !== "champion") throw new Error(`unexpected command ${cmd}`);
     if (typeof response === "string") throw response;
     return response;
@@ -114,6 +115,8 @@ describe("ChampionPage", () => {
     expect(within(table).getByText("52.3% ±3.3")).toBeTruthy();
     expect(await screen.findByText("Q › E › W")).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
+    expect(await screen.findByText("Typical pace · Mid")).toBeTruthy();
+    expect(asked).toContainEqual({ cmd: "benchmark", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
   });
 
   test("says when a champion has no games at this rank, and shows no build", async () => {

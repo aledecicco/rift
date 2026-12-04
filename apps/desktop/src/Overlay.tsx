@@ -25,6 +25,16 @@ export function Overlay() {
               </p>
             )}
           </Show>
+          <Show when={o().pace}>
+            {(pace) => (
+              <p class={["pace", pace().standing]} title="CS against players on this champion and role, this patch">
+                <span class="dim">Pace</span> {pace().cs} CS{" "}
+                <span class="dim">
+                  · usually {Math.round(pace().typical.low)}–{Math.round(pace().typical.high)}
+                </span>
+              </p>
+            )}
+          </Show>
           <Show when={o().next_skill}>
             {(skill) => (
               <p class={{ skill: true, now: skill().now }}>

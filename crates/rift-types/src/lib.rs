@@ -151,6 +151,51 @@ pub struct ChampionBuild {
     pub core_items: Vec<u32>,
 }
 
+/// Where a number usually lands: the median, and the middle half of players around it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Spread {
+    /// The 25th percentile.
+    pub low: f64,
+    pub mid: f64,
+    /// The 75th percentile.
+    pub high: f64,
+}
+
+impl Spread {
+    /// `None` for no values. Percentiles interpolate between neighbours.
+    #[must_use]
+    pub fn of(values: &mut [f64]) -> Option<Self> {
+        if values.is_empty() {
+            return None;
+        }
+        values.sort_by(f64::total_cmp);
+        #[expect(clippy::cast_precision_loss, reason = "sample counts are far below 2^52")]
+        let at = |q: f64| {
+            let position = q * (values.len() - 1) as f64;
+            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "position is within the slice")]
+            let (below, above) = (position.floor() as usize, position.ceil() as usize);
+            values[below] + (values[above] - values[below]) * position.fract()
+        };
+        Some(Self { low: at(0.25), mid: at(0.5), high: at(0.75) })
+    }
+}
+
+/// How players on a champion and role usually progress through a game.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Benchmark {
+    pub champion: ChampionId,
+    pub role: Role,
+    pub patch: Patch,
+    pub rank: RankFilter,
+    pub games: u32,
+    /// CS by the end of each minute, from minute 1.
+    pub cs: Vec<Spread>,
+    /// Gold earned by the end of each minute, from minute 1.
+    pub gold: Vec<Spread>,
+    /// Seconds into the game when the first, second, third and fourth core items were bought.
+    pub core_item_times: Vec<Spread>,
+}
+
 /// How a champion in one role fares against each lane opponent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Matchups {
@@ -321,6 +366,8 @@ pub mod routes {
     pub const BUILDS: &str = "/v1/builds";
     /// A champion's results against each lane opponent, e.g. `/v1/matchups/103/MIDDLE`. Takes `patch` and `rank`.
     pub const MATCHUPS: &str = "/v1/matchups";
+    /// How a champion in one role usually progresses, e.g. `/v1/benchmarks/103/MIDDLE`. Takes `patch` and `rank`.
+    pub const BENCHMARKS: &str = "/v1/benchmarks";
     /// A player's profile, e.g. `/v1/profiles/EUW1/Faker/KR1`. Answers 404 for an unknown player.
     pub const PROFILES: &str = "/v1/profiles";
 }
@@ -328,6 +375,15 @@ pub mod routes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spreads_take_the_middle_half() {
+        let spread = Spread::of(&mut [9.0, 1.0, 5.0, 3.0, 7.0]).unwrap();
+        assert_eq!(spread, Spread { low: 3.0, mid: 5.0, high: 7.0 });
+        let spread = Spread::of(&mut [10.0, 20.0]).unwrap();
+        assert_eq!(spread, Spread { low: 12.5, mid: 15.0, high: 17.5 });
+        assert_eq!(Spread::of(&mut []), None);
+    }
 
     #[test]
     fn patch_keeps_major_minor() {

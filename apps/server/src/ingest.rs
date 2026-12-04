@@ -38,6 +38,15 @@ pub struct Pick {
     /// The enemy in the same role.
     #[serde(default)]
     pub opponent: Option<ChampionId>,
+    /// Seconds into the game each of `core_items` was bought.
+    #[serde(default)]
+    pub core_item_times: Vec<u32>,
+    /// Minions and monsters killed by the end of each minute, from minute 1, up to `PACE_MINUTES`.
+    #[serde(default)]
+    pub cs: Vec<u16>,
+    /// Gold earned by the end of each minute, alongside `cs`.
+    #[serde(default)]
+    pub gold: Vec<u32>,
 }
 
 #[derive(Deserialize)]
@@ -132,9 +141,24 @@ struct TimelineInfo {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Frame {
+    timestamp: u64,
     #[serde(default)]
     events: Vec<Event>,
+    #[serde(default)]
+    participant_frames: std::collections::HashMap<String, ParticipantFrame>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ParticipantFrame {
+    #[serde(default)]
+    minions_killed: u16,
+    #[serde(default)]
+    jungle_minions_killed: u16,
+    #[serde(default)]
+    total_gold: u32,
 }
 
 #[derive(Deserialize)]
@@ -173,8 +197,16 @@ pub fn game(m: &Match, timeline: &Timeline, kinds: &ItemKinds) -> Option<Game> {
     }
     let events: Vec<&Event> = timeline.info.frames.iter().flat_map(|f| &f.events).collect();
     // A player without a role or a full rune page is left out, not the whole game.
-    let teams: Vec<(u32, Pick)> =
-        m.info.participants.iter().filter_map(|p| Some((p.team_id, pick(p, &events, kinds)?))).collect();
+    let teams: Vec<(u32, Pick)> = m
+        .info
+        .participants
+        .iter()
+        .filter_map(|p| {
+            let mut pick = pick(p, &events, kinds)?;
+            (pick.cs, pick.gold) = minutes(&timeline.info.frames, p.participant_id);
+            Some((p.team_id, pick))
+        })
+        .collect();
     let picks: Vec<Pick> = teams
         .iter()
         .map(|(team, pick)| {
@@ -221,14 +253,16 @@ fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {
     let purchases: Vec<(u64, u32)> =
         mine().filter(|e| e.kind == "ITEM_PURCHASED").map(|e| (e.timestamp, e.item_id)).collect();
     let starting_items = purchases.iter().filter(|(t, _)| *t < STARTING_WINDOW_MS).map(|&(_, id)| id).collect();
-    let mut core_items = Vec::new();
-    for &(_, id) in &purchases {
-        let boots_again = kinds.boots.contains(&id) && core_items.iter().any(|c| kinds.boots.contains(c));
-        if kinds.is_core(id) && !core_items.contains(&id) && !boots_again {
-            core_items.push(id);
+    let mut core: Vec<(u64, u32)> = Vec::new();
+    for &(time, id) in &purchases {
+        let boots_again = kinds.boots.contains(&id) && core.iter().any(|(_, c)| kinds.boots.contains(c));
+        if kinds.is_core(id) && !core.iter().any(|&(_, c)| c == id) && !boots_again {
+            core.push((time, id));
         }
     }
-    core_items.truncate(CORE_ITEMS);
+    core.truncate(CORE_ITEMS);
+    let core_items = core.iter().map(|&(_, id)| id).collect();
+    let core_item_times = core.iter().map(|&(time, _)| u32::try_from(time / 1000).unwrap_or(u32::MAX)).collect();
 
     let skills: Vec<u8> =
         mine().filter(|e| e.kind == "SKILL_LEVEL_UP" && e.level_up_type == "NORMAL").map(|e| e.skill_slot).collect();
@@ -243,7 +277,25 @@ fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {
         starting_items,
         core_items,
         opponent: None,
+        core_item_times,
+        cs: Vec::new(),
+        gold: Vec::new(),
     })
+}
+
+/// Pace is followed through the laning phase and mid game, where it says the most.
+pub const PACE_MINUTES: usize = 30;
+
+/// CS and gold at the end of each full minute, from the timeline's frames, one a minute.
+fn minutes(frames: &[Frame], participant: u32) -> (Vec<u16>, Vec<u32>) {
+    let key = participant.to_string();
+    frames
+        .iter()
+        .filter(|f| f.timestamp >= 60_000 && f.timestamp % 60_000 == 0)
+        .take(PACE_MINUTES)
+        .map_while(|f| f.participant_frames.get(&key))
+        .map(|p| (p.minions_killed + p.jungle_minions_killed, p.total_gold))
+        .unzip()
 }
 
 const FLASH: u32 = 4;
@@ -320,8 +372,14 @@ pub mod tests {
                 starting_items: vec![1056, 2003, 2003],
                 core_items: vec![3020, 6655, 3089, 4645],
                 opponent: Some(ChampionId(61)),
+                core_item_times: vec![500, 700, 1100, 1300],
+                cs: ahri.cs.clone(),
+                gold: ahri.gold.clone(),
             }
         );
+        assert_eq!(ahri.cs.len(), 30, "a minute at a time, up to 30");
+        assert_eq!((ahri.cs[0], ahri.cs[9], ahri.gold[9]), (0, 59, 4500), "minions arrive after a minute and a half");
+        assert_eq!(game.picks[2].cs[9], 68, "jungle camps count as CS");
         assert_eq!(game.picks[1].core_items, [3047], "everyone's purchases are their own");
         assert_eq!(game.picks[1].skill_priority, None, "one skill point says nothing");
         assert_eq!(game.bans.len(), 9, "the empty ban is left out");

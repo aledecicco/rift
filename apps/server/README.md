@@ -47,7 +47,7 @@ In the image the server listens on all interfaces and keeps its database in `/da
 
 ## Crawler
 
-Each round takes a few players from every tier through league-v4, then walks their ranked solo matches (queue 420) back to the start of the current patch. A game is tagged with the tier of the player it was found through. Remakes and early surrenders are skipped. Each pick stores its runes, spells, skill order, starting items and first four core items; a build is the most common choice of each. Players are crawled again after 24 hours.
+Each round takes a few players from every tier through league-v4, then walks their ranked solo matches (queue 420) back to the start of the current patch. A game is tagged with the tier of the player it was found through. Remakes and early surrenders are skipped. Each pick stores its runes, spells, skill order, starting items, first four core items and when they were bought, and its CS and gold at each of the first 30 minutes; a build is the most common choice of each. Players are crawled again after 24 hours.
 
 The crawler uses at most 70% of each rate-limit window, so profile lookups always have room. Restarting is safe: stored matches are not fetched again.
 
@@ -61,6 +61,7 @@ The crawler uses at most 70% of each rate-limit window, so profile lookups alway
 | `GET /v1/stats?patch=16.23&rank=GOLD` | A `rift_types::StatsSnapshot`: pick, win and ban rates per champion and role. `rank` defaults to `ALL` |
 | `GET /v1/builds/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::ChampionBuild`. `404` until a game with that pick is crawled |
 | `GET /v1/matchups/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::Matchups`: games and wins against each lane opponent, most played first |
+| `GET /v1/benchmarks/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::Benchmark`: the middle half of CS and gold by each minute, and core item timings. `404` until 3 games with timelines are crawled |
 
 A profile costs four calls plus one per match (20 matches), and matches are cached for good. A development key allows 100 calls every 2 minutes, so a cold profile uses about a quarter of that. Profiles are reused for 2 minutes.
 

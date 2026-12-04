@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  Benchmark,
   BuildView,
   Catalog,
   ChampionDetail,
@@ -25,6 +26,9 @@ export const fetchChampion = (slug: string) => invoke<ChampionDetail>("champion"
 export const fetchStats = (rank: RankFilter) => invoke<StatsResponse>("stats", { rank });
 export const fetchBuild = (slug: string, role: Role, rank: RankFilter) =>
   invoke<BuildView>("build", { slug, role, rank });
+
+export const fetchBenchmark = (slug: string, role: Role, rank: RankFilter) =>
+  invoke<Benchmark | null>("benchmark", { slug, role, rank });
 
 export const importRunes = (slug: string, role: Role, rank: RankFilter) =>
   invoke<void>("import_runes", { slug, role, rank });
