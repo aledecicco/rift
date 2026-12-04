@@ -73,6 +73,29 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.event_name == 'pull_request' && '16' || '1' }}
         run: pnpm tauri build --config src-tauri/tauri.ci.conf.json
 
+      # End-to-end: drive the exe built above through WebView2's WebDriver.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-driver@2.2.0
+
+      - name: Install msedgedriver matching WebView2
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $version = (Get-ItemProperty $key).pv
+          Write-Output "WebView2 $version"
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$version/edgedriver_win64.zip" -OutFile edgedriver.zip
+          Expand-Archive edgedriver.zip -DestinationPath "$env:RUNNER_TEMP\edgedriver"
+          "MSEDGEDRIVER=$env:RUNNER_TEMP\edgedriver\msedgedriver.exe" >> $env:GITHUB_ENV
+
+      - name: End-to-end tests
+        shell: pwsh
+        working-directory: apps/desktop
+        run: |
+          $env:TAURI_DRIVER = (Get-Command tauri-driver).Source
+          $env:RIFT_APP = "${{ github.workspace }}\target\release\rift-desktop.exe"
+          pnpm e2e
+
       - name: Build LCU recorder
         env:
           CARGO_PROFILE_RELEASE_LTO: "off"
