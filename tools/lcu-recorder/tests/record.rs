@@ -154,3 +154,27 @@ async fn rejects_a_malformed_lockfile() {
     tokio::fs::write(&path, "garbage").await.unwrap();
     assert!(lcu_recorder::wait_for_lockfile(&path, Duration::from_millis(10)).await.is_err());
 }
+
+#[tokio::test]
+async fn ends_normally_when_the_client_drops_the_connection() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoints = Endpoints {
+        lcu_ws: format!("ws://{}", listener.local_addr().unwrap()),
+        lcu_auth: "Basic x".into(),
+        live_url: "http://127.0.0.1:9/".into(),
+        live_interval: Duration::from_millis(10),
+    };
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+        socket.next().await;
+        socket.send(event("/lol-gameflow/v1/gameflow-phase", &json!("Lobby"))).await.unwrap();
+        // The client process exits: the socket goes away without a close handshake.
+        drop(socket);
+    });
+
+    let mut out = Vec::new();
+    record(&endpoints, &mut out).await.unwrap();
+    server.await.unwrap();
+    assert_eq!(String::from_utf8(out).unwrap().lines().count(), 1);
+}

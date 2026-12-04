@@ -116,8 +116,13 @@ pub async fn record<W: AsyncWrite + Unpin>(endpoints: &Endpoints, out: &mut W) -
     loop {
         tokio::select! {
             frame = socket.next() => {
-                let Some(frame) = frame else { break };
-                let Message::Text(text) = frame? else { continue };
+                let text = match frame {
+                    Some(Ok(Message::Text(text))) => text,
+                    Some(Ok(Message::Close(_))) | None => break,
+                    Some(Err(e)) if is_disconnect(&e) => break,
+                    Some(Err(e)) => return Err(e.into()),
+                    Some(Ok(_)) => continue,
+                };
                 let Some(mut event) = wamp::parse_event(&text) else { continue };
                 if !RECORDED_PREFIXES.iter().any(|p| event.uri.starts_with(p)) {
                     continue;
@@ -159,6 +164,23 @@ async fn poll_live(
             return;
         }
         tokio::time::sleep(interval).await;
+    }
+}
+
+/// The client going away ends a recording. How that surfaces depends on the OS and on how the
+/// client exits: a close frame, a reset, or (on Windows) an aborted connection.
+fn is_disconnect(error: &tokio_tungstenite::tungstenite::Error) -> bool {
+    use std::io::ErrorKind;
+    use tokio_tungstenite::tungstenite::Error;
+    use tokio_tungstenite::tungstenite::error::ProtocolError;
+    match error {
+        Error::ConnectionClosed
+        | Error::AlreadyClosed
+        | Error::Protocol(ProtocolError::ResetWithoutClosingHandshake) => true,
+        Error::Io(e) => {
+            matches!(e.kind(), ErrorKind::ConnectionAborted | ErrorKind::ConnectionReset | ErrorKind::UnexpectedEof)
+        }
+        _ => false,
     }
 }
 
