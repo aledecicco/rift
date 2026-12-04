@@ -102,6 +102,29 @@ pub enum Ability {
     R,
 }
 
+/// The level-by-level order that maxes basic abilities in `priority` order: one point in each by
+/// level 3, R at 6, 11 and 16, and no basic ability above rank `ceil(level / 2)`.
+#[must_use]
+pub fn skill_order(priority: [Ability; 3]) -> Vec<Ability> {
+    let index = |a: Ability| a as usize;
+    let mut ranks = [0u8; 4];
+    (1..=18u8)
+        .map(|level| {
+            let pick = match level {
+                6 | 11 | 16 => Ability::R,
+                1..=3 => priority[usize::from(level - 1)],
+                _ => priority
+                    .into_iter()
+                    .find(|&a| ranks[index(a)] < 5 && ranks[index(a)] < level.div_ceil(2))
+                    // Unreachable: the three basics can never all sit at their cap at once.
+                    .unwrap_or(priority[0]),
+            };
+            ranks[index(pick)] += 1;
+            pick
+        })
+        .collect()
+}
+
 /// A full rune page in the order the client's perk API takes it: keystone, the three other primary
 /// runes by row, two secondary runes, then one shard per row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -306,6 +329,26 @@ mod tests {
         assert_eq!(serde_json::to_string(&Region::Euw1).unwrap(), format!("\"{}\"", Region::Euw1.as_str()));
         assert_eq!(serde_json::to_string(&RankedQueue::Solo).unwrap(), "\"RANKED_SOLO_5x5\"");
         assert!(Tier::Diamond.has_divisions() && !Tier::Master.has_divisions());
+    }
+
+    #[test]
+    fn skill_order_maxes_in_priority_order_within_level_caps() {
+        use Ability::{E, Q, R, W};
+        let order = skill_order([Q, E, W]);
+        assert_eq!(order, [Q, E, W, Q, Q, R, Q, E, Q, E, R, E, E, W, W, R, W, W]);
+
+        for priority in [[Q, W, E], [Q, E, W], [W, Q, E], [W, E, Q], [E, Q, W], [E, W, Q]] {
+            let order = skill_order(priority);
+            assert_eq!(order.len(), 18);
+            let mut ranks = [0u8; 4];
+            for (level, &a) in (1u8..).zip(&order) {
+                ranks[a as usize] += 1;
+                if a != R {
+                    assert!(ranks[a as usize] <= level.div_ceil(2), "{priority:?} at level {level}");
+                }
+            }
+            assert_eq!(ranks, [5, 5, 5, 3]);
+        }
     }
 
     #[test]

@@ -98,7 +98,7 @@ API keys matter sooner. Development keys expire every 24 hours, and personal key
 5. **Champ select** with one-click rune, spell and item set import (done). Still to try against a real client on Windows.
 6. **Loading screen stats** (done against the mock). Players come from port 2999, which answers from the loading screen on. Bots are skipped.
 7. **Overlay** with build path, skill order, and CS per minute (done). Gold diff waits on Riot.
-8. **Crawler** once the production key is granted.
+8. **Crawler** (done against recorded matches). `apps/server` seeds players per tier from league-v4, stores ranked solo games of the current patch in SQLite, and serves `/v1/stats` and `/v1/builds`. The desktop app uses them when `RIFT_STATS_URL` is set. A development key expires daily, so a lasting crawl waits on the production key.
 
 ## Open questions for Riot
 

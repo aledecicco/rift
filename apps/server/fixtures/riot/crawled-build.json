@@ -1,0 +1,58 @@
+{
+  "champion": 103,
+  "role": "MIDDLE",
+  "patch": "16.23",
+  "rank": "ALL",
+  "games": 3,
+  "wins": 2,
+  "runes": {
+    "primary_style": 8100,
+    "sub_style": 8200,
+    "perks": [
+      8112,
+      8126,
+      8137,
+      8135,
+      8226,
+      8210,
+      5008,
+      5008,
+      5011
+    ]
+  },
+  "summoner_spells": [
+    4,
+    14
+  ],
+  "skill_order": [
+    "Q",
+    "E",
+    "W",
+    "Q",
+    "Q",
+    "R",
+    "Q",
+    "E",
+    "Q",
+    "E",
+    "R",
+    "E",
+    "E",
+    "W",
+    "W",
+    "R",
+    "W",
+    "W"
+  ],
+  "starting_items": [
+    1056,
+    2003,
+    2003
+  ],
+  "core_items": [
+    3020,
+    6655,
+    3089,
+    4645
+  ]
+}

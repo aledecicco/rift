@@ -1,0 +1,362 @@
+//! Crawled games in SQLite, one row per player, and what the desktop app reads from them: stats
+//! per champion and role, and each pair's most played build.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Mutex;
+
+use rift_types::{
+    Ability, ChampionBuild, ChampionId, ChampionRoleStats, Patch, RankFilter, Role, RunePage, StatsSnapshot,
+};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
+
+use crate::ingest::{Game, Pick};
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS matches (
+    id TEXT PRIMARY KEY,
+    patch TEXT,
+    rank TEXT,
+    counted INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS picks (
+    match_id TEXT NOT NULL REFERENCES matches(id),
+    champion INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    win INTEGER NOT NULL,
+    pick TEXT NOT NULL,
+    PRIMARY KEY (match_id, champion)
+);
+CREATE INDEX IF NOT EXISTS picks_by_champion ON picks (champion, role);
+CREATE TABLE IF NOT EXISTS bans (
+    match_id TEXT NOT NULL REFERENCES matches(id),
+    champion INTEGER NOT NULL,
+    PRIMARY KEY (match_id, champion)
+);
+CREATE TABLE IF NOT EXISTS players (
+    puuid TEXT PRIMARY KEY,
+    crawled_at INTEGER NOT NULL
+);
+";
+
+#[derive(Debug)]
+pub struct Store(Mutex<Connection>);
+
+/// `GOLD`, or `ALL` for every rank, as the desktop app sends it.
+fn text<T: Serialize>(value: T) -> String {
+    serde_json::to_value(value).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
+}
+
+impl Store {
+    /// # Errors
+    /// When the database cannot be opened or set up.
+    pub fn open(path: &Path) -> rusqlite::Result<Self> {
+        Self::setup(Connection::open(path)?)
+    }
+
+    #[cfg(test)]
+    pub fn in_memory() -> Self {
+        Self::setup(Connection::open_in_memory().unwrap()).unwrap()
+    }
+
+    fn setup(conn: Connection) -> rusqlite::Result<Self> {
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.execute_batch(SCHEMA)?;
+        Ok(Self(Mutex::new(conn)))
+    }
+
+    fn with<T: Default>(&self, f: impl FnOnce(&mut Connection) -> rusqlite::Result<T>) -> T {
+        let Ok(mut conn) = self.0.lock() else { return T::default() };
+        f(&mut conn).unwrap_or_else(|err| {
+            tracing::error!(%err, "database");
+            T::default()
+        })
+    }
+
+    pub fn has_match(&self, id: &str) -> bool {
+        self.with(|c| {
+            c.query_row("SELECT 1 FROM matches WHERE id = ?1", [id], |_| Ok(())).optional().map(|r| r.is_some())
+        })
+    }
+
+    /// Whether a stored match is from a patch other than `patch`.
+    pub fn is_from_other_patch(&self, id: &str, patch: &Patch) -> bool {
+        self.with(|c| {
+            c.query_row(
+                "SELECT 1 FROM matches WHERE id = ?1 AND (patch IS NULL OR patch != ?2)",
+                params![id, patch.as_str()],
+                |_| Ok(()),
+            )
+            .optional()
+            .map(|r| r.is_some())
+        })
+    }
+
+    /// Remembers a match that does not count, such as a remake, so it is not fetched again.
+    pub fn skip_match(&self, id: &str, patch: Option<&Patch>) {
+        self.with(|c| {
+            c.execute(
+                "INSERT OR IGNORE INTO matches (id, patch, counted) VALUES (?1, ?2, 0)",
+                params![id, patch.map(Patch::as_str)],
+            )
+        });
+    }
+
+    pub fn insert_game(&self, game: &Game, rank: RankFilter) {
+        self.with(|c| {
+            let tx = c.transaction()?;
+            let added = tx.execute(
+                "INSERT OR IGNORE INTO matches (id, patch, rank, counted) VALUES (?1, ?2, ?3, 1)",
+                params![game.id, game.patch.as_str(), text(rank)],
+            )?;
+            if added == 0 {
+                return Ok(());
+            }
+            for pick in &game.picks {
+                let json =
+                    serde_json::to_string(pick).map_err(|e| rusqlite::Error::ToSqlConversionFailure(e.into()))?;
+                tx.execute(
+                    "INSERT OR IGNORE INTO picks (match_id, champion, role, win, pick) VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![game.id, pick.champion.0, text(pick.role), pick.win, json],
+                )?;
+            }
+            for ban in &game.bans {
+                tx.execute("INSERT OR IGNORE INTO bans (match_id, champion) VALUES (?1, ?2)", params![game.id, ban.0])?;
+            }
+            tx.commit()
+        });
+    }
+
+    /// Whether `puuid`'s matches were read since `since` (Unix seconds).
+    pub fn crawled_since(&self, puuid: &str, since: i64) -> bool {
+        self.with(|c| {
+            c.query_row(
+                "SELECT 1 FROM players WHERE puuid = ?1 AND crawled_at >= ?2",
+                params![puuid, since],
+                |_| Ok(()),
+            )
+            .optional()
+            .map(|r| r.is_some())
+        })
+    }
+
+    pub fn mark_crawled(&self, puuid: &str, at: i64) {
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO players (puuid, crawled_at) VALUES (?1, ?2)
+                 ON CONFLICT (puuid) DO UPDATE SET crawled_at = excluded.crawled_at",
+                params![puuid, at],
+            )
+        });
+    }
+
+    /// Counts per champion and role for a patch and rank.
+    pub fn snapshot(&self, patch: &Patch, rank: RankFilter) -> StatsSnapshot {
+        let (patch_text, rank_text) = (patch.as_str().to_owned(), text(rank));
+        let filter = "m.counted = 1 AND m.patch = ?1 AND (?2 = 'ALL' OR m.rank = ?2)";
+        let (total_matches, rows, bans) = self.with(|c| {
+            let total: u32 = c.query_row(
+                &format!("SELECT COUNT(*) FROM matches m WHERE {filter}"),
+                params![patch_text, rank_text],
+                |r| r.get(0),
+            )?;
+            let mut rows = Vec::new();
+            let mut stmt = c.prepare(&format!(
+                "SELECT p.champion, p.role, COUNT(*), SUM(p.win) FROM picks p JOIN matches m ON m.id = p.match_id
+                 WHERE {filter} GROUP BY p.champion, p.role ORDER BY p.champion, p.role"
+            ))?;
+            let mut query = stmt.query(params![patch_text, rank_text])?;
+            while let Some(row) = query.next()? {
+                let role: String = row.get(1)?;
+                let Ok(role) = serde_json::from_value::<Role>(role.into()) else { continue };
+                rows.push(ChampionRoleStats {
+                    champion: ChampionId(row.get(0)?),
+                    role,
+                    games: row.get(2)?,
+                    wins: row.get(3)?,
+                });
+            }
+            let mut bans = Vec::new();
+            let mut stmt = c.prepare(&format!(
+                "SELECT b.champion, COUNT(*) FROM bans b JOIN matches m ON m.id = b.match_id
+                 WHERE {filter} GROUP BY b.champion ORDER BY b.champion"
+            ))?;
+            let mut query = stmt.query(params![patch_text, rank_text])?;
+            while let Some(row) = query.next()? {
+                bans.push((ChampionId(row.get(0)?), row.get(1)?));
+            }
+            Ok((total, rows, bans))
+        });
+        StatsSnapshot { patch: patch.clone(), rank, total_matches, bans, rows }
+    }
+
+    /// The most played build of a champion in a role. `None` before any game was crawled.
+    pub fn build(&self, champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Option<ChampionBuild> {
+        let picks: Vec<Pick> = self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT p.pick FROM picks p JOIN matches m ON m.id = p.match_id
+                 WHERE p.champion = ?1 AND p.role = ?2 AND m.counted = 1 AND m.patch = ?3 AND (?4 = 'ALL' OR m.rank = ?4)",
+            )?;
+            let rows = stmt.query_map(params![champion.0, text(role), patch.as_str(), text(rank)], |r| r.get::<_, String>(0))?;
+            Ok(rows.filter_map(|r| r.ok().and_then(|json| serde_json::from_str(&json).ok())).collect())
+        });
+        most_played(&picks).map(|(runes, summoner_spells, priority, starting_items, core_items)| ChampionBuild {
+            champion,
+            role,
+            patch: patch.clone(),
+            rank,
+            games: u32::try_from(picks.len()).unwrap_or(u32::MAX),
+            wins: u32::try_from(picks.iter().filter(|p| p.win).count()).unwrap_or(u32::MAX),
+            runes,
+            summoner_spells,
+            skill_order: rift_types::skill_order(priority),
+            starting_items,
+            core_items,
+        })
+    }
+}
+
+type Choices = (RunePage, [u32; 2], [Ability; 3], Vec<u32>, Vec<u32>);
+
+/// Each part of the build on its own: the most taken rune page, spells, skill priority and
+/// starting items, and the most common first three core items followed by the most common fourth.
+fn most_played(picks: &[Pick]) -> Option<Choices> {
+    let runes = mode(picks.iter().map(|p| p.runes.clone()))?;
+    let spells = mode(picks.iter().map(|p| p.spells))?;
+    let priority = mode(picks.iter().filter_map(|p| p.skill_priority)).unwrap_or([Ability::Q, Ability::W, Ability::E]);
+    let starting = mode(picks.iter().map(|p| p.starting_items.clone()).filter(|s| !s.is_empty())).unwrap_or_default();
+    let full: Vec<&Vec<u32>> = picks.iter().map(|p| &p.core_items).filter(|c| c.len() >= 3).collect();
+    let core = match mode(full.iter().map(|c| c[..3].to_vec())) {
+        Some(mut first_three) => {
+            let fourth = mode(full.iter().filter(|c| c.len() > 3 && c[..3] == first_three[..]).map(|c| c[3]));
+            first_three.extend(fourth);
+            first_three
+        }
+        None => mode(picks.iter().map(|p| p.core_items.clone())).unwrap_or_default(),
+    };
+    Some((runes, spells, priority, starting, core))
+}
+
+/// The most frequent value; ties go to the one whose JSON sorts first, so results are stable.
+fn mode<T: Serialize>(values: impl Iterator<Item = T>) -> Option<T> {
+    let mut counts: BTreeMap<String, (usize, T)> = BTreeMap::new();
+    for value in values {
+        let key = serde_json::to_string(&value).unwrap_or_default();
+        counts.entry(key).or_insert((0, value)).0 += 1;
+    }
+    let best = counts.values().map(|(n, _)| *n).max()?;
+    counts.into_values().find(|(n, _)| *n == best).map(|(_, v)| v)
+}
+
+#[cfg(test)]
+pub mod tests {
+    use Ability::{E, Q, W};
+
+    use super::*;
+    use crate::ingest::tests::game_fixture;
+
+    fn patch() -> Patch {
+        Patch::from_ddragon_version("16.23.1").unwrap()
+    }
+
+    /// The three fixture games: two from Gold, one from Diamond.
+    pub async fn crawled() -> Store {
+        let store = Store::in_memory();
+        store.insert_game(&game_fixture(1).await.unwrap(), RankFilter::Gold);
+        store.insert_game(&game_fixture(2).await.unwrap(), RankFilter::Gold);
+        store.insert_game(&game_fixture(3).await.unwrap(), RankFilter::Diamond);
+        store
+    }
+
+    #[tokio::test]
+    async fn counts_games_wins_and_bans_per_rank() {
+        let store = crawled().await;
+
+        let all = store.snapshot(&patch(), RankFilter::All);
+        assert_eq!(all.total_matches, 3);
+        let ahri = all.rows.iter().find(|r| r.champion == ChampionId(103)).unwrap();
+        assert_eq!((ahri.role, ahri.games, ahri.wins), (Role::Middle, 3, 2));
+        assert_eq!(all.rows.len(), 10);
+        assert_eq!(all.bans.iter().find(|b| b.0 == ChampionId(62)), Some(&(ChampionId(62), 3)));
+
+        let gold = store.snapshot(&patch(), RankFilter::Gold);
+        assert_eq!(gold.total_matches, 2);
+        assert_eq!(gold.rows.iter().find(|r| r.champion == ChampionId(103)).map(|r| r.wins), Some(2));
+
+        assert_eq!(store.snapshot(&Patch::from_ddragon_version("16.22.1").unwrap(), RankFilter::All).total_matches, 0);
+    }
+
+    #[tokio::test]
+    async fn builds_the_most_played_choices() {
+        let store = crawled().await;
+
+        let build = store.build(ChampionId(103), Role::Middle, &patch(), RankFilter::All).unwrap();
+
+        assert_eq!((build.games, build.wins), (3, 2));
+        assert_eq!(build.runes.primary_style, 8100, "Electrocute in two games of three");
+        assert_eq!(build.summoner_spells, [4, 14]);
+        assert_eq!(build.skill_order, rift_types::skill_order([Q, E, W]));
+        assert_eq!(build.starting_items, [1056, 2003, 2003]);
+        assert_eq!(build.core_items, [3020, 6655, 3089, 4645]);
+
+        let diamond = store.build(ChampionId(103), Role::Middle, &patch(), RankFilter::Diamond).unwrap();
+        assert_eq!(diamond.runes.primary_style, 8200);
+        assert_eq!(diamond.core_items, [3158, 6653, 3157, 4645]);
+        assert_eq!(diamond.skill_order[..3], [E, Q, W]);
+
+        assert_eq!(store.build(ChampionId(103), Role::Top, &patch(), RankFilter::All), None);
+
+        // The desktop app resolves this file against its Data Dragon fixture in its own tests.
+        let golden = format!("{}/fixtures/riot/crawled-build.json", env!("CARGO_MANIFEST_DIR"));
+        if std::env::var_os("RIFT_BLESS").is_some() {
+            std::fs::write(&golden, serde_json::to_string_pretty(&build).unwrap() + "\n").unwrap();
+        }
+        let expected: ChampionBuild = serde_json::from_str(&std::fs::read_to_string(&golden).unwrap()).unwrap();
+        assert_eq!(build, expected, "rerun with RIFT_BLESS=1 after a deliberate change");
+    }
+
+    #[tokio::test]
+    async fn games_are_stored_once_and_skipped_matches_are_remembered() {
+        let store = crawled().await;
+        store.insert_game(&game_fixture(1).await.unwrap(), RankFilter::Iron);
+        assert_eq!(store.snapshot(&patch(), RankFilter::All).total_matches, 3);
+        assert_eq!(store.snapshot(&patch(), RankFilter::Iron).total_matches, 0, "the first rank tag stays");
+
+        assert!(!store.has_match("EUW1_7400000004"));
+        store.skip_match("EUW1_7400000004", Some(&patch()));
+        assert!(store.has_match("EUW1_7400000004"));
+        assert!(!store.is_from_other_patch("EUW1_7400000004", &patch()));
+        store.skip_match("EUW1_7300000000", Some(&Patch::from_ddragon_version("16.22.1").unwrap()));
+        assert!(store.is_from_other_patch("EUW1_7300000000", &patch()));
+        assert_eq!(store.snapshot(&patch(), RankFilter::All).total_matches, 3, "skipped matches do not count");
+    }
+
+    #[test]
+    fn players_are_crawled_again_once_stale() {
+        let store = Store::in_memory();
+        assert!(!store.crawled_since("p", 0));
+        store.mark_crawled("p", 1_000);
+        assert!(store.crawled_since("p", 900));
+        assert!(!store.crawled_since("p", 1_001));
+        store.mark_crawled("p", 2_000);
+        assert!(store.crawled_since("p", 1_500));
+    }
+
+    #[test]
+    fn mode_is_stable_on_ties() {
+        assert_eq!(mode([3, 1, 3, 1].into_iter()), Some(1));
+        assert_eq!(mode([2, 5, 5].into_iter()), Some(5));
+        assert_eq!(mode(std::iter::empty::<u8>()), None);
+    }
+
+    #[test]
+    fn a_database_file_persists() {
+        let dir = std::env::temp_dir().join(format!("rift-store-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("rift.db");
+        Store::open(&path).unwrap().mark_crawled("p", 5);
+        assert!(Store::open(&path).unwrap().crawled_since("p", 5));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

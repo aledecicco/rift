@@ -13,6 +13,7 @@ rift-types.workspace = true
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio", "query"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 reqwest.workspace = true
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -21,5 +22,6 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "env-filter", "ansi"] }
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 tower = { version = "0.5.3", features = ["util"] }
 wiremock.workspace = true

@@ -1,0 +1,347 @@
+//! Turns a ranked match and its timeline into one row per player: what they played, how it went,
+//! and the build they followed.
+
+use rift_types::{Ability, ChampionId, Patch, Role, RunePage};
+use serde::{Deserialize, Serialize};
+
+use crate::ddragon::ItemKinds;
+
+pub const RANKED_SOLO: u16 = 420;
+/// Purchases before minions spawn make up the starting items.
+const STARTING_WINDOW_MS: u64 = 60_000;
+/// Boots and three legendaries.
+const CORE_ITEMS: usize = 4;
+/// Fewer skill points than this say too little about which ability is maxed first.
+const MIN_SKILL_POINTS: usize = 6;
+
+/// A ranked game, as stored.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Game {
+    pub id: String,
+    pub patch: Patch,
+    pub picks: Vec<Pick>,
+    pub bans: Vec<ChampionId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pick {
+    pub champion: ChampionId,
+    pub role: Role,
+    pub win: bool,
+    pub runes: RunePage,
+    /// Flash first when taken, so the same pair on other keys counts as one.
+    pub spells: [u32; 2],
+    /// The basic abilities in the order they were maxed. `None` for very short games.
+    pub skill_priority: Option<[Ability; 3]>,
+    pub starting_items: Vec<u32>,
+    pub core_items: Vec<u32>,
+}
+
+#[derive(Deserialize)]
+pub struct Match {
+    pub metadata: Metadata,
+    pub info: Info,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Metadata {
+    pub match_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Info {
+    pub queue_id: u16,
+    /// Such as `16.23.512.4891`.
+    pub game_version: String,
+    #[serde(default)]
+    teams: Vec<Team>,
+    participants: Vec<Participant>,
+}
+
+#[derive(Deserialize)]
+struct Team {
+    #[serde(default)]
+    bans: Vec<Ban>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Ban {
+    /// -1 when the team banned nothing.
+    champion_id: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[expect(clippy::struct_field_names, reason = "named after match-v5's fields")]
+struct Participant {
+    participant_id: u32,
+    champion_id: u32,
+    #[serde(default)]
+    team_position: String,
+    win: bool,
+    #[serde(default)]
+    game_ended_in_early_surrender: bool,
+    summoner1_id: u32,
+    summoner2_id: u32,
+    perks: Perks,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Perks {
+    stat_perks: StatPerks,
+    styles: Vec<Style>,
+}
+
+#[derive(Deserialize)]
+struct StatPerks {
+    offense: u32,
+    flex: u32,
+    defense: u32,
+}
+
+#[derive(Deserialize)]
+#[expect(clippy::struct_field_names, reason = "named after match-v5's fields")]
+struct Style {
+    description: String,
+    style: u32,
+    selections: Vec<Selection>,
+}
+
+#[derive(Deserialize)]
+struct Selection {
+    perk: u32,
+}
+
+#[derive(Deserialize)]
+pub struct Timeline {
+    info: TimelineInfo,
+}
+
+#[derive(Deserialize)]
+struct TimelineInfo {
+    frames: Vec<Frame>,
+}
+
+#[derive(Deserialize)]
+struct Frame {
+    #[serde(default)]
+    events: Vec<Event>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Event {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    participant_id: u32,
+    #[serde(default)]
+    timestamp: u64,
+    #[serde(default)]
+    skill_slot: u8,
+    #[serde(default)]
+    level_up_type: String,
+    #[serde(default)]
+    item_id: u32,
+}
+
+impl Match {
+    /// `major.minor` of the game's version.
+    pub fn patch(&self) -> Option<Patch> {
+        Patch::from_ddragon_version(&self.info.game_version)
+    }
+
+    /// Ranked solo games on Summoner's Rift that counted. Remakes and other queues are `None`.
+    pub fn is_countable(&self) -> bool {
+        self.info.queue_id == RANKED_SOLO && !self.info.participants.iter().any(|p| p.game_ended_in_early_surrender)
+    }
+}
+
+/// Every player's row. `None` for games that do not count.
+pub fn game(m: &Match, timeline: &Timeline, kinds: &ItemKinds) -> Option<Game> {
+    if !m.is_countable() {
+        return None;
+    }
+    let events: Vec<&Event> = timeline.info.frames.iter().flat_map(|f| &f.events).collect();
+    // A player without a role or a full rune page is left out, not the whole game.
+    let picks: Vec<Pick> = m.info.participants.iter().filter_map(|p| pick(p, &events, kinds)).collect();
+    if picks.is_empty() {
+        return None;
+    }
+    let mut bans: Vec<ChampionId> = m
+        .info
+        .teams
+        .iter()
+        .flat_map(|t| &t.bans)
+        .filter_map(|b| u32::try_from(b.champion_id).ok().map(ChampionId))
+        .collect();
+    bans.sort_unstable();
+    bans.dedup();
+    Some(Game { id: m.metadata.match_id.clone(), patch: m.patch()?, picks, bans })
+}
+
+fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {
+    let role = match p.team_position.as_str() {
+        "TOP" => Role::Top,
+        "JUNGLE" => Role::Jungle,
+        "MIDDLE" => Role::Middle,
+        "BOTTOM" => Role::Bottom,
+        "UTILITY" => Role::Utility,
+        _ => return None,
+    };
+    let style = |name: &str| p.perks.styles.iter().find(|s| s.description == name);
+    let (primary, sub) = (style("primaryStyle")?, style("subStyle")?);
+    let mut perks = [0; 9];
+    let chosen: Vec<u32> = primary.selections.iter().chain(&sub.selections).map(|s| s.perk).collect();
+    if chosen.len() != 6 {
+        return None;
+    }
+    perks[..6].copy_from_slice(&chosen);
+    perks[6..].copy_from_slice(&[p.perks.stat_perks.offense, p.perks.stat_perks.flex, p.perks.stat_perks.defense]);
+
+    let mine = || events.iter().filter(|e| e.participant_id == p.participant_id);
+    let purchases: Vec<(u64, u32)> =
+        mine().filter(|e| e.kind == "ITEM_PURCHASED").map(|e| (e.timestamp, e.item_id)).collect();
+    let starting_items = purchases.iter().filter(|(t, _)| *t < STARTING_WINDOW_MS).map(|&(_, id)| id).collect();
+    let mut core_items = Vec::new();
+    for &(_, id) in &purchases {
+        let boots_again = kinds.boots.contains(&id) && core_items.iter().any(|c| kinds.boots.contains(c));
+        if kinds.is_core(id) && !core_items.contains(&id) && !boots_again {
+            core_items.push(id);
+        }
+    }
+    core_items.truncate(CORE_ITEMS);
+
+    let skills: Vec<u8> =
+        mine().filter(|e| e.kind == "SKILL_LEVEL_UP" && e.level_up_type == "NORMAL").map(|e| e.skill_slot).collect();
+
+    Some(Pick {
+        champion: ChampionId(p.champion_id),
+        role,
+        win: p.win,
+        runes: RunePage { primary_style: primary.style, sub_style: sub.style, perks },
+        spells: flash_first([p.summoner1_id, p.summoner2_id]),
+        skill_priority: skill_priority(&skills),
+        starting_items,
+        core_items,
+    })
+}
+
+const FLASH: u32 = 4;
+
+fn flash_first(spells: [u32; 2]) -> [u32; 2] {
+    match spells {
+        [a, FLASH] => [FLASH, a],
+        [FLASH, b] => [FLASH, b],
+        [a, b] => [a.min(b), a.max(b)],
+    }
+}
+
+/// Q, W and E by when they reached rank 5; those never maxed by points taken, then by the first one.
+fn skill_priority(slots: &[u8]) -> Option<[Ability; 3]> {
+    if slots.len() < MIN_SKILL_POINTS {
+        return None;
+    }
+    let basics = [Ability::Q, Ability::W, Ability::E];
+    let mut ranks = [0u8; 3];
+    // (point at which it was maxed, points taken, point of its first rank)
+    let mut keys = [(usize::MAX, 0u8, usize::MAX); 3];
+    for (n, &slot) in slots.iter().enumerate() {
+        let Some(i) = usize::from(slot).checked_sub(1).filter(|&i| i < 3) else { continue };
+        ranks[i] += 1;
+        keys[i].1 = ranks[i];
+        keys[i].2 = keys[i].2.min(n);
+        if ranks[i] == 5 {
+            keys[i].0 = n;
+        }
+    }
+    let mut order = [0, 1, 2];
+    order.sort_by_key(|&i| (keys[i].0, std::cmp::Reverse(keys[i].1), keys[i].2));
+    Some(order.map(|i| basics[i]))
+}
+
+#[cfg(test)]
+pub mod tests {
+    use Ability::{E, Q, W};
+    use serde_json::Value;
+
+    use super::*;
+    use crate::ddragon;
+
+    pub fn fixture<T: serde::de::DeserializeOwned>(name: &str) -> T {
+        let path = format!("{}/fixtures/riot/{name}.json", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    pub async fn game_fixture(n: u8) -> Option<Game> {
+        let kinds = ddragon::tests::kinds().await;
+        game(&fixture(&format!("ranked-{n}")), &fixture(&format!("ranked-{n}-timeline")), &kinds)
+    }
+
+    #[tokio::test]
+    async fn reads_each_players_build_from_the_match_and_timeline() {
+        let game = game_fixture(1).await.unwrap();
+
+        assert_eq!((game.id.as_str(), game.patch.as_str()), ("EUW1_7400000001", "16.23"));
+        assert_eq!(game.picks.len(), 10);
+        let ahri = &game.picks[0];
+        assert_eq!(
+            *ahri,
+            Pick {
+                champion: ChampionId(103),
+                role: Role::Middle,
+                win: true,
+                runes: RunePage {
+                    primary_style: 8100,
+                    sub_style: 8200,
+                    perks: [8112, 8126, 8137, 8135, 8226, 8210, 5008, 5008, 5011],
+                },
+                spells: [4, 14],
+                skill_priority: Some([Q, E, W]),
+                starting_items: vec![1056, 2003, 2003],
+                core_items: vec![3020, 6655, 3089, 4645],
+            }
+        );
+        assert_eq!(game.picks[1].core_items, [3047], "everyone's purchases are their own");
+        assert_eq!(game.picks[1].skill_priority, None, "one skill point says nothing");
+        assert_eq!(game.bans.len(), 9, "the empty ban is left out");
+
+        let kinds = ddragon::tests::kinds().await;
+        let mut roleless: Value = fixture("ranked-1");
+        roleless["info"]["participants"][4]["teamPosition"] = "".into();
+        let roleless = super::game(&serde_json::from_value(roleless).unwrap(), &fixture("ranked-1-timeline"), &kinds);
+        assert_eq!(roleless.unwrap().picks.len(), 9, "only the player without a role is left out");
+    }
+
+    #[tokio::test]
+    async fn remakes_and_other_queues_do_not_count() {
+        assert_eq!(game_fixture(4).await, None);
+
+        let kinds = ddragon::tests::kinds().await;
+        let mut normal: Value = fixture("ranked-1");
+        normal["info"]["queueId"] = 400.into();
+        let normal: Match = serde_json::from_value(normal).unwrap();
+        assert_eq!(game(&normal, &fixture("ranked-1-timeline"), &kinds), None);
+    }
+
+    #[test]
+    fn spells_put_flash_first() {
+        assert_eq!(flash_first([14, 4]), [4, 14]);
+        assert_eq!(flash_first([4, 14]), [4, 14]);
+        assert_eq!(flash_first([12, 6]), [6, 12]);
+    }
+
+    #[test]
+    fn priority_follows_what_was_maxed_first() {
+        let slots =
+            |s: &str| s.chars().map(|c| u8::try_from("QWER".find(c).unwrap()).unwrap() + 1).collect::<Vec<u8>>();
+        assert_eq!(skill_priority(&slots("QWEQQRQEQERWEEWW")), Some([Q, E, W]));
+        assert_eq!(skill_priority(&slots("QEWEERE")), Some([E, Q, W]), "unmaxed: most points, then first point");
+        assert_eq!(skill_priority(&slots("WQEWWRWQWQRQQEE")), Some([W, Q, E]));
+        assert_eq!(skill_priority(&slots("QWEQQ")), None);
+    }
+}
