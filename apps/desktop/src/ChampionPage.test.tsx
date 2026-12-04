@@ -42,8 +42,28 @@ const ahri: ChampionDetail = {
 
 const champion = { id: 103, slug: "Ahri", name: "Ahri", title: "" };
 const roles: TierRow[] = [
-  { champion, role: "UTILITY", games: 120, winRate: 0.47, pickRate: 0.01, banRate: 0 },
-  { champion, role: "MIDDLE", games: 900, winRate: 0.523, pickRate: 0.09, banRate: 0 },
+  {
+    champion,
+    role: "UTILITY",
+    games: 120,
+    winRate: 0.47,
+    winLow: 0.38,
+    winHigh: 0.56,
+    tier: null,
+    pickRate: 0.01,
+    banRate: 0,
+  },
+  {
+    champion,
+    role: "MIDDLE",
+    games: 900,
+    winRate: 0.523,
+    winLow: 0.49,
+    winHigh: 0.556,
+    tier: null,
+    pickRate: 0.09,
+    banRate: 0,
+  },
 ];
 
 afterEach(() => {
@@ -91,7 +111,7 @@ describe("ChampionPage", () => {
       .slice(1)
       .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
     expect(firstCells).toEqual(["Mid", "Support"]);
-    expect(within(table).getByText("52.3%")).toBeTruthy();
+    expect(within(table).getByText("52.3% ±3.3")).toBeTruthy();
     expect(await screen.findByText("Q › E › W")).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
   });

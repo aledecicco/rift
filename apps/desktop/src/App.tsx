@@ -12,7 +12,17 @@ import { ChampionPage } from "./ChampionPage";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { ProfilePage } from "./ProfilePage";
-import { percent, ROLE_LABEL, type SortKey, sortRows, tierRows, titleCase } from "./tier";
+import {
+  intervalText,
+  percent,
+  ROLE_LABEL,
+  type SortKey,
+  sortRows,
+  TIER_RULE,
+  tierRows,
+  titleCase,
+  withMargin,
+} from "./tier";
 import {
   type ChampSelect,
   type LivePlayer,
@@ -29,7 +39,7 @@ export function App() {
   const [rank, setRank] = createSignal<RankFilter>("ALL");
   const [role, setRole] = createSignal<Role | null>(null);
   const [query, setQuery] = createSignal("");
-  const [sort, setSort] = createSignal<SortKey>("winRate");
+  const [sort, setSort] = createSignal<SortKey>("winLow");
   const [selected, setSelected] = createSignal<string | null>(null);
   const [champSelect, setChampSelect] = createSignal<ChampSelect | null>(null);
   const [region, setRegion] = createSignal<Region>("EUW1");
@@ -66,9 +76,14 @@ export function App() {
   const allRows = createMemo(() => tierRows(catalog(), stats().snapshot));
   const rows = createMemo(() => sortRows(allRows(), { role: role(), query: query(), sort: sort() }));
 
-  const SortHeader = (props: { key: SortKey; label: string }) => (
+  const SortHeader = (props: { key: SortKey; label: string; title?: string }) => (
     <th class="num">
-      <button type="button" class={["sort", { active: sort() === props.key }]} onClick={() => setSort(props.key)}>
+      <button
+        type="button"
+        class={["sort", { active: sort() === props.key }]}
+        title={props.title}
+        onClick={() => setSort(props.key)}
+      >
         {props.label}
       </button>
     </th>
@@ -156,6 +171,7 @@ export function App() {
                           <th class="num">#</th>
                           <th>Champion</th>
                           <th>Role</th>
+                          <SortHeader key="winLow" label="Tier" title={TIER_RULE} />
                           <SortHeader key="winRate" label="Win rate" />
                           <SortHeader key="pickRate" label="Pick rate" />
                           <SortHeader key="banRate" label="Ban rate" />
@@ -180,8 +196,22 @@ export function App() {
                                 </button>
                               </td>
                               <td class="dim">{ROLE_LABEL[row().role]}</td>
-                              <td class={["num", { good: row().winRate >= 0.52, bad: row().winRate < 0.48 }]}>
-                                {percent(row().winRate)}
+                              <td class="num">
+                                <span
+                                  class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}
+                                  title={row().tier ? TIER_RULE : "Too few games to place it yet."}
+                                >
+                                  {row().tier ?? "–"}
+                                </span>
+                              </td>
+                              <td
+                                class={[
+                                  "num",
+                                  { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier },
+                                ]}
+                                title={intervalText(row())}
+                              >
+                                {withMargin(row())}
                               </td>
                               <td class="num">{percent(row().pickRate)}</td>
                               <td class="num">{percent(row().banRate)}</td>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { percent, sortRows, tierRows, titleCase } from "./tier";
+import { intervalText, percent, sortRows, tierOf, tierRows, titleCase, winInterval, withMargin } from "./tier";
 import type { Catalog, StatsSnapshot } from "./types";
 
 const catalog: Catalog = {
@@ -27,7 +27,7 @@ const snapshot: StatsSnapshot = {
 describe("tierRows", () => {
   test("derives rates from counts", () => {
     const ahri = tierRows(catalog, snapshot).find((r) => r.champion.id === 103);
-    expect(ahri).toEqual({
+    expect(ahri).toMatchObject({
       champion: catalog.champions[0],
       role: "MIDDLE",
       games: 200,
@@ -44,6 +44,43 @@ describe("tierRows", () => {
 
   test("drops rows for champions missing from the catalog", () => {
     expect(tierRows(catalog, snapshot).map((r) => r.champion.id)).not.toContain(999);
+  });
+});
+
+describe("honest win rates", () => {
+  test("the interval narrows as games add up", () => {
+    const [low, high] = winInterval(55, 100);
+    expect(low).toBeCloseTo(0.452, 3);
+    expect(high).toBeCloseTo(0.644, 3);
+    const [manyLow, manyHigh] = winInterval(5500, 10_000);
+    expect(manyHigh - manyLow).toBeLessThan(0.02);
+    expect(winInterval(0, 0)).toEqual([0, 1]);
+  });
+
+  test("a high win rate on few games does not outrank a proven one", () => {
+    const rows = tierRows(catalog, {
+      ...snapshot,
+      rows: [
+        { champion: 103, role: "MIDDLE", games: 40, wins: 26 },
+        { champion: 62, role: "TOP", games: 20_000, wins: 10_600 },
+      ],
+    });
+    const ranked = sortRows(rows, { role: null, query: "", sort: "winLow" });
+    expect(ranked.map((r) => [r.champion.name, r.tier])).toEqual([
+      ["Wukong", "S"],
+      ["Ahri", null],
+    ]);
+  });
+
+  test("tiers follow the proven win rate", () => {
+    expect([0.52, 0.505, 0.49, 0.475, 0.46].map((low) => tierOf(low, low + 0.01))).toEqual(["S", "A", "B", "C", "D"]);
+    expect(tierOf(0.45, 0.65), "too wide to place").toBeNull();
+  });
+
+  test("explains the margin in words", () => {
+    const row = { winRate: 0.55, winLow: 0.452, winHigh: 0.644, games: 1200 };
+    expect(withMargin(row)).toBe("55.0% ±9.6");
+    expect(intervalText(row)).toBe("From 1,200 games, the true win rate is very likely between 45.2% and 64.4%.");
   });
 });
 

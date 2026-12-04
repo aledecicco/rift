@@ -100,6 +100,18 @@ API keys matter sooner. Development keys expire every 24 hours, and personal key
 7. **Overlay** with build path, skill order, and CS per minute (done). Gold diff waits on Riot.
 8. **Crawler** (done against recorded matches). `apps/server` seeds players per tier from league-v4, stores ranked solo games of the current patch in SQLite, and serves `/v1/stats` and `/v1/builds`. The desktop app uses them when `RIFT_STATS_URL` is set. A development key expires daily, so a lasting crawl waits on the production key.
 
+## What makes Rift different
+
+Other apps share the same complaints: heavy ads, freezes mid-game, and slow pages. Most of them run through Overwolf or read game memory, and Riot starts blocking memory access by default on 2026-10-06. Rift is ad-free and native, and uses only official APIs, so none of that applies to it. On top of that, five features no one else has:
+
+1. **Honest numbers** (done). Every win rate shows its 95% interval, and tiers rank by the win rate the games prove, so a champion on a lucky 40 games never tops the list. Rows with too few games say so instead of guessing.
+2. **Patch notes for your champions.** Rift diffs Data Dragon between patches and shows the exact number changes (cooldowns, damage, base stats, item costs) for the champions you play, which it reads from the client.
+3. **Pace.** Your CS, gold and item timings against players on the same champion, role and rank, from crawled timelines. Shown live in the overlay and after the game.
+4. **Draft help from your own pool.** In champ select, the three best picks from the champions you play into the enemy lane, each with its reason (matchup win rate, your own record), never a single forced pick.
+5. **Focus goals.** Pick one goal before the game (CS per minute, deaths before 10 minutes, a first-item timing). The overlay tracks only that, and Rift keeps your streak across games.
+
+Each one uses only data the player could see, or static data from before the game, as Riot's policy asks.
+
 ## Open questions for Riot
 
 Ask on the Developer Portal or the [developer Discord](https://discord.gg/riotgamesdevrel):

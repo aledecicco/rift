@@ -92,13 +92,15 @@ afterEach(async () => {
 });
 
 describe("App", () => {
-  test("lists champions with derived rates, best win rate first", async () => {
+  test("lists champions with derived rates, best proven win rate first", async () => {
     serve();
     render(() => <App />);
 
     expect(await screen.findByText("Patch 16.23")).toBeTruthy();
     expect(championOrder()).toEqual(["Ahri", "Wukong"]);
-    expect(screen.getByText("60.0%")).toBeTruthy();
+    const ahri = screen.getByText(/^60\.0% ±/);
+    expect(ahri.title).toMatch(/^From 100 games, the true win rate is very likely between 50\.\d% and 69\.\d%\.$/);
+    expect(screen.getAllByTitle("Too few games to place it yet.")).toHaveLength(2);
     expect(calls.find((c) => c.cmd === "stats")?.args).toEqual({ rank: "ALL" });
   });
 
