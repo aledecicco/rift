@@ -672,3 +672,31 @@ footer {
 .goal.missed .state {
   color: var(--bad);
 }
+.note {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.note-icon {
+  border-radius: 6px;
+}
+.changes {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.change .verdict {
+  display: inline-block;
+  min-width: 4.5em;
+  font-size: 0.8em;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.change.buff .verdict {
+  color: var(--good);
+}
+.change.nerf .verdict {
+  color: var(--bad);
+}

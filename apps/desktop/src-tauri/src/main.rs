@@ -7,6 +7,7 @@ mod ddragon;
 mod game;
 mod goals;
 mod overlay;
+mod patch_notes;
 mod profiles;
 mod stats;
 mod updater;
@@ -66,6 +67,7 @@ struct AppState {
     stats: StatsSource,
     /// Where profiles come from: the Rift server, or the mock.
     profiles: StatsSource,
+    patch_notes: OnceCell<patch_notes::PatchNotes>,
     /// The build the overlay follows, chosen once per game.
     overlay_build: Mutex<Option<(String, Role, BuildView)>>,
 }
@@ -86,6 +88,7 @@ impl AppState {
             champions: Mutex::default(),
             stats,
             profiles: StatsSource::Mock,
+            patch_notes: OnceCell::new(),
             overlay_build: Mutex::default(),
         }
     }
@@ -167,6 +170,11 @@ impl AppState {
         let profile = self.profiles.profile(&self.http, region, &id, &champions, data).await?;
         let profile = profile.ok_or_else(|| Error::NoSuchPlayer(format!("{}#{}", id.game_name, id.tag_line)))?;
         Ok(profiles::resolve(profile, data, self.profiles.is_mock()))
+    }
+
+    async fn patch_notes(&self) -> Result<&patch_notes::PatchNotes, Error> {
+        let version = &self.catalog().await?.version;
+        self.patch_notes.get_or_try_init(|| patch_notes::fetch(&self.http, &self.ddragon_url, version)).await
     }
 
     async fn stats(&self, rank: RankFilter) -> Result<StatsResponse, Error> {
@@ -264,6 +272,18 @@ fn goals(goals: tauri::State<'_, Goals>) -> goals::GoalSummary {
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
 fn set_goal(goals: tauri::State<'_, Goals>, goal: Option<goals::Goal>) -> Result<goals::GoalSummary, Error> {
     Ok(goals.set(goal)?)
+}
+
+#[tauri::command]
+async fn patch_notes(state: tauri::State<'_, AppState>) -> Result<patch_notes::PatchNotes, Error> {
+    state.patch_notes().await.cloned()
+}
+
+/// The champions the signed-in player plays lately, most recent first. Empty without a client.
+#[tauri::command]
+async fn my_champions() -> Result<Vec<ChampionId>, Error> {
+    let Ok(rest) = client_rest().await else { return Ok(Vec::new()) };
+    Ok(lcu::mastery::played_champions(&rest).await?.into_iter().map(ChampionId).collect())
 }
 
 /// As the UI labels roles.
@@ -486,6 +506,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             profile,
             goals,
             set_goal,
+            patch_notes,
+            my_champions,
             check_update,
             install_update
         ])
@@ -522,6 +544,19 @@ mod tests {
         let summary = reopened.summary();
         assert_eq!((summary.results.len(), summary.streak), (1, 1), "one game, recorded once");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn patch_notes_compare_the_catalog_patch_with_the_one_before() {
+        let server = ddragon::tests::fake_ddragon().await;
+        patch_notes::tests::serve(&server).await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+
+        let notes = state.patch_notes().await.unwrap();
+        assert_eq!((notes.from.as_str(), notes.to.as_str()), ("16.22", "16.23"));
+        state.patch_notes().await.unwrap();
+        let fetches = server.received_requests().await.unwrap();
+        assert_eq!(fetches.iter().filter(|r| r.url.path().ends_with("championFull.json")).count(), 2, "once per patch");
     }
 
     #[tokio::test]

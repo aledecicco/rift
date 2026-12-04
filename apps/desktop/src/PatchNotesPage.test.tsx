@@ -1,0 +1,116 @@
+import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { PatchNotesPage } from "./PatchNotesPage";
+import { catalog } from "./testing/fixtures";
+import type { PatchNotes } from "./types";
+
+afterEach(() => {
+  cleanup();
+  clearMocks();
+});
+
+const notes: PatchNotes = {
+  from: "16.22",
+  to: "16.23",
+  champions: [
+    {
+      id: 103,
+      slug: "Ahri",
+      name: "Ahri",
+      new: false,
+      changes: [{ what: "Base armor", before: "21", after: "18", verdict: "nerf" }],
+    },
+    {
+      id: 62,
+      slug: "MonkeyKing",
+      name: "Wukong",
+      new: false,
+      changes: [
+        { what: "Q cooldown", before: "9/8/7", after: "8/7/6", verdict: "buff" },
+        { what: "R text", before: null, after: null, verdict: "changed" },
+      ],
+    },
+  ],
+  items: [
+    {
+      id: 3089,
+      name: "Rabadon's Deathcap",
+      new: false,
+      changes: [{ what: "Cost", before: "3600", after: "3500", verdict: "buff" }],
+    },
+    { id: 6700, name: "New Item", new: true, changes: [] },
+  ],
+};
+
+function serve(mine: number[] | string) {
+  mockIPC((cmd) => {
+    if (cmd === "patch_notes") return notes;
+    if (cmd === "my_champions") {
+      if (typeof mine === "string") throw mine;
+      return mine;
+    }
+    throw new Error(`unexpected ${cmd}`);
+  });
+}
+
+const page = (onOpen = () => {}) =>
+  render(() => <PatchNotesPage catalog={catalog} onBack={() => {}} onOpen={onOpen} />);
+
+const section = (name: string) => within(screen.getByRole("region", { name }));
+
+describe("PatchNotesPage", () => {
+  test("puts the champions you play first, with exact numbers and a verdict", async () => {
+    serve([103, 1]);
+    page();
+
+    expect(await screen.findByText("What changed in 16.23")).toBeTruthy();
+    const yours = section("Your champions");
+    expect(yours.getByText("Ahri")).toBeTruthy();
+    expect(yours.queryByText("Wukong")).toBeNull();
+    const armor = yours.getByText("Base armor", { exact: false });
+    expect(armor.className).toBe("change nerf");
+    expect(armor.textContent).toBe("Nerf Base armor: 21 → 18");
+
+    const others = section("Other champions");
+    expect(others.getByText("Q cooldown", { exact: false }).textContent).toBe("Buff Q cooldown: 9/8/7 → 8/7/6");
+    expect(others.getByText("R text", { exact: false }).textContent, "no numbers for a text change").toBe(
+      "Changed R text",
+    );
+  });
+
+  test("lists items, new ones included", async () => {
+    serve([]);
+    page();
+    const items = await screen.findByRole("region", { name: "Items" });
+    expect(within(items).getByText("Cost", { exact: false }).textContent).toBe("Buff Cost: 3600 → 3500");
+    expect(within(items).getByText("New this patch")).toBeTruthy();
+  });
+
+  test("without a client, asks for it and lists every champion", async () => {
+    serve([]);
+    page();
+    expect(await screen.findByText("Open the League client to see the champions you play here first.")).toBeTruthy();
+    expect(section("Other champions").getByRole("heading", { name: "Champions" })).toBeTruthy();
+  });
+
+  test("says when none of your champions changed, and a client error counts as no client", async () => {
+    serve([1]);
+    const { unmount } = page();
+    expect(await screen.findByText("None of your recent champions changed.")).toBeTruthy();
+    unmount();
+
+    serve("the client did not answer");
+    page();
+    expect(await screen.findByText("Open the League client to see the champions you play here first.")).toBeTruthy();
+  });
+
+  test("opens a champion's page", async () => {
+    serve([]);
+    const onOpen = vi.fn();
+    page(onOpen);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Wukong" }));
+    expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
+  });
+});
