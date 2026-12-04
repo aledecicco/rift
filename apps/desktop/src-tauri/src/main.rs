@@ -139,16 +139,33 @@ async fn install_update(pending: tauri::State<'_, updater::PendingUpdate>) -> Re
     updater::install(&pending).await
 }
 
+/// The arguments wry passes to `WebView2` when a window sets none.
+const WRY_DEFAULT_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+
+/// `WebView2` lets `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` add browser arguments, but the arguments
+/// wry always passes replace it. msedgedriver opens its `DevTools` port through that variable, so
+/// without this `WebDriver` cannot attach. Keeps wry's defaults and appends the variable's value.
+fn browser_args(from_env: Option<&str>) -> Option<String> {
+    from_env.map(str::trim).filter(|args| !args.is_empty()).map(|args| format!("{WRY_DEFAULT_BROWSER_ARGS} {args}"))
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let http = reqwest::Client::builder().user_agent(concat!("Rift/", env!("CARGO_PKG_VERSION"))).build()?;
     let state = AppState::new(http, ddragon::BASE_URL.to_owned(), StatsSource::from_env());
+
+    let mut context = tauri::generate_context!();
+    if let Some(args) = browser_args(std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok().as_deref()) {
+        for window in &mut context.config_mut().app.windows {
+            window.additional_browser_args = Some(args.clone());
+        }
+    }
 
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .manage(updater::PendingUpdate::default())
         .invoke_handler(tauri::generate_handler![catalog, champion, stats, build, check_update, install_update])
-        .run(tauri::generate_context!())?;
+        .run(context)?;
     Ok(())
 }
 
@@ -223,6 +240,16 @@ mod tests {
             server.received_requests().await.unwrap().iter().filter(|r| r.url.path().ends_with("item.json")).count();
         assert_eq!(item_hits, 1);
         assert!(state.build("Nobody", Role::Top, RankFilter::All).await.is_err());
+    }
+
+    #[test]
+    fn webview2_arguments_from_the_environment_keep_wry_defaults() {
+        assert_eq!(browser_args(None), None);
+        assert_eq!(browser_args(Some("  ")), None);
+        assert_eq!(
+            browser_args(Some("--remote-debugging-port=0")).as_deref(),
+            Some("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=0")
+        );
     }
 
     #[test]
