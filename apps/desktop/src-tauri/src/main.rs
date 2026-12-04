@@ -4,6 +4,8 @@
 mod builds;
 mod client;
 mod ddragon;
+mod game;
+mod overlay;
 mod stats;
 mod updater;
 
@@ -14,6 +16,8 @@ use builds::BuildView;
 use ddragon::{Catalog, ChampionDetail, GameData};
 use lcu::champ_select::ChampSelect;
 use lcu::import::Rest;
+use lcu::live::LiveGame;
+use overlay::Overlay;
 use rift_types::{ChampionId, RankFilter, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
@@ -52,6 +56,8 @@ struct AppState {
     game_data: OnceCell<GameData>,
     champions: Mutex<HashMap<String, ChampionDetail>>,
     stats: StatsSource,
+    /// The build the overlay follows, chosen once per game.
+    overlay_build: Mutex<Option<(String, Role, BuildView)>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -69,6 +75,7 @@ impl AppState {
             game_data: OnceCell::new(),
             champions: Mutex::default(),
             stats,
+            overlay_build: Mutex::default(),
         }
     }
 
@@ -100,6 +107,20 @@ impl AppState {
         let build = self.build(slug, role, rank).await?;
         let spells = [build.summoner_spells[0].id, build.summoner_spells[1].id];
         Ok(lcu::import::import_spells(rest, spells).await?)
+    }
+
+    /// What the overlay shows for a snapshot of the game. `None` outside Summoner's Rift's roles,
+    /// such as ARAM, which has no builds.
+    async fn overlay(&self, game: &LiveGame) -> Result<Option<Overlay>, Error> {
+        let Some(role) = game.position else { return Ok(None) };
+        let mut cached = self.overlay_build.lock().await;
+        if !cached.as_ref().is_some_and(|(slug, r, _)| *slug == game.champion && *r == role) {
+            let build = self.build(&game.champion, role, RankFilter::default()).await?;
+            *cached = Some((game.champion.clone(), role, build));
+        }
+        let name = self.champion(&game.champion).await?.name;
+        let version = &self.catalog().await?.version;
+        Ok(cached.as_ref().map(|(_, _, build)| overlay::derive(game, version, &name, build)))
     }
 
     async fn champion(&self, slug: &str) -> Result<ChampionDetail, Error> {
@@ -198,6 +219,34 @@ fn champ_select(live: tauri::State<'_, LiveClient>) -> Option<ChampSelect> {
     live.0.lock().ok().and_then(|current| current.clone())
 }
 
+/// The in-game overlay: a small, transparent window over the game that the mouse passes through
+/// and that never takes focus from it. Hidden until a game runs.
+fn overlay_window(app: &tauri::App, browser_args: Option<&str>) -> tauri::Result<tauri::WebviewWindow> {
+    let mut builder = tauri::WebviewWindowBuilder::new(app, "overlay", tauri::WebviewUrl::default())
+        .title("Rift overlay")
+        .inner_size(220.0, 240.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focusable(false)
+        .focused(false)
+        .visible(false);
+    // WebView2 refuses a second webview whose browser arguments differ from the first's.
+    if let Some(args) = browser_args {
+        builder = builder.additional_browser_args(args);
+    }
+    let window = builder.build()?;
+    window.set_ignore_cursor_events(true)?;
+    if let Some(monitor) = window.primary_monitor()? {
+        let right = f64::from(monitor.size().width) / monitor.scale_factor();
+        window.set_position(tauri::LogicalPosition::new(right - 240.0, 120.0))?;
+    }
+    Ok(window)
+}
+
 #[tauri::command]
 async fn check_update(
     app: tauri::AppHandle,
@@ -226,7 +275,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = AppState::new(http, ddragon::BASE_URL.to_owned(), StatsSource::from_env());
 
     let mut context = tauri::generate_context!();
-    if let Some(args) = browser_args(std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok().as_deref()) {
+    let args = browser_args(std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok().as_deref());
+    if let Some(args) = &args {
         for window in &mut context.config_mut().app.windows {
             window.additional_browser_args = Some(args.clone());
         }
@@ -237,7 +287,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .manage(state)
         .manage(updater::PendingUpdate::default())
         .manage(LiveClient::default())
-        .setup(|app| {
+        .setup(move |app| {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(client::watch(
                 lcu::client::lockfile_path(),
@@ -250,6 +300,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = handle.emit("champ-select", select);
                 },
             ));
+
+            let window = overlay_window(app, args.as_deref())?;
+            let (games, mut snapshots) = tokio::sync::watch::channel(None);
+            tauri::async_runtime::spawn(game::watch(
+                lcu::live::ALL_GAME_DATA_URL.to_owned(),
+                Duration::from_secs(1),
+                move |game| {
+                    games.send_replace(game);
+                },
+            ));
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                while snapshots.changed().await.is_ok() {
+                    let game = snapshots.borrow_and_update().clone();
+                    let shown = match game {
+                        Some(game) => handle.state::<AppState>().overlay(&game).await.ok().flatten(),
+                        None => None,
+                    };
+                    let _ = if shown.is_some() { window.show() } else { window.hide() };
+                    let _ = handle.emit_to("overlay", "overlay", shown);
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -338,6 +410,38 @@ mod tests {
             server.received_requests().await.unwrap().iter().filter(|r| r.url.path().ends_with("item.json")).count();
         assert_eq!(item_hits, 1);
         assert!(state.build("Nobody", Role::Top, RankFilter::All).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn the_overlay_follows_one_build_per_champion_and_role() {
+        let server = ddragon::tests::fake_ddragon().await;
+        ddragon::tests::serve_game_data(&server).await;
+        wiremock::Mock::given(wiremock::matchers::path("/cdn/16.23.1/data/en_US/champion/Ahri.json"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(ddragon::tests::ahri_file(4)))
+            .mount(&server)
+            .await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+        let mut game = LiveGame {
+            game_time: 120.0,
+            champion: "Ahri".into(),
+            position: Some(Role::Middle),
+            level: 2,
+            ranks: [1, 0, 0, 0],
+            creep_score: 14,
+            items: vec![],
+        };
+
+        let first = state.overlay(&game).await.unwrap().unwrap();
+        game.level = 3;
+        let later = state.overlay(&game).await.unwrap().unwrap();
+
+        assert_eq!((first.champion.as_str(), first.role), ("Ahri", Role::Middle));
+        assert_eq!(first.items, later.items);
+        let expected = state.build("Ahri", Role::Middle, RankFilter::All).await.unwrap();
+        let ids = |items: &[overlay::BuildItem]| items.iter().map(|i| i.item.id).collect::<Vec<_>>();
+        assert_eq!(ids(&first.items), expected.core_items.iter().map(|i| i.id).collect::<Vec<_>>());
+        game.position = None;
+        assert_eq!(state.overlay(&game).await.unwrap(), None, "no build outside a role");
     }
 
     #[tokio::test]

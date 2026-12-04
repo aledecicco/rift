@@ -1,0 +1,300 @@
+{
+  "gameData": {
+    "gameTime": 600.2428588867188
+  },
+  "activePlayer": {
+    "riotId": "me",
+    "level": 7,
+    "abilities": {
+      "E": {
+        "abilityLevel": 1
+      },
+      "Q": {
+        "abilityLevel": 4
+      },
+      "R": {
+        "abilityLevel": 1
+      },
+      "W": {
+        "abilityLevel": 1
+      }
+    }
+  },
+  "allPlayers": [
+    {
+      "riotId": "player-0",
+      "rawChampionName": "game_character_displayname_Pantheon",
+      "position": "TOP",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 80
+      },
+      "items": [
+        {
+          "itemID": 1055
+        },
+        {
+          "itemID": 3111
+        },
+        {
+          "itemID": 2022
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "player-1",
+      "rawChampionName": "game_character_displayname_Jax",
+      "position": "JUNGLE",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 30
+      },
+      "items": [
+        {
+          "itemID": 3057
+        },
+        {
+          "itemID": 1102
+        },
+        {
+          "itemID": 3067
+        },
+        {
+          "itemID": 1026
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "player-2",
+      "rawChampionName": "game_character_displayname_Akali",
+      "position": "MIDDLE",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 70
+      },
+      "items": [
+        {
+          "itemID": 1056
+        },
+        {
+          "itemID": 3145
+        },
+        {
+          "itemID": 3113
+        },
+        {
+          "itemID": 1082
+        },
+        {
+          "itemID": 1001
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "player-3",
+      "rawChampionName": "game_character_displayname_Caitlyn",
+      "position": "BOTTOM",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 90
+      },
+      "items": [
+        {
+          "itemID": 1086
+        },
+        {
+          "itemID": 1037
+        },
+        {
+          "itemID": 1083
+        },
+        {
+          "itemID": 3009
+        },
+        {
+          "itemID": 1018
+        },
+        {
+          "itemID": 2152
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "player-4",
+      "rawChampionName": "game_character_displayname_Lux",
+      "position": "UTILITY",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 10
+      },
+      "items": [
+        {
+          "itemID": 3866
+        },
+        {
+          "itemID": 3802
+        },
+        {
+          "itemID": 1001
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "player-5",
+      "rawChampionName": "game_character_displayname_Ahri",
+      "position": "TOP",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 70
+      },
+      "items": [
+        {
+          "itemID": 1056
+        },
+        {
+          "itemID": 2055
+        },
+        {
+          "itemID": 3802
+        },
+        {
+          "itemID": 1026
+        },
+        {
+          "itemID": 1001
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "me",
+      "rawChampionName": "game_character_displayname_Viego",
+      "position": "JUNGLE",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 60
+      },
+      "items": [
+        {
+          "itemID": 1103
+        },
+        {
+          "itemID": 6690
+        },
+        {
+          "itemID": 1043
+        },
+        {
+          "itemID": 1001
+        },
+        {
+          "itemID": 1036
+        },
+        {
+          "itemID": 1036
+        },
+        {
+          "itemID": 3364
+        }
+      ]
+    },
+    {
+      "riotId": "player-7",
+      "rawChampionName": "game_character_displayname_Jayce",
+      "position": "MIDDLE",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 60
+      },
+      "items": [
+        {
+          "itemID": 1055
+        },
+        {
+          "itemID": 3133
+        },
+        {
+          "itemID": 1036
+        },
+        {
+          "itemID": 2010
+        },
+        {
+          "itemID": 1029
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "player-8",
+      "rawChampionName": "game_character_displayname_Lissandra",
+      "position": "BOTTOM",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 60
+      },
+      "items": [
+        {
+          "itemID": 1056
+        },
+        {
+          "itemID": 3802
+        },
+        {
+          "itemID": 3145
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "player-9",
+      "rawChampionName": "game_character_displayname_Brand",
+      "position": "UTILITY",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 10
+      },
+      "items": [
+        {
+          "itemID": 3866
+        },
+        {
+          "itemID": 2003
+        },
+        {
+          "itemID": 1001
+        },
+        {
+          "itemID": 2508
+        },
+        {
+          "itemID": 1052
+        },
+        {
+          "itemID": 3364
+        }
+      ]
+    }
+  ]
+}

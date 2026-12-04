@@ -1,0 +1,74 @@
+import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { emit } from "@tauri-apps/api/event";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { Overlay } from "./Overlay";
+import type { Overlay as OverlayData } from "./types";
+
+beforeEach(() => mockIPC(() => null, { shouldMockEvents: true }));
+afterEach(async () => {
+  cleanup();
+  // Listeners unregister on the next tick; the mocks must outlive them.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  clearMocks();
+});
+
+function midGame(): OverlayData {
+  return {
+    version: "16.23.1",
+    champion: "Ahri",
+    role: "MIDDLE",
+    cs_per_minute: 7.46,
+    next_skill: { ability: "Q", now: true },
+    items: [
+      { item: { id: 6655, name: "Luden's Companion", gold: 2750 }, owned: true },
+      { item: { id: 3020, name: "Sorcerer's Shoes", gold: 1100 }, owned: false },
+      { item: { id: 4645, name: "Shadowflame", gold: 3200 }, owned: false },
+    ],
+  };
+}
+
+const update = async (overlay: OverlayData | null) => {
+  await emit("overlay", overlay);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+describe("Overlay", () => {
+  test("is empty until a game runs", () => {
+    render(() => <Overlay />);
+    expect(screen.queryByRole("region", { name: "Overlay" })).toBeNull();
+  });
+
+  test("shows CS per minute, the skill to level and the build path with the next item marked", async () => {
+    render(() => <Overlay />);
+    await update(midGame());
+
+    expect(screen.getByText("7.5")).toBeTruthy();
+    expect(screen.getByText("Level up")).toBeTruthy();
+    expect(screen.getByText("Q").closest("p")?.classList.contains("now")).toBe(true);
+    const path = within(screen.getByRole("list", { name: "Build path" })).getAllByRole("listitem");
+    expect(path.map((li) => li.className)).toEqual(["owned", "next", ""]);
+    expect(
+      within(path[1] as HTMLElement)
+        .getByAltText("Sorcerer's Shoes")
+        .getAttribute("src"),
+    ).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/3020.png");
+  });
+
+  test("names the skill for the next level when no point is waiting, and hides it once the order ends", async () => {
+    render(() => <Overlay />);
+    await update({ ...midGame(), next_skill: { ability: "W", now: false } });
+    expect(screen.getByText("Next level")).toBeTruthy();
+
+    await update({ ...midGame(), next_skill: null });
+    expect(screen.queryByText("Next level")).toBeNull();
+    expect(screen.queryByText("Level up")).toBeNull();
+  });
+
+  test("clears when the game ends", async () => {
+    render(() => <Overlay />);
+    await update(midGame());
+    await update(null);
+    expect(screen.queryByRole("region", { name: "Overlay" })).toBeNull();
+  });
+});
