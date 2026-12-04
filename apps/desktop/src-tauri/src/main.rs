@@ -61,6 +61,8 @@ struct AppState {
     game_data: OnceCell<GameData>,
     champions: Mutex<HashMap<String, ChampionDetail>>,
     stats: StatsSource,
+    /// Where profiles come from: the Rift server, or the mock.
+    profiles: StatsSource,
     /// The build the overlay follows, chosen once per game.
     overlay_build: Mutex<Option<(String, Role, BuildView)>>,
 }
@@ -80,6 +82,7 @@ impl AppState {
             game_data: OnceCell::new(),
             champions: Mutex::default(),
             stats,
+            profiles: StatsSource::Mock,
             overlay_build: Mutex::default(),
         }
     }
@@ -145,9 +148,9 @@ impl AppState {
         let id = RiotId::parse(riot_id).ok_or(Error::InvalidRiotId)?;
         let champions: Vec<ChampionId> = self.catalog().await?.champions.iter().map(|c| c.id).collect();
         let data = self.game_data().await?;
-        let profile = self.stats.profile(&self.http, region, &id, &champions, data).await?;
+        let profile = self.profiles.profile(&self.http, region, &id, &champions, data).await?;
         let profile = profile.ok_or_else(|| Error::NoSuchPlayer(format!("{}#{}", id.game_name, id.tag_line)))?;
-        Ok(profiles::resolve(profile, data))
+        Ok(profiles::resolve(profile, data, self.profiles.is_mock()))
     }
 
     async fn stats(&self, rank: RankFilter) -> Result<StatsResponse, Error> {
@@ -306,7 +309,8 @@ fn browser_args(from_env: Option<&str>) -> Option<String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let http = reqwest::Client::builder().user_agent(concat!("Rift/", env!("CARGO_PKG_VERSION"))).build()?;
-    let state = AppState::new(http, ddragon::BASE_URL.to_owned(), StatsSource::from_env());
+    let mut state = AppState::new(http, ddragon::BASE_URL.to_owned(), StatsSource::from_env());
+    state.profiles = StatsSource::profiles_from_env();
 
     let mut context = tauri::generate_context!();
     let args = browser_args(std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok().as_deref());
@@ -509,12 +513,13 @@ mod tests {
         let server = ddragon::tests::fake_ddragon().await;
         ddragon::tests::serve_game_data(&server).await;
         let stats_server = wiremock::MockServer::start().await;
-        let state =
-            AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Remote { base_url: stats_server.uri() });
+        let mut state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+        state.profiles = StatsSource::Remote { base_url: stats_server.uri() };
 
         let err = state.profile(Region::Na1, "Nobody#NA1").await.unwrap_err();
 
         assert_eq!(err.to_string(), "no player Nobody#NA1 on this server");
+        assert!(state.stats(RankFilter::All).await.unwrap().mocked, "stats stay on their own source");
     }
 
     #[tokio::test]

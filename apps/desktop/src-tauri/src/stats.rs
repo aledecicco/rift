@@ -23,6 +23,12 @@ impl StatsSource {
         Self::from_url(std::env::var("RIFT_STATS_URL").ok())
     }
 
+    /// `RIFT_SERVER_URL` points at the Rift server, which serves profiles from the Riot API.
+    /// Unset or empty means mock profiles. Stats stay separate until the crawler runs there.
+    pub fn profiles_from_env() -> Self {
+        Self::from_url(std::env::var("RIFT_SERVER_URL").ok())
+    }
+
     fn from_url(url: Option<String>) -> Self {
         match url {
             Some(base_url) if !base_url.is_empty() => Self::Remote { base_url },

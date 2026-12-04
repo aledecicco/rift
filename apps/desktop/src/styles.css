@@ -586,3 +586,6 @@ footer {
   display: grid;
   text-align: right;
 }
+.match.remake {
+  opacity: 0.6;
+}

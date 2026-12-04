@@ -1,0 +1,8 @@
+[
+  { "leagueId": "a", "queueType": "RANKED_FLEX_SR", "tier": "MASTER", "rank": "I", "puuid": "puuid-caps",
+    "leaguePoints": 240, "wins": 30, "losses": 22, "veteran": false, "inactive": false, "freshBlood": true, "hotStreak": false },
+  { "leagueId": "b", "queueType": "RANKED_SOLO_5x5", "tier": "EMERALD", "rank": "III", "puuid": "puuid-caps",
+    "leaguePoints": 61, "wins": 120, "losses": 110, "veteran": false, "inactive": false, "freshBlood": false, "hotStreak": true },
+  { "leagueId": "c", "queueType": "SOMETHING_NEW", "tier": "GOLD", "rank": "I", "puuid": "puuid-caps",
+    "leaguePoints": 0, "wins": 1, "losses": 0, "veteran": false, "inactive": false, "freshBlood": false, "hotStreak": false }
+]
