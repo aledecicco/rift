@@ -47,7 +47,7 @@ cd apps/desktop && pnpm lint && pnpm coverage
 
 The `e2e` job runs end-to-end tests (`apps/desktop/e2e`) against a debug Windows build through tauri-driver and msedgedriver. Locally, set `RIFT_APP`, `TAURI_DRIVER` and `MSEDGEDRIVER` and run `pnpm e2e`.
 
-Every change lands through a pull request, and `frontend`, `rust` and `build` must pass before merging.
+Every change lands through a pull request, and `frontend`, `rust`, `build` and `e2e` must pass before merging.
 
 | Path | What it holds |
 |---|---|
