@@ -15,7 +15,25 @@ The key never reaches the desktop app, as Riot requires.
    It listens on `127.0.0.1:8787`. Set `RIFT_BIND` to change that.
 3. Start the desktop app with `RIFT_SERVER_URL=http://127.0.0.1:8787`. Profiles and loading-screen ranks then come from Riot, and the "Mock profile" label disappears.
 
+4. To crawl ranked games for stats and builds, also set `RIFT_CRAWL_REGION` to a platform such as `EUW1`, then start the desktop app with `RIFT_STATS_URL=http://127.0.0.1:8787`. Stats appear once the crawler has stored games of the current patch.
+
 A development key expires after 24 hours. When it does, lookups fail and the server logs that Riot refused the key.
+
+## Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `RIOT_API_KEY` | required | The Riot key. Never logged |
+| `RIFT_BIND` | `127.0.0.1:8787` | Address to listen on |
+| `RIOT_RATE_LIMITS` | `20:1,100:120` | The key's limits as `requests:seconds`, comma separated. Set a production key's limits here |
+| `RIFT_CRAWL_REGION` | unset | Platform to crawl, such as `EUW1` or `KR`. Unset means no crawler |
+| `RIFT_DB` | `rift.db` | SQLite file for crawled games |
+
+## Crawler
+
+Each round takes a few players from every tier through league-v4, then walks their ranked solo matches (queue 420) back to the start of the current patch. A game is tagged with the tier of the player it was found through. Remakes and early surrenders are skipped. Each pick stores its runes, spells, skill order, starting items and first four core items; a build is the most common choice of each. Players are crawled again after 24 hours.
+
+The crawler uses at most 70% of each rate-limit window, so profile lookups always have room. Restarting is safe: stored matches are not fetched again.
 
 ## Routes
 
@@ -23,6 +41,9 @@ A development key expires after 24 hours. When it does, lookups fail and the ser
 |---|---|
 | `GET /healthz` | `ok` |
 | `GET /v1/profiles/{region}/{name}/{tag}` | A `rift_types::Profile`. `404` for an unknown player, `400` for a malformed Riot ID or region, `503` with `Retry-After` when Riot's rate limit holds, `502` when Riot fails |
+
+| `GET /v1/stats?patch=16.23&rank=GOLD` | A `rift_types::StatsSnapshot`: pick, win and ban rates per champion and role. `rank` defaults to `ALL` |
+| `GET /v1/builds/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::ChampionBuild`. `404` until a game with that pick is crawled |
 
 A profile costs four calls plus one per match (20 matches), and matches are cached for good. A development key allows 100 calls every 2 minutes, so a cold profile uses about a quarter of that. Profiles are reused for 2 minutes.
 

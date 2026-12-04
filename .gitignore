@@ -8,3 +8,8 @@ apps/desktop/src-tauri/gen/
 
 # Raw LCU recordings. Never committed.
 fixtures-inbox/
+
+# The crawler's SQLite database.
+*.db
+*.db-wal
+*.db-shm

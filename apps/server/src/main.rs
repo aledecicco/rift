@@ -1,30 +1,62 @@
 //! The Rift server: holds the Riot API key and serves what the desktop app needs from the Riot
-//! Web API. Stats and builds come later, from the crawler.
+//! Web API: profiles looked up on demand, and stats and builds from the games it crawls.
 
+mod crawl;
+mod ddragon;
+mod ingest;
+mod limit;
 mod profile;
 mod riot;
+mod store;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use rift_types::{Region, RiotId, routes};
+use rift_types::{ChampionId, Patch, RankFilter, Region, RiotId, Role, routes};
+use serde::Deserialize;
 
 #[derive(Debug)]
 struct App {
     riot: riot::Riot,
     cache: profile::Cache,
+    store: Arc<store::Store>,
+}
+
+/// What the desktop app sends with stats and build requests.
+#[derive(Deserialize)]
+struct StatsQuery {
+    patch: Patch,
+    #[serde(default)]
+    rank: RankFilter,
 }
 
 fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/healthz", get(|| async { "ok" }))
         .route(&format!("{}/{{region}}/{{name}}/{{tag}}", routes::PROFILES), get(get_profile))
+        .route(routes::STATS, get(get_stats))
+        .route(&format!("{}/{{champion}}/{{role}}", routes::BUILDS), get(get_build))
         .with_state(app)
+}
+
+async fn get_stats(State(app): State<Arc<App>>, Query(q): Query<StatsQuery>) -> Response {
+    Json(app.store.snapshot(&q.patch, q.rank)).into_response()
+}
+
+async fn get_build(
+    State(app): State<Arc<App>>,
+    Path((champion, role)): Path<(u32, Role)>,
+    Query(q): Query<StatsQuery>,
+) -> Response {
+    match app.store.build(ChampionId(champion), role, &q.patch, q.rank) {
+        Some(build) => Json(build).into_response(),
+        None => (StatusCode::NOT_FOUND, "no games crawled for this champion and role yet").into_response(),
+    }
 }
 
 async fn get_profile(
@@ -57,7 +89,32 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let key = std::env::var("RIOT_API_KEY").map_err(|_| "set RIOT_API_KEY to a key from developer.riotgames.com")?;
     let bind: SocketAddr = std::env::var("RIFT_BIND").unwrap_or_else(|_| "127.0.0.1:8787".into()).parse()?;
-    let app = Arc::new(App { riot: riot::Riot::new(key, None)?, cache: profile::Cache::default() });
+    let limits = match std::env::var("RIOT_RATE_LIMITS") {
+        Ok(spec) => {
+            limit::Limiter::parse(&spec).ok_or("RIOT_RATE_LIMITS takes counts per seconds, like 20:1,100:120")?
+        }
+        Err(_) => limit::Limiter::development(),
+    };
+    let riot = riot::Riot::new(key, None, Arc::new(limits))?;
+    let db = std::env::var("RIFT_DB").unwrap_or_else(|_| "rift.db".into());
+    let store = Arc::new(store::Store::open(std::path::Path::new(&db))?);
+
+    // The crawler only runs when told which platform to sample, such as EUW1.
+    if let Ok(region) = std::env::var("RIFT_CRAWL_REGION") {
+        let region: Region =
+            serde_json::from_value(region.into()).map_err(|_| "RIFT_CRAWL_REGION takes a platform, like EUW1")?;
+        let crawler = crawl::Crawler {
+            riot: riot.background(),
+            store: Arc::clone(&store),
+            region,
+            http: reqwest::Client::new(),
+            ddragon_url: ddragon::BASE_URL.to_owned(),
+        };
+        tracing::info!(region = region.as_str(), "crawling");
+        tokio::spawn(crawler.run());
+    }
+
+    let app = Arc::new(App { riot, cache: profile::Cache::default(), store });
 
     let listener = tokio::net::TcpListener::bind(bind).await?;
     tracing::info!(%bind, "listening");
@@ -80,7 +137,15 @@ mod tests {
     use super::*;
 
     async fn call(server: &MockServer, uri: &str) -> (StatusCode, Option<String>, String) {
-        let app = Arc::new(App { riot: profile::tests::riot(server), cache: profile::Cache::default() });
+        call_with(server, Arc::new(store::Store::in_memory()), uri).await
+    }
+
+    async fn call_with(
+        server: &MockServer,
+        store: Arc<store::Store>,
+        uri: &str,
+    ) -> (StatusCode, Option<String>, String) {
+        let app = Arc::new(App { riot: profile::tests::riot(server), cache: profile::Cache::default(), store });
         let response = router(app).oneshot(Request::get(uri).body(Body::empty()).unwrap()).await.unwrap();
         let status = response.status();
         let retry = response.headers().get(header::RETRY_AFTER).map(|v| v.to_str().unwrap().to_owned());
@@ -139,5 +204,34 @@ mod tests {
 
         assert_eq!(call(&riot, "/v1/profiles/KR/Hide%20on%20bush/KR1").await.0, StatusCode::NOT_FOUND);
         assert_eq!(call(&riot, "/v1/profiles/KR/%ED%8E%98%EC%9D%B4%EC%BB%A4/KR1").await.0, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn serves_stats_and_builds_from_crawled_games() {
+        let riot = MockServer::start().await;
+        let store = Arc::new(store::tests::crawled().await);
+
+        let (status, _, body) = call_with(&riot, Arc::clone(&store), "/v1/stats?patch=16.23&rank=GOLD").await;
+        assert_eq!(status, StatusCode::OK);
+        let snapshot: rift_types::StatsSnapshot = serde_json::from_str(&body).unwrap();
+        assert_eq!((snapshot.total_matches, snapshot.rank), (2, RankFilter::Gold));
+
+        let (_, _, body) = call_with(&riot, Arc::clone(&store), "/v1/stats?patch=16.23").await;
+        let snapshot: rift_types::StatsSnapshot = serde_json::from_str(&body).unwrap();
+        assert_eq!(snapshot.total_matches, 3, "no rank means every rank");
+
+        let (status, _, body) =
+            call_with(&riot, Arc::clone(&store), "/v1/builds/103/MIDDLE?patch=16.23&rank=ALL").await;
+        assert_eq!(status, StatusCode::OK);
+        let build: rift_types::ChampionBuild = serde_json::from_str(&body).unwrap();
+        assert_eq!((build.champion, build.games), (ChampionId(103), 3));
+
+        let missing = call_with(&riot, Arc::clone(&store), "/v1/builds/103/TOP?patch=16.23&rank=ALL").await;
+        assert_eq!(missing.0, StatusCode::NOT_FOUND);
+        assert_eq!(
+            call_with(&riot, Arc::clone(&store), "/v1/builds/103/MID?patch=16.23").await.0,
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(call_with(&riot, store, "/v1/stats").await.0, StatusCode::BAD_REQUEST, "the patch is required");
     }
 }

@@ -96,28 +96,6 @@ fn find_row(style: &RuneStyle, id: u32) -> Option<(usize, Rune)> {
     style.slots.iter().enumerate().find_map(|(row, runes)| Some((row, runes.iter().find(|r| r.id == id)?.clone())))
 }
 
-/// The level-by-level order that maxes basic abilities in `priority` order: one point in each by
-/// level 3, R at 6, 11 and 16, and no basic ability above rank `ceil(level / 2)`.
-pub fn skill_order(priority: [Ability; 3]) -> Vec<Ability> {
-    let index = |a: Ability| a as usize;
-    let mut ranks = [0u8; 4];
-    (1..=18u8)
-        .map(|level| {
-            let pick = match level {
-                6 | 11 | 16 => Ability::R,
-                1..=3 => priority[usize::from(level - 1)],
-                _ => priority
-                    .into_iter()
-                    .find(|&a| ranks[index(a)] < 5 && ranks[index(a)] < level.div_ceil(2))
-                    // Unreachable: the three basics can never all sit at their cap at once.
-                    .unwrap_or(priority[0]),
-            };
-            ranks[index(pick)] += 1;
-            pick
-        })
-        .collect()
-}
-
 const FLASH: u32 = 4;
 
 /// Flash plus the spell the role usually takes with it.
@@ -238,7 +216,7 @@ pub fn mock(
         wins,
         runes: RunePage { primary_style: primary.id, sub_style: secondary.id, perks },
         summoner_spells: [FLASH, role_spell(role)],
-        skill_order: skill_order(priority),
+        skill_order: rift_types::skill_order(priority),
         starting_items: [starting_item(class, role, seed), HEALTH_POTION]
             .into_iter()
             .filter(|id| data.items.contains_key(id))
@@ -260,26 +238,6 @@ mod tests {
 
     const CLASSES: [&str; 6] = ["Mage", "Marksman", "Assassin", "Tank", "Support", "Fighter"];
 
-    #[test]
-    fn skill_order_maxes_in_priority_order_within_level_caps() {
-        use Ability::{E, Q, R, W};
-        let order = skill_order([Q, E, W]);
-        assert_eq!(order, [Q, E, W, Q, Q, R, Q, E, Q, E, R, E, E, W, W, R, W, W]);
-
-        for priority in [[Q, W, E], [Q, E, W], [W, Q, E], [W, E, Q], [E, Q, W], [E, W, Q]] {
-            let order = skill_order(priority);
-            assert_eq!(order.len(), 18);
-            let mut ranks = [0u8; 4];
-            for (level, &a) in (1u8..).zip(&order) {
-                ranks[a as usize] += 1;
-                if a != R {
-                    assert!(ranks[a as usize] <= level.div_ceil(2), "{priority:?} at level {level}");
-                }
-            }
-            assert_eq!(ranks, [5, 5, 5, 3]);
-        }
-    }
-
     #[tokio::test]
     async fn every_mock_build_resolves_against_real_data() {
         let data = game_data().await;
@@ -296,6 +254,17 @@ mod tests {
                 assert!((0.47..0.55).contains(&(f64::from(build.wins) / f64::from(build.games))));
             }
         }
+    }
+
+    #[tokio::test]
+    async fn a_build_the_server_crawled_resolves() {
+        let golden = format!("{}/../../server/fixtures/riot/crawled-build.json", env!("CARGO_MANIFEST_DIR"));
+        let build: ChampionBuild = serde_json::from_str(&std::fs::read_to_string(golden).unwrap()).unwrap();
+        let view = resolve(&build, &game_data().await).unwrap();
+
+        assert_eq!(view.primary.runes[0].name, "Electrocute");
+        assert_eq!(view.summoner_spells[0].name, "Flash");
+        assert_eq!(view.core_items.iter().filter(|i| i.has_tag("Boots")).count(), 1);
     }
 
     #[tokio::test]

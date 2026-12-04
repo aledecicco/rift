@@ -1,10 +1,13 @@
 //! The Riot Web API: routing, the API key and rate limits. The key lives only here, on the
 //! server, as Riot requires; the desktop app never sees it.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use rift_types::Region;
 use serde::de::DeserializeOwned;
+
+use crate::limit::{Limiter, Priority};
 
 /// Longest wait on a 429 before giving up and telling the caller to retry later.
 const MAX_WAIT: Duration = Duration::from_secs(10);
@@ -80,6 +83,8 @@ impl Host {
 pub struct Riot {
     http: reqwest::Client,
     key: String,
+    limiter: Arc<Limiter>,
+    priority: Priority,
     /// `None` for Riot itself; a test server otherwise, reached at `{base}/{host}/...`.
     base: Option<String>,
 }
@@ -87,12 +92,18 @@ pub struct Riot {
 impl Riot {
     /// # Errors
     /// When the HTTP client cannot be built.
-    pub fn new(key: String, base: Option<String>) -> Result<Self, Error> {
+    pub fn new(key: String, base: Option<String>, limiter: Arc<Limiter>) -> Result<Self, Error> {
         let http = reqwest::Client::builder()
             .user_agent(concat!("rift-server/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(10))
             .build()?;
-        Ok(Self { http, key, base })
+        Ok(Self { http, key, limiter, priority: Priority::Interactive, base })
+    }
+
+    /// The same client for work nobody waits on. It shares the limits, but leaves room for lookups.
+    #[must_use]
+    pub fn background(&self) -> Self {
+        Self { priority: Priority::Background, ..self.clone() }
     }
 
     fn url(&self, host: Host, segments: &[&str]) -> reqwest::Url {
@@ -119,6 +130,7 @@ impl Riot {
     ) -> Result<Option<T>, Error> {
         let url = self.url(host, segments);
         for attempt in 0..=RETRIES {
+            self.limiter.acquire(&host.name(), self.priority).await;
             let response = self.http.get(url.clone()).query(query).header("X-Riot-Token", &self.key).send().await?;
             match response.status().as_u16() {
                 404 => return Ok(None),
@@ -161,7 +173,7 @@ mod tests {
     const KEY: &str = "test-key";
 
     fn riot(server: &MockServer) -> Riot {
-        Riot::new(KEY.into(), Some(server.uri())).unwrap()
+        Riot::new(KEY.into(), Some(server.uri()), Arc::new(Limiter::development())).unwrap()
     }
 
     #[test]
@@ -176,7 +188,7 @@ mod tests {
 
     #[test]
     fn production_urls_use_riot_hosts_and_encode_each_segment() {
-        let riot = Riot::new(KEY.into(), None).unwrap();
+        let riot = Riot::new(KEY.into(), None, Arc::new(Limiter::development())).unwrap();
         let url = riot.url(Host::Cluster(Cluster::Europe), &["riot", "accounts", "Hide on bush", "a/b"]);
         assert_eq!(url.as_str(), "https://europe.api.riotgames.com/riot/accounts/Hide%20on%20bush/a%2Fb");
         let url = riot.url(Host::Platform(Region::Euw1), &["lol"]);

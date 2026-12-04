@@ -293,7 +293,9 @@ pub mod tests {
     }
 
     pub fn riot(server: &MockServer) -> Riot {
-        Riot::new("test-key".into(), Some(server.uri())).unwrap()
+        // Loose limits: the limiter has its own tests, and these should not wait on it.
+        let limits = crate::limit::Limiter::new(vec![(10_000, std::time::Duration::from_secs(1))]);
+        Riot::new("test-key".into(), Some(server.uri()), std::sync::Arc::new(limits)).unwrap()
     }
 
     fn caps() -> RiotId {
