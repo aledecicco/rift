@@ -20,7 +20,7 @@ serde.workspace = true
 serde_json.workspace = true
 reqwest.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["sync", "macros", "time"] }
+tokio = { workspace = true, features = ["sync", "macros", "time", "fs"] }
 tauri = { version = "2.13.0", features = [] }
 tauri-plugin-updater = "2.14.1"
 

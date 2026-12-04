@@ -10,6 +10,11 @@ export const fetchStats = (rank: RankFilter) => invoke<StatsResponse>("stats", {
 export const fetchBuild = (slug: string, role: Role, rank: RankFilter) =>
   invoke<BuildView>("build", { slug, role, rank });
 
+export const importRunes = (slug: string, role: Role, rank: RankFilter) =>
+  invoke<void>("import_runes", { slug, role, rank });
+export const importSpells = (slug: string, role: Role, rank: RankFilter) =>
+  invoke<void>("import_spells", { slug, role, rank });
+
 export const fetchChampSelect = () => invoke<ChampSelect | null>("champ_select");
 /** Calls back on every change of champion select. Resolves to the function that stops listening. */
 export const onChampSelect = (callback: (select: ChampSelect | null) => void) =>

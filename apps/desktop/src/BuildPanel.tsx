@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { fetchBuild, itemIcon, runeIcon, spellIcon } from "./api";
+import { fetchBuild, importRunes, importSpells, itemIcon, runeIcon, spellIcon } from "./api";
 import { percent, ROLE_LABEL } from "./tier";
 import type { Ability, BuildView, Item, RankFilter, Role, RuneStyleView } from "./types";
 
@@ -27,6 +27,16 @@ export function BuildPanel(props: Props) {
   const [chosen, setChosen] = createSignal<Role | null>(null);
   const role = () => chosen() ?? (props.roles[0] as Role);
   const build = createMemo(() => fetchBuild(props.slug, role(), props.rank));
+  const [status, setStatus] = createSignal<string | null>(null);
+
+  // Riot allows writing to the client only on the player's request, so these run from clicks.
+  const run = (action: typeof importRunes, done: string) => {
+    setStatus("Importing…");
+    action(props.slug, role(), props.rank).then(
+      () => setStatus(done),
+      (err) => setStatus(String(err)),
+    );
+  };
 
   return (
     <section class="build">
@@ -36,12 +46,34 @@ export function BuildPanel(props: Props) {
           <div class="tabs">
             <For each={props.roles}>
               {(r) => (
-                <button type="button" class={{ active: role() === r }} onClick={() => setChosen(r)}>
+                <button
+                  type="button"
+                  class={{ active: role() === r }}
+                  onClick={() => {
+                    setChosen(r);
+                    setStatus(null);
+                  }}
+                >
                   {ROLE_LABEL[r]}
                 </button>
               )}
             </For>
           </div>
+        </Show>
+      </div>
+      <div class="imports">
+        <button type="button" onClick={() => run(importRunes, "Rune page imported into the client.")}>
+          Import runes
+        </button>
+        <button type="button" onClick={() => run(importSpells, "Summoner spells set.")}>
+          Import spells
+        </button>
+        <Show when={status()}>
+          {(text) => (
+            <span class="meta" role="status">
+              {text()}
+            </span>
+          )}
         </Show>
       </div>
       <Errored fallback={(err) => <p class="error">Could not load the build. {String(err())}</p>}>
