@@ -1,0 +1,169 @@
+//! Champion stats. Comes from the Rift stats server once it exists; until then from a
+//! deterministic mock with the same shape.
+
+use rift_types::{ChampionId, ChampionRoleStats, Patch, RankFilter, Role, StatsSnapshot, routes};
+use serde::Serialize;
+
+use crate::Error;
+
+#[derive(Debug)]
+pub enum StatsSource {
+    Mock,
+    Remote { base_url: String },
+}
+
+impl StatsSource {
+    /// `RIFT_STATS_URL` points at a stats server. Unset or empty means mock data.
+    pub fn from_env() -> Self {
+        Self::from_url(std::env::var("RIFT_STATS_URL").ok())
+    }
+
+    fn from_url(url: Option<String>) -> Self {
+        match url {
+            Some(base_url) if !base_url.is_empty() => Self::Remote { base_url },
+            _ => Self::Mock,
+        }
+    }
+
+    pub fn is_mock(&self) -> bool {
+        matches!(self, Self::Mock)
+    }
+
+    pub async fn snapshot(
+        &self,
+        http: &reqwest::Client,
+        patch: &Patch,
+        rank: RankFilter,
+        champions: &[ChampionId],
+    ) -> Result<StatsSnapshot, Error> {
+        match self {
+            Self::Mock => Ok(mock_snapshot(patch, rank, champions)),
+            Self::Remote { base_url } => Ok(http
+                .get(format!("{base_url}{}", routes::STATS))
+                .query(&StatsQuery { patch, rank })
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct StatsQuery<'a> {
+    patch: &'a Patch,
+    rank: RankFilter,
+}
+
+const MOCK_TOTAL_MATCHES: u32 = 250_000;
+
+/// Plausible numbers that stay the same for a champion across runs and change per rank,
+/// so the UI can be built against realistic spreads.
+fn mock_snapshot(patch: &Patch, rank: RankFilter, champions: &[ChampionId]) -> StatsSnapshot {
+    let rank_salt = rank as u64;
+    let mut rows = Vec::new();
+    let mut bans = Vec::new();
+
+    for &champion in champions {
+        let seed = splitmix64(u64::from(champion.0) ^ (rank_salt << 32));
+        let main_index = (seed % 5) as usize;
+        let main = Role::ALL[main_index];
+        rows.push(mock_row(champion, main, seed, 2_000, 18_000));
+
+        // About a third of champions also see play in a second role.
+        if (seed >> 8).is_multiple_of(3) {
+            let off = Role::ALL[(main_index + 1 + ((seed >> 12) % 4) as usize) % 5];
+            rows.push(mock_row(champion, off, splitmix64(seed), 200, 2_500));
+        }
+        bans.push((champion, ((seed >> 40) % 40_000) as u32));
+    }
+
+    StatsSnapshot { patch: patch.clone(), rank, total_matches: MOCK_TOTAL_MATCHES, bans, rows }
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "values are reduced modulo bounds below u32::MAX")]
+fn mock_row(champion: ChampionId, role: Role, seed: u64, min_games: u32, spread: u32) -> ChampionRoleStats {
+    let games = min_games + ((seed >> 16) % u64::from(spread)) as u32;
+    // Win rate between 45.5% and 54.5%.
+    let basis_points = 4_550 + ((seed >> 24) % 900) as u32;
+    let wins = (u64::from(games) * u64::from(basis_points) / 10_000) as u32;
+    ChampionRoleStats { champion, role, games, wins }
+}
+
+fn splitmix64(x: u64) -> u64 {
+    let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn patch() -> Patch {
+        Patch::from_ddragon_version("16.23.1").unwrap()
+    }
+
+    #[test]
+    fn mock_is_stable_and_plausible() {
+        let champs: Vec<_> = (1..=170).map(ChampionId).collect();
+        let a = mock_snapshot(&patch(), RankFilter::All, &champs);
+        assert_eq!(a, mock_snapshot(&patch(), RankFilter::All, &champs));
+        for row in &a.rows {
+            let rate = f64::from(row.wins) / f64::from(row.games);
+            assert!((0.45..0.55).contains(&rate), "{row:?}");
+        }
+        assert!(a.rows.len() > champs.len());
+    }
+
+    #[test]
+    fn mock_changes_with_rank() {
+        let champs: Vec<_> = (1..=20).map(ChampionId).collect();
+        assert_ne!(
+            mock_snapshot(&patch(), RankFilter::All, &champs).rows,
+            mock_snapshot(&patch(), RankFilter::Diamond, &champs).rows
+        );
+    }
+
+    #[test]
+    fn empty_or_missing_url_means_mock() {
+        assert!(StatsSource::from_url(None).is_mock());
+        assert!(StatsSource::from_url(Some(String::new())).is_mock());
+        assert!(!StatsSource::from_url(Some("http://localhost:8080".into())).is_mock());
+    }
+
+    #[tokio::test]
+    async fn remote_sends_patch_and_rank_and_parses_snapshot() {
+        use wiremock::matchers::{method, path, query_param};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let expected = mock_snapshot(&patch(), RankFilter::Diamond, &[ChampionId(1)]);
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(routes::STATS))
+            .and(query_param("patch", "16.23"))
+            .and(query_param("rank", "DIAMOND"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&expected))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let source = StatsSource::from_url(Some(server.uri()));
+        let got = source.snapshot(&reqwest::Client::new(), &patch(), RankFilter::Diamond, &[]).await.unwrap();
+        assert_eq!(got, expected);
+    }
+
+    #[tokio::test]
+    async fn remote_surfaces_server_errors() {
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(wiremock::matchers::any()).respond_with(ResponseTemplate::new(500)).mount(&server).await;
+
+        let source = StatsSource::from_url(Some(server.uri()));
+        let err = source.snapshot(&reqwest::Client::new(), &patch(), RankFilter::All, &[]).await.unwrap_err();
+        assert!(matches!(err, Error::Http(_)));
+    }
+}

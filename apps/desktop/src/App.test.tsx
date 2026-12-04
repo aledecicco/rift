@@ -1,0 +1,138 @@
+import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { App } from "./App";
+import type { Catalog, RankFilter, StatsResponse } from "./types";
+
+const catalog: Catalog = {
+  version: "16.23.1",
+  patch: "16.23",
+  champions: [
+    { id: 103, slug: "Ahri", name: "Ahri", title: "the Nine-Tailed Fox" },
+    { id: 62, slug: "MonkeyKing", name: "Wukong", title: "the Monkey King" },
+  ],
+};
+
+function statsFor(rank: RankFilter, mocked = true): StatsResponse {
+  // Ahri leads in every rank except Diamond, so a rank change is visible in the order.
+  const ahriWins = rank === "DIAMOND" ? 40 : 60;
+  return {
+    mocked,
+    snapshot: {
+      patch: "16.23",
+      rank,
+      total_matches: 1000,
+      bans: [],
+      rows: [
+        { champion: 103, role: "MIDDLE", games: 100, wins: ahriWins },
+        { champion: 62, role: "TOP", games: 100, wins: 50 },
+      ],
+    },
+  };
+}
+
+let calls: { cmd: string; args: unknown }[];
+
+function serve(handlers: { stats?: (rank: RankFilter) => StatsResponse; failCatalog?: boolean } = {}) {
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args });
+    if (cmd === "catalog") {
+      if (handlers.failCatalog) throw "network: offline";
+      return catalog;
+    }
+    if (cmd === "stats") return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
+    throw new Error(`unexpected command ${cmd}`);
+  });
+}
+
+const championOrder = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("cell")[1]?.textContent);
+
+beforeEach(() => {
+  calls = [];
+});
+afterEach(() => {
+  cleanup();
+  clearMocks();
+});
+
+describe("App", () => {
+  test("lists champions with derived rates, best win rate first", async () => {
+    serve();
+    render(() => <App />);
+
+    expect(await screen.findByText("Patch 16.23")).toBeTruthy();
+    expect(championOrder()).toEqual(["Ahri", "Wukong"]);
+    expect(screen.getByText("60.0%")).toBeTruthy();
+    expect(calls.find((c) => c.cmd === "stats")?.args).toEqual({ rank: "ALL" });
+  });
+
+  test("labels mock data and hides the label for real data", async () => {
+    serve();
+    const { unmount } = render(() => <App />);
+    expect(await screen.findByText("Mock stats")).toBeTruthy();
+    unmount();
+
+    serve({ stats: (rank) => statsFor(rank, false) });
+    render(() => <App />);
+    await screen.findByText("Patch 16.23");
+    expect(screen.queryByText("Mock stats")).toBeNull();
+  });
+
+  test("filters by role and by search", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(() => <App />);
+    await screen.findByText("Ahri");
+
+    await user.click(screen.getByRole("button", { name: "Top" }));
+    expect(championOrder()).toEqual(["Wukong"]);
+
+    await user.click(screen.getByRole("button", { name: "All roles" }));
+    await user.type(screen.getByPlaceholderText("Search champion"), "ah");
+    expect(championOrder()).toEqual(["Ahri"]);
+  });
+
+  test("re-sorts when a column header is clicked", async () => {
+    serve({
+      stats: (rank) => {
+        const s = statsFor(rank);
+        s.snapshot.rows[1] = { champion: 62, role: "TOP", games: 300, wins: 150 };
+        return s;
+      },
+    });
+    const user = userEvent.setup();
+    render(() => <App />);
+    await screen.findByText("Ahri");
+
+    await user.click(screen.getByRole("button", { name: "Games" }));
+    expect(championOrder()).toEqual(["Wukong", "Ahri"]);
+  });
+
+  test("refetches stats for the chosen rank", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(() => <App />);
+    await screen.findByText("Ahri");
+
+    await user.selectOptions(screen.getByRole("combobox"), "DIAMOND");
+    await expect.poll(championOrder).toEqual(["Wukong", "Ahri"]);
+    expect(calls.filter((c) => c.cmd === "stats").map((c) => c.args)).toContainEqual({ rank: "DIAMOND" });
+  });
+
+  test("shows the error when data cannot load", async () => {
+    serve({ failCatalog: true });
+    render(() => <App />);
+    expect(await screen.findByText(/Could not load data\. .*offline/)).toBeTruthy();
+  });
+
+  test("always shows the Riot legal notice", () => {
+    serve();
+    render(() => <App />);
+    expect(screen.getByText(/isn't endorsed by Riot Games/)).toBeTruthy();
+  });
+});

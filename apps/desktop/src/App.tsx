@@ -1,0 +1,120 @@
+import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import { championIcon, fetchCatalog, fetchStats } from "./api";
+import { percent, ROLE_LABEL, type SortKey, sortRows, tierRows, titleCase } from "./tier";
+import { RANKS, type RankFilter, ROLES, type Role } from "./types";
+
+export function App() {
+  const [rank, setRank] = createSignal<RankFilter>("ALL");
+  const [role, setRole] = createSignal<Role | null>(null);
+  const [query, setQuery] = createSignal("");
+  const [sort, setSort] = createSignal<SortKey>("winRate");
+
+  const catalog = createMemo(() => fetchCatalog());
+  const stats = createMemo(() => fetchStats(rank()));
+
+  const rows = createMemo(() => {
+    return sortRows(tierRows(catalog(), stats().snapshot), { role: role(), query: query(), sort: sort() });
+  });
+
+  const SortHeader = (props: { key: SortKey; label: string }) => (
+    <th class="num">
+      <button type="button" class={["sort", { active: sort() === props.key }]} onClick={() => setSort(props.key)}>
+        {props.label}
+      </button>
+    </th>
+  );
+
+  return (
+    <div class="app">
+      <header>
+        <h1>Rift</h1>
+        <Errored fallback={null}>
+          <Loading fallback={null}>
+            <span class="meta">Patch {catalog().patch}</span>
+            <Show when={stats().mocked}>
+              <span class="badge" title="No stats server configured. Set RIFT_STATS_URL to use real data.">
+                Mock stats
+              </span>
+            </Show>
+          </Loading>
+        </Errored>
+      </header>
+
+      <nav class="filters">
+        <div class="roles">
+          <button type="button" class={{ active: role() === null }} onClick={() => setRole(null)}>
+            All roles
+          </button>
+          <For each={ROLES}>
+            {(r) => (
+              <button type="button" class={{ active: role() === r }} onClick={() => setRole(r)}>
+                {ROLE_LABEL[r]}
+              </button>
+            )}
+          </For>
+        </div>
+        <select value={rank()} onChange={(e) => setRank(e.currentTarget.value as RankFilter)}>
+          <For each={RANKS}>{(r) => <option value={r}>{r === "ALL" ? "All ranks" : titleCase(r)}</option>}</For>
+        </select>
+        <input
+          type="search"
+          placeholder="Search champion"
+          value={query()}
+          onInput={(e) => setQuery(e.currentTarget.value)}
+        />
+      </nav>
+
+      <main>
+        <Errored fallback={(err) => <p class="error">Could not load data. {String(err())}</p>}>
+          <Loading fallback={<p class="meta">Loading champions…</p>}>
+            <table>
+              <thead>
+                <tr>
+                  <th class="num">#</th>
+                  <th>Champion</th>
+                  <th>Role</th>
+                  <SortHeader key="winRate" label="Win rate" />
+                  <SortHeader key="pickRate" label="Pick rate" />
+                  <SortHeader key="banRate" label="Ban rate" />
+                  <SortHeader key="games" label="Games" />
+                </tr>
+              </thead>
+              <tbody>
+                <For each={rows()} keyed={(row) => `${row.champion.id}:${row.role}`}>
+                  {(row, i) => (
+                    <tr>
+                      <td class="num dim">{i() + 1}</td>
+                      <td class="champ">
+                        <img
+                          src={championIcon(catalog().version, row().champion.slug)}
+                          alt=""
+                          width="32"
+                          height="32"
+                          loading="lazy"
+                        />
+                        <span>{row().champion.name}</span>
+                      </td>
+                      <td class="dim">{ROLE_LABEL[row().role]}</td>
+                      <td class={["num", { good: row().winRate >= 0.52, bad: row().winRate < 0.48 }]}>
+                        {percent(row().winRate)}
+                      </td>
+                      <td class="num">{percent(row().pickRate)}</td>
+                      <td class="num">{percent(row().banRate)}</td>
+                      <td class="num dim">{row().games.toLocaleString()}</td>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+          </Loading>
+        </Errored>
+      </main>
+
+      <footer>
+        Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
+        involved in producing or managing Riot Games properties. Riot Games, and all associated properties are
+        trademarks or registered trademarks of Riot Games, Inc.
+      </footer>
+    </div>
+  );
+}

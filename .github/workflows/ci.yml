@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm coverage
+
+  rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy,llvm-tools && rustup default 1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      # The Tauri build script wants the frontend dist folder to exist.
+      - run: mkdir -p apps/desktop/dist
+        shell: bash
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo install cargo-llvm-cov --version 0.9.3 --locked
+      - run: cargo llvm-cov --workspace --locked --fail-under-lines 90
+
+  build:
+    needs: [frontend, rust]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: apps/desktop
+
+      - name: Build installer
+        working-directory: apps/desktop
+        run: pnpm tauri build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rift-windows
+          path: target/release/bundle/nsis/*.exe

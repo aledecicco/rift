@@ -1,0 +1,155 @@
+:root {
+  --bg: #0b1220;
+  --panel: #111a2c;
+  --line: #1e2a42;
+  --text: #e6e9f0;
+  --dim: #8a94a8;
+  --accent: #c8a24a;
+  --good: #4fc08d;
+  --bad: #e5675f;
+  color-scheme: dark;
+  font:
+    14px / 1.4 "Segoe UI Variable",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.app {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  height: 100vh;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 20px 6px;
+}
+h1 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+}
+.meta {
+  color: var(--dim);
+}
+.badge {
+  font-size: 12px;
+  padding: 1px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+}
+
+.filters {
+  display: flex;
+  gap: 10px;
+  padding: 8px 20px 12px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.roles {
+  display: flex;
+  gap: 4px;
+}
+.filters button,
+select,
+input {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 10px;
+}
+.filters button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+input[type="search"] {
+  margin-left: auto;
+  width: 200px;
+}
+
+main {
+  overflow: auto;
+  padding: 0 20px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  text-align: left;
+  color: var(--dim);
+  font-weight: 500;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.sort {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.sort.active {
+  color: var(--accent);
+}
+td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+tbody tr:hover {
+  background: var(--panel);
+}
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dim {
+  color: var(--dim);
+}
+.good {
+  color: var(--good);
+}
+.bad {
+  color: var(--bad);
+}
+.champ {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.champ img {
+  border-radius: 6px;
+}
+.error {
+  color: var(--bad);
+}
+
+footer {
+  padding: 8px 20px;
+  font-size: 11px;
+  color: var(--dim);
+  border-top: 1px solid var(--line);
+}
