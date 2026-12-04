@@ -27,6 +27,18 @@ jobs:
       - run: pnpm lint
       - run: pnpm coverage
 
+  server-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f apps/server/Dockerfile -t rift-server .
+      - name: Starts and answers health checks
+        run: |
+          docker run -d --name rift -p 8787:8787 -e RIOT_API_KEY=unused rift-server
+          for _ in $(seq 20); do curl -fs localhost:8787/healthz && exit 0; sleep 1; done
+          docker logs rift
+          exit 1
+
   rust:
     runs-on: windows-latest
     steps:

@@ -19,6 +19,22 @@ The key never reaches the desktop app, as Riot requires.
 
 A development key expires after 24 hours. When it does, lookups fail and the server logs that Riot refused the key.
 
+## Deploy it
+
+The image runs on any host with Docker. Build it from the repository root:
+
+```bash
+docker build -f apps/server/Dockerfile -t rift-server .
+```
+
+Then run it with the key and a volume for the crawled games:
+
+```bash
+docker run -d --name rift -p 8787:8787 -v rift-data:/data -e RIOT_API_KEY=<your key> -e RIFT_CRAWL_REGION=EUW1 rift-server
+```
+
+In the image the server listens on all interfaces and keeps its database in `/data`. It stops cleanly on `docker stop`. Put it behind HTTPS (a reverse proxy, or the host's load balancer) before the desktop app points at it.
+
 ## Settings
 
 | Variable | Default | Meaning |

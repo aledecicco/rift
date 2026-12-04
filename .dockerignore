@@ -1,0 +1,10 @@
+target/
+**/node_modules/
+apps/desktop/dist/
+fixtures-inbox/
+.git/
+.env
+*.pfx
+*.db
+*.db-wal
+*.db-shm
