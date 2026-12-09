@@ -53,6 +53,12 @@ impl Role {
             Role::Utility => "UTILITY",
         }
     }
+
+    /// From match-v5's `teamPosition`, which is empty when Riot could not tell.
+    #[must_use]
+    pub fn from_team_position(position: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|r| r.as_str() == position)
+    }
 }
 
 /// Tier bucket of the players a stat was sampled from. `All` until the crawler splits by rank.
@@ -177,6 +183,116 @@ impl Spread {
             values[below] + (values[above] - values[below]) * position.fract()
         };
         Some(Self { low: at(0.25), mid: at(0.5), high: at(0.75) })
+    }
+}
+
+/// One player's game from match-v5, minute by minute and event by event: what Rift reads to
+/// study the player's own games.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlayerTimeline {
+    pub match_id: String,
+    pub champion: ChampionId,
+    pub role: Option<Role>,
+    pub win: bool,
+    /// Game length in seconds.
+    pub duration: u32,
+    /// Every rune picked, the keystone first, then the stat shards.
+    pub runes: Vec<u32>,
+    /// The player at the end of each minute, from minute 1.
+    pub me: Vec<Minute>,
+    /// The enemy in the same role, the same way. Empty without one.
+    pub opponent: Vec<Minute>,
+    /// The player's team's gold minus the enemy team's, at the end of each minute.
+    pub gold_lead: Vec<i64>,
+    /// What the player did and what happened around them, in order.
+    pub events: Vec<TimelineEvent>,
+}
+
+/// A player at the end of one minute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Minute {
+    pub gold: u32,
+    pub xp: u32,
+    pub level: u8,
+    /// Lane minions and jungle monsters.
+    pub cs: u32,
+    /// Map position, 0 to about 15000 on each axis.
+    pub x: i32,
+    pub y: i32,
+}
+
+/// One event of the game. `at` is milliseconds since the game started.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TimelineEvent {
+    Bought {
+        at: u64,
+        item: u32,
+    },
+    Sold {
+        at: u64,
+        item: u32,
+    },
+    /// The player took back a purchase.
+    Undo {
+        at: u64,
+        item: u32,
+    },
+    Skill {
+        at: u64,
+        slot: u8,
+    },
+    Kill {
+        at: u64,
+        x: i32,
+        y: i32,
+    },
+    Assist {
+        at: u64,
+        x: i32,
+        y: i32,
+    },
+    Death {
+        at: u64,
+        x: i32,
+        y: i32,
+        killer: Option<ChampionId>,
+    },
+    Ward {
+        at: u64,
+    },
+    WardKill {
+        at: u64,
+    },
+    /// A dragon, herald, baron, grub or Atakhan, and whether the player's team took it.
+    Monster {
+        at: u64,
+        monster: String,
+        ours: bool,
+    },
+    /// A tower or inhibitor, and whether the player's team took it.
+    Building {
+        at: u64,
+        ours: bool,
+    },
+}
+
+impl TimelineEvent {
+    #[must_use]
+    pub const fn at(&self) -> u64 {
+        match self {
+            Self::Bought { at, .. }
+            | Self::Sold { at, .. }
+            | Self::Undo { at, .. }
+            | Self::Skill { at, .. }
+            | Self::Kill { at, .. }
+            | Self::Assist { at, .. }
+            | Self::Death { at, .. }
+            | Self::Ward { at }
+            | Self::WardKill { at }
+            | Self::Monster { at, .. }
+            | Self::Building { at, .. } => *at,
+        }
     }
 }
 
@@ -370,6 +486,9 @@ pub mod routes {
     pub const BENCHMARKS: &str = "/v1/benchmarks";
     /// A player's profile, e.g. `/v1/profiles/EUW1/Faker/KR1`. Answers 404 for an unknown player.
     pub const PROFILES: &str = "/v1/profiles";
+    /// One player's timeline of one game, e.g. `/v1/timelines/EUW1/7400000001/<puuid>`. Answers 404
+    /// while Riot has not published the game, and for a player who was not in it.
+    pub const TIMELINES: &str = "/v1/timelines";
 }
 
 #[cfg(test)]

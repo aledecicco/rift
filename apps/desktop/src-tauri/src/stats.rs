@@ -2,8 +2,8 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, Profile, RankFilter, Region,
-    RiotId, Role, Spread, StatsSnapshot, routes,
+    Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, PlayerTimeline, Profile,
+    RankFilter, Region, RiotId, Role, Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -222,6 +222,29 @@ impl StatsSource {
                 Ok(Some(response.error_for_status()?.json().await?))
             }
         }
+    }
+
+    /// The player's own view of one of their games. `None` from the mock, which has no games to
+    /// show, and while Riot has not published the game.
+    pub async fn timeline(
+        &self,
+        http: &reqwest::Client,
+        region: Region,
+        game_id: u64,
+        puuid: &str,
+    ) -> Result<Option<PlayerTimeline>, Error> {
+        let Self::Remote { base_url } = self else { return Ok(None) };
+        let mut url: reqwest::Url = base_url.parse().map_err(|_| Error::Malformed("stats server URL"))?;
+        url.path_segments_mut()
+            .map_err(|()| Error::Malformed("stats server URL"))?
+            .pop_if_empty()
+            .extend(routes::TIMELINES.trim_start_matches('/').split('/'))
+            .extend([region.as_str(), &game_id.to_string(), puuid]);
+        let response = http.get(url).send().await?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        Ok(Some(response.error_for_status()?.json().await?))
     }
 }
 
@@ -480,6 +503,38 @@ mod tests {
         assert_eq!(source.profile(&http, Region::Kr, &id, &[], &data).await.unwrap(), Some(expected));
         let nobody = RiotId::parse("Nobody#0000").unwrap();
         assert_eq!(source.profile(&http, Region::Kr, &nobody, &[], &data).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn timelines_come_from_the_server_and_never_from_the_mock() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let timeline = PlayerTimeline {
+            match_id: "EUW1_42".into(),
+            champion: ChampionId(103),
+            role: Some(Role::Middle),
+            win: false,
+            duration: 1500,
+            runes: vec![],
+            me: vec![],
+            opponent: vec![],
+            gold_lead: vec![],
+            events: vec![],
+        };
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/timelines/EUW1/42/puuid-me"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&timeline))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET")).respond_with(ResponseTemplate::new(404)).mount(&server).await;
+
+        let http = reqwest::Client::new();
+        let source = StatsSource::from_url(Some(server.uri()));
+        assert_eq!(source.timeline(&http, Region::Euw1, 42, "puuid-me").await.unwrap(), Some(timeline));
+        assert_eq!(source.timeline(&http, Region::Euw1, 43, "puuid-me").await.unwrap(), None);
+        assert_eq!(StatsSource::Mock.timeline(&http, Region::Euw1, 42, "puuid-me").await.unwrap(), None);
     }
 
     #[tokio::test]

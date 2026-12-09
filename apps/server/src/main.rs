@@ -8,6 +8,7 @@ mod limit;
 mod profile;
 mod riot;
 mod store;
+mod timeline;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -25,6 +26,7 @@ struct App {
     riot: riot::Riot,
     cache: profile::Cache,
     store: Arc<store::Store>,
+    timelines: timeline::Cache,
 }
 
 /// What the desktop app sends with stats and build requests.
@@ -43,6 +45,7 @@ fn router(app: Arc<App>) -> Router {
         .route(&format!("{}/{{champion}}/{{role}}", routes::BUILDS), get(get_build))
         .route(&format!("{}/{{champion}}/{{role}}", routes::MATCHUPS), get(get_matchups))
         .route(&format!("{}/{{champion}}/{{role}}", routes::BENCHMARKS), get(get_benchmark))
+        .route(&format!("{}/{{region}}/{{game_id}}/{{puuid}}", routes::TIMELINES), get(get_timeline))
         .with_state(app)
 }
 
@@ -80,6 +83,28 @@ async fn get_benchmark(
     }
 }
 
+async fn get_timeline(
+    State(app): State<Arc<App>>,
+    Path((region, game_id, puuid)): Path<(Region, u64, String)>,
+) -> Response {
+    match timeline::player_timeline(&app.riot, &app.timelines, region, game_id, &puuid).await {
+        Ok(Some(timeline)) => Json(timeline).into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "Riot has not published this game for this player yet").into_response(),
+        Err(err) => riot_failure(&err, "timeline lookup failed"),
+    }
+}
+
+/// Riot's API failing, as an answer: busy with a retry time when rate limited.
+fn riot_failure(err: &riot::Error, what: &str) -> Response {
+    if let riot::Error::RateLimited(seconds) = err {
+        let mut response = (StatusCode::SERVICE_UNAVAILABLE, "busy; try again shortly").into_response();
+        response.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(*seconds));
+        return response;
+    }
+    tracing::error!(%err, "{what}");
+    (StatusCode::BAD_GATEWAY, "Riot's API failed").into_response()
+}
+
 async fn get_profile(
     State(app): State<Arc<App>>,
     Path((region, name, tag)): Path<(Region, String, String)>,
@@ -90,15 +115,7 @@ async fn get_profile(
     match profile::profile(&app.riot, &app.cache, region, &id).await {
         Ok(Some(profile)) => Json(profile).into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, "no such player").into_response(),
-        Err(riot::Error::RateLimited(seconds)) => {
-            let mut response = (StatusCode::SERVICE_UNAVAILABLE, "busy; try again shortly").into_response();
-            response.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(seconds));
-            response
-        }
-        Err(err) => {
-            tracing::error!(%err, "profile lookup failed");
-            (StatusCode::BAD_GATEWAY, "Riot's API failed").into_response()
-        }
+        Err(err) => riot_failure(&err, "profile lookup failed"),
     }
 }
 
@@ -135,7 +152,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tokio::spawn(crawler.run());
     }
 
-    let app = Arc::new(App { riot, cache: profile::Cache::default(), store });
+    let app = Arc::new(App { riot, cache: profile::Cache::default(), store, timelines: timeline::Cache::default() });
 
     let listener = tokio::net::TcpListener::bind(bind).await?;
     tracing::info!(%bind, "listening");
@@ -175,7 +192,12 @@ mod tests {
         store: Arc<store::Store>,
         uri: &str,
     ) -> (StatusCode, Option<String>, String) {
-        let app = Arc::new(App { riot: profile::tests::riot(server), cache: profile::Cache::default(), store });
+        let app = Arc::new(App {
+            riot: profile::tests::riot(server),
+            cache: profile::Cache::default(),
+            store,
+            timelines: timeline::Cache::default(),
+        });
         let response = router(app).oneshot(Request::get(uri).body(Body::empty()).unwrap()).await.unwrap();
         let status = response.status();
         let retry = response.headers().get(header::RETRY_AFTER).map(|v| v.to_str().unwrap().to_owned());
@@ -214,6 +236,38 @@ mod tests {
         let broken = MockServer::start().await;
         Mock::given(any()).respond_with(ResponseTemplate::new(500)).mount(&broken).await;
         assert_eq!(call(&broken, "/v1/profiles/EUW1/Caps/EUW").await.0, StatusCode::BAD_GATEWAY);
+    }
+
+    #[tokio::test]
+    async fn serves_a_players_timeline_and_404_until_riot_publishes_it() {
+        let riot = MockServer::start().await;
+        let fixture = |name: &str| -> serde_json::Value {
+            let path = format!("{}/fixtures/riot/{name}.json", env!("CARGO_MANIFEST_DIR"));
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+        };
+        Mock::given(wiremock::matchers::path("/europe/lol/match/v5/matches/EUW1_7400000001"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(fixture("ranked-1")))
+            .mount(&riot)
+            .await;
+        Mock::given(wiremock::matchers::path("/europe/lol/match/v5/matches/EUW1_7400000001/timeline"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(fixture("ranked-1-timeline")))
+            .mount(&riot)
+            .await;
+        Mock::given(any()).respond_with(ResponseTemplate::new(404)).mount(&riot).await;
+
+        let (status, _, body) = call(&riot, "/v1/timelines/EUW1/7400000001/puuid-1-1").await;
+        assert_eq!(status, StatusCode::OK);
+        let timeline: rift_types::PlayerTimeline = serde_json::from_str(&body).unwrap();
+        assert_eq!(timeline.match_id, "EUW1_7400000001");
+        assert_eq!(call(&riot, "/v1/timelines/EUW1/7400000009/puuid-1-1").await.0, StatusCode::NOT_FOUND);
+
+        let busy = MockServer::start().await;
+        Mock::given(any())
+            .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "30"))
+            .mount(&busy)
+            .await;
+        let (status, retry, _) = call(&busy, "/v1/timelines/EUW1/7400000001/puuid-1-1").await;
+        assert_eq!((status, retry.as_deref()), (StatusCode::SERVICE_UNAVAILABLE, Some("30")));
     }
 
     #[tokio::test]

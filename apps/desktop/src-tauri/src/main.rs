@@ -12,6 +12,7 @@ mod overlay;
 mod patch_notes;
 mod profiles;
 mod stats;
+mod timelines;
 mod updater;
 
 use std::collections::HashMap;
@@ -324,9 +325,9 @@ impl GameLog {
     }
 
     /// Keeps the game that just ended, and starts a fresh tape.
-    fn finish_game(&self, ended_at: i64, game_id: Option<u64>, patch: Option<String>) -> std::io::Result<()> {
+    fn finish_game(&self, ended: history::Ended) -> std::io::Result<()> {
         let tape = std::mem::take(&mut *self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-        let Some(game) = tape.finish(ended_at, game_id, patch) else { return Ok(()) };
+        let Some(game) = tape.finish(ended) else { return Ok(()) };
         let mut history = self.history();
         history.record(game);
         history.save(&self.path)
@@ -359,18 +360,39 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
         if let Err(e) = goals.finish_game() {
             eprintln!("could not save the goal's result: {e}");
         }
-        let game_id = match client_rest().await {
-            Ok(rest) => lcu::replay::current_game_id(&rest).await.ok().flatten(),
-            Err(_) => None,
+        let (game_id, player) = match client_rest().await {
+            Ok(rest) => (
+                lcu::replay::current_game_id(&rest).await.ok().flatten(),
+                lcu::identity::me(&rest).await.ok().flatten(),
+            ),
+            Err(_) => (None, None),
         };
         let patch = handle.state::<AppState>().catalog().await.ok().map(|c| c.patch.as_str().to_owned());
-        if let Err(e) = log.finish_game(now_millis(), game_id, patch) {
+        if let Err(e) = log.finish_game(history::Ended { at: now_millis(), game_id, patch, player }) {
             eprintln!("could not save the game: {e}");
         }
         let _ = handle.emit_to("main", "goals", goals.summary());
         let _ = handle.emit_to("main", "games", ());
         None
     }
+}
+
+/// The player's recorded games with their match-v5 timelines, fetching some of the missing ones.
+#[tauri::command]
+async fn timelines(
+    state: tauri::State<'_, AppState>,
+    log: tauri::State<'_, GameLog>,
+    store: tauri::State<'_, timelines::Store>,
+) -> Result<timelines::Timelines, Error> {
+    if state.profiles.is_mock() {
+        return Ok(timelines::Timelines { available: false, games: Vec::new(), missing: 0 });
+    }
+    let games = log.history().games.clone();
+    let (http, source) = (&state.http, &state.profiles);
+    timelines::gather(&games, &store, |player, game_id| async move {
+        source.timeline(http, player.region, game_id, &player.puuid).await
+    })
+    .await
 }
 
 /// Keeps the player's note on one of their games.
@@ -644,6 +666,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let data_dir = app.path().app_data_dir()?;
             app.manage(Goals::open(goals::book_path(&data_dir)));
             app.manage(GameLog::open(history::history_path(&data_dir)));
+            app.manage(timelines::Store::new(&data_dir));
             let window = overlay_window(app, args.as_deref())?;
             let (games, mut snapshots) = tokio::sync::watch::channel(None);
             tauri::async_runtime::spawn(game::watch(
@@ -679,6 +702,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             queue_phase,
             set_note,
             stop_queue,
+            timelines,
             watch_moment,
             catalog,
             champion,
@@ -721,8 +745,9 @@ mod tests {
         for name in ["early", "mid", "late", "ended"] {
             assert_eq!(log.follow(&read(name)).0, None, "no past game to race");
         }
-        log.finish_game(7, Some(42), Some("16.23".into())).unwrap();
-        log.finish_game(8, None, None).unwrap();
+        log.finish_game(history::Ended { at: 7, game_id: Some(42), patch: Some("16.23".into()), player: None })
+            .unwrap();
+        log.finish_game(history::Ended { at: 8, ..history::Ended::default() }).unwrap();
 
         let reopened = GameLog::open(path);
         let games = reopened.history().games.clone();

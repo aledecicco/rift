@@ -1048,3 +1048,48 @@ footer {
   padding: 0 0.4rem;
   font-size: 0.75rem;
 }
+
+.insights section {
+  margin: 1.25rem 0;
+}
+
+.fingerprint {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.fingerprint svg {
+  width: 200px;
+  height: 200px;
+  flex: none;
+}
+
+.fingerprint .ring {
+  fill: none;
+  stroke: var(--line);
+}
+
+.fingerprint .shape {
+  fill: rgb(200 162 74 / 30%);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.experiment {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.experiment h4 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.experiment-start {
+  display: flex;
+  gap: 0.5rem;
+}

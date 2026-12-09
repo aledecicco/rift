@@ -231,14 +231,7 @@ pub fn game(m: &Match, timeline: &Timeline, kinds: &ItemKinds) -> Option<Game> {
 }
 
 fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {
-    let role = match p.team_position.as_str() {
-        "TOP" => Role::Top,
-        "JUNGLE" => Role::Jungle,
-        "MIDDLE" => Role::Middle,
-        "BOTTOM" => Role::Bottom,
-        "UTILITY" => Role::Utility,
-        _ => return None,
-    };
+    let role = Role::from_team_position(&p.team_position)?;
     let style = |name: &str| p.perks.styles.iter().find(|s| s.description == name);
     let (primary, sub) = (style("primaryStyle")?, style("subStyle")?);
     let mut perks = [0; 9];

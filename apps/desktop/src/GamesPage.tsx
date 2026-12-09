@@ -15,7 +15,7 @@ interface Props {
   onBack: () => void;
 }
 
-const OPENED_TEXT: Record<ReplayOpened, string> = {
+export const OPENED_TEXT: Record<ReplayOpened, string> = {
   watching: "Opening the replay. It jumps to the moment once it has loaded.",
   downloading: "The client is downloading the replay. Try again when it is done.",
   unavailable: "This replay is no longer available.",

@@ -411,3 +411,55 @@ export type ReplayOpened = "watching" | "downloading" | "unavailable";
 
 /** Where the player stands in the client's queue. */
 export type QueuePhase = "idle" | "lobby" | "searching" | "ready_check" | "playing";
+
+/** A player at the end of one minute of a game, from match-v5. */
+export interface Minute {
+  gold: number;
+  xp: number;
+  level: number;
+  cs: number;
+  x: number;
+  y: number;
+}
+
+/** One event of a game; `at` is milliseconds since it started. */
+export type TimelineEvent =
+  | { kind: "bought" | "sold" | "undo"; at: number; item: number }
+  | { kind: "skill"; at: number; slot: number }
+  | { kind: "kill" | "assist"; at: number; x: number; y: number }
+  | { kind: "death"; at: number; x: number; y: number; killer: ChampionId | null }
+  | { kind: "ward" | "ward_kill"; at: number }
+  | { kind: "monster"; at: number; monster: string; ours: boolean }
+  | { kind: "building"; at: number; ours: boolean };
+
+/** One of the player's games from match-v5, minute by minute and event by event. */
+export interface PlayerTimeline {
+  match_id: string;
+  champion: ChampionId;
+  role: Role | null;
+  win: boolean;
+  /** Seconds. */
+  duration: number;
+  /** The keystone first. */
+  runes: number[];
+  me: Minute[];
+  /** The enemy in the same role; empty without one. */
+  opponent: Minute[];
+  /** The player's team's gold minus the enemy's, each minute. */
+  gold_lead: number[];
+  events: TimelineEvent[];
+}
+
+export interface OwnGame {
+  ended_at: number;
+  timeline: PlayerTimeline;
+}
+
+export interface Timelines {
+  /** False without a Rift server to ask. */
+  available: boolean;
+  /** Oldest first. */
+  games: OwnGame[];
+  /** Recorded games without a timeline yet. */
+  missing: number;
+}

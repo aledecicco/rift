@@ -13,6 +13,7 @@ import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
 import { GamesPage } from "./GamesPage";
 import { GoalCard } from "./GoalCard";
+import { InsightsPage } from "./InsightsPage";
 import { LanePlan } from "./LanePlan";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { PatchNotesPage } from "./PatchNotesPage";
@@ -53,7 +54,7 @@ export function App() {
   const [player, setPlayer] = createSignal<{ region: Region; riotId: string } | null>(null);
 
   /** A page that replaces the champion list, or `null` for the list itself. */
-  const [page, setPage] = createSignal<"patch-notes" | "games" | null>(null);
+  const [page, setPage] = createSignal<"patch-notes" | "games" | "insights" | null>(null);
 
   const openChampion = (slug: string) => {
     setPage(null);
@@ -114,6 +115,9 @@ export function App() {
             </button>
             <button type="button" class="link" onClick={() => setPage("games")}>
               Your games
+            </button>
+            <button type="button" class="link" onClick={() => setPage("insights")}>
+              Insights
             </button>
             <Show when={stats().mocked}>
               <span class="badge" title="No stats server configured. Set RIFT_STATS_URL to use real data.">
@@ -196,6 +200,8 @@ export function App() {
               fallback={
                 page() === "games" ? (
                   <GamesPage catalog={catalog()} snapshot={stats().snapshot} onBack={() => setPage(null)} />
+                ) : page() === "insights" ? (
+                  <InsightsPage catalog={catalog()} onBack={() => setPage(null)} />
                 ) : (
                   <PatchNotesPage catalog={catalog()} onBack={() => setPage(null)} onOpen={openChampion} />
                 )
