@@ -1,6 +1,7 @@
 // No console window behind the app in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod account;
 mod builds;
 mod clear;
 mod client;
@@ -57,6 +58,12 @@ pub enum Error {
     NoTimeline,
     #[error("no kills in this game to make clips of")]
     NothingToClip,
+    #[error("Sign in with Riot is not available yet")]
+    NoSignIn,
+    #[error("the sign-in was not finished in the browser in time")]
+    SignInTimedOut,
+    #[error("could not open the browser: {0}")]
+    Browser(#[from] tauri_plugin_opener::Error),
 }
 
 impl Serialize for Error {
@@ -405,6 +412,7 @@ async fn timelines(
 async fn submit_game(
     state: tauri::State<'_, AppState>,
     log: tauri::State<'_, GameLog>,
+    accounts: tauri::State<'_, account::Accounts>,
     ended_at: i64,
 ) -> Result<stats::Submitted, Error> {
     let claim = {
@@ -415,18 +423,68 @@ async fn submit_game(
         };
         GameClaim { region: player.region, game_id, puuid: player.puuid.clone() }
     };
-    state.profiles.submit_game(&state.http, &claim).await
+    let token = accounts.token();
+    state.profiles.submit_game(&state.http, &claim, token.as_deref()).await
 }
 
-/// The boards of one role, with where the player of the latest recorded game stands.
+/// The boards of one role, with where the signed-in player stands, or else the player of the
+/// latest recorded game.
 #[tauri::command]
 async fn boards(
     state: tauri::State<'_, AppState>,
     log: tauri::State<'_, GameLog>,
+    accounts: tauri::State<'_, account::Accounts>,
     role: Role,
 ) -> Result<Vec<rift_types::Board>, Error> {
     let puuid = log.history().games.iter().rev().find_map(|g| g.player.as_ref().map(|p| p.puuid.clone()));
-    state.profiles.boards(&state.http, role, puuid.as_deref()).await
+    let token = accounts.token();
+    state.profiles.boards(&state.http, role, puuid.as_deref(), token.as_deref()).await
+}
+
+/// The Riot account signed in to Rift, if any.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn account(accounts: tauri::State<'_, account::Accounts>) -> Option<rift_types::Account> {
+    accounts.account()
+}
+
+/// How often the app asks whether the player finished signing in, and for how long.
+const SIGN_IN_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+const SIGN_IN_WAIT: std::time::Duration = std::time::Duration::from_mins(10);
+
+/// Opens Riot's sign-in page in the player's browser and waits for them to finish there.
+#[tauri::command]
+async fn sign_in(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    accounts: tauri::State<'_, account::Accounts>,
+) -> Result<rift_types::Account, Error> {
+    use tauri_plugin_opener::OpenerExt;
+    let start = state.profiles.start_sign_in(&state.http).await?.ok_or(Error::NoSignIn)?;
+    app.opener().open_url(&start.url, None::<&str>)?;
+    let deadline = tokio::time::Instant::now() + SIGN_IN_WAIT;
+    while tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(SIGN_IN_POLL).await;
+        if let Some(session) = state.profiles.finish_sign_in(&state.http, &start.handle).await? {
+            let account = session.account.clone();
+            accounts.save(session)?;
+            return Ok(account);
+        }
+    }
+    Err(Error::SignInTimedOut)
+}
+
+/// Signs out here and on the server, which takes the player's name off the boards.
+#[tauri::command]
+async fn sign_out(
+    state: tauri::State<'_, AppState>,
+    accounts: tauri::State<'_, account::Accounts>,
+) -> Result<(), Error> {
+    if let Some(token) = accounts.token() {
+        state.profiles.sign_out(&state.http, &token).await?;
+    }
+    accounts.clear()?;
+    Ok(())
 }
 
 /// Keeps the player's note on one of their games.
@@ -736,6 +794,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_opener::init())
         .manage(state)
         .manage(updater::PendingUpdate::default())
         .manage(LiveClient::default())
@@ -758,6 +817,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             app.manage(Goals::open(goals::book_path(&data_dir)));
             app.manage(GameLog::open(history::history_path(&data_dir)));
             app.manage(timelines::Store::new(&data_dir));
+            app.manage(account::Accounts::open(account::account_path(&data_dir)));
             let window = overlay_window(app, args.as_deref())?;
             let (games, mut snapshots) = tokio::sync::watch::channel(None);
             tauri::async_runtime::spawn(game::watch(
@@ -795,6 +855,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             set_note,
             submit_game,
             boards,
+            account,
+            sign_in,
+            sign_out,
             stop_queue,
             timelines,
             watch_moment,

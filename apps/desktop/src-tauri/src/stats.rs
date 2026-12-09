@@ -3,7 +3,8 @@
 
 use rift_types::{
     Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, Matchup, Matchups, Patch,
-    PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Spread, StatsSnapshot, routes,
+    PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Session, SignInFinish, SignInStart, Spread,
+    StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -248,9 +249,14 @@ impl StatsSource {
     }
 
     /// Sends one of the player's games for the boards of the role they played.
-    pub async fn submit_game(&self, http: &reqwest::Client, claim: &GameClaim) -> Result<Submitted, Error> {
+    pub async fn submit_game(
+        &self,
+        http: &reqwest::Client,
+        claim: &GameClaim,
+        token: Option<&str>,
+    ) -> Result<Submitted, Error> {
         let Self::Remote { base_url } = self else { return Ok(Submitted::NoServer) };
-        let response = http.post(format!("{base_url}{}", routes::BOARDS)).json(claim).send().await?;
+        let response = signed(http.post(format!("{base_url}{}", routes::BOARDS)), token).json(claim).send().await?;
         Ok(match response.status() {
             reqwest::StatusCode::NOT_FOUND => Submitted::NotYet,
             reqwest::StatusCode::UNPROCESSABLE_ENTITY => Submitted::Rejected { reason: response.text().await? },
@@ -258,12 +264,56 @@ impl StatsSource {
         })
     }
 
-    /// The boards of one role, with where `puuid` stands. Empty without a server.
-    pub async fn boards(&self, http: &reqwest::Client, role: Role, puuid: Option<&str>) -> Result<Vec<Board>, Error> {
+    /// The boards of one role, with where the signed-in player, or else `puuid`, stands. Empty
+    /// without a server.
+    pub async fn boards(
+        &self,
+        http: &reqwest::Client,
+        role: Role,
+        puuid: Option<&str>,
+        token: Option<&str>,
+    ) -> Result<Vec<Board>, Error> {
         let Self::Remote { base_url } = self else { return Ok(Vec::new()) };
         let query: Vec<_> = puuid.map(|p| ("puuid", p)).into_iter().collect();
         let url = format!("{base_url}{}/{}", routes::BOARDS, role.as_str());
-        Ok(http.get(url).query(&query).send().await?.error_for_status()?.json().await?)
+        Ok(signed(http.get(url), token).query(&query).send().await?.error_for_status()?.json().await?)
+    }
+
+    /// Starts signing in with Riot. `None` without a server, or while the server has no Riot Sign
+    /// On client.
+    pub async fn start_sign_in(&self, http: &reqwest::Client) -> Result<Option<SignInStart>, Error> {
+        let Self::Remote { base_url } = self else { return Ok(None) };
+        let response = http.post(format!("{base_url}{}", routes::SIGN_IN)).send().await?;
+        if response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE {
+            return Ok(None);
+        }
+        Ok(Some(response.error_for_status()?.json().await?))
+    }
+
+    /// The session once the player has signed in in their browser; `None` until then.
+    pub async fn finish_sign_in(&self, http: &reqwest::Client, handle: &str) -> Result<Option<Session>, Error> {
+        let Self::Remote { base_url } = self else { return Ok(None) };
+        let finish = SignInFinish { handle: handle.to_owned() };
+        let response = http.post(format!("{base_url}{}", routes::SIGN_IN_FINISH)).json(&finish).send().await?;
+        if response.status() == reqwest::StatusCode::ACCEPTED {
+            return Ok(None);
+        }
+        Ok(Some(response.error_for_status()?.json().await?))
+    }
+
+    /// Ends the session on the server.
+    pub async fn sign_out(&self, http: &reqwest::Client, token: &str) -> Result<(), Error> {
+        let Self::Remote { base_url } = self else { return Ok(()) };
+        http.delete(format!("{base_url}{}", routes::SESSION)).bearer_auth(token).send().await?.error_for_status()?;
+        Ok(())
+    }
+}
+
+/// The request, as the signed-in player when there is one.
+fn signed(request: reqwest::RequestBuilder, token: Option<&str>) -> reqwest::RequestBuilder {
+    match token {
+        Some(token) => request.bearer_auth(token),
+        None => request,
     }
 }
 
@@ -539,6 +589,56 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn signs_in_through_the_server_and_out() {
+        use rift_types::{Account, RiotId};
+        use wiremock::matchers::{body_partial_json, header, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        let start = SignInStart { url: "https://auth.riotgames.com/authorize?state=s".into(), handle: "h".into() };
+        let session = Session {
+            token: "tok".into(),
+            account: Account {
+                puuid: "p".into(),
+                riot_id: RiotId { game_name: "Caps".into(), tag_line: "EUW".into() },
+            },
+        };
+        Mock::given(method("POST"))
+            .and(path("/v1/auth/start"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&start))
+            .mount(&server)
+            .await;
+        Mock::given(path("/v1/auth/finish"))
+            .and(body_partial_json(serde_json::json!({ "handle": "h" })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&session))
+            .mount(&server)
+            .await;
+        Mock::given(path("/v1/auth/finish")).respond_with(ResponseTemplate::new(202)).mount(&server).await;
+        Mock::given(method("DELETE"))
+            .and(path("/v1/auth/session"))
+            .and(header("authorization", "Bearer tok"))
+            .respond_with(ResponseTemplate::new(204))
+            .mount(&server)
+            .await;
+        Mock::given(method("DELETE")).respond_with(ResponseTemplate::new(500)).mount(&server).await;
+
+        let http = reqwest::Client::new();
+        let source = StatsSource::from_url(Some(server.uri()));
+        assert_eq!(source.start_sign_in(&http).await.unwrap(), Some(start));
+        assert_eq!(source.finish_sign_in(&http, "other").await.unwrap(), None);
+        assert_eq!(source.finish_sign_in(&http, "h").await.unwrap(), Some(session));
+        source.sign_out(&http, "tok").await.unwrap();
+        assert!(source.sign_out(&http, "stale").await.is_err());
+
+        let off = MockServer::start().await;
+        Mock::given(method("POST")).respond_with(ResponseTemplate::new(503)).mount(&off).await;
+        assert_eq!(StatsSource::from_url(Some(off.uri())).start_sign_in(&http).await.unwrap(), None);
+        assert_eq!(StatsSource::Mock.start_sign_in(&http).await.unwrap(), None);
+        assert_eq!(StatsSource::Mock.finish_sign_in(&http, "h").await.unwrap(), None);
+        StatsSource::Mock.sign_out(&http, "tok").await.unwrap();
+    }
+
+    #[tokio::test]
     async fn sends_a_game_for_the_boards_and_reads_them() {
         use rift_types::{Better, BoardRow, Unit};
         use wiremock::matchers::{body_partial_json, method, path, query_param};
@@ -551,7 +651,7 @@ mod tests {
             unit: Unit::Count,
             better: Better::Higher,
             players: 1,
-            top: vec![BoardRow { rank: 1, value: 71.0, champion: ChampionId(64) }],
+            top: vec![BoardRow { rank: 1, value: 71.0, champion: ChampionId(64), name: None }],
             yours: None,
         };
         let server = MockServer::start().await;
@@ -563,6 +663,7 @@ mod tests {
             .await;
         Mock::given(method("POST"))
             .and(path("/v1/boards"))
+            .and(wiremock::matchers::header("authorization", "Bearer tok"))
             .and(body_partial_json(serde_json::json!({ "game_id": 1 })))
             .respond_with(ResponseTemplate::new(200).set_body_json([&board]))
             .mount(&server)
@@ -581,18 +682,18 @@ mod tests {
         let source = StatsSource::from_url(Some(server.uri()));
         let claim = |game_id| GameClaim { region: Region::Euw1, game_id, puuid: "me".into() };
         let placed = Submitted::Placed { boards: vec![board.clone()] };
-        assert_eq!(source.submit_game(&http, &claim(1)).await.unwrap(), placed);
-        assert_eq!(source.submit_game(&http, &claim(2)).await.unwrap(), Submitted::NotYet);
+        assert_eq!(source.submit_game(&http, &claim(1), Some("tok")).await.unwrap(), placed);
+        assert_eq!(source.submit_game(&http, &claim(2), None).await.unwrap(), Submitted::NotYet);
         assert_eq!(
-            source.submit_game(&http, &claim(3)).await.unwrap(),
+            source.submit_game(&http, &claim(3), None).await.unwrap(),
             Submitted::Rejected { reason: "only ranked games go on the boards".into() }
         );
-        assert!(source.submit_game(&http, &claim(4)).await.is_err());
-        assert_eq!(StatsSource::Mock.submit_game(&http, &claim(1)).await.unwrap(), Submitted::NoServer);
+        assert!(source.submit_game(&http, &claim(4), None).await.is_err());
+        assert_eq!(StatsSource::Mock.submit_game(&http, &claim(1), None).await.unwrap(), Submitted::NoServer);
 
-        assert_eq!(source.boards(&http, Role::Jungle, Some("me")).await.unwrap(), [board]);
-        assert!(source.boards(&http, Role::Top, None).await.is_err());
-        assert_eq!(StatsSource::Mock.boards(&http, Role::Top, None).await.unwrap(), [] as [Board; 0]);
+        assert_eq!(source.boards(&http, Role::Jungle, Some("me"), None).await.unwrap(), [board]);
+        assert!(source.boards(&http, Role::Top, None, Some("tok")).await.is_err());
+        assert_eq!(StatsSource::Mock.boards(&http, Role::Top, None, None).await.unwrap(), [] as [Board; 0]);
     }
 
     #[tokio::test]

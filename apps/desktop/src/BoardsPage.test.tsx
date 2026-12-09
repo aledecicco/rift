@@ -20,10 +20,10 @@ const boards = (role: Role): Board[] => [
     better: "higher",
     players: 2,
     top: [
-      { rank: 1, value: 88, champion: 103 },
-      { rank: 2, value: 71, champion: 99999 },
+      { rank: 1, value: 88, champion: 103, name: { game_name: "Caps", tag_line: "EUW" } },
+      { rank: 2, value: 71, champion: 99999, name: null },
     ],
-    yours: { rank: 2, value: 71, champion: 103 },
+    yours: { rank: 2, value: 71, champion: 103, name: null },
   },
   {
     id: `${role}-first`,
@@ -32,7 +32,7 @@ const boards = (role: Role): Board[] => [
     unit: "seconds",
     better: "lower",
     players: 1,
-    top: [{ rank: 1, value: 341.2, champion: 103 }],
+    top: [{ rank: 1, value: 341.2, champion: 103, name: null }],
     yours: null,
   },
   {
@@ -70,7 +70,7 @@ describe("BoardsPage", () => {
       within(cs)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["#1 Ahri 88", "#2 #99999 71"]);
+    ).toEqual(["#1 Caps#EUW · Ahri 88", "#2 #99999 71"]);
     expect(within(cs).getByText(/2 players/).textContent).toBe("2 players · You: #2, 71 on Ahri");
     const dragon = screen.getByRole("region", { name: "Earliest dragon takedown" });
     expect(within(dragon).getByText("5:41.2")).toBeTruthy();

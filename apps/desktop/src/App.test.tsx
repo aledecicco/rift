@@ -73,6 +73,7 @@ function serve(
       if (cmd === "goals") return { goal: null, results: [], streak: 0 };
       if (cmd === "patch_notes") return { from: "16.22", to: "16.23", champions: [], items: [] };
       if (cmd === "my_champions") return [];
+      if (cmd === "account") return null;
       if (cmd === "build") return ahriBuild((args as { role: "TOP" }).role);
       if (cmd === "champion") {
         const slug = (args as { slug: string }).slug;

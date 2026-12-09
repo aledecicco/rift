@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  Account,
   Benchmark,
   Board,
   BuildView,
@@ -81,6 +82,13 @@ export const onClips = (callback: (progress: ClipProgress) => void) =>
 export const submitGame = (endedAt: number) => invoke<Submitted>("submit_game", { endedAt });
 /** The global boards of one role, with where the player stands. */
 export const fetchBoards = (role: Role) => invoke<Board[]>("boards", { role });
+
+/** The Riot account signed in to Rift, if any. */
+export const fetchAccount = () => invoke<Account | null>("account");
+/** Opens Riot's sign-in page in the browser and resolves once the player has signed in there. */
+export const signIn = () => invoke<Account>("sign_in");
+/** Signs out, which takes the player's name off the boards. */
+export const signOut = () => invoke<void>("sign_out");
 /** Keeps the player's note on a game; an empty note removes it. */
 export const setNote = (endedAt: number, note: string) => invoke<void>("set_note", { endedAt, note });
 /** Opens the game's replay at just before `at` seconds. */

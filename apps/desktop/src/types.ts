@@ -480,7 +480,19 @@ export type ClipProgress = {
 export type BoardUnit = "count" | "per_minute" | "share" | "seconds";
 
 /** One player's best game on a board. */
-export type BoardRow = { rank: number; value: number; champion: ChampionId };
+export type BoardRow = {
+  rank: number;
+  value: number;
+  champion: ChampionId;
+  /** The player's Riot ID while they are signed in to Rift with Riot. */
+  name: RiotId | null;
+};
+
+/** A player's name and tag. */
+export type RiotId = { game_name: string; tag_line: string };
+
+/** A Riot account signed in to Rift through Riot Sign On. */
+export type Account = { puuid: string; riot_id: RiotId };
 
 /** A global board of one number Riot records, for one role: each player's best game, best first. */
 export type Board = {
