@@ -394,6 +394,8 @@ export interface GameRecord {
   patch: string | null;
   /** When each camp of a jungler's first clear was done, in seconds. Empty off the jungle. */
   clear: number[];
+  /** Who played it, to ask Riot for the game; null when the client could not say. */
+  player: { puuid: string; region: Region } | null;
 }
 
 export interface Death {
@@ -473,3 +475,18 @@ export type ClipProgress = {
   error: string | null;
   done: boolean;
 };
+
+/** The global board of full clears on one champion: each player's best, fastest first. */
+export type ClearBoard = {
+  champion: ChampionId;
+  fastest: number[];
+  players: number;
+  yours: { time: number; rank: number } | null;
+};
+
+/** What became of a clear sent for the global records. */
+export type Submitted =
+  | { kind: "ranked"; board: ClearBoard }
+  | { kind: "not_yet" }
+  | { kind: "rejected"; reason: string }
+  | { kind: "no_server" };

@@ -25,7 +25,7 @@ use lcu::champ_select::ChampSelect;
 use lcu::import::Rest;
 use lcu::live::{LiveGame, LivePlayer};
 use overlay::Overlay;
-use rift_types::{ChampionId, Matchups, RankFilter, Region, RiotId, Role, StatsSnapshot};
+use rift_types::{ChampionId, ClearClaim, Matchups, RankFilter, Region, RiotId, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
 use tauri::{Emitter, Manager};
@@ -400,6 +400,24 @@ async fn timelines(
     .await
 }
 
+/// Sends the full clear of one of the player's games to the global records.
+#[tauri::command]
+async fn submit_clear(
+    state: tauri::State<'_, AppState>,
+    log: tauri::State<'_, GameLog>,
+    ended_at: i64,
+) -> Result<stats::Submitted, Error> {
+    let claim = {
+        let history = log.history();
+        let game = history.games.iter().find(|g| g.ended_at == ended_at).ok_or(Error::Malformed("no such game"))?;
+        let (Some(game_id), Some(player)) = (game.game_id, game.player.as_ref()) else {
+            return Err(Error::Malformed("this game was recorded before Rift kept who played it"));
+        };
+        ClearClaim { region: player.region, game_id, puuid: player.puuid.clone(), camps: game.clear.clone() }
+    };
+    state.profiles.submit_clear(&state.http, &claim).await
+}
+
 /// Keeps the player's note on one of their games.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
@@ -764,6 +782,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             play,
             queue_phase,
             set_note,
+            submit_clear,
             stop_queue,
             timelines,
             watch_moment,
