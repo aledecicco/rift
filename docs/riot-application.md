@@ -17,7 +17,8 @@ Rift is a free, open-source League of Legends companion app for Windows (AGPL-3.
 - **Profiles:** rank and recent match history, looked up by Riot ID.
 - **Play button:** joins the queue through the client's own lobby endpoints, the same as the client's button. Around it, the player's own record in their current situation (a losing streak, a long session, late at night) is read as session form: fresh, steady or tired. It reports only what the player's past games show. It never predicts the next game.
 - **Your games and Insights:** the player's own games, read minute by minute from match-v5 timelines. They show what early numbers go with the player's wins, recurring mistakes, where leads slipped, and build experiments the player runs on themselves. Each links to the moment in the client's replay.
-- **Jungle clear timer:** times the player's own first clear camp by camp from their gold in the Live Client Data API, and compares it with their fastest. Full clears can go on a global board per champion, checked against the game's match-v5 timeline.
+- **Jungle clear timer:** times the player's own first clear camp by camp from their gold in the Live Client Data API, and compares it with their fastest. The clear stays on the player's computer.
+- **Boards:** global boards per role, such as jungle CS by 10 minutes or vision score per minute for supports. A player sends only which of their ranked games to add. The server reads every number from match-v5's own challenges for that game, so the boards hold nothing Rift estimated and nothing a player typed.
 - **Highlight clips:** films the player's kill streaks from a replay through the game's Replay API (`EnableReplayApi`). The camera and slow motion are scripted, and the recording is saved to the player's Videos folder.
 
 Rift is free, with no ads and no paid tier.
@@ -33,7 +34,8 @@ The API key stays on our server (`apps/server`) and never reaches the desktop ap
 | `league-v4` entries by PUUID | Ranks on profiles and the loading screen |
 | `league-v4` entries by tier and division, apex leagues | Seeding the stats crawler |
 | `match-v5` ids, match, timeline | Match history, and ranked solo games (queue 420) of the current patch for aggregate stats |
-| `match-v5` match, timeline, for the player's own games | Insights, highlight clips, and checking a jungle clear before it goes on the board |
+| `match-v5` match, timeline, for the player's own games | Insights and highlight clips |
+| `match-v5` match, for a ranked game a player puts on the boards | The boards: every number on them is a match-v5 challenge |
 
 Responses are cached: matches for good, profiles for 2 minutes. The server keeps its own count of every rate-limit window. Background crawling uses at most 70% of each window, so player lookups always fit.
 
@@ -49,7 +51,8 @@ Responses are cached: matches for good, profiles for 2 minutes. The server keeps
 - The Play button shows no win prediction, for the next game or for the match. It describes only the player's own past games in the same situation.
 - No in-game warnings about enemy power spikes. Before the game, the lane plan lists when each side's items usually come; in game, nothing about the enemy changes.
 - The Live Client Data API is read four times a second, only while the player jungles and only before 6:00, and only the player's own gold is used.
-- The global clear board shows times, not names, until players sign in with Riot Sign On.
+- The boards show champions and numbers, not names, until players sign in with Riot Sign On.
+- Only ranked games go on the boards, and remakes never do.
 
 ## Questions for Riot
 
@@ -61,7 +64,7 @@ Responses are cached: matches for good, profiles for 2 minutes. The server keeps
 6. May Rift's server fetch match-v5 timelines of a player's own games when their app asks? The app sends the PUUID it reads from the client.
 7. May highlight clips be filmed through the Replay API's sequence and recording endpoints and saved to the player's disk?
 8. We would like a Riot Sign On client, so that players can put their names on global records and share with friends. What does the RSO application need?
-9. Is a global board of jungle clear times, checked against match-v5 timelines, acceptable? It shows names only for signed-in players who opt in.
+9. Are global boards per role of match-v5 challenge values acceptable? They show names only for players who signed in with Riot Sign On and put their own games on.
 
 ## Rate limits requested
 

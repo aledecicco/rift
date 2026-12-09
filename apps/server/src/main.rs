@@ -1,12 +1,12 @@
 //! The Rift server: holds the Riot API key and serves what the desktop app needs from the Riot
 //! Web API: profiles looked up on demand, and stats and builds from the games it crawls.
 
+mod boards;
 mod crawl;
 mod ddragon;
 mod ingest;
 mod limit;
 mod profile;
-mod records;
 mod riot;
 mod store;
 mod timeline;
@@ -19,7 +19,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use rift_types::{ChampionId, ClearClaim, Patch, RankFilter, Region, RiotId, Role, routes};
+use rift_types::{ChampionId, GameClaim, Patch, RankFilter, Region, RiotId, Role, routes};
 use serde::Deserialize;
 
 #[derive(Debug)]
@@ -47,7 +47,8 @@ fn router(app: Arc<App>) -> Router {
         .route(&format!("{}/{{champion}}/{{role}}", routes::MATCHUPS), get(get_matchups))
         .route(&format!("{}/{{champion}}/{{role}}", routes::BENCHMARKS), get(get_benchmark))
         .route(&format!("{}/{{region}}/{{game_id}}/{{puuid}}", routes::TIMELINES), get(get_timeline))
-        .route(routes::CLEAR_RECORDS, post(post_clear))
+        .route(routes::BOARDS, post(post_board_game))
+        .route(&format!("{}/{{role}}", routes::BOARDS), get(get_boards))
         .with_state(app)
 }
 
@@ -96,24 +97,33 @@ async fn get_timeline(
     }
 }
 
-/// Checks a full clear against Riot's record of the game, keeps it, and answers with the board
-/// of its champion. Answers 404 while Riot has not published the game, and 422 for a claim that
-/// does not fit it.
-async fn post_clear(State(app): State<Arc<App>>, Json(claim): Json<ClearClaim>) -> Response {
-    let game =
-        match timeline::player_timeline(&app.riot, &app.timelines, claim.region, claim.game_id, &claim.puuid).await {
-            Ok(Some(game)) => game,
-            Ok(None) => {
-                return (StatusCode::NOT_FOUND, "Riot has not published this game for this player yet").into_response();
-            }
-            Err(err) => return riot_failure(&err, "timeline lookup failed"),
-        };
-    match records::verify(&claim, &game) {
-        Ok(full) => {
-            app.store.add_clear(claim.game_id, &claim.puuid, game.champion, full, &claim.camps);
-            Json(app.store.clear_board(game.champion, &claim.puuid)).into_response()
+/// Who asks for the boards, to show where they stand.
+#[derive(Deserialize)]
+struct BoardsQuery {
+    puuid: Option<String>,
+}
+
+async fn get_boards(
+    State(app): State<Arc<App>>,
+    Path(role): Path<Role>,
+    Query(q): Query<BoardsQuery>,
+) -> Json<Vec<rift_types::Board>> {
+    Json(boards::of(role).map(|spec| app.store.board(spec, q.puuid.as_deref())).collect())
+}
+
+/// Reads the player's numbers in a game from Riot's record of it, keeps them, and answers with
+/// the boards of the role they played. Answers 404 while Riot has not published the game or for
+/// a player who was not in it, and 422 for a game that does not go on the boards.
+async fn post_board_game(State(app): State<Arc<App>>, Json(claim): Json<GameClaim>) -> Response {
+    match boards::read(&app.riot, &claim).await {
+        Ok(Some(Ok(entry))) => {
+            app.store.add_board_game(&claim.puuid, &entry);
+            Json(boards::of(entry.role).map(|spec| app.store.board(spec, Some(&claim.puuid))).collect::<Vec<_>>())
+                .into_response()
         }
-        Err(rejected) => (StatusCode::UNPROCESSABLE_ENTITY, rejected.to_string()).into_response(),
+        Ok(Some(Err(rejected))) => (StatusCode::UNPROCESSABLE_ENTITY, rejected.to_string()).into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "Riot has not published this game for this player yet").into_response(),
+        Err(err) => riot_failure(&err, "match lookup failed"),
     }
 }
 
@@ -302,48 +312,61 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn checks_a_clear_against_riots_record_and_ranks_it() {
+    async fn puts_a_ranked_game_on_its_roles_boards_from_riots_record() {
         let riot = MockServer::start().await;
-        let fixture = |name: &str| -> serde_json::Value {
-            let path = format!("{}/fixtures/riot/{name}.json", env!("CARGO_MANIFEST_DIR"));
-            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+        let player = |puuid: &str, position: &str, challenges: serde_json::Value| serde_json::json!({ "puuid": puuid, "championId": 64, "teamPosition": position, "challenges": challenges });
+        let game = |queue: u32| {
+            serde_json::json!({ "info": { "queueId": queue, "participants": [
+                player("jungler", "JUNGLE", serde_json::json!({ "jungleCsBefore10Minutes": 71.0, "killParticipation": 0.62 })),
+                player("support", "UTILITY", serde_json::json!({ "visionScorePerMinute": 2.4 })),
+            ] } })
         };
-        Mock::given(wiremock::matchers::path("/europe/lol/match/v5/matches/EUW1_7400000001"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(fixture("ranked-1")))
-            .mount(&riot)
-            .await;
-        Mock::given(wiremock::matchers::path("/europe/lol/match/v5/matches/EUW1_7400000001/timeline"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(fixture("ranked-1-timeline")))
-            .mount(&riot)
-            .await;
+        for (id, queue) in [("EUW1_1", 420), ("EUW1_2", 450)] {
+            Mock::given(wiremock::matchers::path(format!("/europe/lol/match/v5/matches/{id}")))
+                .respond_with(ResponseTemplate::new(200).set_body_json(game(queue)))
+                .mount(&riot)
+                .await;
+        }
         Mock::given(any()).respond_with(ResponseTemplate::new(404)).mount(&riot).await;
         let store = Arc::new(store::Store::in_memory());
-        let claim = |game_id: u64, puuid: &str, full: f64| {
-            let camps: Vec<f64> = (0..6).map(|i| full - f64::from(5 - i) * 15.0).collect();
-            let body = serde_json::json!({ "region": "EUW1", "game_id": game_id, "puuid": puuid, "camps": camps });
-            Request::post(routes::CLEAR_RECORDS)
+        let claim = |game_id: u64, puuid: &str| {
+            let body = serde_json::json!({ "region": "EUW1", "game_id": game_id, "puuid": puuid });
+            Request::post(routes::BOARDS)
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(body.to_string()))
                 .unwrap()
         };
 
-        // The jungler has 12 CS at 3:00 and 20 at 4:00.
-        let (status, _, body) = send(&riot, store.clone(), claim(7_400_000_001, "puuid-1-3", 185.4)).await;
+        let (status, _, body) = send(&riot, store.clone(), claim(1, "jungler")).await;
         assert_eq!(status, StatusCode::OK, "{body}");
-        let board: rift_types::ClearBoard = serde_json::from_str(&body).unwrap();
-        assert_eq!(board.fastest, [185.4]);
-        assert_eq!(board.yours, Some(rift_types::ClearPlace { time: 185.4, rank: 1 }));
+        let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
+        assert!(boards.iter().all(|b| b.role == Role::Jungle));
+        let cs = boards.iter().find(|b| b.id == "jungle-cs-10").unwrap();
+        assert_eq!(cs.yours.as_ref().map(|r| (r.rank, r.value)), Some((1, 71.0)));
+        let steals = boards.iter().find(|b| b.id == "jungle-steals").unwrap();
+        assert_eq!((steals.players, steals.yours.is_none()), (0, true), "a number Riot did not record");
 
-        let (status, _, body) = send(&riot, store.clone(), claim(7_400_000_001, "puuid-1-3", 170.0)).await;
-        assert_eq!(
-            (status, body.as_str()),
-            (StatusCode::UNPROCESSABLE_ENTITY, "Riot's record of the game does not show a full clear by then")
-        );
-        assert_eq!(
-            send(&riot, store.clone(), claim(7_400_000_001, "puuid-1-1", 185.0)).await.0,
-            StatusCode::UNPROCESSABLE_ENTITY
-        );
-        assert_eq!(send(&riot, store, claim(7_400_000_009, "puuid-1-3", 185.0)).await.0, StatusCode::NOT_FOUND);
+        let (status, _, body) = send(&riot, store.clone(), claim(2, "jungler")).await;
+        assert_eq!((status, body.as_str()), (StatusCode::UNPROCESSABLE_ENTITY, "only ranked games go on the boards"));
+        assert_eq!(send(&riot, store.clone(), claim(1, "stranger")).await.0, StatusCode::NOT_FOUND);
+        assert_eq!(send(&riot, store.clone(), claim(3, "jungler")).await.0, StatusCode::NOT_FOUND);
+
+        let (status, _, body) = call_with(&riot, Arc::clone(&store), "/v1/boards/JUNGLE?puuid=jungler").await;
+        assert_eq!(status, StatusCode::OK);
+        let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
+        assert_eq!(boards.iter().find(|b| b.id == "jungle-kp").unwrap().top[0].value, 0.62);
+        let (_, _, body) = call_with(&riot, Arc::clone(&store), "/v1/boards/UTILITY").await;
+        let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
+        assert!(boards.iter().all(|b| b.players == 0), "the support's game was never sent");
+        assert_eq!(call_with(&riot, store, "/v1/boards/MID").await.0, StatusCode::BAD_REQUEST);
+
+        let busy = MockServer::start().await;
+        Mock::given(any())
+            .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "30"))
+            .mount(&busy)
+            .await;
+        let (status, retry, _) = send(&busy, Arc::new(store::Store::in_memory()), claim(1, "jungler")).await;
+        assert_eq!((status, retry.as_deref()), (StatusCode::SERVICE_UNAVAILABLE, Some("30")));
     }
 
     #[tokio::test]

@@ -6,12 +6,13 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use rift_types::{
-    Ability, Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, ClearBoard, ClearPlace, Matchup, Matchups, Patch,
-    RankFilter, Role, RunePage, Spread, StatsSnapshot,
+    Ability, Benchmark, Better, Board, BoardRow, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups,
+    Patch, RankFilter, Role, RunePage, Spread, StatsSnapshot,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
+use crate::boards::{Entry, Spec};
 use crate::ingest::{Game, Pick};
 
 /// The fewest games a benchmark minute rests on.
@@ -42,15 +43,14 @@ CREATE TABLE IF NOT EXISTS players (
     puuid TEXT PRIMARY KEY,
     crawled_at INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS clears (
-    game_id INTEGER NOT NULL,
+CREATE TABLE IF NOT EXISTS board_games (
+    board TEXT NOT NULL,
+    match_id TEXT NOT NULL,
     puuid TEXT NOT NULL,
     champion INTEGER NOT NULL,
-    full_clear REAL NOT NULL,
-    camps TEXT NOT NULL,
-    PRIMARY KEY (game_id, puuid)
+    value REAL NOT NULL,
+    PRIMARY KEY (board, match_id, puuid)
 );
-CREATE INDEX IF NOT EXISTS clears_by_champion ON clears (champion, full_clear);
 ";
 
 #[derive(Debug)]
@@ -165,36 +165,51 @@ impl Store {
     }
 
     /// Counts per champion and role for a patch and rank.
-    /// Keeps a checked full clear. The same game sent again changes nothing.
-    pub fn add_clear(&self, game_id: u64, puuid: &str, champion: ChampionId, full_clear: f64, camps: &[f64]) {
-        let camps = serde_json::to_string(camps).unwrap_or_default();
+    /// Keeps a game's numbers for the boards. The same game sent again changes nothing.
+    pub fn add_board_game(&self, puuid: &str, entry: &Entry) {
         self.with(|conn| {
-            conn.execute(
-                "INSERT OR IGNORE INTO clears (game_id, puuid, champion, full_clear, camps) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![game_id.cast_signed(), puuid, champion.0, full_clear, camps],
-            )
-            .map(|_| ())
+            let mut insert = conn.prepare_cached(
+                "INSERT OR IGNORE INTO board_games (board, match_id, puuid, champion, value) VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for (spec, value) in &entry.values {
+                insert.execute(params![spec.id, entry.match_id, puuid, entry.champion.0, value])?;
+            }
+            Ok(())
         });
     }
 
-    /// The board of full clears on `champion`: each player's best, and where `puuid` stands.
-    pub fn clear_board(&self, champion: ChampionId, puuid: &str) -> ClearBoard {
-        let bests: Vec<(String, f64)> = self.with(|conn| {
-            conn.prepare_cached(
-                "SELECT puuid, MIN(full_clear) AS best FROM clears WHERE champion = ?1 GROUP BY puuid ORDER BY best, puuid",
-            )?
-            .query_map(params![champion.0], |row| Ok((row.get(0)?, row.get(1)?)))?
+    /// One board: each player's best game, best first, and where `puuid` stands.
+    pub fn board(&self, spec: &Spec, puuid: Option<&str>) -> Board {
+        let order = match spec.better {
+            Better::Higher => "DESC",
+            Better::Lower => "ASC",
+        };
+        let bests: Vec<(String, f64, u32)> = self.with(|conn| {
+            conn.prepare_cached(&format!(
+                "SELECT puuid, value, champion FROM (
+                    SELECT puuid, value, champion,
+                        ROW_NUMBER() OVER (PARTITION BY puuid ORDER BY value {order}, match_id) AS n
+                    FROM board_games WHERE board = ?1
+                 ) WHERE n = 1 ORDER BY value {order}, puuid"
+            ))?
+            .query_map(params![spec.id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
             .collect()
         });
-        let yours = bests
-            .iter()
-            .position(|(p, _)| p == puuid)
-            .and_then(|i| Some(ClearPlace { time: bests[i].1, rank: u32::try_from(i + 1).ok()? }));
-        ClearBoard {
-            champion,
-            fastest: bests.iter().take(10).map(|(_, t)| *t).collect(),
+        // Tied players share the place of the first of them.
+        let row = |i: usize| {
+            let value = bests[i].1;
+            let rank = bests.iter().position(|b| b.1.total_cmp(&value).is_eq()).unwrap_or(i) + 1;
+            BoardRow { rank: u32::try_from(rank).unwrap_or(u32::MAX), value, champion: ChampionId(bests[i].2) }
+        };
+        Board {
+            id: spec.id.to_owned(),
+            role: spec.role,
+            title: spec.title.to_owned(),
+            unit: spec.unit,
+            better: spec.better,
             players: u32::try_from(bests.len()).unwrap_or(u32::MAX),
-            yours,
+            top: (0..bests.len().min(10)).map(row).collect(),
+            yours: puuid.and_then(|p| bests.iter().position(|b| b.0 == p)).map(row),
         }
     }
 
@@ -367,18 +382,32 @@ pub mod tests {
     }
 
     #[test]
-    fn ranks_each_players_best_clear_and_keeps_a_game_once() {
+    fn ranks_each_players_best_game_and_keeps_a_game_once() {
+        use crate::boards::BOARDS;
         let store = Store::in_memory();
-        let wukong = ChampionId(62);
-        store.add_clear(1, "a", wukong, 190.0, &[1.0]);
-        store.add_clear(2, "a", wukong, 185.5, &[1.0]);
-        store.add_clear(3, "b", wukong, 188.0, &[1.0]);
-        store.add_clear(3, "b", wukong, 150.0, &[1.0]);
-        store.add_clear(4, "c", ChampionId(64), 170.0, &[1.0]);
-        let board = store.clear_board(wukong, "b");
-        assert_eq!((board.fastest, board.players), (vec![185.5, 188.0], 2));
-        assert_eq!(board.yours, Some(ClearPlace { time: 188.0, rank: 2 }));
-        assert_eq!(store.clear_board(wukong, "c").yours, None);
+        let [cs, dragon] =
+            ["jungle-cs-10", "jungle-first-dragon"].map(|id| BOARDS.iter().find(|b| b.id == id).unwrap());
+        let game = |id: &str, champion: u32, values: Vec<(&'static Spec, f64)>| Entry {
+            match_id: id.into(),
+            champion: ChampionId(champion),
+            role: Role::Jungle,
+            values,
+        };
+        store.add_board_game("a", &game("1", 64, vec![(cs, 60.0), (dragon, 400.0)]));
+        store.add_board_game("a", &game("2", 64, vec![(cs, 75.0), (dragon, 420.0)]));
+        store.add_board_game("b", &game("3", 62, vec![(cs, 70.0), (dragon, 330.0)]));
+        store.add_board_game("b", &game("3", 62, vec![(cs, 99.0)]));
+        store.add_board_game("c", &game("4", 62, vec![(cs, 70.0)]));
+
+        let board = store.board(cs, Some("b"));
+        let top: Vec<_> = board.top.iter().map(|r| (r.rank, r.value, r.champion.0)).collect();
+        assert_eq!(top, [(1, 75.0, 64), (2, 70.0, 62), (2, 70.0, 62)], "a game sent again keeps its first numbers");
+        assert_eq!((board.players, board.yours.map(|r| r.rank)), (3, Some(2)));
+        let board = store.board(dragon, Some("a"));
+        assert_eq!(board.top.iter().map(|r| r.value).collect::<Vec<_>>(), [330.0, 400.0], "earliest first");
+        assert_eq!(board.yours.map(|r| (r.rank, r.value)), Some((2, 400.0)));
+        assert_eq!(store.board(dragon, Some("c")).yours, None);
+        assert_eq!(store.board(dragon, None).yours, None);
     }
 
     /// The three fixture games: two from Gold, one from Diamond.

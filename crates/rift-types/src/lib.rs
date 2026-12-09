@@ -221,32 +221,60 @@ pub struct Minute {
     pub y: i32,
 }
 
-/// A jungler's first clear, as Rift timed it in the game, sent for the global records.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ClearClaim {
+/// One of the player's games, sent for the boards. It carries no numbers: the server reads every
+/// one from Riot's record of the game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameClaim {
     pub region: Region,
     pub game_id: u64,
     pub puuid: String,
-    /// Game seconds at which each camp was cleared, in order.
-    pub camps: Vec<f64>,
 }
 
-/// The global board of full clears on one champion: each player's best, fastest first.
+/// How a board's numbers read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Unit {
+    /// How many in the game.
+    Count,
+    /// How many each minute of the game.
+    PerMinute,
+    /// A share of the team's, from 0 to 1.
+    Share,
+    /// Game seconds.
+    Seconds,
+}
+
+/// Which end of a board is the top.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Better {
+    Higher,
+    Lower,
+}
+
+/// A global board of one number for one role: each player's best game, best first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ClearBoard {
-    pub champion: ChampionId,
-    /// The ten fastest players' best times, in seconds.
-    pub fastest: Vec<f64>,
+pub struct Board {
+    pub id: String,
+    pub role: Role,
+    pub title: String,
+    pub unit: Unit,
+    pub better: Better,
     /// Players on the board.
     pub players: u32,
-    /// The submitting player's best and its place, from 1.
-    pub yours: Option<ClearPlace>,
+    /// The ten best players' best games.
+    pub top: Vec<BoardRow>,
+    /// The asking player's best game and its place.
+    pub yours: Option<BoardRow>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct ClearPlace {
-    pub time: f64,
+/// One player's best game on a board.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoardRow {
+    /// From 1.
     pub rank: u32,
+    pub value: f64,
+    pub champion: ChampionId,
 }
 
 /// One event of the game. `at` is milliseconds since the game started.
@@ -517,8 +545,9 @@ pub mod routes {
     /// One player's timeline of one game, e.g. `/v1/timelines/EUW1/7400000001/<puuid>`. Answers 404
     /// while Riot has not published the game, and for a player who was not in it.
     pub const TIMELINES: &str = "/v1/timelines";
-    /// Full jungle clears, checked against Riot's record of the game, ranked per champion.
-    pub const CLEAR_RECORDS: &str = "/v1/records/clears";
+    /// The global boards of one role, e.g. `/v1/boards/JUNGLE?puuid=<puuid>`. POST a [`GameClaim`]
+    /// here, without the role, to put a game on its role's boards.
+    pub const BOARDS: &str = "/v1/boards";
 }
 
 #[cfg(test)]

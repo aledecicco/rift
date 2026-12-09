@@ -2,7 +2,7 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, ClearBoard, ClearClaim, Matchup, Matchups, Patch,
+    Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, Matchup, Matchups, Patch,
     PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
@@ -247,27 +247,35 @@ impl StatsSource {
         Ok(Some(response.error_for_status()?.json().await?))
     }
 
-    /// Sends a full clear to the global records.
-    pub async fn submit_clear(&self, http: &reqwest::Client, claim: &ClearClaim) -> Result<Submitted, Error> {
+    /// Sends one of the player's games for the boards of the role they played.
+    pub async fn submit_game(&self, http: &reqwest::Client, claim: &GameClaim) -> Result<Submitted, Error> {
         let Self::Remote { base_url } = self else { return Ok(Submitted::NoServer) };
-        let response = http.post(format!("{base_url}{}", routes::CLEAR_RECORDS)).json(claim).send().await?;
+        let response = http.post(format!("{base_url}{}", routes::BOARDS)).json(claim).send().await?;
         Ok(match response.status() {
             reqwest::StatusCode::NOT_FOUND => Submitted::NotYet,
             reqwest::StatusCode::UNPROCESSABLE_ENTITY => Submitted::Rejected { reason: response.text().await? },
-            _ => Submitted::Ranked { board: response.error_for_status()?.json().await? },
+            _ => Submitted::Placed { boards: response.error_for_status()?.json().await? },
         })
+    }
+
+    /// The boards of one role, with where `puuid` stands. Empty without a server.
+    pub async fn boards(&self, http: &reqwest::Client, role: Role, puuid: Option<&str>) -> Result<Vec<Board>, Error> {
+        let Self::Remote { base_url } = self else { return Ok(Vec::new()) };
+        let query: Vec<_> = puuid.map(|p| ("puuid", p)).into_iter().collect();
+        let url = format!("{base_url}{}/{}", routes::BOARDS, role.as_str());
+        Ok(http.get(url).query(&query).send().await?.error_for_status()?.json().await?)
     }
 }
 
-/// What became of a clear sent for the global records.
+/// What became of a game sent for the boards.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Submitted {
-    /// On the board.
-    Ranked { board: ClearBoard },
+    /// On the boards of its role.
+    Placed { boards: Vec<Board> },
     /// Riot has not published the game yet.
     NotYet,
-    /// It did not fit Riot's record of the game, and why.
+    /// It does not go on the boards, and why.
     Rejected { reason: String },
     /// No Rift server to send it to.
     NoServer,
@@ -531,16 +539,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sends_a_clear_and_reads_the_verdict() {
-        use wiremock::matchers::{body_partial_json, method, path};
+    async fn sends_a_game_for_the_boards_and_reads_them() {
+        use rift_types::{Better, BoardRow, Unit};
+        use wiremock::matchers::{body_partial_json, method, path, query_param};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let board = ClearBoard { champion: ChampionId(62), fastest: vec![185.4], players: 1, yours: None };
+        let board = Board {
+            id: "jungle-cs-10".into(),
+            role: Role::Jungle,
+            title: "Jungle CS by 10 minutes".into(),
+            unit: Unit::Count,
+            better: Better::Higher,
+            players: 1,
+            top: vec![BoardRow { rank: 1, value: 71.0, champion: ChampionId(64) }],
+            yours: None,
+        };
         let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/boards/JUNGLE"))
+            .and(query_param("puuid", "me"))
+            .respond_with(ResponseTemplate::new(200).set_body_json([&board]))
+            .mount(&server)
+            .await;
         Mock::given(method("POST"))
-            .and(path("/v1/records/clears"))
+            .and(path("/v1/boards"))
             .and(body_partial_json(serde_json::json!({ "game_id": 1 })))
-            .respond_with(ResponseTemplate::new(200).set_body_json(&board))
+            .respond_with(ResponseTemplate::new(200).set_body_json([&board]))
             .mount(&server)
             .await;
         Mock::given(body_partial_json(serde_json::json!({ "game_id": 2 })))
@@ -548,22 +572,27 @@ mod tests {
             .mount(&server)
             .await;
         Mock::given(body_partial_json(serde_json::json!({ "game_id": 3 })))
-            .respond_with(ResponseTemplate::new(422).set_body_string("too fast"))
+            .respond_with(ResponseTemplate::new(422).set_body_string("only ranked games go on the boards"))
             .mount(&server)
             .await;
         Mock::given(method("POST")).respond_with(ResponseTemplate::new(500)).mount(&server).await;
 
         let http = reqwest::Client::new();
         let source = StatsSource::from_url(Some(server.uri()));
-        let claim = |game_id| ClearClaim { region: Region::Euw1, game_id, puuid: "me".into(), camps: vec![1.0] };
-        assert_eq!(source.submit_clear(&http, &claim(1)).await.unwrap(), Submitted::Ranked { board });
-        assert_eq!(source.submit_clear(&http, &claim(2)).await.unwrap(), Submitted::NotYet);
+        let claim = |game_id| GameClaim { region: Region::Euw1, game_id, puuid: "me".into() };
+        let placed = Submitted::Placed { boards: vec![board.clone()] };
+        assert_eq!(source.submit_game(&http, &claim(1)).await.unwrap(), placed);
+        assert_eq!(source.submit_game(&http, &claim(2)).await.unwrap(), Submitted::NotYet);
         assert_eq!(
-            source.submit_clear(&http, &claim(3)).await.unwrap(),
-            Submitted::Rejected { reason: "too fast".into() }
+            source.submit_game(&http, &claim(3)).await.unwrap(),
+            Submitted::Rejected { reason: "only ranked games go on the boards".into() }
         );
-        assert!(source.submit_clear(&http, &claim(4)).await.is_err());
-        assert_eq!(StatsSource::Mock.submit_clear(&http, &claim(1)).await.unwrap(), Submitted::NoServer);
+        assert!(source.submit_game(&http, &claim(4)).await.is_err());
+        assert_eq!(StatsSource::Mock.submit_game(&http, &claim(1)).await.unwrap(), Submitted::NoServer);
+
+        assert_eq!(source.boards(&http, Role::Jungle, Some("me")).await.unwrap(), [board]);
+        assert!(source.boards(&http, Role::Top, None).await.is_err());
+        assert_eq!(StatsSource::Mock.boards(&http, Role::Top, None).await.unwrap(), [] as [Board; 0]);
     }
 
     #[tokio::test]

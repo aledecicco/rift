@@ -1115,3 +1115,47 @@ footer {
   font-size: 1.3rem;
   color: var(--accent);
 }
+
+.role-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.75rem 0;
+}
+
+.role-tabs button {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: inherit;
+  padding: 0.2rem 0.8rem;
+  cursor: pointer;
+}
+
+.role-tabs button[aria-selected="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+
+.board-card {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+}
+
+.board-card h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.board-rows {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  line-height: 1.6;
+}
