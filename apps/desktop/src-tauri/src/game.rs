@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use lcu::live::{self, LiveGame};
 
-/// Asks the game for its state every `interval`, for the life of the app. Reports each snapshot
+/// Asks the game for its state every `interval`, or faster while a jungle clear can run, for the
+/// life of the app. Reports each snapshot
 /// while a game runs, and `None` once when it ends.
 pub async fn watch(url: String, interval: Duration, mut on_change: impl FnMut(Option<LiveGame>)) {
     // The game presents Riot's self-signed certificate, on 127.0.0.1 only.
@@ -14,11 +15,13 @@ pub async fn watch(url: String, interval: Duration, mut on_change: impl FnMut(Op
     let mut in_game = false;
     loop {
         let game = poll(&http, &url).await;
+        let wait =
+            if game.as_ref().is_some_and(crate::clear::needs_precision) { crate::clear::FAST_POLL } else { interval };
         if game.is_some() || in_game {
             in_game = game.is_some();
             on_change(game);
         }
-        tokio::time::sleep(interval).await;
+        tokio::time::sleep(wait).await;
     }
 }
 

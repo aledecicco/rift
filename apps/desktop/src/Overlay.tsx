@@ -1,5 +1,6 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { itemIcon, onOverlay } from "./api";
+import { gap, preciseClock } from "./clear";
 import { progressText, STATE_LABEL } from "./goals";
 import type { Overlay as OverlayData } from "./types";
 
@@ -43,6 +44,17 @@ export function Overlay() {
               >
                 <span class="dim">Your best</span> {ghost().best} CS{" "}
                 <span class="dim">· {signed(ghost().cs - ghost().best)}</span>
+              </p>
+            )}
+          </Show>
+          <Show when={o().clear}>
+            {(split) => (
+              <p
+                class={["clear", split().at > (split().best ?? Number.POSITIVE_INFINITY) ? "behind" : "ahead"]}
+                title="Your jungle clear against your fastest full clear on this champion"
+              >
+                <span class="dim">Camp {split().camp}</span> {preciseClock(split().at)}
+                <Show when={split().best}>{(best) => <span class="dim"> · {gap(split().at - best())}</span>}</Show>
               </p>
             )}
           </Show>

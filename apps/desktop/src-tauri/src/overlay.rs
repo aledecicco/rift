@@ -23,6 +23,8 @@ pub struct Overlay {
     pub pace: Option<Pace>,
     /// The player's CS against their own best game on the champion, filled in by the caller.
     pub ghost: Option<crate::history::Ghost>,
+    /// The jungle clear against the player's fastest, filled in by the caller.
+    pub clear: Option<crate::clear::Split>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -114,6 +116,7 @@ pub fn derive(
             .collect(),
         goal: None,
         ghost: None,
+        clear: None,
         pace: benchmark.and_then(|b| pace(game, b)),
     }
 }

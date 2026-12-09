@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod builds;
+mod clear;
 mod client;
 mod ddragon;
 mod game;
@@ -312,9 +313,14 @@ impl GameLog {
     }
 
     /// Records the moment and answers how the player stands against their best game.
-    fn follow(&self, game: &LiveGame) -> Option<history::Ghost> {
-        self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner).update(game);
-        self.history().ghost(game)
+    fn follow(&self, game: &LiveGame) -> (Option<history::Ghost>, Option<clear::Split>) {
+        let camps = {
+            let mut tape = self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            tape.update(game);
+            tape.camps()
+        };
+        let history = self.history();
+        (history.ghost(game), history.split(game, &camps))
     }
 
     /// Keeps the game that just ended, and starts a fresh tape.
@@ -342,10 +348,11 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
     let goals = handle.state::<Goals>();
     let log = handle.state::<GameLog>();
     if let Some(game) = game {
-        let ghost = log.follow(&game);
+        let (ghost, clear) = log.follow(&game);
         handle.state::<AppState>().overlay(&game).await.ok().flatten().map(|mut o| {
             o.goal = goals.follow(&game);
             o.ghost = ghost;
+            o.clear = clear;
             o
         })
     } else {
@@ -712,7 +719,7 @@ mod tests {
 
         let log = GameLog::open(path.clone());
         for name in ["early", "mid", "late", "ended"] {
-            assert_eq!(log.follow(&read(name)), None, "no past game to race");
+            assert_eq!(log.follow(&read(name)).0, None, "no past game to race");
         }
         log.finish_game(7, Some(42), Some("16.23".into())).unwrap();
         log.finish_game(8, None, None).unwrap();
@@ -721,7 +728,7 @@ mod tests {
         let games = reopened.history().games.clone();
         assert_eq!(games.len(), 1, "one game, kept once");
         assert_eq!((games[0].ended_at, games[0].won, games[0].deaths.len()), (7, Some(true), 5));
-        let ghost = reopened.follow(&read("mid")).unwrap();
+        let ghost = reopened.follow(&read("mid")).0.unwrap();
         assert_eq!((ghost.cs, ghost.best_played_at), (60, 7));
         std::fs::remove_dir_all(&dir).unwrap();
     }

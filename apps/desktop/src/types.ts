@@ -169,6 +169,7 @@ export interface Overlay {
   goal: GoalProgress | null;
   pace: Pace | null;
   ghost: Ghost | null;
+  clear: ClearSplit | null;
 }
 
 /** The player's CS against their own best game on the champion, at the same moment. */
@@ -177,6 +178,16 @@ export interface Ghost {
   best: number;
   /** Unix time in milliseconds. */
   best_played_at: number;
+}
+
+/** Where a jungle clear stands against the player's fastest full clear on the champion. */
+export interface ClearSplit {
+  /** Camps cleared so far. */
+  camp: number;
+  /** Seconds into the game the latest camp was done. */
+  at: number;
+  /** When the same camp was done in the fastest full clear. */
+  best: number | null;
 }
 
 export type Goal =
@@ -381,6 +392,8 @@ export interface GameRecord {
   note: string | null;
   /** The patch the game was played on, e.g. "16.23"; null for games from before Rift kept it. */
   patch: string | null;
+  /** When each camp of a jungler's first clear was done, in seconds. Empty off the jungle. */
+  clear: number[];
 }
 
 export interface Death {

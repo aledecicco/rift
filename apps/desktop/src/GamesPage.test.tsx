@@ -116,4 +116,13 @@ describe("GamesPage", () => {
     await screen.findByRole("region", { name: "Game review" });
     expect(screen.queryByRole("button", { name: /Watch from/ })).toBeNull();
   });
+
+  test("shows a jungler's clear, camp by camp, to the tenth", async () => {
+    serve([game({ champion: "MonkeyKing", role: "JUNGLE", clear: [103.3, 124.9, 141.1, 170, 181.6, 192.4, 230] })]);
+    page();
+    const review = await screen.findByRole("region", { name: "Game review" });
+    expect(review.querySelector(".clear-splits")?.textContent).toBe(
+      "Clear 1: 1:43.3 · 2: 2:04.9 · 3: 2:21.1 · 4: 2:50.0 · 5: 3:01.6 · 6: 3:12.4 · 7: 3:50.0 · full clear 3:12.4",
+    );
+  });
 });

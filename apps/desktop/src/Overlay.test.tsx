@@ -28,6 +28,7 @@ function midGame(): OverlayData {
     goal: null,
     pace: null,
     ghost: null,
+    clear: null,
   };
 }
 
@@ -108,6 +109,20 @@ describe("Overlay", () => {
 
     await update({ ...midGame(), ghost: { cs: 61, best: 61, best_played_at: 1_700_000_000_000 } });
     expect(document.querySelector(".ghost")?.textContent).toBe("Your best 61 CS · ±0");
+  });
+
+  test("splits a jungle clear against the player's fastest, to the tenth", async () => {
+    render(() => <Overlay />);
+    await update({ ...midGame(), clear: { camp: 3, at: 141.06, best: 142.3 } });
+    const clear = document.querySelector(".clear");
+    expect(clear?.textContent).toBe("Camp 3 2:21.1 · −1.2 s");
+    expect(clear?.className).toBe("clear ahead");
+
+    await update({ ...midGame(), clear: { camp: 4, at: 170.5, best: 168 } });
+    expect(document.querySelector(".clear")?.className).toBe("clear behind");
+
+    await update({ ...midGame(), clear: { camp: 1, at: 103.3, best: null } });
+    expect(document.querySelector(".clear")?.textContent).toBe("Camp 1 1:43.3");
   });
 
   test("clears when the game ends", async () => {
