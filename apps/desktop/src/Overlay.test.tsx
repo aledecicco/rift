@@ -26,6 +26,7 @@ function midGame(): OverlayData {
       { item: { id: 4645, name: "Shadowflame", gold: 3200 }, owned: false },
     ],
     goal: null,
+    pace: null,
   };
 }
 
@@ -81,6 +82,17 @@ describe("Overlay", () => {
 
     await update({ ...midGame(), goal: { goal: { kind: "deaths", max: 3 }, value: 4, pace: null, state: "missed" } });
     expect(document.querySelector(".goal")?.textContent).toBe("Missed 4 / 3 deaths");
+  });
+
+  test("shows CS against the usual range, coloured by where it stands", async () => {
+    render(() => <Overlay />);
+    await update(midGame());
+    expect(document.querySelector(".pace")).toBeNull();
+
+    await update({ ...midGame(), pace: { cs: 81, typical: { low: 61.6, mid: 70, high: 78.4 }, standing: "ahead" } });
+    const pace = document.querySelector(".pace");
+    expect(pace?.textContent).toBe("Pace 81 CS · usually 62–78");
+    expect(pace?.className).toBe("pace ahead");
   });
 
   test("clears when the game ends", async () => {

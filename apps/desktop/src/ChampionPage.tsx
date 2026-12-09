@@ -1,6 +1,7 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchChampion, passiveIcon, spellIcon } from "./api";
 import { BuildPanel } from "./BuildPanel";
+import { PacePanel } from "./PacePanel";
 import { intervalText, percent, ROLE_LABEL, type TierRow, withMargin } from "./tier";
 import type { RankFilter } from "./types";
 
@@ -68,6 +69,9 @@ export function ChampionPage(props: Props) {
               rank={props.rank}
               roles={byGames().map((r) => r.role)}
             />
+          </Show>
+          <Show when={byGames()[0]}>
+            {(top) => <PacePanel slug={props.slug} lane={top().role} rank={props.rank} />}
           </Show>
 
           <h3>Abilities</h3>

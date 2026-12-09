@@ -6,13 +6,16 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use rift_types::{
-    Ability, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, RankFilter, Role, RunePage,
-    StatsSnapshot,
+    Ability, Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, RankFilter, Role,
+    RunePage, Spread, StatsSnapshot,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
 use crate::ingest::{Game, Pick};
+
+/// The fewest games a benchmark minute rests on.
+const MIN_BENCHMARK_GAMES: usize = 3;
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS matches (
@@ -193,15 +196,51 @@ impl Store {
     }
 
     /// The most played build of a champion in a role. `None` before any game was crawled.
-    pub fn build(&self, champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Option<ChampionBuild> {
-        let picks: Vec<Pick> = self.with(|c| {
+    fn picks(&self, champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Vec<Pick> {
+        self.with(|c| {
             let mut stmt = c.prepare(
                 "SELECT p.pick FROM picks p JOIN matches m ON m.id = p.match_id
                  WHERE p.champion = ?1 AND p.role = ?2 AND m.counted = 1 AND m.patch = ?3 AND (?4 = 'ALL' OR m.rank = ?4)",
             )?;
             let rows = stmt.query_map(params![champion.0, text(role), patch.as_str(), text(rank)], |r| r.get::<_, String>(0))?;
             Ok(rows.filter_map(|r| r.ok().and_then(|json| serde_json::from_str(&json).ok())).collect())
-        });
+        })
+    }
+
+    /// How games on this champion and role usually go, minute by minute. `None` before any game
+    /// with a timeline is stored.
+    pub fn benchmark(&self, champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Option<Benchmark> {
+        let picks = self.picks(champion, role, patch, rank);
+        let timed: Vec<&Pick> = picks.iter().filter(|p| !p.cs.is_empty()).collect();
+        // A minute is shown while at least half the games, and never fewer than `MIN_BENCHMARK_GAMES`, reached it.
+        let enough = (timed.len() / 2).max(MIN_BENCHMARK_GAMES);
+        let spreads = |values: &dyn Fn(&Pick) -> Vec<f64>| -> Vec<Spread> {
+            let series: Vec<Vec<f64>> = timed.iter().map(|p| values(p)).collect();
+            (0..)
+                .map_while(|i| {
+                    let mut at: Vec<f64> = series.iter().filter_map(|s| s.get(i).copied()).collect();
+                    (at.len() >= enough).then(|| Spread::of(&mut at)).flatten()
+                })
+                .collect()
+        };
+        let cs = spreads(&|p| p.cs.iter().map(|&c| f64::from(c)).collect());
+        if cs.is_empty() {
+            return None;
+        }
+        Some(Benchmark {
+            champion,
+            role,
+            patch: patch.clone(),
+            rank,
+            games: u32::try_from(timed.len()).unwrap_or(u32::MAX),
+            gold: spreads(&|p| p.gold.iter().map(|&g| f64::from(g)).collect()),
+            core_item_times: spreads(&|p| p.core_item_times.iter().map(|&t| f64::from(t)).collect()),
+            cs,
+        })
+    }
+
+    pub fn build(&self, champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Option<ChampionBuild> {
+        let picks = self.picks(champion, role, patch, rank);
         most_played(&picks).map(|(runes, summoner_spells, priority, starting_items, core_items)| ChampionBuild {
             champion,
             role,
@@ -320,6 +359,26 @@ pub mod tests {
         let orianna = store.matchups(ChampionId(61), Role::Middle, &patch(), RankFilter::All);
         assert_eq!(orianna.opponents, [Matchup { opponent: ChampionId(103), games: 3, wins: 1 }]);
         assert_eq!(store.matchups(ChampionId(103), Role::Top, &patch(), RankFilter::All).opponents, []);
+    }
+
+    #[tokio::test]
+    async fn benchmarks_spread_each_minute_across_games() {
+        let store = crawled().await;
+        let ahri = store.benchmark(ChampionId(103), Role::Middle, &patch(), RankFilter::All).unwrap();
+
+        assert_eq!(ahri.games, 3);
+        assert_eq!(ahri.cs.len(), 30);
+        assert_eq!(ahri.cs[9], Spread { low: 55.0, mid: 59.0, high: 63.5 }, "59, 68 and 51 CS at ten minutes");
+        assert!((ahri.gold[9].mid - 4500.0).abs() < f64::EPSILON);
+        assert_eq!(ahri.core_item_times.len(), 4);
+        assert!((ahri.core_item_times[0].mid - 500.0).abs() < f64::EPSILON, "{:?}", ahri.core_item_times[0]);
+
+        assert_eq!(
+            store.benchmark(ChampionId(103), Role::Middle, &patch(), RankFilter::Gold),
+            None,
+            "two games are too few"
+        );
+        assert_eq!(store.benchmark(ChampionId(103), Role::Top, &patch(), RankFilter::All), None);
     }
 
     #[tokio::test]
