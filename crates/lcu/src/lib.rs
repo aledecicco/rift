@@ -5,6 +5,7 @@ pub mod champ_select;
 pub mod client;
 pub mod import;
 pub mod live;
+pub mod lobby;
 pub mod lockfile;
 pub mod mastery;
 pub mod redact;

@@ -3,8 +3,8 @@ import { championIcon, fetchGames, onGames, setNote, watchMoment } from "./api";
 import { OneThing } from "./OneThing";
 import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
-import { line } from "./TiltGuard";
-import { MIN_GAMES, records, SITUATION_TEXT } from "./tilt";
+import { percent, winInterval } from "./tier";
+import { byDayPart, DAY_PART_TEXT, line, MIN_GAMES, records, SITUATION_TEXT } from "./tilt";
 import type { Catalog, Death, GameRecord, ReplayOpened } from "./types";
 
 interface Props {
@@ -187,6 +187,21 @@ function Patterns(props: { games: GameRecord[] }) {
               {t.games >= MIN_GAMES && t.otherGames >= MIN_GAMES
                 ? line(t)
                 : `${SITUATION_TEXT[t.situation]}: ${t.games} of ${MIN_GAMES} games needed so far.`}
+            </li>
+          )}
+        </For>
+      </ul>
+      <h4>When you play best</h4>
+      <ul>
+        <For each={byDayPart(props.games)}>
+          {(p) => (
+            <li>
+              {DAY_PART_TEXT[p.part]}:{" "}
+              {p.games >= MIN_GAMES
+                ? `${percent(p.wins / p.games)} over ${p.games} games (likely ${winInterval(p.wins, p.games)
+                    .map(percent)
+                    .join("–")})`
+                : `${p.games} of ${MIN_GAMES} games needed so far`}
             </li>
           )}
         </For>

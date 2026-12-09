@@ -376,6 +376,23 @@ fn set_note(log: tauri::State<'_, GameLog>, ended_at: i64, note: String) -> Resu
     Ok(())
 }
 
+/// Where the player stands in the client's queue. `None` while the client is closed.
+#[tauri::command]
+async fn queue_phase() -> Option<lcu::lobby::Phase> {
+    lcu::lobby::phase(&client_rest().await.ok()?).await.ok()
+}
+
+/// Queues the player, in the lobby they are in or a new Ranked Solo/Duo one with `roles`.
+#[tauri::command]
+async fn play(roles: Option<[Role; 2]>) -> Result<lcu::lobby::Phase, Error> {
+    Ok(lcu::lobby::play(&client_rest().await?, lcu::lobby::RANKED_SOLO, roles).await?)
+}
+
+#[tauri::command]
+async fn stop_queue() -> Result<(), Error> {
+    Ok(lcu::lobby::stop(&client_rest().await?).await?)
+}
+
 /// Seconds of play shown before the moment asked for, to see it coming.
 const REPLAY_LEAD: u32 = 15;
 
@@ -650,7 +667,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .invoke_handler(tauri::generate_handler![
             games,
+            play,
+            queue_phase,
             set_note,
+            stop_queue,
             watch_moment,
             catalog,
             champion,
