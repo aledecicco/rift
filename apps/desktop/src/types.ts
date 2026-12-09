@@ -389,3 +389,6 @@ export interface Death {
 }
 
 export type ReplayOpened = "watching" | "downloading" | "unavailable";
+
+/** Where the player stands in the client's queue. */
+export type QueuePhase = "idle" | "lobby" | "searching" | "ready_check" | "playing";

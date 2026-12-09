@@ -15,6 +15,7 @@ import type {
   Overlay,
   PatchNotes,
   ProfileView,
+  QueuePhase,
   RankFilter,
   Region,
   ReplayOpened,
@@ -72,6 +73,12 @@ export const onGames = (callback: () => void) => listen("games", () => callback(
 export const setNote = (endedAt: number, note: string) => invoke<void>("set_note", { endedAt, note });
 /** Opens the game's replay at just before `at` seconds. */
 export const watchMoment = (gameId: number, at: number) => invoke<ReplayOpened>("watch_moment", { gameId, at });
+
+/** The client's queue state; null while the client is closed. */
+export const queuePhase = () => invoke<QueuePhase | null>("queue_phase");
+/** Queues the player, in their lobby or a new Ranked Solo/Duo one with these roles. */
+export const play = (roles: [Role, Role]) => invoke<QueuePhase>("play", { roles });
+export const stopQueue = () => invoke<void>("stop_queue");
 
 export const fetchGoals = () => invoke<GoalSummary>("goals");
 export const setGoal = (goal: Goal | null) => invoke<GoalSummary>("set_goal", { goal });
