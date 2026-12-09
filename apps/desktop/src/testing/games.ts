@@ -23,5 +23,6 @@ export const game = (overrides: Partial<GameRecord> = {}): GameRecord => ({
   deaths: [],
   note: null,
   patch: "16.23",
+  clear: [],
   ...overrides,
 });

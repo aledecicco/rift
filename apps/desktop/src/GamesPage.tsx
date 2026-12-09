@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
 import { championIcon, fetchGames, onGames, setNote, watchMoment } from "./api";
+import { fullClear, preciseClock } from "./clear";
 import { OneThing } from "./OneThing";
 import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
@@ -109,6 +110,12 @@ function GameReview(props: { game: GameRecord; name: (slug: string) => string; o
         <Show when={props.game.opponent}>{(o) => <span class="dim"> vs {props.name(o())}</span>}</Show>{" "}
         <Result won={props.game.won} /> <span class="dim">· {clock(props.game.seconds)}</span>
       </h3>
+      <Show when={props.game.clear.length > 0}>
+        <p class="clear-splits">
+          <span class="dim">Clear</span> {props.game.clear.map((t, i) => `${i + 1}: ${preciseClock(t)}`).join(" · ")}
+          <Show when={fullClear(props.game.clear)}>{(t) => <strong> · full clear {preciseClock(t())}</strong>}</Show>
+        </p>
+      </Show>
       <OneThing game={props.game} name={props.name(props.game.champion)} />
       <Show when={props.game.opponent}>
         {(opponent) => <NoteBox game={props.game} opponent={props.name(opponent())} onSaved={props.onChange} />}
