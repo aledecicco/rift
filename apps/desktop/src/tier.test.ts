@@ -6,8 +6,22 @@ const catalog: Catalog = {
   version: "16.23.1",
   patch: "16.23",
   champions: [
-    { id: 103, slug: "Ahri", name: "Ahri", title: "the Nine-Tailed Fox" },
-    { id: 62, slug: "MonkeyKing", name: "Wukong", title: "the Monkey King" },
+    {
+      id: 103,
+      slug: "Ahri",
+      name: "Ahri",
+      title: "the Nine-Tailed Fox",
+      tags: ["Mage", "Assassin"],
+      ratings: { attack: 3, magic: 8, defense: 4 },
+    },
+    {
+      id: 62,
+      slug: "MonkeyKing",
+      name: "Wukong",
+      title: "the Monkey King",
+      tags: ["Fighter", "Tank"],
+      ratings: { attack: 8, magic: 2, defense: 5 },
+    },
   ],
 };
 

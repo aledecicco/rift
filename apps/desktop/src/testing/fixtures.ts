@@ -1,4 +1,4 @@
-import type { BuildView, Catalog, ChampSelect, LivePlayer, ProfileView, Role } from "../types";
+import type { BuildView, Catalog, ChampSelect, LivePlayer, ProfileView, Role, StatsSnapshot } from "../types";
 
 const rune = (id: number, name: string) => ({ id, name, icon: `perk-images/${id}.png`, summary: `${name} summary` });
 
@@ -46,12 +46,38 @@ export function ahriBuild(role: Role = "MIDDLE"): BuildView {
   };
 }
 
+/** This patch's numbers for the fixture catalog's champions. */
+export const snapshot: StatsSnapshot = {
+  patch: "16.23",
+  rank: "ALL",
+  total_matches: 100_000,
+  bans: [[103, 9_000]],
+  rows: [
+    { champion: 103, role: "MIDDLE", games: 5_000, wins: 2_550 },
+    { champion: 62, role: "TOP", games: 3_000, wins: 1_500 },
+  ],
+};
+
 export const catalog: Catalog = {
   version: "16.23.1",
   patch: "16.23",
   champions: [
-    { id: 103, slug: "Ahri", name: "Ahri", title: "the Nine-Tailed Fox" },
-    { id: 62, slug: "MonkeyKing", name: "Wukong", title: "the Monkey King" },
+    {
+      id: 103,
+      slug: "Ahri",
+      name: "Ahri",
+      title: "the Nine-Tailed Fox",
+      tags: ["Mage", "Assassin"],
+      ratings: { attack: 3, magic: 8, defense: 4 },
+    },
+    {
+      id: 62,
+      slug: "MonkeyKing",
+      name: "Wukong",
+      title: "the Monkey King",
+      tags: ["Fighter", "Tank"],
+      ratings: { attack: 8, magic: 2, defense: 5 },
+    },
   ],
 };
 

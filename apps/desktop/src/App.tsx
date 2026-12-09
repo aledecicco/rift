@@ -191,7 +191,7 @@ export function App() {
               when={page() === null}
               fallback={
                 page() === "games" ? (
-                  <GamesPage catalog={catalog()} onBack={() => setPage(null)} />
+                  <GamesPage catalog={catalog()} snapshot={stats().snapshot} onBack={() => setPage(null)} />
                 ) : (
                   <PatchNotesPage catalog={catalog()} onBack={() => setPage(null)} onOpen={openChampion} />
                 )
