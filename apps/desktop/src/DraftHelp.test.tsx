@@ -3,7 +3,8 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { DraftHelp } from "./DraftHelp";
 import { catalog, midDraft } from "./testing/fixtures";
-import type { ChampionId, Matchups, StatsSnapshot } from "./types";
+import { game } from "./testing/games";
+import type { ChampionId, GameRecord, Matchups, StatsSnapshot } from "./types";
 
 afterEach(() => {
   cleanup();
@@ -31,10 +32,11 @@ const ahriIntoWukong: Matchups = {
   opponents: [{ opponent: 62, games: 200, wins: 120 }],
 };
 
-function serve(pool: ChampionId[]) {
+function serve(pool: ChampionId[], games: GameRecord[] = []) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
     if (cmd === "my_champions") return pool;
+    if (cmd === "games") return games;
     if (cmd === "matchups") {
       asked.push(args);
       return [ahriIntoWukong];
@@ -69,6 +71,13 @@ describe("DraftHelp", () => {
 
     within(section).getByRole("button", { name: "Ahri" }).click();
     expect(onOpen).toHaveBeenCalledWith("Ahri");
+  });
+
+  test("brings back the player's own record and notes against the likely opponent", async () => {
+    serve([103], [game({ won: false, note: "Wukong wins early trades: farm until 6" }), game({ won: true })]);
+    help();
+    const notes = await screen.findByRole("region", { name: "Your notes against Wukong" });
+    expect(notes.textContent).toBe("You against Wukong: 1W 1LOn Ahri: Wukong wins early trades: farm until 6");
   });
 
   test("explains itself when the client has not said which champions the player plays", async () => {

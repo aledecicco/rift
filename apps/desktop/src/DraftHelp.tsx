@@ -1,6 +1,7 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchMatchups, fetchMyChampions } from "./api";
 import { likelyOpponent, myRole, type Suggestion, suggest } from "./draft";
+import { OpponentNotes } from "./OpponentNotes";
 import { percent, ROLE_LABEL, winInterval } from "./tier";
 import type { Catalog, ChampionId, ChampSelect, RankFilter, StatsSnapshot } from "./types";
 
@@ -47,6 +48,14 @@ export function DraftHelp(props: Props) {
             From your champions · {ROLE_LABEL[r()]}
             <Show when={opponent()}>{(o) => <span class="dim"> · likely against {o().name}</span>}</Show>
           </h3>
+          <Show when={opponent()}>
+            {(o) => (
+              <OpponentNotes
+                opponent={o().slug}
+                name={(slug) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug}
+              />
+            )}
+          </Show>
           <Errored fallback={<p class="meta">Rift could not read your champions from the client.</p>}>
             <Loading fallback={<p class="meta">Reading your champions…</p>}>
               <Show

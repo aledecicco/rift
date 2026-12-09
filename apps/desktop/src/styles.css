@@ -809,3 +809,25 @@ footer {
 .pattern {
   font-weight: 600;
 }
+
+.note-box {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.note-box textarea {
+  width: 100%;
+  font: inherit;
+}
+
+.opponent-notes {
+  border-left: 3px solid var(--accent);
+  padding-left: 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.opponent-notes ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1rem;
+}
