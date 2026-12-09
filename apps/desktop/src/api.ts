@@ -7,6 +7,7 @@ import type {
   ChampionDetail,
   ChampionId,
   ChampSelect,
+  GameRecord,
   Goal,
   GoalSummary,
   LivePlayer,
@@ -16,6 +17,7 @@ import type {
   ProfileView,
   RankFilter,
   Region,
+  ReplayOpened,
   Role,
   StatsResponse,
 } from "./types";
@@ -61,6 +63,13 @@ export const fetchLiveGame = () => invoke<LivePlayer[] | null>("live_game");
 /** Calls back when the players of the running game change, and with `null` once it ends. */
 export const onLiveGame = (callback: (players: LivePlayer[] | null) => void) =>
   listen<LivePlayer[] | null>("live-game", (event) => callback(event.payload));
+
+/** The player's games recorded on this computer, newest first. */
+export const fetchGames = () => invoke<GameRecord[]>("games");
+/** Calls back when a game ends and has been recorded. Resolves to the function that stops listening. */
+export const onGames = (callback: () => void) => listen("games", () => callback());
+/** Opens the game's replay at just before `at` seconds. */
+export const watchMoment = (gameId: number, at: number) => invoke<ReplayOpened>("watch_moment", { gameId, at });
 
 export const fetchGoals = () => invoke<GoalSummary>("goals");
 export const setGoal = (goal: Goal | null) => invoke<GoalSummary>("set_goal", { goal });
