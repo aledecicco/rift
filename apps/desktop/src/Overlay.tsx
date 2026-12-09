@@ -35,6 +35,17 @@ export function Overlay() {
               </p>
             )}
           </Show>
+          <Show when={o().ghost}>
+            {(ghost) => (
+              <p
+                class={["ghost", ghost().cs >= ghost().best ? "ahead" : "behind"]}
+                title="CS against your best game on this champion, at the same moment"
+              >
+                <span class="dim">Your best</span> {ghost().best} CS{" "}
+                <span class="dim">· {signed(ghost().cs - ghost().best)}</span>
+              </p>
+            )}
+          </Show>
           <Show when={o().next_skill}>
             {(skill) => (
               <p class={{ skill: true, now: skill().now }}>
@@ -56,3 +67,6 @@ export function Overlay() {
     </Show>
   );
 }
+
+/** `+3`, `−2` or `±0`. */
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");

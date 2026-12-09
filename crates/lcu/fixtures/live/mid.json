@@ -18,7 +18,8 @@
       "W": {
         "abilityLevel": 1
       }
-    }
+    },
+    "currentGold": 412.0
   },
   "allPlayers": [
     {
@@ -44,7 +45,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 8
     },
     {
       "riotId": "Player1#RIFT",
@@ -72,7 +74,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 8
     },
     {
       "riotId": "Player2#RIFT",
@@ -103,7 +106,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 9
     },
     {
       "riotId": "Player3#RIFT",
@@ -137,7 +141,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 7
     },
     {
       "riotId": "Player4#RIFT",
@@ -162,7 +167,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 6
     },
     {
       "riotId": "Player5#RIFT",
@@ -193,7 +199,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 8
     },
     {
       "riotId": "Myself#RIFT",
@@ -227,7 +234,8 @@
         {
           "itemID": 3364
         }
-      ]
+      ],
+      "level": 7
     },
     {
       "riotId": "Player7#RIFT",
@@ -258,7 +266,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 9
     },
     {
       "riotId": "Player8#RIFT",
@@ -283,7 +292,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 7
     },
     {
       "riotId": "Player9#RIFT",
@@ -314,7 +324,52 @@
         {
           "itemID": 3364
         }
-      ]
+      ],
+      "level": 6
     }
-  ]
+  ],
+  "events": {
+    "Events": [
+      {
+        "EventID": 0,
+        "EventName": "GameStart",
+        "EventTime": 0.03
+      },
+      {
+        "EventID": 1,
+        "EventName": "ChampionKill",
+        "EventTime": 301.2,
+        "KillerName": "Myself",
+        "VictimName": "Player1",
+        "Assisters": [
+          "Player7"
+        ]
+      },
+      {
+        "EventID": 2,
+        "EventName": "ChampionKill",
+        "EventTime": 412.3,
+        "KillerName": "Player1",
+        "VictimName": "Myself",
+        "Assisters": [
+          "Player2"
+        ]
+      },
+      {
+        "EventID": 3,
+        "EventName": "DragonKill",
+        "EventTime": 480.0,
+        "DragonType": "Fire",
+        "Stolen": "False",
+        "KillerName": "Player1",
+        "Assisters": []
+      },
+      {
+        "EventID": 4,
+        "EventName": "ChampionKill",
+        "EventTime": 500.0,
+        "KillerName": "Player0"
+      }
+    ]
+  }
 }

@@ -1,0 +1,301 @@
+//! The player's own games, recorded on this computer from the Live Client Data API as they are
+//! played: CS at each minute, each death and what surrounded it, and the result. Nothing here
+//! leaves the computer. Ghost, the race against the player's best game, reads from it.
+
+use std::path::{Path, PathBuf};
+
+use lcu::live::LiveGame;
+use rift_types::Role;
+use serde::{Deserialize, Serialize};
+
+/// Shorter games are remakes and are not kept.
+const SHORTEST_GAME: f64 = 5.0 * 60.0;
+/// Minutes of CS kept for a game. Later minutes are rarely compared.
+const MINUTES: usize = 60;
+/// Games kept on disk, newest last.
+const KEPT: usize = 500;
+/// Ghost waits until the lane has settled.
+const GHOST_FROM: f64 = 3.0 * 60.0;
+/// Ghost races the best game by CS at this minute.
+const BEST_AT_MINUTE: usize = 10;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameRecord {
+    /// Unix time in milliseconds.
+    pub ended_at: i64,
+    /// Data Dragon's champion id.
+    pub champion: String,
+    pub role: Option<Role>,
+    /// The enemy champion in the same role.
+    pub opponent: Option<String>,
+    /// `None` when the game's end was not seen, as when the client closed first.
+    pub won: Option<bool>,
+    pub seconds: u32,
+    /// CS by the end of each minute, from minute 1.
+    pub cs: Vec<u32>,
+    pub deaths: Vec<Death>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Death {
+    /// Seconds since the game started.
+    pub at: u32,
+    /// The killer's champion, `None` for a turret, minion or monster.
+    pub killer: Option<String>,
+    pub killer_level: Option<u8>,
+    /// The player's level.
+    pub level: u8,
+    /// Enemy champions credited with the kill or an assist.
+    pub enemies: u8,
+    /// Gold the player was carrying, unspent.
+    pub unspent_gold: u32,
+}
+
+/// One game as it is being played.
+#[derive(Debug, Clone, Default)]
+pub struct Tape {
+    champion: String,
+    role: Option<Role>,
+    opponent: Option<String>,
+    seconds: f64,
+    cs: Vec<u32>,
+    deaths: Vec<Death>,
+    won: Option<bool>,
+}
+
+impl Tape {
+    pub fn update(&mut self, game: &LiveGame) {
+        if self.champion.is_empty() {
+            self.champion.clone_from(&game.champion);
+            self.role = game.position;
+            self.opponent = game
+                .players
+                .iter()
+                .find(|p| !p.ally && p.position.is_some() && p.position == game.position)
+                .map(|p| p.champion.clone());
+        }
+        // A missed second of polling leaves the same CS on each minute it skipped.
+        #[expect(clippy::cast_precision_loss, reason = "minute counts are tiny")]
+        while self.cs.len() < MINUTES && game.game_time >= (self.cs.len() + 1) as f64 * 60.0 {
+            self.cs.push(game.creep_score);
+        }
+        for death in game.my_deaths.iter().skip(self.deaths.len()) {
+            self.deaths.push(Death {
+                at: death.at,
+                killer: death.killer.clone(),
+                killer_level: death.killer_level,
+                level: game.level,
+                enemies: death.enemies,
+                unspent_gold: game.current_gold,
+            });
+        }
+        self.seconds = game.game_time;
+        self.won = game.won.or(self.won);
+    }
+
+    /// The game as kept, or `None` for a remake or a tape that saw no game.
+    #[must_use]
+    pub fn finish(self, ended_at: i64) -> Option<GameRecord> {
+        if self.champion.is_empty() || self.seconds < SHORTEST_GAME {
+            return None;
+        }
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "game time is positive and small")]
+        let seconds = self.seconds as u32;
+        Some(GameRecord {
+            ended_at,
+            champion: self.champion,
+            role: self.role,
+            opponent: self.opponent,
+            won: self.won,
+            seconds,
+            cs: self.cs,
+            deaths: self.deaths,
+        })
+    }
+}
+
+/// The player's best game on the champion, at the same point of the game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Ghost {
+    pub cs: u32,
+    /// CS in the best game at this moment.
+    pub best: u32,
+    /// When the best game was played, Unix time in milliseconds.
+    pub best_played_at: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct History {
+    pub games: Vec<GameRecord>,
+}
+
+impl History {
+    /// A missing or unreadable file starts an empty history.
+    #[must_use]
+    pub fn load(path: &Path) -> Self {
+        std::fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+    }
+
+    /// # Errors
+    /// When the folder cannot be created or the file written.
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let json = serde_json::to_vec(self).map_err(std::io::Error::other)?;
+        // Written whole then renamed, so a crash never leaves half a file.
+        let partial = path.with_extension("json.partial");
+        std::fs::write(&partial, json)?;
+        std::fs::rename(partial, path)
+    }
+
+    pub fn record(&mut self, game: GameRecord) {
+        self.games.push(game);
+        let excess = self.games.len().saturating_sub(KEPT);
+        self.games.drain(..excess);
+    }
+
+    /// The game on `champion` with the most CS at ten minutes; the earlier one on a tie.
+    #[must_use]
+    pub fn best(&self, champion: &str) -> Option<&GameRecord> {
+        self.games
+            .iter()
+            .filter(|g| g.champion == champion && g.cs.len() >= BEST_AT_MINUTE)
+            .rev()
+            .max_by_key(|g| g.cs[BEST_AT_MINUTE - 1])
+    }
+
+    /// `None` early in the game, without a past game on the champion, or past the end of the best one.
+    #[must_use]
+    pub fn ghost(&self, game: &LiveGame) -> Option<Ghost> {
+        if game.game_time < GHOST_FROM {
+            return None;
+        }
+        let best = self.best(&game.champion)?;
+        Some(Ghost { cs: game.creep_score, best: cs_at(&best.cs, game.game_time)?, best_played_at: best.ended_at })
+    }
+}
+
+/// CS at `seconds` into a game, between the minutes on either side.
+fn cs_at(cs: &[u32], seconds: f64) -> Option<u32> {
+    let minutes = seconds / 60.0;
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "minutes are positive and small")]
+    let whole = minutes.floor() as usize;
+    let before = if whole == 0 { 0.0 } else { f64::from(*cs.get(whole - 1)?) };
+    let after = f64::from(*cs.get(whole)?);
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "CS is positive and small")]
+    Some((before + (after - before) * minutes.fract()).round() as u32)
+}
+
+#[must_use]
+pub fn history_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("games.json")
+}
+
+#[cfg(test)]
+mod tests {
+    use lcu::live::{DeathEvent, LivePlayer};
+
+    use super::*;
+
+    fn player(champion: &str, position: Role, ally: bool) -> LivePlayer {
+        LivePlayer { riot_id: None, champion: champion.into(), position: Some(position), ally, is_me: false }
+    }
+
+    fn snapshot(seconds: f64, cs: u32, deaths: Vec<DeathEvent>) -> LiveGame {
+        LiveGame {
+            game_time: seconds,
+            champion: "Ahri".into(),
+            position: Some(Role::Middle),
+            level: 9,
+            creep_score: cs,
+            current_gold: 1450,
+            my_deaths: deaths,
+            players: vec![
+                player("Ahri", Role::Middle, true),
+                player("Zed", Role::Top, false),
+                player("Syndra", Role::Middle, false),
+            ],
+            ..LiveGame::default()
+        }
+    }
+
+    fn death(at: u32) -> DeathEvent {
+        DeathEvent { at, killer: Some("Syndra".into()), killer_level: Some(11), enemies: 2 }
+    }
+
+    /// A game polled every 30 seconds with steady farm, a death at 7:00, and the end seen.
+    fn played(minutes: u32, cs_per_minute: u32) -> GameRecord {
+        let mut tape = Tape::default();
+        for half in 0..=minutes * 2 {
+            let seconds = f64::from(half) * 30.0;
+            let deaths = if half >= 14 { vec![death(420)] } else { vec![] };
+            tape.update(&snapshot(seconds, half * cs_per_minute / 2, deaths));
+        }
+        let mut last = snapshot(f64::from(minutes * 60) + 4.0, minutes * cs_per_minute, vec![death(420)]);
+        last.won = Some(true);
+        tape.update(&last);
+        tape.finish(1_000).unwrap()
+    }
+
+    #[test]
+    fn a_tape_keeps_cs_by_minute_each_death_once_and_the_result() {
+        let game = played(20, 7);
+        assert_eq!(game.cs.len(), 20);
+        assert_eq!((game.cs[0], game.cs[9], game.cs[19]), (7, 70, 140));
+        assert_eq!(
+            game.deaths,
+            [Death {
+                at: 420,
+                killer: Some("Syndra".into()),
+                killer_level: Some(11),
+                level: 9,
+                enemies: 2,
+                unspent_gold: 1450
+            }]
+        );
+        assert_eq!(
+            (game.champion.as_str(), game.role, game.opponent.as_deref()),
+            ("Ahri", Some(Role::Middle), Some("Syndra"))
+        );
+        assert_eq!((game.won, game.seconds), (Some(true), 1204));
+    }
+
+    #[test]
+    fn remakes_and_empty_tapes_are_not_kept() {
+        let mut tape = Tape::default();
+        tape.update(&snapshot(200.0, 10, vec![]));
+        assert_eq!(tape.finish(1), None);
+        assert_eq!(Tape::default().finish(1), None);
+    }
+
+    #[test]
+    fn ghost_races_the_best_game_on_the_champion() {
+        let mut history = History::default();
+        history.record(played(25, 6));
+        history.record(GameRecord { ended_at: 2_000, ..played(25, 8) });
+        history.record(GameRecord { ended_at: 3_000, champion: "Zed".into(), ..played(25, 10) });
+
+        let now = snapshot(330.0, 37, vec![]);
+        assert_eq!(history.ghost(&now), Some(Ghost { cs: 37, best: 44, best_played_at: 2_000 }), "8 a minute for 5:30");
+        assert_eq!(history.ghost(&snapshot(120.0, 10, vec![])), None, "too early to compare");
+        assert_eq!(history.ghost(&snapshot(26.0 * 60.0, 150, vec![])), None, "past the end of the best game");
+        assert_eq!(History::default().ghost(&now), None);
+    }
+
+    #[test]
+    fn the_history_survives_restarts_and_keeps_the_latest_games() {
+        let dir = std::env::temp_dir().join(format!("rift-history-{}", std::process::id()));
+        let path = history_path(&dir);
+        let mut history = History::load(&path);
+        for ended_at in 0..i64::try_from(KEPT + 3).unwrap() {
+            history.record(GameRecord { ended_at, ..played(6, 5) });
+        }
+        history.save(&path).unwrap();
+
+        let reopened = History::load(&path);
+        assert_eq!(reopened.games.len(), KEPT);
+        assert_eq!(reopened.games.first().map(|g| g.ended_at), Some(3));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

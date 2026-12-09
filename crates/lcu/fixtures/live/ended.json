@@ -1,0 +1,444 @@
+{
+  "gameData": {
+    "gameTime": 1834.2
+  },
+  "activePlayer": {
+    "riotId": "Myself#RIFT",
+    "level": 16,
+    "abilities": {
+      "E": {
+        "abilityLevel": 5
+      },
+      "Q": {
+        "abilityLevel": 5
+      },
+      "R": {
+        "abilityLevel": 3
+      },
+      "W": {
+        "abilityLevel": 3
+      }
+    },
+    "currentGold": 1840.5
+  },
+  "allPlayers": [
+    {
+      "riotId": "Player0#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Pantheon",
+      "position": "TOP",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 180,
+        "deaths": 3
+      },
+      "items": [
+        {
+          "itemID": 2031
+        },
+        {
+          "itemID": 6699
+        },
+        {
+          "itemID": 3111
+        },
+        {
+          "itemID": 3071
+        },
+        {
+          "itemID": 1036
+        },
+        {
+          "itemID": 1028
+        },
+        {
+          "itemID": 3340
+        }
+      ],
+      "level": 17
+    },
+    {
+      "riotId": "Player1#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Jax",
+      "position": "JUNGLE",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 100,
+        "deaths": 7
+      },
+      "items": [
+        {
+          "itemID": 3145
+        },
+        {
+          "itemID": 3091
+        },
+        {
+          "itemID": 3153
+        },
+        {
+          "itemID": 3111
+        },
+        {
+          "itemID": 2510
+        },
+        {
+          "itemID": 3340
+        }
+      ],
+      "level": 16
+    },
+    {
+      "riotId": "Player2#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Akali",
+      "position": "MIDDLE",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 170,
+        "deaths": 4
+      },
+      "items": [
+        {
+          "itemID": 3157
+        },
+        {
+          "itemID": 4646
+        },
+        {
+          "itemID": 3173
+        },
+        {
+          "itemID": 1082
+        },
+        {
+          "itemID": 4645
+        },
+        {
+          "itemID": 1058
+        },
+        {
+          "itemID": 3364
+        }
+      ],
+      "level": 18
+    },
+    {
+      "riotId": "Player3#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Caitlyn",
+      "position": "BOTTOM",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 190,
+        "deaths": 3
+      },
+      "items": [
+        {
+          "itemID": 1086
+        },
+        {
+          "itemID": 6676
+        },
+        {
+          "itemID": 3031
+        },
+        {
+          "itemID": 3086
+        },
+        {
+          "itemID": 1042
+        },
+        {
+          "itemID": 3363
+        }
+      ],
+      "level": 16
+    },
+    {
+      "riotId": "Player4#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Lux",
+      "position": "UTILITY",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 70,
+        "deaths": 7
+      },
+      "items": [
+        {
+          "itemID": 3871
+        },
+        {
+          "itemID": 6655
+        },
+        {
+          "itemID": 4645
+        },
+        {
+          "itemID": 3020
+        },
+        {
+          "itemID": 1026
+        },
+        {
+          "itemID": 3802
+        },
+        {
+          "itemID": 3364
+        }
+      ],
+      "level": 14
+    },
+    {
+      "riotId": "Player5#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Ahri",
+      "position": "TOP",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 190,
+        "deaths": 4
+      },
+      "items": [
+        {
+          "itemID": 3157
+        },
+        {
+          "itemID": 1056
+        },
+        {
+          "itemID": 3118
+        },
+        {
+          "itemID": 3111
+        },
+        {
+          "itemID": 4645
+        },
+        {
+          "itemID": 3340
+        }
+      ],
+      "level": 16
+    },
+    {
+      "riotId": "Myself#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Viego",
+      "position": "JUNGLE",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 200,
+        "deaths": 5
+      },
+      "items": [
+        {
+          "itemID": 3111
+        },
+        {
+          "itemID": 6672
+        },
+        {
+          "itemID": 6676
+        },
+        {
+          "itemID": 6673
+        },
+        {
+          "itemID": 3364
+        }
+      ],
+      "level": 16
+    },
+    {
+      "riotId": "Player7#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Jayce",
+      "position": "MIDDLE",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 210,
+        "deaths": 8
+      },
+      "items": [
+        {
+          "itemID": 1055
+        },
+        {
+          "itemID": 6692
+        },
+        {
+          "itemID": 3174
+        },
+        {
+          "itemID": 6699
+        },
+        {
+          "itemID": 3035
+        },
+        {
+          "itemID": 2022
+        },
+        {
+          "itemID": 3340
+        }
+      ],
+      "level": 17
+    },
+    {
+      "riotId": "Player8#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Lissandra",
+      "position": "BOTTOM",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 150,
+        "deaths": 10
+      },
+      "items": [
+        {
+          "itemID": 1056
+        },
+        {
+          "itemID": 2420
+        },
+        {
+          "itemID": 4645
+        },
+        {
+          "itemID": 3118
+        },
+        {
+          "itemID": 6655
+        },
+        {
+          "itemID": 3363
+        }
+      ],
+      "level": 15
+    },
+    {
+      "riotId": "Player9#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Brand",
+      "position": "UTILITY",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 70,
+        "deaths": 7
+      },
+      "items": [
+        {
+          "itemID": 3871
+        },
+        {
+          "itemID": 2503
+        },
+        {
+          "itemID": 3020
+        },
+        {
+          "itemID": 6653
+        },
+        {
+          "itemID": 3802
+        },
+        {
+          "itemID": 3364
+        }
+      ],
+      "level": 13
+    }
+  ],
+  "events": {
+    "Events": [
+      {
+        "EventID": 0,
+        "EventName": "GameStart",
+        "EventTime": 0.03
+      },
+      {
+        "EventID": 1,
+        "EventName": "ChampionKill",
+        "EventTime": 301.2,
+        "KillerName": "Myself",
+        "VictimName": "Player1",
+        "Assisters": [
+          "Player7"
+        ]
+      },
+      {
+        "EventID": 2,
+        "EventName": "ChampionKill",
+        "EventTime": 412.3,
+        "KillerName": "Player1",
+        "VictimName": "Myself",
+        "Assisters": [
+          "Player2"
+        ]
+      },
+      {
+        "EventID": 3,
+        "EventName": "DragonKill",
+        "EventTime": 480.0,
+        "DragonType": "Fire",
+        "Stolen": "False",
+        "KillerName": "Player1",
+        "Assisters": []
+      },
+      {
+        "EventID": 4,
+        "EventName": "ChampionKill",
+        "EventTime": 500.0,
+        "KillerName": "Player0"
+      },
+      {
+        "EventID": 5,
+        "EventName": "ChampionKill",
+        "EventTime": 905.0,
+        "KillerName": "Player2#RIFT",
+        "VictimName": "Myself",
+        "Assisters": [
+          "Player1",
+          "Player4"
+        ]
+      },
+      {
+        "EventID": 6,
+        "EventName": "ChampionKill",
+        "EventTime": 1203.6,
+        "KillerName": "Turret_T1_C_05_A",
+        "VictimName": "Myself",
+        "Assisters": []
+      },
+      {
+        "EventID": 7,
+        "EventName": "ChampionKill",
+        "EventTime": 1450.2,
+        "KillerName": "Player0",
+        "VictimName": "Myself",
+        "Assisters": []
+      },
+      {
+        "EventID": 8,
+        "EventName": "ChampionKill",
+        "EventTime": 1702.9,
+        "KillerName": "Player3",
+        "VictimName": "Myself",
+        "Assisters": [
+          "Player4",
+          "Player1",
+          "Player0"
+        ]
+      },
+      {
+        "EventID": 9,
+        "EventName": "GameEnd",
+        "EventTime": 1834.0,
+        "Result": "Win"
+      }
+    ]
+  }
+}

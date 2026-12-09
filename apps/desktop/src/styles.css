@@ -700,10 +700,12 @@ footer {
 .change.nerf .verdict {
   color: var(--bad);
 }
-.pace.ahead {
+.pace.ahead,
+.ghost.ahead {
   color: var(--good);
 }
-.pace.behind {
+.pace.behind,
+.ghost.behind {
   color: var(--bad);
 }
 .item-times {

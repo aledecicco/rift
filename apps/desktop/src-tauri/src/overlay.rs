@@ -21,6 +21,8 @@ pub struct Overlay {
     pub goal: Option<crate::goals::Progress>,
     /// The player's CS against players on the same champion, role and patch at this minute.
     pub pace: Option<Pace>,
+    /// The player's CS against their own best game on the champion, filled in by the caller.
+    pub ghost: Option<crate::history::Ghost>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -111,6 +113,7 @@ pub fn derive(
             .map(|item| BuildItem { item: item.clone(), owned: game.items.contains(&item.id) })
             .collect(),
         goal: None,
+        ghost: None,
         pace: benchmark.and_then(|b| pace(game, b)),
     }
 }
@@ -145,7 +148,7 @@ mod tests {
             creep_score: 75,
             deaths: 0,
             items: items.to_vec(),
-            players: vec![],
+            ..LiveGame::default()
         }
     }
 
