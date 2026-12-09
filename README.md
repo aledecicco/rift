@@ -4,15 +4,31 @@ A light, fast League of Legends companion for Windows.
 
 Rift shows champion win, pick and ban rates by role and rank. It is a native Tauri app of a few megabytes, not a bundled browser and not an Overwolf app.
 
-> **Status: early development.** Champion data is real, from Data Dragon. Win, pick and ban rates are **mock data** until the Rift stats server exists. The app labels them as such.
+> **Status: early development.** Champion data is real, from Data Dragon. Stats, builds and profiles come from the Rift server (`apps/server`) when `RIFT_STATS_URL` and `RIFT_SERVER_URL` point at it, and from labelled mock data otherwise.
 
-## Planned
+## What it does
 
-- Champion pages with abilities, builds, runes and skill order
-- Live picks and bans during champion select, with one-click rune and summoner spell import
-- Rank and recent form of every player on the loading screen
-- An in-game overlay with your build path, skill order and CS per minute
-- Player profiles and match history, and Rift accounts through Riot Sign On
+- Champion tier list by role and rank, and champion pages with abilities, the most played build, runes and skill order
+- Live picks and bans during champion select, with one-click import of runes, summoner spells and an item set
+- Rank of every visible player from the loading screen on
+- Your own games, recorded on your computer, with each death explained
+- An in-game overlay with your build path, the next skill to level and CS per minute
+- Player profiles and match history by Riot ID
+
+And what no other app has:
+
+- **Honest numbers.** Every win rate shows its margin, and tiers rank by what the games prove, not by lucky small samples.
+- **Patch notes for your champions.** The exact changes this patch, with the champions you play first.
+- **Pace.** Your CS against players on the same champion and role, live in the overlay.
+- **Draft help from your own pool.** Three picks from the champions you play, each with its reason.
+- **Focus goals.** One goal per game, tracked live, with a streak.
+- **Death review.** Each death explained after the game, with one click into the replay just before it.
+- **Ghost.** Race your own best game on the champion, live in the overlay.
+- **Matchup journal.** Your notes and record against a lane opponent, back in champ select when you meet them again.
+- **Tilt guard.** Your own record after losing streaks, in long sessions and late at night, shown before you queue when it matters.
+- **The one thing.** The biggest gap in each game, and one click to make it your next goal.
+
+No ads, no Overwolf, and no game memory reads.
 
 [PLAN.md](PLAN.md) has the data sources, the Riot policy review behind each feature, and the build order.
 
@@ -53,7 +69,9 @@ Every change lands through a pull request, and `frontend`, `rust`, `build` and `
 |---|---|
 | `apps/desktop/src` | The Solid UI |
 | `apps/desktop/src-tauri` | The Rust core: Data Dragon, stats source, commands |
-| `crates/rift-types` | Wire types shared with the future stats server |
+| `apps/server` | The Rift server: holds the Riot API key, serves profiles, crawls ranked games for stats, builds, pace and matchups |
+| `crates/rift-types` | Wire types shared by the app and the server |
+| `crates/lcu` | Reading the League client and the live game API |
 | `scripts` | The policy check and the release bot's token helper |
 
 ## License

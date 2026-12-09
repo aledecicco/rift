@@ -105,12 +105,20 @@ API keys matter sooner. Development keys expire every 24 hours, and personal key
 Other apps share the same complaints: heavy ads, freezes mid-game, and slow pages. Most of them run through Overwolf or read game memory, and Riot starts blocking memory access by default on 2026-10-06. Rift is ad-free and native, and uses only official APIs, so none of that applies to it. On top of that, five features no one else has:
 
 1. **Honest numbers** (done). Every win rate shows its 95% interval, and tiers rank by the win rate the games prove, so a champion on a lucky 40 games never tops the list. Rows with too few games say so instead of guessing.
-2. **Patch notes for your champions.** Rift diffs Data Dragon between patches and shows the exact number changes (cooldowns, damage, base stats, item costs) for the champions you play, which it reads from the client.
-3. **Pace.** Your CS, gold and item timings against players on the same champion, role and rank, from crawled timelines. Shown live in the overlay and after the game.
-4. **Draft help from your own pool.** In champ select, the three best picks from the champions you play into the enemy lane, each with its reason (matchup win rate, your own record), never a single forced pick.
-5. **Focus goals.** Pick one goal before the game (CS per minute, deaths before 10 minutes, a first-item timing). The overlay tracks only that, and Rift keeps your streak across games.
+2. **Patch notes for your champions** (done). Rift diffs Data Dragon between patches and lists the exact number changes (cooldowns, costs, ranges, base stats, item gold and stats), each marked buff or nerf. The champions you played lately, read from the client, come first. Damage and scaling live in tooltip text that Data Dragon does not break down, so those show as "text changed"; CommunityDragon could fill that in later.
+3. **Pace** (done). The crawler keeps CS and gold at every minute and when each core item was bought. The overlay shows your CS against the middle half of players on your champion and role at that minute, and champion pages show the usual CS, gold and item timings.
+4. **Draft help from your own pool** (done). In champ select, three picks from the champions you played lately, ranked by their record against the likely lane opponent (blended with their record overall, so a small matchup sample moves it only a little), each with its reason. Ranked hides enemy roles, so the opponent is the enemy pick most played in your role.
+5. **Focus goals** (done). Pick one goal: CS by 10 minutes, CS per minute, deaths before 10 minutes, or deaths in the game. The overlay tracks it live, with the pace for CS by 10, and Rift keeps your streak and the last ten games.
 
-Each one uses only data the player could see, or static data from before the game, as Riot's policy asks.
+A second five builds on a log of the player's own games, which Rift records on their computer from the Live Client Data API: CS at each minute, each death with its killer, the enemies credited, levels and unspent gold, the lane opponent and the result. Nothing in it leaves the computer.
+
+6. **Death review** (done). After the game, each death with what the scoreboard showed: enemies on you, a killer levels up, a lost duel, a turret, gold unspent. A repeated cause becomes one line. One click opens the replay through the client and jumps to 15 seconds before the death through the game's Replay API, which the player turns on with `EnableReplayApi=1`. The replay endpoints are not yet checked against a recording.
+7. **Ghost** (done). The overlay races your CS against your own best game on the champion, at the same second.
+8. **Matchup journal** (done). After a game, one line for the next time against that lane opponent. When champ select points to them again, Rift shows your record against them and your latest notes. Notes name champions, never players.
+9. **Tilt guard** (done). From your own games: how you do after two losses in a row, from the fourth game of a session, and late at night, each with its interval. Before the next game, when you are in one of those situations and your record there is clearly worse, the home page says so. It never blocks a game.
+10. **The one thing** (done). After each game, the biggest gap (CS at 10, mid-game farm, early deaths or many deaths) in one sentence with the numbers, and one click to make it your focus goal.
+
+Each one uses only data the player could see, their own games, or static data from before the game, as Riot's policy asks.
 
 ## Open questions for Riot
 
