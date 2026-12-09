@@ -133,7 +133,7 @@ describe("PatchNotesPage", () => {
       within(effect)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["Ahri: 16.22 80.0% over 5 games, 80 CS at 10; 16.23 20.0% over 5 games, 70 CS at 10"]);
+    ).toEqual(["Ahri: win rate 80.0% → 20.0%, CS at 10 80 → 70 (5 games on 16.22, 5 on 16.23)"]);
   });
 
   test("leaves the section out when the player has no games either side", async () => {

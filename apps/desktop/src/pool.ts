@@ -91,20 +91,31 @@ function suggest(
   const kind = main?.tags[0];
   if (!main || !kind) return null;
   const inPool = new Set(champions.map((c) => c.id));
-  const candidates = snapshot.rows
-    .filter((r) => r.role === role && r.games >= SUGGEST_GAMES && !inPool.has(r.champion))
-    .flatMap((r) => {
-      const c = catalog.champions.find((x) => x.id === r.champion);
-      if (!c?.tags.includes(kind) || (oneDamageType && magical(c) === magical(main))) return [];
-      return [{ c, row: r, low: winInterval(r.wins, r.games)[0] }];
-    })
-    .sort((a, b) => b.low - a.low);
+  // A suggestion banned as often as the problem it solves solves nothing.
+  const banRate = (id: number) =>
+    snapshot.total_matches > 0 ? (snapshot.bans.find(([b]) => b === id)?.[1] ?? 0) / snapshot.total_matches : 0;
+  const ranked = (sameClass: boolean) =>
+    snapshot.rows
+      .filter(
+        (r) => r.role === role && r.games >= SUGGEST_GAMES && !inPool.has(r.champion) && banRate(r.champion) < BAN_RATE,
+      )
+      .flatMap((r) => {
+        const c = catalog.champions.find((x) => x.id === r.champion);
+        if (!c || (sameClass && !c.tags.includes(kind)) || (oneDamageType && magical(c) === magical(main))) return [];
+        return [{ c, row: r, low: winInterval(r.wins, r.games)[0], sameClass }];
+      })
+      .sort((a, b) => b.low - a.low);
+  // Without one of the same class that fills the gap, the gap matters more than the class.
+  const candidates = ranked(true).length > 0 || !oneDamageType ? ranked(true) : ranked(false);
   const best = candidates[0];
   if (!best) return null;
   const [low, high] = winInterval(best.row.wins, best.row.games);
   const fills = oneDamageType ? `, deals ${magical(best.c) ? "magic" : "physical"} damage` : "";
+  const like = best.sameClass
+    ? `${/^[aeiou]/i.test(kind) ? "An" : "A"} ${kind.toLowerCase()} like ${main.name}${fills}`
+    : `Deals ${magical(best.c) ? "magic" : "physical"} damage`;
   return {
     slug: best.c.slug,
-    reason: `${/^[aeiou]/i.test(kind) ? "An" : "A"} ${kind.toLowerCase()} like ${main.name}${fills}, and wins ${percent(best.row.wins / best.row.games)} as ${ROLE_LABEL[role]} this patch (likely ${percent(low)}–${percent(high)}).`,
+    reason: `${like}, and wins ${percent(best.row.wins / best.row.games)} as ${ROLE_LABEL[role]} this patch (likely ${percent(low)}–${percent(high)}).`,
   };
 }

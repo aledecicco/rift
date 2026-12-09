@@ -93,7 +93,12 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
                 stroke-dashoffset={`${CIRCUMFERENCE * (1 - Math.min(1, form().played / LONG_SESSION))}`}
               />
             </svg>
-            <button type="button" class="play-button" disabled={!usable()} onClick={() => void act()}>
+            <button
+              type="button"
+              class={["play-button", phase() ?? "offline"]}
+              disabled={!usable()}
+              onClick={() => void act()}
+            >
               {label()}
             </button>
           </div>

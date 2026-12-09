@@ -10,18 +10,20 @@ interface Props {
   onOpen: (slug: string) => void;
 }
 
-const sideText = (s: Side) =>
-  `${percent(s.wins / s.games)} over ${s.games} games${s.csAtTen === null ? "" : `, ${s.csAtTen.toFixed(0)} CS at 10`}`;
+const rate = (s: Side) => percent(s.wins / s.games);
+const cs = (s: Side) => (s.csAtTen === null ? "–" : s.csAtTen.toFixed(0));
 
 /** The player's own games on a changed champion, on the old patch against the new one. */
 function EffectLine(props: { effect: Effect; from: string; to: string }) {
+  const e = () => props.effect;
   return (
     <li>
-      <strong>{props.effect.champion.name}</strong>: {props.from} {sideText(props.effect.before)}; {props.to}{" "}
-      {sideText(props.effect.after)}
-      <Show when={!told(props.effect)}>
-        <span class="dim"> · too few games to tell yet ({EFFECT_GAMES} each side)</span>
-      </Show>
+      <strong>{e().champion.name}</strong>: win rate {rate(e().before)} → {rate(e().after)}, CS at 10 {cs(e().before)} →{" "}
+      {cs(e().after)}{" "}
+      <span class="dim">
+        ({e().before.games} games on {props.from}, {e().after.games} on {props.to}
+        {told(e()) ? "" : `; too few to tell yet, ${EFFECT_GAMES} a side`})
+      </span>
     </li>
   );
 }

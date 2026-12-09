@@ -48,7 +48,6 @@ export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank:
                       <span class="dim">
                         (likely {winInterval(m().wins, m().games).map(percent).join("–")}, {m().games} games)
                       </span>
-                      .
                     </p>
                   )}
                 </Show>
@@ -63,7 +62,8 @@ export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank:
                           title={`${s.who === "you" ? "You" : name(p().opponent.champion)}: item ${s.item} at ${clock(s.at)}`}
                         >
                           <span>
-                            {s.who === "you" ? "You" : "Them"} {s.item} · {clock(s.at)}
+                            {s.who === "you" ? "You" : name(p().opponent.champion)}, {s.item === 1 ? "1st" : "2nd"} item
+                            · {clock(s.at)}
                           </span>
                         </li>
                       )}

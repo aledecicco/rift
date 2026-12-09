@@ -77,6 +77,8 @@ describe("poolDoctor", () => {
     const advice = poolDoctor(history, catalog, { ...snapshot, bans: [] });
     expect(advice?.notes).toEqual([]);
     expect(advice?.suggestion?.slug).toBe("Cassiopeia");
+    const banned = poolDoctor(history, catalog, { ...snapshot, bans: [[69, 3_000]] });
+    expect(banned?.suggestion?.slug, "not one banned in 15% or more of games").toBe("Sylas");
   });
 
   test("says nothing on too few games", () => {
@@ -102,6 +104,19 @@ describe("poolDoctor", () => {
     expect(advice?.suggestion).toEqual({
       slug: "Ahri",
       reason: "An assassin like Talon, deals magic damage, and wins 50.0% as Mid this patch (likely 48.6%–51.4%).",
+    });
+  });
+
+  test("falls back to any champion of the missing damage type when the class has none", () => {
+    const history = [...games("Syndra", Array(6).fill(true)), ...games("Cassiopeia", Array(6).fill(true))];
+    const rows = [
+      ...snapshot.rows.filter((r) => r.champion !== 517),
+      { champion: 91, role: "MIDDLE" as const, games: 4_000, wins: 2_040 },
+    ];
+    const advice = poolDoctor(history, catalog, { ...snapshot, bans: [], rows });
+    expect(advice?.suggestion).toEqual({
+      slug: "Talon",
+      reason: "Deals physical damage, and wins 51.0% as Mid this patch (likely 49.5%–52.5%).",
     });
   });
 });
