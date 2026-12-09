@@ -954,3 +954,42 @@ footer {
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
+
+.lane-plan {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.lane-plan h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+}
+
+.spikes {
+  position: relative;
+  list-style: none;
+  height: 3.2rem;
+  margin: 0.75rem 0 0.25rem;
+  padding: 0;
+  border-bottom: 2px solid var(--line);
+}
+
+.spike {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  border-left: 2px solid var(--good);
+  height: 1.4rem;
+  padding-left: 0.25rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.spike.them {
+  border-color: var(--bad);
+  height: 2.8rem;
+}
