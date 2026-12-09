@@ -993,3 +993,15 @@ footer {
   border-color: var(--bad);
   height: 2.8rem;
 }
+
+.comp-read {
+  margin: 0 0 0.5rem;
+  padding-left: 1rem;
+}
+
+.tag {
+  border: 1px solid var(--good);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+}

@@ -1,5 +1,6 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchMatchups, fetchMyChampions } from "./api";
+import { champions, damageOf, readComp } from "./comp";
 import { likelyOpponent, myRole, type Suggestion, suggest } from "./draft";
 import { OpponentNotes } from "./OpponentNotes";
 import { percent, ROLE_LABEL, winInterval } from "./tier";
@@ -29,6 +30,17 @@ export function DraftHelp(props: Props) {
     const r = role();
     return r ? champion(likelyOpponent(props.select, r, props.snapshot)) : undefined;
   };
+  const comp = () =>
+    readComp(
+      champions(
+        props.select.allies.filter((p) => !p.is_me).map((p) => p.champion),
+        props.catalog.champions,
+      ),
+      champions(
+        props.select.enemies.map((p) => p.champion),
+        props.catalog.champions,
+      ),
+    );
   const picks = () => suggest(props.select, pool(), props.snapshot, new Map(table().map((m) => [m.champion, m])));
   const reason = (s: Suggestion) => {
     if (s.matchup) {
@@ -56,6 +68,11 @@ export function DraftHelp(props: Props) {
               />
             )}
           </Show>
+          <Show when={comp().lines.length > 0}>
+            <ul class="comp-read" aria-label="Team shapes">
+              <For each={comp().lines}>{(line) => <li>{line}</li>}</For>
+            </ul>
+          </Show>
           <Errored fallback={<p class="meta">Rift could not read your champions from the client.</p>}>
             <Loading fallback={<p class="meta">Reading your champions…</p>}>
               <Show
@@ -79,6 +96,9 @@ export function DraftHelp(props: Props) {
                                 {c().name}
                               </button>
                               <span class="dim">{reason(s)}</span>
+                              <Show when={comp().missing !== null && damageOf(c()) === comp().missing}>
+                                <span class="tag">Balances your damage</span>
+                              </Show>
                             </li>
                           )}
                         </Show>
