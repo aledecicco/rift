@@ -25,6 +25,10 @@ export interface ChampionSummary {
   slug: string;
   name: string;
   title: string;
+  /** Classes, primary first, e.g. ["Mage", "Assassin"]. */
+  tags: string[];
+  /** Data Dragon's 0–10 ratings of the kit. */
+  ratings: { attack: number; magic: number; defense: number };
 }
 
 export interface Catalog {

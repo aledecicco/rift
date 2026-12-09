@@ -5,10 +5,12 @@ import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
 import { percent, winInterval } from "./tier";
 import { byDayPart, DAY_PART_TEXT, line, MIN_GAMES, records, SITUATION_TEXT } from "./tilt";
-import type { Catalog, Death, GameRecord, ReplayOpened } from "./types";
+import type { Catalog, Death, GameRecord, ReplayOpened, StatsSnapshot } from "./types";
+import { YourChampions } from "./YourChampions";
 
 interface Props {
   catalog: Catalog;
+  snapshot: StatsSnapshot;
   onBack: () => void;
 }
 
@@ -69,6 +71,7 @@ export function GamesPage(props: Props) {
               <div>
                 <GameReview game={shown()} name={name} onChange={() => setVersion((v) => v + 1)} />
                 <Patterns games={games()} />
+                <YourChampions games={games()} catalog={props.catalog} snapshot={props.snapshot} />
               </div>
             </div>
           )}

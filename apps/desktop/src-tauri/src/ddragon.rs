@@ -24,6 +24,21 @@ pub struct ChampionSummary {
     pub slug: String,
     pub name: String,
     pub title: String,
+    /// Classes, primary first, e.g. `["Mage", "Assassin"]`.
+    pub tags: Vec<String>,
+    /// Data Dragon's 0–10 ratings of the kit.
+    pub ratings: Ratings,
+}
+
+/// How much of the kit is physical damage, magic damage and toughness, each 0–10.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ratings {
+    #[serde(default)]
+    pub attack: u8,
+    #[serde(default)]
+    pub magic: u8,
+    #[serde(default)]
+    pub defense: u8,
 }
 
 #[derive(Deserialize)]
@@ -37,6 +52,10 @@ struct RawChampion {
     key: String,
     name: String,
     title: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    info: Ratings,
 }
 
 /// One champion's kit, as its page shows it.
@@ -211,7 +230,14 @@ pub async fn fetch_catalog(http: &reqwest::Client, base_url: &str) -> Result<Cat
         .into_values()
         .map(|c| {
             let key = c.key.parse().map_err(|_| Error::Malformed("champion key is not a number"))?;
-            Ok(ChampionSummary { id: ChampionId(key), slug: c.id, name: c.name, title: c.title })
+            Ok(ChampionSummary {
+                id: ChampionId(key),
+                slug: c.id,
+                name: c.name,
+                title: c.title,
+                tags: c.tags,
+                ratings: c.info,
+            })
         })
         .collect::<Result<Vec<_>, Error>>()?;
     champions.sort_by(|a, b| a.name.cmp(&b.name));
@@ -461,8 +487,8 @@ pub mod tests {
             .and(path("/cdn/16.23.1/data/en_US/champion.json"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "data": {
-                    "MonkeyKing": { "id": "MonkeyKing", "key": "62", "name": "Wukong", "title": "the Monkey King" },
-                    "Ahri": { "id": "Ahri", "key": "103", "name": "Ahri", "title": "the Nine-Tailed Fox" }
+                    "MonkeyKing": { "id": "MonkeyKing", "key": "62", "name": "Wukong", "title": "the Monkey King", "tags": ["Fighter", "Tank"], "info": { "attack": 8, "defense": 5, "magic": 2, "difficulty": 3 } },
+                    "Ahri": { "id": "Ahri", "key": "103", "name": "Ahri", "title": "the Nine-Tailed Fox", "tags": ["Mage", "Assassin"], "info": { "attack": 3, "defense": 4, "magic": 8, "difficulty": 5 } }
                 }
             })))
             .mount(&server)
@@ -493,13 +519,17 @@ pub mod tests {
                     id: ChampionId(103),
                     slug: "Ahri".into(),
                     name: "Ahri".into(),
-                    title: "the Nine-Tailed Fox".into()
+                    title: "the Nine-Tailed Fox".into(),
+                    tags: vec!["Mage".into(), "Assassin".into()],
+                    ratings: Ratings { attack: 3, magic: 8, defense: 4 },
                 },
                 ChampionSummary {
                     id: ChampionId(62),
                     slug: "MonkeyKing".into(),
                     name: "Wukong".into(),
-                    title: "the Monkey King".into()
+                    title: "the Monkey King".into(),
+                    tags: vec!["Fighter".into(), "Tank".into()],
+                    ratings: Ratings { attack: 8, magic: 2, defense: 5 },
                 },
             ]
         );

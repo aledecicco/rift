@@ -40,7 +40,14 @@ const ahri: ChampionDetail = {
   ],
 };
 
-const champion = { id: 103, slug: "Ahri", name: "Ahri", title: "" };
+const champion = {
+  id: 103,
+  slug: "Ahri",
+  name: "Ahri",
+  title: "",
+  tags: ["Mage"],
+  ratings: { attack: 3, magic: 8, defense: 4 },
+};
 const roles: TierRow[] = [
   {
     champion,

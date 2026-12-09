@@ -3,7 +3,7 @@ import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
 import { GamesPage } from "./GamesPage";
-import { catalog } from "./testing/fixtures";
+import { catalog, snapshot } from "./testing/fixtures";
 import { death, game } from "./testing/games";
 import type { GameRecord, ReplayOpened } from "./types";
 
@@ -42,7 +42,7 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching") {
   return { watched, games, goals };
 }
 
-const page = () => render(() => <GamesPage catalog={catalog} onBack={() => {}} />);
+const page = () => render(() => <GamesPage catalog={catalog} snapshot={snapshot} onBack={() => {}} />);
 
 describe("GamesPage", () => {
   test("explains each death of the latest game and opens its replay before it", async () => {
