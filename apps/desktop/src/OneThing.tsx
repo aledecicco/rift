@@ -1,7 +1,7 @@
 import { createMemo, createSignal, Loading, Show } from "solid-js";
 import { fetchBenchmark, setGoal } from "./api";
+import { oneThing } from "./gaps";
 import { describeGoal } from "./goals";
-import { oneThing } from "./onething";
 import type { Benchmark, GameRecord } from "./types";
 
 /** The one thing to work on after a game, and a click that makes it the next focus goal. */

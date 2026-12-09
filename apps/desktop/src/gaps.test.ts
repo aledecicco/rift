@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { oneThing } from "./onething";
+import { oneThing } from "./gaps";
 import { death, game } from "./testing/games";
 import type { Benchmark } from "./types";
 
