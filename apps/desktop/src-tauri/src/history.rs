@@ -42,6 +42,9 @@ pub struct GameRecord {
     /// The player's own line about the game, for the next time they meet this opponent.
     #[serde(default)]
     pub note: Option<String>,
+    /// The patch the game was played on, e.g. `16.23`. `None` for games recorded before Rift kept it.
+    #[serde(default)]
+    pub patch: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,7 +106,7 @@ impl Tape {
 
     /// The game as kept, or `None` for a remake or a tape that saw no game.
     #[must_use]
-    pub fn finish(self, ended_at: i64, game_id: Option<u64>) -> Option<GameRecord> {
+    pub fn finish(self, ended_at: i64, game_id: Option<u64>, patch: Option<String>) -> Option<GameRecord> {
         if self.champion.is_empty() || self.seconds < SHORTEST_GAME {
             return None;
         }
@@ -120,6 +123,7 @@ impl Tape {
             cs: self.cs,
             deaths: self.deaths,
             note: None,
+            patch,
         })
     }
 }
@@ -254,7 +258,7 @@ mod tests {
         let mut last = snapshot(f64::from(minutes * 60) + 4.0, minutes * cs_per_minute, vec![death(420)]);
         last.won = Some(true);
         tape.update(&last);
-        tape.finish(1_000, Some(42)).unwrap()
+        tape.finish(1_000, Some(42), Some("16.23".into())).unwrap()
     }
 
     #[test]
@@ -284,8 +288,8 @@ mod tests {
     fn remakes_and_empty_tapes_are_not_kept() {
         let mut tape = Tape::default();
         tape.update(&snapshot(200.0, 10, vec![]));
-        assert_eq!(tape.finish(1, None), None);
-        assert_eq!(Tape::default().finish(1, None), None);
+        assert_eq!(tape.finish(1, None, None), None);
+        assert_eq!(Tape::default().finish(1, None, None), None);
     }
 
     #[test]

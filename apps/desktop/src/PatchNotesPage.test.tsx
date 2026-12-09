@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { PatchNotesPage } from "./PatchNotesPage";
 import { catalog } from "./testing/fixtures";
-import type { PatchNotes } from "./types";
+import { game } from "./testing/games";
+import type { GameRecord, PatchNotes } from "./types";
 
 afterEach(() => {
   cleanup();
@@ -44,9 +45,10 @@ const notes: PatchNotes = {
   ],
 };
 
-function serve(mine: number[] | string) {
+function serve(mine: number[] | string, games: GameRecord[] = []) {
   mockIPC((cmd) => {
     if (cmd === "patch_notes") return notes;
+    if (cmd === "games") return [...games];
     if (cmd === "my_champions") {
       if (typeof mine === "string") throw mine;
       return mine;
@@ -112,5 +114,32 @@ describe("PatchNotesPage", () => {
     page(onOpen);
     await userEvent.setup().click(await screen.findByRole("button", { name: "Wukong" }));
     expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
+  });
+
+  test("shows what the patch did to the player, on their own games either side of it", async () => {
+    const played = (patch: string, results: boolean[], cs: number) =>
+      results.map((won) => game({ patch, won, cs: Array.from({ length: 12 }, (_, i) => ((i + 1) * cs) / 10) }));
+    serve(
+      [103],
+      [
+        ...played("16.22", [true, true, true, false, true], 80),
+        ...played("16.23", [false, false, true, false, false], 70),
+        ...played("16.23", [true], 70).map((g) => ({ ...g, champion: "MonkeyKing" })),
+      ],
+    );
+    page();
+    const effect = await screen.findByRole("region", { name: "What it did to you" });
+    expect(
+      within(effect)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Ahri: 16.22 80.0% over 5 games, 80 CS at 10; 16.23 20.0% over 5 games, 70 CS at 10"]);
+  });
+
+  test("leaves the section out when the player has no games either side", async () => {
+    serve([103], [game({ patch: null }), game({ patch: "16.23" })]);
+    page();
+    await screen.findByText("What changed in 16.23");
+    expect(screen.queryByRole("region", { name: "What it did to you" })).toBeNull();
   });
 });

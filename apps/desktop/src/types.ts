@@ -379,6 +379,8 @@ export interface GameRecord {
   deaths: Death[];
   /** The player's own line about the game. */
   note: string | null;
+  /** The patch the game was played on, e.g. "16.23"; null for games from before Rift kept it. */
+  patch: string | null;
 }
 
 export interface Death {
