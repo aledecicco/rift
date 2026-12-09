@@ -160,9 +160,9 @@ struct Event {
 }
 
 /// When `player` reached `level`, in game seconds, if nothing but monsters got them there: no
-/// champion kill they took part in or died to, and no minion last hit, up to that moment. Minion
-/// CS shows only in the frames, a minute apart, so the first frame at or after the level-up must
-/// still show none.
+/// champion kill they took part in or died to before that moment, and no minion CS in any frame
+/// up to it. Frames come a minute apart, so a last hit after the last frame before the level-up
+/// goes unseen.
 fn level_on_monsters(timeline: &Timeline, player: u32, level: u8) -> Option<f64> {
     let events = || timeline.info.frames.iter().flat_map(|f| &f.events);
     let at = events().find(|e| e.kind == "LEVEL_UP" && e.participant_id == player && e.level >= level)?.timestamp;
@@ -175,8 +175,7 @@ fn level_on_monsters(timeline: &Timeline, player: u32, level: u8) -> Option<f64>
         .info
         .frames
         .iter()
-        .take_while(|f| f.timestamp < at)
-        .chain(timeline.info.frames.iter().find(|f| f.timestamp >= at))
+        .take_while(|f| f.timestamp <= at)
         .any(|f| f.participant_frames.get(&player.to_string()).is_some_and(|p| p.minions_killed > 0));
     #[expect(clippy::cast_precision_loss, reason = "game milliseconds fit an f64 exactly")]
     (!fought && !farmed).then_some(at as f64 / 1000.0)
@@ -292,8 +291,8 @@ mod tests {
     }
 
     /// A jungler, participant 2, reaching levels 2, 3 and 4 at 83.660, 129.304 and 187.190
-    /// seconds, with `extra` events and minion CS of 0 at 1:00, 2:00 and 3:00 and `cs` at 4:00.
-    fn timeline(extra: &serde_json::Value, cs: u32) -> Timeline {
+    /// seconds, with `extra` events, no minion CS at 1:00 and 2:00, and `cs` at 3:00 and 4:00.
+    fn timeline(extra: &serde_json::Value, cs: [u32; 2]) -> Timeline {
         let level =
             |level: u8, at: u64| json!({ "type": "LEVEL_UP", "timestamp": at, "participantId": 2, "level": level });
         let frame = |minute: u64, minions: u32, events: serde_json::Value| {
@@ -304,8 +303,8 @@ mod tests {
             frame(0, 0, json!([])),
             frame(1, 0, json!([level(2, 83_660)])),
             frame(2, 0, json!([level(3, 129_304)])),
-            frame(3, 0, json!([level(4, 187_190)])),
-            frame(4, cs, extra.clone()),
+            frame(3, cs[0], json!([level(4, 187_190)])),
+            frame(4, cs[1], extra.clone()),
         ] } }))
         .unwrap()
     }
@@ -317,18 +316,19 @@ mod tests {
             let entry = super::entry("EUW1_1".into(), &jungler, Some(t), "me").unwrap().unwrap();
             entry.values.iter().find(|(s, _)| s.id == "jungle-level-4").map(|(_, v)| *v)
         };
-        assert_eq!(level_4(&timeline(&json!([]), 0)), Some(187.19));
-        assert_eq!(level_4(&timeline(&json!([]), 3)), None, "a minion last hit by the frame after");
+        assert_eq!(level_4(&timeline(&json!([]), [0, 0])), Some(187.19));
+        assert_eq!(level_4(&timeline(&json!([]), [0, 3])), Some(187.19), "minions after level 4 count");
+        assert_eq!(level_4(&timeline(&json!([]), [1, 3])), None, "a minion last hit before it");
 
         let kill = |killer: u32, victim: u32, assists: &[u32], at: u64| {
             json!([{ "type": "CHAMPION_KILL", "timestamp": at, "killerId": killer, "victimId": victim,
                      "assistingParticipantIds": assists }])
         };
-        assert_eq!(level_4(&timeline(&kill(2, 7, &[], 150_000), 0)), None, "a kill");
-        assert_eq!(level_4(&timeline(&kill(3, 7, &[2], 150_000), 0)), None, "an assist");
-        assert_eq!(level_4(&timeline(&kill(7, 2, &[], 150_000), 0)), None, "a death");
-        assert_eq!(level_4(&timeline(&kill(3, 7, &[1], 150_000), 0)), Some(187.19), "someone else's fight");
-        assert_eq!(level_4(&timeline(&kill(2, 7, &[], 190_000), 0)), Some(187.19), "after level 4");
+        assert_eq!(level_4(&timeline(&kill(2, 7, &[], 150_000), [0, 0])), None, "a kill");
+        assert_eq!(level_4(&timeline(&kill(3, 7, &[2], 150_000), [0, 0])), None, "an assist");
+        assert_eq!(level_4(&timeline(&kill(7, 2, &[], 150_000), [0, 0])), None, "a death");
+        assert_eq!(level_4(&timeline(&kill(3, 7, &[1], 150_000), [0, 0])), Some(187.19), "someone else's fight");
+        assert_eq!(level_4(&timeline(&kill(2, 7, &[], 190_000), [0, 0])), Some(187.19), "after level 4");
 
         let early = serde_json::from_value(json!({ "info": { "frames": [] } })).unwrap();
         assert_eq!(level_4(&early), None, "never reached level 4");
