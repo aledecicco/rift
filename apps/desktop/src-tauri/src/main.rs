@@ -21,7 +21,7 @@ use lcu::champ_select::ChampSelect;
 use lcu::import::Rest;
 use lcu::live::{LiveGame, LivePlayer};
 use overlay::Overlay;
-use rift_types::{ChampionId, RankFilter, Region, RiotId, Role, StatsSnapshot};
+use rift_types::{ChampionId, Matchups, RankFilter, Region, RiotId, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
 use tauri::{Emitter, Manager};
@@ -195,6 +195,17 @@ impl AppState {
         self.patch_notes.get_or_try_init(|| patch_notes::fetch(&self.http, &self.ddragon_url, version)).await
     }
 
+    /// Records against lane opponents for each of `champions` in `role`, for draft help.
+    async fn matchups(&self, champions: &[ChampionId], role: Role, rank: RankFilter) -> Result<Vec<Matchups>, Error> {
+        let catalog = self.catalog().await?;
+        let ids: Vec<ChampionId> = catalog.champions.iter().map(|c| c.id).collect();
+        let mut all = Vec::with_capacity(champions.len());
+        for &champion in champions.iter().filter(|c| ids.contains(c)) {
+            all.push(self.stats.matchups(&self.http, champion, role, &catalog.patch, rank, &ids).await?);
+        }
+        Ok(all)
+    }
+
     async fn stats(&self, rank: RankFilter) -> Result<StatsResponse, Error> {
         let catalog = self.catalog().await?;
         let ids: Vec<ChampionId> = catalog.champions.iter().map(|c| c.id).collect();
@@ -312,6 +323,16 @@ async fn benchmark(
     rank: RankFilter,
 ) -> Result<Option<rift_types::Benchmark>, Error> {
     state.benchmark(&slug, role, rank).await
+}
+
+#[tauri::command]
+async fn matchups(
+    state: tauri::State<'_, AppState>,
+    champions: Vec<ChampionId>,
+    role: Role,
+    rank: RankFilter,
+) -> Result<Vec<Matchups>, Error> {
+    state.matchups(&champions, role, rank).await
 }
 
 /// As the UI labels roles.
@@ -527,6 +548,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stats,
             build,
             benchmark,
+            matchups,
             champ_select,
             live_game,
             import_runes,
@@ -586,6 +608,14 @@ mod tests {
         state.patch_notes().await.unwrap();
         let fetches = server.received_requests().await.unwrap();
         assert_eq!(fetches.iter().filter(|r| r.url.path().ends_with("championFull.json")).count(), 2, "once per patch");
+    }
+
+    #[tokio::test]
+    async fn matchups_skip_champions_missing_from_the_catalog() {
+        let server = ddragon::tests::fake_ddragon().await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+        let all = state.matchups(&[ChampionId(103), ChampionId(99_999)], Role::Middle, RankFilter::All).await.unwrap();
+        assert_eq!(all.iter().map(|m| m.champion).collect::<Vec<_>>(), [ChampionId(103)]);
     }
 
     #[tokio::test]

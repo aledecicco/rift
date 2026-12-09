@@ -10,6 +10,7 @@ import type {
   Goal,
   GoalSummary,
   LivePlayer,
+  Matchups,
   Overlay,
   PatchNotes,
   ProfileView,
@@ -41,6 +42,10 @@ export const fetchProfile = (region: Region, riotId: string) => invoke<ProfileVi
 
 export const fetchPatchNotes = () => invoke<PatchNotes>("patch_notes");
 /** The champions the signed-in player plays lately, most recent first. Empty without a client. */
+/** Records against lane opponents for each champion, in one role. */
+export const fetchMatchups = (champions: ChampionId[], role: Role, rank: RankFilter) =>
+  invoke<Matchups[]>("matchups", { champions, role, rank });
+
 export const fetchMyChampions = () => invoke<ChampionId[]>("my_champions");
 
 export const fetchChampSelect = () => invoke<ChampSelect | null>("champ_select");

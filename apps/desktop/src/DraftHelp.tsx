@@ -1,0 +1,88 @@
+import { createMemo, Errored, For, Loading, Show } from "solid-js";
+import { championIcon, fetchMatchups, fetchMyChampions } from "./api";
+import { likelyOpponent, myRole, type Suggestion, suggest } from "./draft";
+import { percent, ROLE_LABEL, winInterval } from "./tier";
+import type { Catalog, ChampionId, ChampSelect, RankFilter, StatsSnapshot } from "./types";
+
+interface Props {
+  select: ChampSelect;
+  catalog: Catalog;
+  snapshot: StatsSnapshot;
+  rank: RankFilter;
+  onOpen: (slug: string) => void;
+}
+
+/**
+ * Three picks from the champions the player plays, each with its reason. A choice to make, never
+ * a pick made for them, and only from what champion select already shows.
+ */
+export function DraftHelp(props: Props) {
+  const role = () => myRole(props.select);
+  const pool = createMemo(() => fetchMyChampions().catch((): ChampionId[] => []));
+  const table = createMemo(() => {
+    const r = role();
+    return r && pool().length > 0 ? fetchMatchups(pool(), r, props.rank).catch(() => []) : Promise.resolve([]);
+  });
+  const champion = (id: ChampionId | null) => props.catalog.champions.find((c) => c.id === id);
+  const opponent = () => {
+    const r = role();
+    return r ? champion(likelyOpponent(props.select, r, props.snapshot)) : undefined;
+  };
+  const picks = () => suggest(props.select, pool(), props.snapshot, new Map(table().map((m) => [m.champion, m])));
+  const reason = (s: Suggestion) => {
+    if (s.matchup) {
+      const [low, high] = winInterval(s.matchup.wins, s.matchup.games);
+      const vs = champion(s.matchup.opponent)?.name ?? "them";
+      return `${percent(s.matchup.wins / s.matchup.games)} into ${vs} over ${s.matchup.games.toLocaleString("en-US")} games (likely ${percent(low)}–${percent(high)})`;
+    }
+    const r = role();
+    return `${percent(s.wins / s.games)} ${r ? `as ${ROLE_LABEL[r]}` : ""} this patch over ${s.games.toLocaleString("en-US")} games`;
+  };
+
+  return (
+    <Show when={role()}>
+      {(r) => (
+        <section class="draft-help" aria-label="Picks from your champions">
+          <h3>
+            From your champions · {ROLE_LABEL[r()]}
+            <Show when={opponent()}>{(o) => <span class="dim"> · likely against {o().name}</span>}</Show>
+          </h3>
+          <Errored fallback={<p class="meta">Rift could not read your champions from the client.</p>}>
+            <Loading fallback={<p class="meta">Reading your champions…</p>}>
+              <Show
+                when={pool().length > 0}
+                fallback={
+                  <p class="meta">Rift suggests from the champions you play once it can read them from the client.</p>
+                }
+              >
+                <Show
+                  when={picks().length > 0}
+                  fallback={<p class="meta">None of your recent champions is free for this role.</p>}
+                >
+                  <ol class="suggestions">
+                    <For each={picks()}>
+                      {(s) => (
+                        <Show when={champion(s.champion)}>
+                          {(c) => (
+                            <li>
+                              <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
+                              <button type="button" class="link" onClick={() => props.onOpen(c().slug)}>
+                                {c().name}
+                              </button>
+                              <span class="dim">{reason(s)}</span>
+                            </li>
+                          )}
+                        </Show>
+                      )}
+                    </For>
+                  </ol>
+                  <p class="meta">Ideas, not orders: the champion you play best is often the right pick.</p>
+                </Show>
+              </Show>
+            </Loading>
+          </Errored>
+        </section>
+      )}
+    </Show>
+  );
+}
