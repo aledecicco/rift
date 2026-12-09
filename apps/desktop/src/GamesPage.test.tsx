@@ -33,7 +33,7 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching", clips: R
         goals.push((args as { goal: unknown }).goal);
         return { goal: null, results: [], streak: 0 };
       }
-      if (cmd === "submit_clear") return submitted;
+      if (cmd === "submit_game") return submitted;
       if (cmd === "make_clips") {
         if (clips instanceof Error) throw clips.message;
         return clips;
@@ -102,7 +102,7 @@ describe("GamesPage", () => {
     fireEvent.click(within(list).getByRole("button", { name: /Wukong/ }));
     await waitFor(() =>
       expect(screen.getByRole("region", { name: "Game review" }).textContent).toBe(
-        "Wukong Loss · 30:34Make highlight clipsNo deaths. A clean game.",
+        "Wukong Loss · 30:34Put this game on the boardsMake highlight clipsNo deaths. A clean game.",
       ),
     );
   });
@@ -163,47 +163,49 @@ describe("GamesPage", () => {
     expect(await screen.findByText("Could not make clips. no kills in this game to make clips of")).toBeTruthy();
   });
 
-  test("puts a full clear on the global board, and says why it could not", async () => {
-    const clear = [103.3, 124.9, 141.1, 170, 181.6, 192.4];
-    const board = { champion: 62, fastest: [181.2, 192.4], players: 2, yours: { time: 192.4, rank: 2 } };
+  test("puts a game on the boards, and says why it could not", async () => {
+    const board = {
+      id: "jungle-cs-10",
+      role: "JUNGLE",
+      title: "Jungle CS by 10 minutes",
+      unit: "count",
+      better: "higher",
+      players: 9,
+      top: [],
+      yours: { rank: 3, value: 71, champion: 62 },
+    };
     const answers: [unknown, RegExp][] = [
-      [{ kind: "ranked", board }, /^Your best, 3:12.4, is #2 of 2 on Wukong\. The fastest is 3:01.2\. Checked/],
-      [{ kind: "ranked", board: { ...board, fastest: [], yours: null } }, /^Checked against Riot's record/],
+      [{ kind: "placed", boards: [board] }, /^On the boards: #3 of 9 for jungle cs by 10 minutes\./],
       [{ kind: "not_yet" }, /has not published this game yet/],
-      [
-        { kind: "rejected", reason: "faster than any clear Rift believes" },
-        /^Not taken: faster than any clear Rift believes\.$/,
-      ],
-      [{ kind: "no_server" }, /need the Rift server/],
+      [{ kind: "rejected", reason: "only ranked games go on the boards" }, /^Not taken: only ranked games/],
     ];
     for (const [answer, text] of answers) {
       submitted = answer;
-      serve([game({ champion: "MonkeyKing", clear })]);
+      serve([game({ champion: "MonkeyKing" })]);
       const { unmount } = page();
-      fireEvent.click(await screen.findByRole("button", { name: "Put it on the global board" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Put this game on the boards" }));
       await waitFor(() =>
-        expect(document.querySelector(".global-board [role=status]")?.textContent?.trim()).toMatch(text),
+        expect(document.querySelector(".game-boards [role=status]")?.textContent?.trim()).toMatch(text),
       );
       unmount();
     }
-    serve([game({ champion: "MonkeyKing", clear: clear.slice(0, 5) }), game({ ended_at: 1, clear, player: null })]);
+    serve([game({ player: null })]);
     page();
     await screen.findByRole("region", { name: "Game review" });
-    expect(screen.queryByRole("button", { name: "Put it on the global board" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Put this game on the boards" })).toBeNull();
   });
 
-  test("owns up when a clear cannot be sent", async () => {
-    serve([game({ champion: "MonkeyKing", clear: [1, 2, 3, 4, 5, 6] })]);
+  test("owns up when a game cannot be sent", async () => {
     mockIPC(
       (cmd) => {
-        if (cmd === "games") return [game({ champion: "MonkeyKing", clear: [1, 2, 3, 4, 5, 6] })];
+        if (cmd === "games") return [game({ champion: "MonkeyKing" })];
         if (cmd === "benchmark") return null;
         throw "network down";
       },
       { shouldMockEvents: true },
     );
     page();
-    fireEvent.click(await screen.findByRole("button", { name: "Put it on the global board" }));
-    expect(await screen.findByText(/Could not send the clear\. network down/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Put this game on the boards" }));
+    expect(await screen.findByText(/Could not send the game\. network down/)).toBeTruthy();
   });
 });

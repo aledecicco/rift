@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   Benchmark,
+  Board,
   BuildView,
   Catalog,
   ChampionDetail,
@@ -76,8 +77,10 @@ export const onGames = (callback: () => void) => listen("games", () => callback(
 export const makeClips = (gameId: number) => invoke<ReplayOpened>("make_clips", { gameId });
 export const onClips = (callback: (progress: ClipProgress) => void) =>
   listen<ClipProgress>("clips", (event) => callback(event.payload));
-/** Sends a game's full clear to the global records, checked against Riot's record of the game. */
-export const submitClear = (endedAt: number) => invoke<Submitted>("submit_clear", { endedAt });
+/** Sends one of the player's games for the boards of its role; the server reads its numbers from Riot. */
+export const submitGame = (endedAt: number) => invoke<Submitted>("submit_game", { endedAt });
+/** The global boards of one role, with where the player stands. */
+export const fetchBoards = (role: Role) => invoke<Board[]>("boards", { role });
 /** Keeps the player's note on a game; an empty note removes it. */
 export const setNote = (endedAt: number, note: string) => invoke<void>("set_note", { endedAt, note });
 /** Opens the game's replay at just before `at` seconds. */

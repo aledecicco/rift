@@ -25,7 +25,7 @@ use lcu::champ_select::ChampSelect;
 use lcu::import::Rest;
 use lcu::live::{LiveGame, LivePlayer};
 use overlay::Overlay;
-use rift_types::{ChampionId, ClearClaim, Matchups, RankFilter, Region, RiotId, Role, StatsSnapshot};
+use rift_types::{ChampionId, GameClaim, Matchups, RankFilter, Region, RiotId, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
 use tauri::{Emitter, Manager};
@@ -400,9 +400,9 @@ async fn timelines(
     .await
 }
 
-/// Sends the full clear of one of the player's games to the global records.
+/// Sends one of the player's games for the boards of the role they played.
 #[tauri::command]
-async fn submit_clear(
+async fn submit_game(
     state: tauri::State<'_, AppState>,
     log: tauri::State<'_, GameLog>,
     ended_at: i64,
@@ -413,9 +413,20 @@ async fn submit_clear(
         let (Some(game_id), Some(player)) = (game.game_id, game.player.as_ref()) else {
             return Err(Error::Malformed("this game was recorded before Rift kept who played it"));
         };
-        ClearClaim { region: player.region, game_id, puuid: player.puuid.clone(), camps: game.clear.clone() }
+        GameClaim { region: player.region, game_id, puuid: player.puuid.clone() }
     };
-    state.profiles.submit_clear(&state.http, &claim).await
+    state.profiles.submit_game(&state.http, &claim).await
+}
+
+/// The boards of one role, with where the player of the latest recorded game stands.
+#[tauri::command]
+async fn boards(
+    state: tauri::State<'_, AppState>,
+    log: tauri::State<'_, GameLog>,
+    role: Role,
+) -> Result<Vec<rift_types::Board>, Error> {
+    let puuid = log.history().games.iter().rev().find_map(|g| g.player.as_ref().map(|p| p.puuid.clone()));
+    state.profiles.boards(&state.http, role, puuid.as_deref()).await
 }
 
 /// Keeps the player's note on one of their games.
@@ -782,7 +793,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             play,
             queue_phase,
             set_note,
-            submit_clear,
+            submit_game,
+            boards,
             stop_queue,
             timelines,
             watch_moment,

@@ -476,17 +476,27 @@ export type ClipProgress = {
   done: boolean;
 };
 
-/** The global board of full clears on one champion: each player's best, fastest first. */
-export type ClearBoard = {
-  champion: ChampionId;
-  fastest: number[];
+/** How a board's numbers read: a count, a rate per minute, a share from 0 to 1, or game seconds. */
+export type BoardUnit = "count" | "per_minute" | "share" | "seconds";
+
+/** One player's best game on a board. */
+export type BoardRow = { rank: number; value: number; champion: ChampionId };
+
+/** A global board of one number Riot records, for one role: each player's best game, best first. */
+export type Board = {
+  id: string;
+  role: Role;
+  title: string;
+  unit: BoardUnit;
+  better: "higher" | "lower";
   players: number;
-  yours: { time: number; rank: number } | null;
+  top: BoardRow[];
+  yours: BoardRow | null;
 };
 
-/** What became of a clear sent for the global records. */
+/** What became of a game sent for the boards. */
 export type Submitted =
-  | { kind: "ranked"; board: ClearBoard }
+  | { kind: "placed"; boards: Board[] }
   | { kind: "not_yet" }
   | { kind: "rejected"; reason: string }
   | { kind: "no_server" };
