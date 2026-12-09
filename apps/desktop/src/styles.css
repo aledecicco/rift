@@ -831,3 +831,15 @@ footer {
   margin: 0.25rem 0 0;
   padding-left: 1rem;
 }
+
+.tilt-guard {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.tilt-guard h3,
+.patterns h3 {
+  margin: 0 0 0.4rem;
+}

@@ -57,6 +57,11 @@ describe("honest win rates", () => {
     expect(winInterval(0, 0)).toEqual([0, 1]);
   });
 
+  test("no wins or only wins pin one end exactly, so it never prints as -0.0% or 100.1%", () => {
+    expect(percent(winInterval(0, 10)[0])).toBe("0.0%");
+    expect(winInterval(10, 10)[1]).toBeLessThanOrEqual(1);
+  });
+
   test("a high win rate on few games does not outrank a proven one", () => {
     const rows = tierRows(catalog, {
       ...snapshot,

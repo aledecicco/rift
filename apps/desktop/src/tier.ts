@@ -38,7 +38,8 @@ export function winInterval(wins: number, games: number): [number, number] {
   const denominator = 1 + (z * z) / games;
   const centre = p + (z * z) / (2 * games);
   const spread = z * Math.sqrt((p * (1 - p)) / games + (z * z) / (4 * games * games));
-  return [(centre - spread) / denominator, (centre + spread) / denominator];
+  // At 0 or all wins one end is exactly 0 or 1; rounding error must not push it past.
+  return [Math.max(0, (centre - spread) / denominator), Math.min(1, (centre + spread) / denominator)];
 }
 
 /** Places a row by the win rate its games prove, its interval's low end. */

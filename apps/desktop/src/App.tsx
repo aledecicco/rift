@@ -16,6 +16,7 @@ import { GoalCard } from "./GoalCard";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { PatchNotesPage } from "./PatchNotesPage";
 import { ProfilePage } from "./ProfilePage";
+import { TiltGuard } from "./TiltGuard";
 import {
   intervalText,
   percent,
@@ -203,6 +204,7 @@ export function App() {
                     when={selected()}
                     fallback={
                       <>
+                        <TiltGuard />
                         <GoalCard />
                         <table>
                           <thead>
