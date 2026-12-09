@@ -80,8 +80,8 @@ export const onClips = (callback: (progress: ClipProgress) => void) =>
   listen<ClipProgress>("clips", (event) => callback(event.payload));
 /** Sends one of the player's games for the boards of its role; the server reads its numbers from Riot. */
 export const submitGame = (endedAt: number) => invoke<Submitted>("submit_game", { endedAt });
-/** The global boards of one role, with where the player stands. */
-export const fetchBoards = (role: Role) => invoke<Board[]>("boards", { role });
+/** The global boards of one role, of every champion or one, with where the player stands. */
+export const fetchBoards = (role: Role, champion: ChampionId | null) => invoke<Board[]>("boards", { role, champion });
 
 /** The Riot account signed in to Rift, if any. */
 export const fetchAccount = () => invoke<Account | null>("account");

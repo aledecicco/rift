@@ -9,7 +9,9 @@ const ROLES: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 /** Global boards per role, of numbers Riot records for every ranked game. */
 export function BoardsPage(props: { catalog: Catalog; onBack: () => void }) {
   const [role, setRole] = createSignal<Role>("JUNGLE");
-  const boards = createMemo(() => fetchBoards(role()));
+  const [champion, setChampion] = createSignal<ChampionId | null>(null);
+  const boards = createMemo(() => fetchBoards(role(), champion()));
+  const byName = () => [...props.catalog.champions].sort((a, b) => a.name.localeCompare(b.name));
   const name = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id)?.name ?? `#${id}`;
 
   return (
@@ -31,6 +33,16 @@ export function BoardsPage(props: { catalog: Catalog; onBack: () => void }) {
           )}
         </For>
       </div>
+      <label class="board-champion">
+        Champion{" "}
+        <select
+          value={champion() ?? ""}
+          onChange={(e) => setChampion(e.currentTarget.value ? Number(e.currentTarget.value) : null)}
+        >
+          <option value="">All champions</option>
+          <For each={byName()}>{(c) => <option value={c.id}>{c.name}</option>}</For>
+        </select>
+      </label>
       <Errored fallback={(err) => <p class="error">Could not load the boards. {String(err())}</p>}>
         <Loading fallback={<p class="meta">Loading the boards…</p>}>
           <Show

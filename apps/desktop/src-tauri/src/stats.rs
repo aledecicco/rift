@@ -264,17 +264,20 @@ impl StatsSource {
         })
     }
 
-    /// The boards of one role, with where the signed-in player, or else `puuid`, stands. Empty
-    /// without a server.
+    /// The boards of one role, of every champion or `champion`'s, with where the signed-in
+    /// player, or else `puuid`, stands. Empty without a server.
     pub async fn boards(
         &self,
         http: &reqwest::Client,
         role: Role,
+        champion: Option<ChampionId>,
         puuid: Option<&str>,
         token: Option<&str>,
     ) -> Result<Vec<Board>, Error> {
         let Self::Remote { base_url } = self else { return Ok(Vec::new()) };
-        let query: Vec<_> = puuid.map(|p| ("puuid", p)).into_iter().collect();
+        let champion = champion.map(|c| c.0.to_string());
+        let query: Vec<_> =
+            puuid.map(|p| ("puuid", p)).into_iter().chain(champion.as_deref().map(|c| ("champion", c))).collect();
         let url = format!("{base_url}{}/{}", routes::BOARDS, role.as_str());
         Ok(signed(http.get(url), token).query(&query).send().await?.error_for_status()?.json().await?)
     }
@@ -658,6 +661,7 @@ mod tests {
         Mock::given(method("GET"))
             .and(path("/v1/boards/JUNGLE"))
             .and(query_param("puuid", "me"))
+            .and(query_param("champion", "64"))
             .respond_with(ResponseTemplate::new(200).set_body_json([&board]))
             .mount(&server)
             .await;
@@ -691,9 +695,9 @@ mod tests {
         assert!(source.submit_game(&http, &claim(4), None).await.is_err());
         assert_eq!(StatsSource::Mock.submit_game(&http, &claim(1), None).await.unwrap(), Submitted::NoServer);
 
-        assert_eq!(source.boards(&http, Role::Jungle, Some("me"), None).await.unwrap(), [board]);
-        assert!(source.boards(&http, Role::Top, None, Some("tok")).await.is_err());
-        assert_eq!(StatsSource::Mock.boards(&http, Role::Top, None, None).await.unwrap(), [] as [Board; 0]);
+        assert_eq!(source.boards(&http, Role::Jungle, Some(ChampionId(64)), Some("me"), None).await.unwrap(), [board]);
+        assert!(source.boards(&http, Role::Top, None, None, Some("tok")).await.is_err());
+        assert_eq!(StatsSource::Mock.boards(&http, Role::Top, None, None, None).await.unwrap(), [] as [Board; 0]);
     }
 
     #[tokio::test]

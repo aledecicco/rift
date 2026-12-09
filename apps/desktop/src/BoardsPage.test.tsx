@@ -48,11 +48,11 @@ const boards = (role: Role): Board[] => [
 ];
 
 function serve(answer: (role: Role) => Board[] | Error) {
-  const asked: unknown[] = [];
+  const asked: string[] = [];
   mockIPC((cmd, args) => {
     if (cmd !== "boards") throw new Error(`unexpected ${cmd}`);
-    const { role } = args as { role: Role };
-    asked.push(role);
+    const { role, champion } = args as { role: Role; champion: number | null };
+    asked.push(champion === null ? role : `${role} ${champion}`);
     const a = answer(role);
     if (a instanceof Error) throw a.message;
     return a;
@@ -79,7 +79,17 @@ describe("BoardsPage", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Support" }));
     expect(await screen.findByRole("region", { name: "UTILITY CS at 10 minutes" })).toBeTruthy();
-    expect(asked).toEqual(["JUNGLE", "UTILITY"]);
+    const picker = screen.getByRole("combobox", { name: /Champion/ });
+    expect(
+      within(picker)
+        .getAllByRole("option")
+        .map((o) => o.textContent)[0],
+    ).toBe("All champions");
+    fireEvent.change(picker, { target: { value: "103" } });
+    await screen.findByRole("region", { name: "UTILITY CS at 10 minutes" });
+    fireEvent.change(picker, { target: { value: "" } });
+    await screen.findByRole("region", { name: "UTILITY CS at 10 minutes" });
+    expect(asked).toEqual(["JUNGLE", "UTILITY", "UTILITY 103", "UTILITY"]);
   });
 
   test("says when there is no server, and when the boards fail", async () => {
