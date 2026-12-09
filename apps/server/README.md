@@ -65,7 +65,7 @@ The crawler uses at most 70% of each rate-limit window, so profile lookups alway
 | `GET /v1/builds/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::ChampionBuild`. `404` until a game with that pick is crawled |
 | `GET /v1/matchups/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::Matchups`: games and wins against each lane opponent, most played first |
 | `GET /v1/benchmarks/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::Benchmark`: the middle half of CS and gold by each minute, and core item timings. `404` until 3 games with timelines are crawled |
-| `GET /v1/boards/{role}?puuid=` | The role's `rift_types::Board`s, with where the signed-in player (`Authorization: Bearer`), or else `puuid`, stands |
+| `GET /v1/boards/{role}?puuid=&champion=` | The role's `rift_types::Board`s, of every champion or one, with where the signed-in player (`Authorization: Bearer`), or else `puuid`, stands |
 | `POST /v1/boards` | Takes a `rift_types::GameClaim` and reads the player's numbers from the match's challenges. Answers the role's boards, `404` while Riot has not published the game, `422` for an unranked game, a remake, or no role |
 | `POST /v1/auth/start` | A `rift_types::SignInStart`: Riot's sign-in page for the player's browser, and a handle. `503` while signing in is off |
 | `GET /v1/auth/callback?code&state` | Where Riot sends the browser back. Answers a page that sends the player back to Rift |

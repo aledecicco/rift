@@ -230,8 +230,9 @@ impl Store {
         })
     }
 
-    /// One board: each player's best game, best first, and where `puuid` stands.
-    pub fn board(&self, spec: &Spec, puuid: Option<&str>) -> Board {
+    /// One board, of every champion or one: each player's best game, best first, and where
+    /// `puuid` stands.
+    pub fn board(&self, spec: &Spec, champion: Option<ChampionId>, puuid: Option<&str>) -> Board {
         let order = match spec.better {
             Better::Higher => "DESC",
             Better::Lower => "ASC",
@@ -241,10 +242,10 @@ impl Store {
                 "SELECT puuid, value, champion FROM (
                     SELECT puuid, value, champion,
                         ROW_NUMBER() OVER (PARTITION BY puuid ORDER BY value {order}, match_id) AS n
-                    FROM board_games WHERE board = ?1
+                    FROM board_games WHERE board = ?1 AND (?2 IS NULL OR champion = ?2)
                  ) WHERE n = 1 ORDER BY value {order}, puuid"
             ))?
-            .query_map(params![spec.id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .query_map(params![spec.id, champion.map(|c| c.0)], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
             .collect()
         });
         // Tied players share the place of the first of them.
@@ -456,15 +457,19 @@ pub mod tests {
         store.add_board_game("b", &game("3", 62, vec![(cs, 99.0)]));
         store.add_board_game("c", &game("4", 62, vec![(cs, 70.0)]));
 
-        let board = store.board(cs, Some("b"));
+        let board = store.board(cs, None, Some("b"));
         let top: Vec<_> = board.top.iter().map(|r| (r.rank, r.value, r.champion.0)).collect();
         assert_eq!(top, [(1, 75.0, 64), (2, 70.0, 62), (2, 70.0, 62)], "a game sent again keeps its first numbers");
         assert_eq!((board.players, board.yours.map(|r| r.rank)), (3, Some(2)));
-        let board = store.board(dragon, Some("a"));
+        let board = store.board(dragon, None, Some("a"));
         assert_eq!(board.top.iter().map(|r| r.value).collect::<Vec<_>>(), [330.0, 400.0], "earliest first");
         assert_eq!(board.yours.map(|r| (r.rank, r.value)), Some((2, 400.0)));
-        assert_eq!(store.board(dragon, Some("c")).yours, None);
-        assert_eq!(store.board(dragon, None).yours, None);
+        assert_eq!(store.board(dragon, None, Some("c")).yours, None);
+        assert_eq!(store.board(dragon, None, None).yours, None);
+
+        let wukong = store.board(cs, Some(ChampionId(62)), Some("a"));
+        assert_eq!(wukong.top.iter().map(|r| (r.rank, r.value)).collect::<Vec<_>>(), [(1, 70.0), (1, 70.0)]);
+        assert_eq!((wukong.players, wukong.yours), (2, None), "a played Kindred, not Wukong");
     }
 
     #[test]
@@ -475,7 +480,7 @@ pub mod tests {
         let entry =
             Entry { match_id: "1".into(), champion: ChampionId(64), role: Role::Jungle, values: vec![(cs, 70.0)] };
         store.add_board_game("a", &entry);
-        assert_eq!(store.board(cs, None).top[0].name, None);
+        assert_eq!(store.board(cs, None, None).top[0].name, None);
 
         let account = |name: &str| Account {
             puuid: "a".into(),
@@ -484,11 +489,15 @@ pub mod tests {
         store.add_session("h1", &account("Old"), 1);
         store.add_session("h2", &account("New"), 2);
         assert_eq!(store.session("h1"), Some(account("Old")));
-        assert_eq!(store.board(cs, Some("a")).yours.unwrap().name, Some(account("New").riot_id), "the latest name");
+        assert_eq!(
+            store.board(cs, None, Some("a")).yours.unwrap().name,
+            Some(account("New").riot_id),
+            "the latest name"
+        );
         store.end_session("h2");
-        assert_eq!(store.board(cs, None).top[0].name, Some(account("Old").riot_id));
+        assert_eq!(store.board(cs, None, None).top[0].name, Some(account("Old").riot_id));
         store.end_session("h1");
-        assert_eq!((store.session("h1"), store.board(cs, None).top[0].name.clone()), (None, None));
+        assert_eq!((store.session("h1"), store.board(cs, None, None).top[0].name.clone()), (None, None));
     }
 
     /// The three fixture games: two from Gold, one from Diamond.

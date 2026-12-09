@@ -427,7 +427,7 @@ async fn submit_game(
     state.profiles.submit_game(&state.http, &claim, token.as_deref()).await
 }
 
-/// The boards of one role, with where the signed-in player stands, or else the player of the
+/// The boards of one role, of every champion or one, with where the signed-in player stands, or else the player of the
 /// latest recorded game.
 #[tauri::command]
 async fn boards(
@@ -435,10 +435,11 @@ async fn boards(
     log: tauri::State<'_, GameLog>,
     accounts: tauri::State<'_, account::Accounts>,
     role: Role,
+    champion: Option<ChampionId>,
 ) -> Result<Vec<rift_types::Board>, Error> {
     let puuid = log.history().games.iter().rev().find_map(|g| g.player.as_ref().map(|p| p.puuid.clone()));
     let token = accounts.token();
-    state.profiles.boards(&state.http, role, puuid.as_deref(), token.as_deref()).await
+    state.profiles.boards(&state.http, role, champion, puuid.as_deref(), token.as_deref()).await
 }
 
 /// The Riot account signed in to Rift, if any.

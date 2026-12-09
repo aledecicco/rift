@@ -105,13 +105,15 @@ async fn get_timeline(
     }
 }
 
-/// Who asks for the boards, to show where they stand.
+/// Who asks for the boards, to show where they stand, and the champion to narrow them to.
 #[derive(Deserialize)]
 struct BoardsQuery {
     puuid: Option<String>,
+    champion: Option<u32>,
 }
 
-/// The boards of a role, with where the signed-in player stands, or the player `puuid` names.
+/// The boards of a role, of every champion or `champion`'s, with where the signed-in player
+/// stands, or the player `puuid` names.
 async fn get_boards(
     State(app): State<Arc<App>>,
     Path(role): Path<Role>,
@@ -119,7 +121,8 @@ async fn get_boards(
     headers: HeaderMap,
 ) -> Json<Vec<rift_types::Board>> {
     let puuid = signed_in(&app, &headers).map(|a| a.puuid).or(q.puuid);
-    Json(boards::of(role).map(|spec| app.store.board(spec, puuid.as_deref())).collect())
+    let champion = q.champion.map(ChampionId);
+    Json(boards::of(role).map(|spec| app.store.board(spec, champion, puuid.as_deref())).collect())
 }
 
 /// The account whose session token the request carries.
@@ -207,7 +210,7 @@ async fn post_board_game(State(app): State<Arc<App>>, Json(claim): Json<GameClai
     match boards::read(&app.riot, &claim).await {
         Ok(Some(Ok(entry))) => {
             app.store.add_board_game(&claim.puuid, &entry);
-            Json(boards::of(entry.role).map(|spec| app.store.board(spec, Some(&claim.puuid))).collect::<Vec<_>>())
+            Json(boards::of(entry.role).map(|spec| app.store.board(spec, None, Some(&claim.puuid))).collect::<Vec<_>>())
                 .into_response()
         }
         Ok(Some(Err(rejected))) => (StatusCode::UNPROCESSABLE_ENTITY, rejected.to_string()).into_response(),
@@ -534,13 +537,24 @@ mod tests {
     #[tokio::test]
     async fn puts_a_ranked_game_on_its_roles_boards_from_riots_record() {
         let riot = MockServer::start().await;
-        let player = |puuid: &str, position: &str, challenges: serde_json::Value| serde_json::json!({ "puuid": puuid, "championId": 64, "teamPosition": position, "challenges": challenges });
+        let player = |puuid: &str, position: &str, challenges: serde_json::Value| {
+            let id = if puuid == "jungler" { 2 } else { 5 };
+            serde_json::json!({ "participantId": id, "puuid": puuid, "championId": 64, "teamPosition": position, "challenges": challenges })
+        };
         let game = |queue: u32| {
             serde_json::json!({ "info": { "queueId": queue, "participants": [
                 player("jungler", "JUNGLE", serde_json::json!({ "jungleCsBefore10Minutes": 71.0, "killParticipation": 0.62 })),
                 player("support", "UTILITY", serde_json::json!({ "visionScorePerMinute": 2.4 })),
             ] } })
         };
+        let level_4 = serde_json::json!({ "info": { "frames": [
+            { "timestamp": 180_000, "events": [{ "type": "LEVEL_UP", "timestamp": 187_190, "participantId": 2, "level": 4 }] },
+            { "timestamp": 240_000, "participantFrames": { "2": { "minionsKilled": 0 } } },
+        ] } });
+        Mock::given(wiremock::matchers::path("/europe/lol/match/v5/matches/EUW1_1/timeline"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(level_4))
+            .mount(&riot)
+            .await;
         for (id, queue) in [("EUW1_1", 420), ("EUW1_2", 450)] {
             Mock::given(wiremock::matchers::path(format!("/europe/lol/match/v5/matches/{id}")))
                 .respond_with(ResponseTemplate::new(200).set_body_json(game(queue)))
@@ -563,6 +577,8 @@ mod tests {
         assert!(boards.iter().all(|b| b.role == Role::Jungle));
         let cs = boards.iter().find(|b| b.id == "jungle-cs-10").unwrap();
         assert_eq!(cs.yours.as_ref().map(|r| (r.rank, r.value)), Some((1, 71.0)));
+        let level_4 = boards.iter().find(|b| b.id == "jungle-level-4").unwrap();
+        assert_eq!(level_4.yours.as_ref().map(|r| r.value), Some(187.19), "read from the timeline");
         let steals = boards.iter().find(|b| b.id == "jungle-steals").unwrap();
         assert_eq!((steals.players, steals.yours.is_none()), (0, true), "a number Riot did not record");
 
@@ -575,6 +591,9 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
         assert_eq!(boards.iter().find(|b| b.id == "jungle-kp").unwrap().top[0].value, 0.62);
+        let (_, _, body) = call_with(&riot, Arc::clone(&store), "/v1/boards/JUNGLE?champion=103").await;
+        let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
+        assert!(boards.iter().all(|b| b.players == 0), "nobody played Ahri");
         let (_, _, body) = call_with(&riot, Arc::clone(&store), "/v1/boards/UTILITY").await;
         let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
         assert!(boards.iter().all(|b| b.players == 0), "the support's game was never sent");
