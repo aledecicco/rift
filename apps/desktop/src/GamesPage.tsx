@@ -1,0 +1,138 @@
+import { createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
+import { championIcon, fetchGames, onGames, watchMoment } from "./api";
+import { clock } from "./PacePanel";
+import { causes, PATTERN_TEXT, pattern } from "./review";
+import type { Catalog, Death, GameRecord, ReplayOpened } from "./types";
+
+interface Props {
+  catalog: Catalog;
+  onBack: () => void;
+}
+
+const OPENED_TEXT: Record<ReplayOpened, string> = {
+  watching: "Opening the replay. It jumps to the moment once it has loaded.",
+  downloading: "The client is downloading the replay. Try again when it is done.",
+  unavailable: "This replay is no longer available.",
+};
+
+/** The player's own games, recorded on this computer, each with its deaths explained. */
+export function GamesPage(props: Props) {
+  const [version, setVersion] = createSignal(0);
+  const stop = onGames(() => setVersion((v) => v + 1));
+  onCleanup(() => void stop.then((unlisten) => unlisten()));
+  const games = createMemo(() => {
+    version();
+    return fetchGames();
+  });
+  const [chosen, setChosen] = createSignal<number | null>(null);
+  const game = () => games().find((g) => g.ended_at === chosen()) ?? games()[0];
+  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+
+  return (
+    <article class="games-page">
+      <button type="button" class="back" onClick={() => props.onBack()}>
+        ← Champions
+      </button>
+      <h2>Your games</h2>
+      <p class="meta">Recorded on this computer while you play, from what your scoreboard shows. Nothing leaves it.</p>
+      <Loading fallback={<p class="meta">Reading your games…</p>}>
+        <Show
+          when={game()}
+          fallback={<p class="meta">Play a game with Rift open and it shows up here, with each death explained.</p>}
+        >
+          {(shown) => (
+            <div class="games">
+              <ol class="game-list" aria-label="Recent games">
+                <For each={games()}>
+                  {(g) => (
+                    <li>
+                      <button
+                        type="button"
+                        class={{ chosen: g.ended_at === shown().ended_at }}
+                        aria-pressed={g.ended_at === shown().ended_at ? "true" : "false"}
+                        onClick={() => void setChosen(g.ended_at)}
+                      >
+                        <img src={championIcon(props.catalog.version, g.champion)} alt="" width="28" height="28" />
+                        <span>{name(g.champion)}</span>
+                        <Result won={g.won} />
+                        <span class="dim">
+                          {clock(g.seconds)} · {g.deaths.length} deaths
+                        </span>
+                      </button>
+                    </li>
+                  )}
+                </For>
+              </ol>
+              <GameReview game={shown()} name={name} />
+            </div>
+          )}
+        </Show>
+      </Loading>
+    </article>
+  );
+}
+
+function Result(props: { won: boolean | null }) {
+  return (
+    <Show when={props.won !== null}>
+      <span class={props.won ? "win" : "loss"}>{props.won ? "Win" : "Loss"}</span>
+    </Show>
+  );
+}
+
+function GameReview(props: { game: GameRecord; name: (slug: string) => string }) {
+  const [opened, setOpened] = createSignal<{ at: number; text: string } | null>(null);
+  const watch = async (death: Death) => {
+    const gameId = props.game.game_id;
+    if (gameId === null) return;
+    try {
+      setOpened({ at: death.at, text: OPENED_TEXT[await watchMoment(gameId, death.at)] });
+    } catch (e) {
+      setOpened({ at: death.at, text: `Could not open the replay. ${String(e)}` });
+    }
+  };
+  const repeated = () => pattern(props.game.deaths);
+
+  return (
+    <section class="game-review" aria-label="Game review">
+      <h3>
+        {props.name(props.game.champion)}
+        <Show when={props.game.opponent}>{(o) => <span class="dim"> vs {props.name(o())}</span>}</Show>{" "}
+        <Result won={props.game.won} /> <span class="dim">· {clock(props.game.seconds)}</span>
+      </h3>
+      <Show when={props.game.deaths.length > 0} fallback={<p>No deaths. A clean game.</p>}>
+        <Show when={repeated()}>{(p) => <p class="pattern">{PATTERN_TEXT[p().cause](p().count)}</p>}</Show>
+        <ol class="deaths" aria-label="Deaths">
+          <For each={props.game.deaths}>
+            {(death) => (
+              <li>
+                <span class="time">{clock(death.at)}</span>
+                <span>{death.killer ? `Killed by ${props.name(death.killer)}` : "Executed"}</span>
+                <ul class="causes">
+                  <For each={causes(death, props.name)}>{(c) => <li class={c.cause}>{c.text}</li>}</For>
+                </ul>
+                <Show when={props.game.game_id !== null}>
+                  <button type="button" class="link" onClick={() => void watch(death)}>
+                    Watch from {clock(Math.max(0, death.at - 15))}
+                  </button>
+                </Show>
+                <Show when={opened()?.at === death.at}>
+                  <p class="meta" role="status">
+                    {opened()?.text}
+                  </p>
+                </Show>
+              </li>
+            )}
+          </For>
+        </ol>
+        <Show when={props.game.game_id !== null}>
+          <p class="meta">
+            Jumping to the moment needs the game's replay API, which is off by default: add{" "}
+            <code>EnableReplayApi=1</code> under <code>[General]</code> in <code>Config/game.cfg</code> in your League
+            folder.
+          </p>
+        </Show>
+      </Show>
+    </section>
+  );
+}

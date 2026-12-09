@@ -358,3 +358,32 @@ export interface Matchups {
   rank: RankFilter;
   opponents: Matchup[];
 }
+
+/** One of the player's own games, recorded on this computer. */
+export interface GameRecord {
+  /** Unix time in milliseconds. */
+  ended_at: number;
+  game_id: number | null;
+  /** Data Dragon id. */
+  champion: string;
+  role: Role | null;
+  opponent: string | null;
+  won: boolean | null;
+  seconds: number;
+  /** CS by the end of each minute, from minute 1. */
+  cs: number[];
+  deaths: Death[];
+}
+
+export interface Death {
+  /** Seconds since the game started. */
+  at: number;
+  /** Data Dragon id; null for a turret, minion or monster. */
+  killer: string | null;
+  killer_level: number | null;
+  level: number;
+  enemies: number;
+  unspent_gold: number;
+}
+
+export type ReplayOpened = "watching" | "downloading" | "unavailable";

@@ -11,6 +11,7 @@ import {
 import { ChampionPage } from "./ChampionPage";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
+import { GamesPage } from "./GamesPage";
 import { GoalCard } from "./GoalCard";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { PatchNotesPage } from "./PatchNotesPage";
@@ -49,17 +50,18 @@ export function App() {
   const [riotId, setRiotId] = createSignal("");
   const [player, setPlayer] = createSignal<{ region: Region; riotId: string } | null>(null);
 
-  const [patchNotes, setPatchNotes] = createSignal(false);
+  /** A page that replaces the champion list, or `null` for the list itself. */
+  const [page, setPage] = createSignal<"patch-notes" | "games" | null>(null);
 
   const openChampion = (slug: string) => {
-    setPatchNotes(false);
+    setPage(null);
     setPlayer(null);
     setSelected(slug);
   };
   const searchPlayer = (e: SubmitEvent) => {
     e.preventDefault();
     if (!riotId().trim()) return;
-    setPatchNotes(false);
+    setPage(null);
     setPlayer({ region: region(), riotId: riotId().trim() });
   };
 
@@ -105,8 +107,11 @@ export function App() {
         <Errored fallback={null}>
           <Loading fallback={null}>
             <span class="meta">Patch {catalog().patch}</span>
-            <button type="button" class="link" onClick={() => setPatchNotes(true)}>
+            <button type="button" class="link" onClick={() => setPage("patch-notes")}>
               What changed
+            </button>
+            <button type="button" class="link" onClick={() => setPage("games")}>
+              Your games
             </button>
             <Show when={stats().mocked}>
               <span class="badge" title="No stats server configured. Set RIFT_STATS_URL to use real data.">
@@ -182,9 +187,13 @@ export function App() {
               )}
             </Show>
             <Show
-              when={!patchNotes()}
+              when={page() === null}
               fallback={
-                <PatchNotesPage catalog={catalog()} onBack={() => setPatchNotes(false)} onOpen={openChampion} />
+                page() === "games" ? (
+                  <GamesPage catalog={catalog()} onBack={() => setPage(null)} />
+                ) : (
+                  <PatchNotesPage catalog={catalog()} onBack={() => setPage(null)} onOpen={openChampion} />
+                )
               }
             >
               <Show

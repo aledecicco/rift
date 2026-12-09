@@ -318,9 +318,9 @@ impl GameLog {
     }
 
     /// Keeps the game that just ended, and starts a fresh tape.
-    fn finish_game(&self, ended_at: i64) -> std::io::Result<()> {
+    fn finish_game(&self, ended_at: i64, game_id: Option<u64>) -> std::io::Result<()> {
         let tape = std::mem::take(&mut *self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-        let Some(game) = tape.finish(ended_at) else { return Ok(()) };
+        let Some(game) = tape.finish(ended_at, game_id) else { return Ok(()) };
         let mut history = self.history();
         history.record(game);
         history.save(&self.path)
@@ -352,12 +352,41 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
         if let Err(e) = goals.finish_game() {
             eprintln!("could not save the goal's result: {e}");
         }
-        if let Err(e) = log.finish_game(now_millis()) {
+        let game_id = match client_rest().await {
+            Ok(rest) => lcu::replay::current_game_id(&rest).await.ok().flatten(),
+            Err(_) => None,
+        };
+        if let Err(e) = log.finish_game(now_millis(), game_id) {
             eprintln!("could not save the game: {e}");
         }
         let _ = handle.emit_to("main", "goals", goals.summary());
         let _ = handle.emit_to("main", "games", ());
         None
+    }
+}
+
+/// Seconds of play shown before the moment asked for, to see it coming.
+const REPLAY_LEAD: u32 = 15;
+
+/// Opens the replay of `game_id` and, once it has loaded, jumps to just before `at` seconds.
+#[tauri::command]
+async fn watch_moment(game_id: u64, at: u32) -> Result<lcu::replay::Opened, Error> {
+    let opened = lcu::replay::open(&client_rest().await?, game_id).await?;
+    if opened == lcu::replay::Opened::Watching {
+        tauri::async_runtime::spawn(seek_when_loaded(at.saturating_sub(REPLAY_LEAD)));
+    }
+    Ok(opened)
+}
+
+/// The replay takes a while to load, and its API answers only once it has.
+async fn seek_when_loaded(seconds: u32) {
+    // The game presents Riot's self-signed certificate, on 127.0.0.1 only.
+    let Ok(http) = reqwest::Client::builder().danger_accept_invalid_certs(true).build() else { return };
+    for _ in 0..90 {
+        if lcu::replay::seek(&http, lcu::replay::REPLAY_API_URL, seconds).await.is_ok() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
     }
 }
 
@@ -610,6 +639,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .invoke_handler(tauri::generate_handler![
             games,
+            watch_moment,
             catalog,
             champion,
             stats,
@@ -651,8 +681,8 @@ mod tests {
         for name in ["early", "mid", "late", "ended"] {
             assert_eq!(log.follow(&read(name)), None, "no past game to race");
         }
-        log.finish_game(7).unwrap();
-        log.finish_game(8).unwrap();
+        log.finish_game(7, Some(42)).unwrap();
+        log.finish_game(8, None).unwrap();
 
         let reopened = GameLog::open(path);
         let games = reopened.history().games.clone();

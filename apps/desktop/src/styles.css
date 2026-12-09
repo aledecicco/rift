@@ -737,3 +737,75 @@ footer {
   align-items: center;
   gap: 0.6rem;
 }
+
+.games {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.game-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.game-list button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+  width: 100%;
+  text-align: left;
+}
+
+.game-list button .dim {
+  grid-column: 2 / 4;
+}
+
+.game-list button.chosen {
+  border-color: var(--accent);
+}
+
+.win {
+  color: var(--good);
+}
+
+.loss {
+  color: var(--bad);
+}
+
+.deaths {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.deaths .time {
+  font-variant-numeric: tabular-nums;
+  margin-right: 0.5rem;
+}
+
+.causes {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.game-review .causes li {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  font-size: 0.85rem;
+}
+
+.pattern {
+  font-weight: 600;
+}
