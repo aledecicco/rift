@@ -209,7 +209,7 @@ pub struct PlayerTimeline {
 }
 
 /// A player at the end of one minute.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Minute {
     pub gold: u32,
     pub xp: u32,
@@ -219,6 +219,34 @@ pub struct Minute {
     /// Map position, 0 to about 15000 on each axis.
     pub x: i32,
     pub y: i32,
+}
+
+/// A jungler's first clear, as Rift timed it in the game, sent for the global records.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ClearClaim {
+    pub region: Region,
+    pub game_id: u64,
+    pub puuid: String,
+    /// Game seconds at which each camp was cleared, in order.
+    pub camps: Vec<f64>,
+}
+
+/// The global board of full clears on one champion: each player's best, fastest first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ClearBoard {
+    pub champion: ChampionId,
+    /// The ten fastest players' best times, in seconds.
+    pub fastest: Vec<f64>,
+    /// Players on the board.
+    pub players: u32,
+    /// The submitting player's best and its place, from 1.
+    pub yours: Option<ClearPlace>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ClearPlace {
+    pub time: f64,
+    pub rank: u32,
 }
 
 /// One event of the game. `at` is milliseconds since the game started.
@@ -489,6 +517,8 @@ pub mod routes {
     /// One player's timeline of one game, e.g. `/v1/timelines/EUW1/7400000001/<puuid>`. Answers 404
     /// while Riot has not published the game, and for a player who was not in it.
     pub const TIMELINES: &str = "/v1/timelines";
+    /// Full jungle clears, checked against Riot's record of the game, ranked per champion.
+    pub const CLEAR_RECORDS: &str = "/v1/records/clears";
 }
 
 #[cfg(test)]

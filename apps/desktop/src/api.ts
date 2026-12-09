@@ -22,6 +22,7 @@ import type {
   ReplayOpened,
   Role,
   StatsResponse,
+  Submitted,
   Timelines,
 } from "./types";
 
@@ -75,6 +76,8 @@ export const onGames = (callback: () => void) => listen("games", () => callback(
 export const makeClips = (gameId: number) => invoke<ReplayOpened>("make_clips", { gameId });
 export const onClips = (callback: (progress: ClipProgress) => void) =>
   listen<ClipProgress>("clips", (event) => callback(event.payload));
+/** Sends a game's full clear to the global records, checked against Riot's record of the game. */
+export const submitClear = (endedAt: number) => invoke<Submitted>("submit_clear", { endedAt });
 /** Keeps the player's note on a game; an empty note removes it. */
 export const setNote = (endedAt: number, note: string) => invoke<void>("set_note", { endedAt, note });
 /** Opens the game's replay at just before `at` seconds. */

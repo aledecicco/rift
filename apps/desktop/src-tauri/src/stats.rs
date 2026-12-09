@@ -2,8 +2,8 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, PlayerTimeline, Profile,
-    RankFilter, Region, RiotId, Role, Spread, StatsSnapshot, routes,
+    Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, ClearBoard, ClearClaim, Matchup, Matchups, Patch,
+    PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -246,6 +246,31 @@ impl StatsSource {
         }
         Ok(Some(response.error_for_status()?.json().await?))
     }
+
+    /// Sends a full clear to the global records.
+    pub async fn submit_clear(&self, http: &reqwest::Client, claim: &ClearClaim) -> Result<Submitted, Error> {
+        let Self::Remote { base_url } = self else { return Ok(Submitted::NoServer) };
+        let response = http.post(format!("{base_url}{}", routes::CLEAR_RECORDS)).json(claim).send().await?;
+        Ok(match response.status() {
+            reqwest::StatusCode::NOT_FOUND => Submitted::NotYet,
+            reqwest::StatusCode::UNPROCESSABLE_ENTITY => Submitted::Rejected { reason: response.text().await? },
+            _ => Submitted::Ranked { board: response.error_for_status()?.json().await? },
+        })
+    }
+}
+
+/// What became of a clear sent for the global records.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Submitted {
+    /// On the board.
+    Ranked { board: ClearBoard },
+    /// Riot has not published the game yet.
+    NotYet,
+    /// It did not fit Riot's record of the game, and why.
+    Rejected { reason: String },
+    /// No Rift server to send it to.
+    NoServer,
 }
 
 #[derive(Serialize)]
@@ -503,6 +528,42 @@ mod tests {
         assert_eq!(source.profile(&http, Region::Kr, &id, &[], &data).await.unwrap(), Some(expected));
         let nobody = RiotId::parse("Nobody#0000").unwrap();
         assert_eq!(source.profile(&http, Region::Kr, &nobody, &[], &data).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn sends_a_clear_and_reads_the_verdict() {
+        use wiremock::matchers::{body_partial_json, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let board = ClearBoard { champion: ChampionId(62), fastest: vec![185.4], players: 1, yours: None };
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/records/clears"))
+            .and(body_partial_json(serde_json::json!({ "game_id": 1 })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&board))
+            .mount(&server)
+            .await;
+        Mock::given(body_partial_json(serde_json::json!({ "game_id": 2 })))
+            .respond_with(ResponseTemplate::new(404))
+            .mount(&server)
+            .await;
+        Mock::given(body_partial_json(serde_json::json!({ "game_id": 3 })))
+            .respond_with(ResponseTemplate::new(422).set_body_string("too fast"))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST")).respond_with(ResponseTemplate::new(500)).mount(&server).await;
+
+        let http = reqwest::Client::new();
+        let source = StatsSource::from_url(Some(server.uri()));
+        let claim = |game_id| ClearClaim { region: Region::Euw1, game_id, puuid: "me".into(), camps: vec![1.0] };
+        assert_eq!(source.submit_clear(&http, &claim(1)).await.unwrap(), Submitted::Ranked { board });
+        assert_eq!(source.submit_clear(&http, &claim(2)).await.unwrap(), Submitted::NotYet);
+        assert_eq!(
+            source.submit_clear(&http, &claim(3)).await.unwrap(),
+            Submitted::Rejected { reason: "too fast".into() }
+        );
+        assert!(source.submit_clear(&http, &claim(4)).await.is_err());
+        assert_eq!(StatsSource::Mock.submit_clear(&http, &claim(1)).await.unwrap(), Submitted::NoServer);
     }
 
     #[tokio::test]

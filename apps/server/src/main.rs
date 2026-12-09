@@ -6,6 +6,7 @@ mod ddragon;
 mod ingest;
 mod limit;
 mod profile;
+mod records;
 mod riot;
 mod store;
 mod timeline;
@@ -16,9 +17,9 @@ use std::sync::Arc;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
-use rift_types::{ChampionId, Patch, RankFilter, Region, RiotId, Role, routes};
+use rift_types::{ChampionId, ClearClaim, Patch, RankFilter, Region, RiotId, Role, routes};
 use serde::Deserialize;
 
 #[derive(Debug)]
@@ -46,6 +47,7 @@ fn router(app: Arc<App>) -> Router {
         .route(&format!("{}/{{champion}}/{{role}}", routes::MATCHUPS), get(get_matchups))
         .route(&format!("{}/{{champion}}/{{role}}", routes::BENCHMARKS), get(get_benchmark))
         .route(&format!("{}/{{region}}/{{game_id}}/{{puuid}}", routes::TIMELINES), get(get_timeline))
+        .route(routes::CLEAR_RECORDS, post(post_clear))
         .with_state(app)
 }
 
@@ -91,6 +93,27 @@ async fn get_timeline(
         Ok(Some(timeline)) => Json(timeline).into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, "Riot has not published this game for this player yet").into_response(),
         Err(err) => riot_failure(&err, "timeline lookup failed"),
+    }
+}
+
+/// Checks a full clear against Riot's record of the game, keeps it, and answers with the board
+/// of its champion. Answers 404 while Riot has not published the game, and 422 for a claim that
+/// does not fit it.
+async fn post_clear(State(app): State<Arc<App>>, Json(claim): Json<ClearClaim>) -> Response {
+    let game =
+        match timeline::player_timeline(&app.riot, &app.timelines, claim.region, claim.game_id, &claim.puuid).await {
+            Ok(Some(game)) => game,
+            Ok(None) => {
+                return (StatusCode::NOT_FOUND, "Riot has not published this game for this player yet").into_response();
+            }
+            Err(err) => return riot_failure(&err, "timeline lookup failed"),
+        };
+    match records::verify(&claim, &game) {
+        Ok(full) => {
+            app.store.add_clear(claim.game_id, &claim.puuid, game.champion, full, &claim.camps);
+            Json(app.store.clear_board(game.champion, &claim.puuid)).into_response()
+        }
+        Err(rejected) => (StatusCode::UNPROCESSABLE_ENTITY, rejected.to_string()).into_response(),
     }
 }
 
@@ -192,13 +215,21 @@ mod tests {
         store: Arc<store::Store>,
         uri: &str,
     ) -> (StatusCode, Option<String>, String) {
+        send(server, store, Request::get(uri).body(Body::empty()).unwrap()).await
+    }
+
+    async fn send(
+        server: &MockServer,
+        store: Arc<store::Store>,
+        request: Request<Body>,
+    ) -> (StatusCode, Option<String>, String) {
         let app = Arc::new(App {
             riot: profile::tests::riot(server),
             cache: profile::Cache::default(),
             store,
             timelines: timeline::Cache::default(),
         });
-        let response = router(app).oneshot(Request::get(uri).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router(app).oneshot(request).await.unwrap();
         let status = response.status();
         let retry = response.headers().get(header::RETRY_AFTER).map(|v| v.to_str().unwrap().to_owned());
         let body = axum::body::to_bytes(response.into_body(), 1 << 20).await.unwrap();
@@ -268,6 +299,51 @@ mod tests {
             .await;
         let (status, retry, _) = call(&busy, "/v1/timelines/EUW1/7400000001/puuid-1-1").await;
         assert_eq!((status, retry.as_deref()), (StatusCode::SERVICE_UNAVAILABLE, Some("30")));
+    }
+
+    #[tokio::test]
+    async fn checks_a_clear_against_riots_record_and_ranks_it() {
+        let riot = MockServer::start().await;
+        let fixture = |name: &str| -> serde_json::Value {
+            let path = format!("{}/fixtures/riot/{name}.json", env!("CARGO_MANIFEST_DIR"));
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+        };
+        Mock::given(wiremock::matchers::path("/europe/lol/match/v5/matches/EUW1_7400000001"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(fixture("ranked-1")))
+            .mount(&riot)
+            .await;
+        Mock::given(wiremock::matchers::path("/europe/lol/match/v5/matches/EUW1_7400000001/timeline"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(fixture("ranked-1-timeline")))
+            .mount(&riot)
+            .await;
+        Mock::given(any()).respond_with(ResponseTemplate::new(404)).mount(&riot).await;
+        let store = Arc::new(store::Store::in_memory());
+        let claim = |game_id: u64, puuid: &str, full: f64| {
+            let camps: Vec<f64> = (0..6).map(|i| full - f64::from(5 - i) * 15.0).collect();
+            let body = serde_json::json!({ "region": "EUW1", "game_id": game_id, "puuid": puuid, "camps": camps });
+            Request::post(routes::CLEAR_RECORDS)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap()
+        };
+
+        // The jungler has 12 CS at 3:00 and 20 at 4:00.
+        let (status, _, body) = send(&riot, store.clone(), claim(7_400_000_001, "puuid-1-3", 185.4)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let board: rift_types::ClearBoard = serde_json::from_str(&body).unwrap();
+        assert_eq!(board.fastest, [185.4]);
+        assert_eq!(board.yours, Some(rift_types::ClearPlace { time: 185.4, rank: 1 }));
+
+        let (status, _, body) = send(&riot, store.clone(), claim(7_400_000_001, "puuid-1-3", 170.0)).await;
+        assert_eq!(
+            (status, body.as_str()),
+            (StatusCode::UNPROCESSABLE_ENTITY, "Riot's record of the game does not show a full clear by then")
+        );
+        assert_eq!(
+            send(&riot, store.clone(), claim(7_400_000_001, "puuid-1-1", 185.0)).await.0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(send(&riot, store, claim(7_400_000_009, "puuid-1-3", 185.0)).await.0, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

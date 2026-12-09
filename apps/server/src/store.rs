@@ -6,8 +6,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use rift_types::{
-    Ability, Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, RankFilter, Role,
-    RunePage, Spread, StatsSnapshot,
+    Ability, Benchmark, ChampionBuild, ChampionId, ChampionRoleStats, ClearBoard, ClearPlace, Matchup, Matchups, Patch,
+    RankFilter, Role, RunePage, Spread, StatsSnapshot,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -42,6 +42,15 @@ CREATE TABLE IF NOT EXISTS players (
     puuid TEXT PRIMARY KEY,
     crawled_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS clears (
+    game_id INTEGER NOT NULL,
+    puuid TEXT NOT NULL,
+    champion INTEGER NOT NULL,
+    full_clear REAL NOT NULL,
+    camps TEXT NOT NULL,
+    PRIMARY KEY (game_id, puuid)
+);
+CREATE INDEX IF NOT EXISTS clears_by_champion ON clears (champion, full_clear);
 ";
 
 #[derive(Debug)]
@@ -156,6 +165,39 @@ impl Store {
     }
 
     /// Counts per champion and role for a patch and rank.
+    /// Keeps a checked full clear. The same game sent again changes nothing.
+    pub fn add_clear(&self, game_id: u64, puuid: &str, champion: ChampionId, full_clear: f64, camps: &[f64]) {
+        let camps = serde_json::to_string(camps).unwrap_or_default();
+        self.with(|conn| {
+            conn.execute(
+                "INSERT OR IGNORE INTO clears (game_id, puuid, champion, full_clear, camps) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![game_id.cast_signed(), puuid, champion.0, full_clear, camps],
+            )
+            .map(|_| ())
+        });
+    }
+
+    /// The board of full clears on `champion`: each player's best, and where `puuid` stands.
+    pub fn clear_board(&self, champion: ChampionId, puuid: &str) -> ClearBoard {
+        let bests: Vec<(String, f64)> = self.with(|conn| {
+            conn.prepare_cached(
+                "SELECT puuid, MIN(full_clear) AS best FROM clears WHERE champion = ?1 GROUP BY puuid ORDER BY best, puuid",
+            )?
+            .query_map(params![champion.0], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect()
+        });
+        let yours = bests
+            .iter()
+            .position(|(p, _)| p == puuid)
+            .and_then(|i| Some(ClearPlace { time: bests[i].1, rank: u32::try_from(i + 1).ok()? }));
+        ClearBoard {
+            champion,
+            fastest: bests.iter().take(10).map(|(_, t)| *t).collect(),
+            players: u32::try_from(bests.len()).unwrap_or(u32::MAX),
+            yours,
+        }
+    }
+
     pub fn snapshot(&self, patch: &Patch, rank: RankFilter) -> StatsSnapshot {
         let (patch_text, rank_text) = (patch.as_str().to_owned(), text(rank));
         let filter = "m.counted = 1 AND m.patch = ?1 AND (?2 = 'ALL' OR m.rank = ?2)";
@@ -322,6 +364,21 @@ pub mod tests {
 
     fn patch() -> Patch {
         Patch::from_ddragon_version("16.23.1").unwrap()
+    }
+
+    #[test]
+    fn ranks_each_players_best_clear_and_keeps_a_game_once() {
+        let store = Store::in_memory();
+        let wukong = ChampionId(62);
+        store.add_clear(1, "a", wukong, 190.0, &[1.0]);
+        store.add_clear(2, "a", wukong, 185.5, &[1.0]);
+        store.add_clear(3, "b", wukong, 188.0, &[1.0]);
+        store.add_clear(3, "b", wukong, 150.0, &[1.0]);
+        store.add_clear(4, "c", ChampionId(64), 170.0, &[1.0]);
+        let board = store.clear_board(wukong, "b");
+        assert_eq!((board.fastest, board.players), (vec![185.5, 188.0], 2));
+        assert_eq!(board.yours, Some(ClearPlace { time: 188.0, rank: 2 }));
+        assert_eq!(store.clear_board(wukong, "c").yours, None);
     }
 
     /// The three fixture games: two from Gold, one from Diamond.

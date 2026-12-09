@@ -1,12 +1,12 @@
 import { createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
-import { championIcon, fetchGames, makeClips, onClips, onGames, setNote, watchMoment } from "./api";
+import { championIcon, fetchGames, makeClips, onClips, onGames, setNote, submitClear, watchMoment } from "./api";
 import { fullClear, preciseClock } from "./clear";
 import { OneThing } from "./OneThing";
 import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
 import { percent, winInterval } from "./tier";
 import { byDayPart, DAY_PART_TEXT, line, MIN_GAMES, records, SITUATION_TEXT } from "./tilt";
-import type { Catalog, ClipProgress, Death, GameRecord, ReplayOpened, StatsSnapshot } from "./types";
+import type { Catalog, ClipProgress, Death, GameRecord, ReplayOpened, StatsSnapshot, Submitted } from "./types";
 import { YourChampions } from "./YourChampions";
 
 interface Props {
@@ -115,6 +115,9 @@ function GameReview(props: { game: GameRecord; name: (slug: string) => string; o
           <span class="dim">Clear</span> {props.game.clear.map((t, i) => `${i + 1}: ${preciseClock(t)}`).join(" · ")}
           <Show when={fullClear(props.game.clear)}>{(t) => <strong> · full clear {preciseClock(t())}</strong>}</Show>
         </p>
+        <Show when={fullClear(props.game.clear) && props.game.game_id !== null && props.game.player}>
+          <GlobalBoard endedAt={props.game.ended_at} champion={props.name(props.game.champion)} />
+        </Show>
       </Show>
       <OneThing game={props.game} name={props.name(props.game.champion)} />
       <Show when={props.game.game_id}>{(id) => <Clips gameId={id()} />}</Show>
@@ -157,6 +160,52 @@ function GameReview(props: { game: GameRecord; name: (slug: string) => string; o
     </section>
   );
 }
+
+/** Puts a full clear on the global board, once the player asks, and says where it stands. */
+function GlobalBoard(props: { endedAt: number; champion: string }) {
+  const [text, setText] = createSignal("");
+  const submit = async () => {
+    try {
+      setText(SUBMITTED_TEXT(await submitClear(props.endedAt), props.champion));
+    } catch (e) {
+      setText(`Could not send the clear. ${String(e)}`);
+    }
+  };
+  return (
+    <p class="global-board">
+      <button type="button" class="link" onClick={() => void submit()}>
+        Put it on the global board
+      </button>
+      <Show when={text()}>
+        <span class="meta" role="status">
+          {" "}
+          {text()}
+        </span>
+      </Show>
+    </p>
+  );
+}
+
+export const SUBMITTED_TEXT = (s: Submitted, champion: string) => {
+  switch (s.kind) {
+    case "ranked": {
+      const { yours, players, fastest } = s.board;
+      return [
+        yours && `Your best, ${preciseClock(yours.time)}, is #${yours.rank} of ${players} on ${champion}.`,
+        fastest[0] !== undefined && `The fastest is ${preciseClock(fastest[0])}.`,
+        "Checked against Riot's record of the game; the board shows times, not names.",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
+    case "not_yet":
+      return "Riot has not published this game yet. Try again in a few minutes.";
+    case "rejected":
+      return `Not taken: ${s.reason}.`;
+    case "no_server":
+      return "Global records need the Rift server, which this build does not reach.";
+  }
+};
 
 /** Films the game's best moments from its replay, slowed and closed in on, into video files. */
 function Clips(props: { gameId: number }) {
