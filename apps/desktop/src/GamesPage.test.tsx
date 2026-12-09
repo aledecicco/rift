@@ -13,7 +13,7 @@ afterEach(async () => {
   clearMocks();
 });
 
-function serve(served: GameRecord[], opened: ReplayOpened = "watching") {
+function serve(served: GameRecord[], opened: ReplayOpened = "watching", clips: ReplayOpened | Error = "watching") {
   const games = [...served];
   const goals: unknown[] = [];
   const watched: unknown[] = [];
@@ -30,6 +30,10 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching") {
       if (cmd === "set_goal") {
         goals.push((args as { goal: unknown }).goal);
         return { goal: null, results: [], streak: 0 };
+      }
+      if (cmd === "make_clips") {
+        if (clips instanceof Error) throw clips.message;
+        return clips;
       }
       if (cmd === "watch_moment") {
         watched.push(args);
@@ -95,7 +99,7 @@ describe("GamesPage", () => {
     fireEvent.click(within(list).getByRole("button", { name: /Wukong/ }));
     await waitFor(() =>
       expect(screen.getByRole("region", { name: "Game review" }).textContent).toBe(
-        "Wukong Loss · 30:34No deaths. A clean game.",
+        "Wukong Loss · 30:34Make highlight clipsNo deaths. A clean game.",
       ),
     );
   });
@@ -124,5 +128,35 @@ describe("GamesPage", () => {
     expect(review.querySelector(".clear-splits")?.textContent).toBe(
       "Clear 1: 1:43.3 · 2: 2:04.9 · 3: 2:21.1 · 4: 2:50.0 · 5: 3:01.6 · 6: 3:12.4 · 7: 3:50.0 · full clear 3:12.4",
     );
+  });
+
+  test("films the game's highlights and follows the clips as they are made", async () => {
+    serve([game()]);
+    page();
+    const clips = within(await screen.findByRole("region", { name: "Game review" }));
+    fireEvent.click(clips.getByRole("button", { name: "Make highlight clips" }));
+    expect(await clips.findByText(/Filming starts once it has loaded/)).toBeTruthy();
+
+    await emit("clips", { game_id: 7, total: 3, made: [], error: null, done: false });
+    await emit("clips", { game_id: 42, total: 2, made: ["C:/Videos/Rift/42-1.webm"], error: null, done: false });
+    expect(await clips.findByText("1 of 2 clips made…")).toBeTruthy();
+    expect(clips.getByText("C:/Videos/Rift/42-1.webm")).toBeTruthy();
+    await emit("clips", { game_id: 42, total: 2, made: ["a", "b"], error: null, done: true });
+    expect(await clips.findByText("2 of 2 clips made, in your Videos folder under Rift.")).toBeTruthy();
+    await emit("clips", { game_id: 42, total: 2, made: ["a"], error: "the game took too long", done: true });
+    expect(await clips.findByText("1 of 2 clips made. Stopped: the game took too long")).toBeTruthy();
+  });
+
+  test("says why clips could not start", async () => {
+    serve([game()], "watching", "downloading");
+    const { unmount } = page();
+    fireEvent.click(await screen.findByRole("button", { name: "Make highlight clips" }));
+    expect(await screen.findByText(/The client is downloading the replay/)).toBeTruthy();
+    unmount();
+
+    serve([game()], "watching", new Error("no kills in this game to make clips of"));
+    page();
+    fireEvent.click(await screen.findByRole("button", { name: "Make highlight clips" }));
+    expect(await screen.findByText("Could not make clips. no kills in this game to make clips of")).toBeTruthy();
   });
 });
