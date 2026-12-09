@@ -105,6 +105,6 @@ function suggest(
   const fills = oneDamageType ? `, deals ${magical(best.c) ? "magic" : "physical"} damage` : "";
   return {
     slug: best.c.slug,
-    reason: `A ${kind.toLowerCase()} like ${main.name}${fills}, and wins ${percent(best.row.wins / best.row.games)} as ${ROLE_LABEL[role]} this patch (likely ${percent(low)}–${percent(high)}).`,
+    reason: `${/^[aeiou]/i.test(kind) ? "An" : "A"} ${kind.toLowerCase()} like ${main.name}${fills}, and wins ${percent(best.row.wins / best.row.games)} as ${ROLE_LABEL[role]} this patch (likely ${percent(low)}–${percent(high)}).`,
   };
 }

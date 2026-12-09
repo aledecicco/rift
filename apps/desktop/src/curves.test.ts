@@ -44,4 +44,14 @@ describe("curves", () => {
     const two = curves([...played("Ahri", learning(30, 76)), ...played("Zed", learning(40, 90))].reverse());
     expect(typicalClick(two)).toBe(13);
   });
+
+  test("skips games without a role or a tenth minute", () => {
+    const short = Array.from({ length: 3 }, (_, i) =>
+      game({ champion: "Ahri", role: null, ended_at: i, cs: [1, 2, 3] }),
+    );
+    expect(curves(short)).toEqual([
+      { champion: "Ahri", role: null, games: 3, wins: 3, rolling: [], progress: { kind: "early" } },
+    ]);
+    expect(typicalClick([])).toBeNull();
+  });
 });

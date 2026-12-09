@@ -5,22 +5,25 @@ import { poolDoctor } from "./pool";
 import { percent, ROLE_LABEL } from "./tier";
 import type { Catalog, GameRecord, StatsSnapshot } from "./types";
 
-const PROGRESS_TEXT: Record<Progress["kind"], (p: Progress) => string> = {
-  clicked: (p) => `Clicked around game ${p.kind === "clicked" ? p.at : 0}`,
-  climbing: () => "Still climbing",
-  steady: () => "Steady from the start",
-  early: () => "Too few games for a curve",
-};
+function progressText(p: Progress): string {
+  switch (p.kind) {
+    case "clicked":
+      return `Clicked around game ${p.at}`;
+    case "climbing":
+      return "Still climbing";
+    case "steady":
+      return "Steady from the start";
+    case "early":
+      return "Too few games for a curve";
+  }
+}
 
-/** CS at 10 over the player's games on a champion, as a small line. */
+/** CS at 10 over the player's games on a champion, from zero, as a small line. Needs two values. */
 function Sparkline(props: { values: number[] }) {
   const points = () => {
-    const max = Math.max(...props.values, 1);
-    const min = Math.min(...props.values, 0);
-    const step = props.values.length > 1 ? 100 / (props.values.length - 1) : 0;
-    return props.values
-      .map((v, i) => `${(i * step).toFixed(1)},${(28 - ((v - min) / (max - min || 1)) * 26).toFixed(1)}`)
-      .join(" ");
+    const top = Math.max(...props.values);
+    const step = 100 / (props.values.length - 1);
+    return props.values.map((v, i) => `${(i * step).toFixed(1)},${(28 - (v / top) * 26).toFixed(1)}`).join(" ");
   };
   return (
     <svg class="sparkline" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
@@ -52,7 +55,7 @@ export function YourChampions(props: { games: GameRecord[]; catalog: Catalog; sn
               <Show when={c.rolling.length > 1}>
                 <Sparkline values={c.rolling} />
               </Show>
-              <span class="progress">{PROGRESS_TEXT[c.progress.kind](c.progress)}</span>
+              <span class="progress">{progressText(c.progress)}</span>
             </li>
           )}
         </For>

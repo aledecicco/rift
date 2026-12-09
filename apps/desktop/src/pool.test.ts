@@ -82,4 +82,26 @@ describe("poolDoctor", () => {
   test("says nothing on too few games", () => {
     expect(poolDoctor(games("Ahri", [true, false]), catalog, snapshot)).toBeNull();
   });
+
+  test("handles an empty pool, a physical one, and champions it does not know", () => {
+    const scattered = ["Ahri", "Syndra", "Talon", "Akali", "Cassiopeia"].flatMap((slug) => games(slug, [true, false]));
+    expect(poolDoctor(scattered, catalog, { ...snapshot, total_matches: 0 })?.notes).toEqual([
+      "No champion in your Mid pool. One ban or counter pick leaves you on something you rarely play.",
+    ]);
+
+    const physical = [
+      ...games("Talon", Array(6).fill(true)),
+      ...games("Akali", Array(6).fill(true)),
+      ...games("Unknown", Array(4).fill(true)),
+    ];
+    const advice = poolDoctor(physical, catalog, { ...snapshot, bans: [] });
+    expect(advice?.pool).toEqual(["Talon", "Akali", "Unknown"]);
+    expect(advice?.notes).toEqual([
+      "All your Mid champions deal mostly physical damage. A magic pick helps when your team leans the same way.",
+    ]);
+    expect(advice?.suggestion).toEqual({
+      slug: "Ahri",
+      reason: "An assassin like Talon, deals magic damage, and wins 50.0% as Mid this patch (likely 48.6%–51.4%).",
+    });
+  });
 });
