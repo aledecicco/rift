@@ -1,6 +1,7 @@
 //! The Rift server: holds the Riot API key and serves what the desktop app needs from the Riot
 //! Web API: profiles looked up on demand, and stats and builds from the games it crawls.
 
+mod auth;
 mod boards;
 mod crawl;
 mod ddragon;
@@ -15,8 +16,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderValue, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use rift_types::{ChampionId, GameClaim, Patch, RankFilter, Region, RiotId, Role, routes};
@@ -25,6 +26,9 @@ use serde::Deserialize;
 #[derive(Debug)]
 struct App {
     riot: riot::Riot,
+    /// `None` while the server has no Riot Sign On client.
+    rso: Option<auth::Rso>,
+    logins: auth::Logins,
     cache: profile::Cache,
     store: Arc<store::Store>,
     timelines: timeline::Cache,
@@ -49,6 +53,10 @@ fn router(app: Arc<App>) -> Router {
         .route(&format!("{}/{{region}}/{{game_id}}/{{puuid}}", routes::TIMELINES), get(get_timeline))
         .route(routes::BOARDS, post(post_board_game))
         .route(&format!("{}/{{role}}", routes::BOARDS), get(get_boards))
+        .route(routes::SIGN_IN, post(post_sign_in))
+        .route(routes::SIGN_IN_CALLBACK, get(get_sign_in_callback))
+        .route(routes::SIGN_IN_FINISH, post(post_sign_in_finish))
+        .route(routes::SESSION, get(get_session).delete(delete_session))
         .with_state(app)
 }
 
@@ -103,12 +111,93 @@ struct BoardsQuery {
     puuid: Option<String>,
 }
 
+/// The boards of a role, with where the signed-in player stands, or the player `puuid` names.
 async fn get_boards(
     State(app): State<Arc<App>>,
     Path(role): Path<Role>,
     Query(q): Query<BoardsQuery>,
+    headers: HeaderMap,
 ) -> Json<Vec<rift_types::Board>> {
-    Json(boards::of(role).map(|spec| app.store.board(spec, q.puuid.as_deref())).collect())
+    let puuid = signed_in(&app, &headers).map(|a| a.puuid).or(q.puuid);
+    Json(boards::of(role).map(|spec| app.store.board(spec, puuid.as_deref())).collect())
+}
+
+/// The account whose session token the request carries.
+fn signed_in(app: &App, headers: &HeaderMap) -> Option<rift_types::Account> {
+    let token = headers.get(header::AUTHORIZATION)?.to_str().ok()?.strip_prefix("Bearer ")?;
+    app.store.session(&auth::hash(token))
+}
+
+const NO_SIGN_IN: &str = "Sign in with Riot is not set up on this server yet";
+
+/// Starts a sign-in: Riot's page for the player's browser, and the handle the app finishes it with.
+async fn post_sign_in(State(app): State<Arc<App>>) -> Response {
+    let Some(rso) = &app.rso else { return (StatusCode::SERVICE_UNAVAILABLE, NO_SIGN_IN).into_response() };
+    let (state, handle) = app.logins.start();
+    Json(rift_types::SignInStart { url: rso.authorize_url(&state), handle }).into_response()
+}
+
+#[derive(Deserialize)]
+struct Callback {
+    state: String,
+    code: Option<String>,
+}
+
+/// Where Riot sends the player's browser back. Trades the code for the account, and answers the
+/// browser with a page that sends the player back to Rift.
+async fn get_sign_in_callback(State(app): State<Arc<App>>, Query(q): Query<Callback>) -> Response {
+    let page = |status, message: &str| (status, Html(auth::page(message))).into_response();
+    let Some(rso) = &app.rso else { return page(StatusCode::SERVICE_UNAVAILABLE, NO_SIGN_IN) };
+    if !app.logins.knows(&q.state) {
+        return page(StatusCode::BAD_REQUEST, "This sign-in has expired. Start again from Rift.");
+    }
+    let Some(code) = q.code else {
+        return page(StatusCode::BAD_REQUEST, "You did not sign in. Start again from Rift when you want to.");
+    };
+    match rso.account(&code).await {
+        Ok(account) => {
+            let token = auth::token();
+            let at = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs().cast_signed());
+            app.store.add_session(&auth::hash(&token), &account, at);
+            let message = format!(
+                "Signed in as {}#{}. You can close this tab and go back to Rift.",
+                account.riot_id.game_name, account.riot_id.tag_line
+            );
+            app.logins.complete(&q.state, rift_types::Session { token, account });
+            page(StatusCode::OK, &message)
+        }
+        Err(err) => {
+            tracing::error!(%err, "sign-in failed");
+            page(StatusCode::BAD_GATEWAY, "Riot could not sign you in. Try again from Rift.")
+        }
+    }
+}
+
+/// The session, once the player has signed in in their browser.
+async fn post_sign_in_finish(State(app): State<Arc<App>>, Json(finish): Json<rift_types::SignInFinish>) -> Response {
+    match app.logins.finish(&finish.handle) {
+        auth::Finished::Done(session) => Json(session).into_response(),
+        auth::Finished::Waiting => StatusCode::ACCEPTED.into_response(),
+        auth::Finished::Unknown => (StatusCode::NOT_FOUND, "no such sign-in, or it expired").into_response(),
+    }
+}
+
+async fn get_session(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    match signed_in(&app, &headers) {
+        Some(account) => Json(account).into_response(),
+        None => StatusCode::UNAUTHORIZED.into_response(),
+    }
+}
+
+/// Signs out. The player's name leaves the boards with their last session.
+async fn delete_session(State(app): State<Arc<App>>, headers: HeaderMap) -> StatusCode {
+    let token = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()?.strip_prefix("Bearer "));
+    if let Some(token) = token {
+        app.store.end_session(&auth::hash(token));
+    }
+    StatusCode::NO_CONTENT
 }
 
 /// Reads the player's numbers in a game from Riot's record of it, keeps them, and answers with
@@ -185,7 +274,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tokio::spawn(crawler.run());
     }
 
-    let app = Arc::new(App { riot, cache: profile::Cache::default(), store, timelines: timeline::Cache::default() });
+    let rso = auth::Rso::from_env()?;
+    if rso.is_none() {
+        tracing::info!("sign in with Riot is off; set RSO_CLIENT_ID, RSO_CLIENT_SECRET and RSO_REDIRECT_URI");
+    }
+    let app = Arc::new(App {
+        riot,
+        rso,
+        logins: auth::Logins::default(),
+        cache: profile::Cache::default(),
+        store,
+        timelines: timeline::Cache::default(),
+    });
 
     let listener = tokio::net::TcpListener::bind(bind).await?;
     tracing::info!(%bind, "listening");
@@ -214,6 +314,8 @@ mod tests {
     use wiremock::matchers::any;
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
+    use std::collections::HashMap;
+
     use super::*;
 
     async fn call(server: &MockServer, uri: &str) -> (StatusCode, Option<String>, String) {
@@ -233,17 +335,135 @@ mod tests {
         store: Arc<store::Store>,
         request: Request<Body>,
     ) -> (StatusCode, Option<String>, String) {
-        let app = Arc::new(App {
+        send_to(app(server, store, true), request).await
+    }
+
+    /// An app on `server` for Riot, and for Riot Sign On when `rso`.
+    fn app(server: &MockServer, store: Arc<store::Store>, rso_on: bool) -> Arc<App> {
+        let callback = "https://rift.test/v1/auth/callback".to_owned();
+        let rso = auth::Rso::new("rift".into(), "secret".into(), callback, server.uri(), server.uri()).unwrap();
+        Arc::new(App {
             riot: profile::tests::riot(server),
+            rso: rso_on.then_some(rso),
+            logins: auth::Logins::default(),
             cache: profile::Cache::default(),
             store,
             timelines: timeline::Cache::default(),
-        });
+        })
+    }
+
+    async fn send_to(app: Arc<App>, request: Request<Body>) -> (StatusCode, Option<String>, String) {
         let response = router(app).oneshot(request).await.unwrap();
         let status = response.status();
         let retry = response.headers().get(header::RETRY_AFTER).map(|v| v.to_str().unwrap().to_owned());
         let body = axum::body::to_bytes(response.into_body(), 1 << 20).await.unwrap();
         (status, retry, String::from_utf8(body.to_vec()).unwrap())
+    }
+
+    #[tokio::test]
+    async fn signs_in_with_riot_names_the_player_on_the_boards_and_signs_out() {
+        use wiremock::matchers::{body_string_contains, header as has_header, method, path};
+        let riot = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/token"))
+            .and(has_header("authorization", "Basic cmlmdDpzZWNyZXQ="))
+            .and(body_string_contains("code=good"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "access_token": "riot-access" })),
+            )
+            .mount(&riot)
+            .await;
+        Mock::given(path("/token")).respond_with(ResponseTemplate::new(400)).mount(&riot).await;
+        Mock::given(path("/riot/account/v1/accounts/me"))
+            .and(has_header("authorization", "Bearer riot-access"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({ "puuid": "jungler", "gameName": "Caps", "tagLine": "EUW" })),
+            )
+            .mount(&riot)
+            .await;
+        let store = Arc::new(store::Store::in_memory());
+        let spec = boards::BOARDS.iter().find(|b| b.id == "jungle-cs-10").unwrap();
+        let entry = boards::Entry {
+            match_id: "1".into(),
+            champion: ChampionId(64),
+            role: Role::Jungle,
+            values: vec![(spec, 71.0)],
+        };
+        store.add_board_game("jungler", &entry);
+        let app = app(&riot, Arc::clone(&store), true);
+        let get = |uri: &str| Request::get(uri).body(Body::empty()).unwrap();
+        let post = |uri: &str, body: serde_json::Value| {
+            Request::post(uri)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap()
+        };
+
+        let (status, _, body) = send_to(Arc::clone(&app), post(routes::SIGN_IN, serde_json::json!({}))).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let start: rift_types::SignInStart = serde_json::from_str(&body).unwrap();
+        let url = reqwest::Url::parse(&start.url).unwrap();
+        let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
+        assert_eq!(url.path(), "/authorize");
+        assert_eq!(query["client_id"], "rift");
+        assert_eq!(query["redirect_uri"], "https://rift.test/v1/auth/callback");
+        assert_eq!(query["scope"], "openid");
+        let state = &query["state"];
+        let finish = || post(routes::SIGN_IN_FINISH, serde_json::json!({ "handle": start.handle }));
+        assert_eq!(send_to(Arc::clone(&app), finish()).await.0, StatusCode::ACCEPTED);
+
+        let callback = |q: &str| get(&format!("{}?{q}", routes::SIGN_IN_CALLBACK));
+        let (status, _, page) = send_to(Arc::clone(&app), callback("state=forged&code=good")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(page.contains("expired"));
+        let (status, _, page) =
+            send_to(Arc::clone(&app), callback(&format!("state={state}&error=access_denied"))).await;
+        assert!(status == StatusCode::BAD_REQUEST && page.contains("did not sign in"));
+        let (status, _, page) = send_to(Arc::clone(&app), callback(&format!("state={state}&code=bad"))).await;
+        assert!(status == StatusCode::BAD_GATEWAY && page.contains("could not sign you in"));
+        let (status, _, page) = send_to(Arc::clone(&app), callback(&format!("state={state}&code=good"))).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(page.contains("Signed in as Caps#EUW"));
+
+        let (status, _, body) = send_to(Arc::clone(&app), finish()).await;
+        assert_eq!(status, StatusCode::OK);
+        let session: rift_types::Session = serde_json::from_str(&body).unwrap();
+        assert_eq!(session.account.puuid, "jungler");
+        assert_eq!(send_to(Arc::clone(&app), finish()).await.0, StatusCode::NOT_FOUND, "handed over once");
+
+        let bearer = |request: Request<Body>| {
+            let (mut parts, body) = request.into_parts();
+            parts.headers.insert(header::AUTHORIZATION, format!("Bearer {}", session.token).parse().unwrap());
+            Request::from_parts(parts, body)
+        };
+        let (status, _, body) = send_to(Arc::clone(&app), bearer(get(routes::SESSION))).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(serde_json::from_str::<rift_types::Account>(&body).unwrap(), session.account);
+        let (_, _, body) = send_to(Arc::clone(&app), bearer(get("/v1/boards/JUNGLE"))).await;
+        let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
+        let cs = boards.iter().find(|b| b.id == "jungle-cs-10").unwrap();
+        assert_eq!(cs.yours.as_ref().and_then(|r| r.name.clone()), Some(session.account.riot_id.clone()));
+
+        let delete = Request::delete(routes::SESSION).body(Body::empty()).unwrap();
+        assert_eq!(send_to(Arc::clone(&app), bearer(delete)).await.0, StatusCode::NO_CONTENT);
+        assert_eq!(send_to(Arc::clone(&app), bearer(get(routes::SESSION))).await.0, StatusCode::UNAUTHORIZED);
+        let unsigned = Request::delete(routes::SESSION).body(Body::empty()).unwrap();
+        assert_eq!(send_to(Arc::clone(&app), unsigned).await.0, StatusCode::NO_CONTENT);
+        let (_, _, body) = send_to(app, get("/v1/boards/JUNGLE")).await;
+        let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
+        assert_eq!(boards.iter().find(|b| b.id == "jungle-cs-10").unwrap().top[0].name, None, "signed out");
+    }
+
+    #[tokio::test]
+    async fn says_when_sign_in_is_not_set_up() {
+        let riot = MockServer::start().await;
+        let app = app(&riot, Arc::new(store::Store::in_memory()), false);
+        let start = Request::post(routes::SIGN_IN).body(Body::empty()).unwrap();
+        assert_eq!(send_to(Arc::clone(&app), start).await.0, StatusCode::SERVICE_UNAVAILABLE);
+        let callback =
+            Request::get(format!("{}?state=s&code=c", routes::SIGN_IN_CALLBACK)).body(Body::empty()).unwrap();
+        assert_eq!(send_to(app, callback).await.0, StatusCode::SERVICE_UNAVAILABLE);
     }
 
     #[tokio::test]

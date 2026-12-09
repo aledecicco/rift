@@ -20,6 +20,7 @@ import { LiveGamePanel } from "./LiveGamePanel";
 import { PatchNotesPage } from "./PatchNotesPage";
 import { PlayButton } from "./PlayButton";
 import { ProfilePage } from "./ProfilePage";
+import { SignIn } from "./SignIn";
 import {
   intervalText,
   percent,
@@ -123,6 +124,7 @@ export function App() {
             <button type="button" class="link" onClick={() => setPage("boards")}>
               Boards
             </button>
+            <SignIn />
             <Show when={stats().mocked}>
               <span class="badge" title="No stats server configured. Set RIFT_STATS_URL to use real data.">
                 Mock stats

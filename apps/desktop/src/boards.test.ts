@@ -28,8 +28,8 @@ describe("boards", () => {
     const placed = SUBMITTED_TEXT({
       kind: "placed",
       boards: [
-        board({ yours: { rank: 4, value: 70, champion: 64 } }),
-        board({ title: "Kill participation", players: 3, yours: { rank: 1, value: 0.7, champion: 64 } }),
+        board({ yours: { rank: 4, value: 70, champion: 64, name: null } }),
+        board({ title: "Kill participation", players: 3, yours: { rank: 1, value: 0.7, champion: 64, name: null } }),
         board({ title: "Epic monsters stolen" }),
       ],
     });

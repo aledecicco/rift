@@ -43,7 +43,10 @@ In the image the server listens on all interfaces and keeps its database in `/da
 | `RIFT_BIND` | `127.0.0.1:8787` | Address to listen on |
 | `RIOT_RATE_LIMITS` | `20:1,100:120` | The key's limits as `requests:seconds`, comma separated. Set a production key's limits here |
 | `RIFT_CRAWL_REGION` | unset | Platform to crawl, such as `EUW1` or `KR`. Unset means no crawler |
-| `RIFT_DB` | `rift.db` | SQLite file for crawled games |
+| `RIFT_DB` | `rift.db` | SQLite file for crawled games, the boards and sign-in sessions |
+| `RSO_CLIENT_ID` | unset | Riot Sign On client id. Signing in is off until all three `RSO_` variables are set |
+| `RSO_CLIENT_SECRET` | unset | Riot Sign On client secret. Never logged |
+| `RSO_REDIRECT_URI` | unset | This server's public callback URL, as registered with Riot, such as `https://rift.example/v1/auth/callback` |
 
 ## Crawler
 
@@ -62,6 +65,12 @@ The crawler uses at most 70% of each rate-limit window, so profile lookups alway
 | `GET /v1/builds/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::ChampionBuild`. `404` until a game with that pick is crawled |
 | `GET /v1/matchups/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::Matchups`: games and wins against each lane opponent, most played first |
 | `GET /v1/benchmarks/{champion}/{role}?patch=16.23&rank=ALL` | A `rift_types::Benchmark`: the middle half of CS and gold by each minute, and core item timings. `404` until 3 games with timelines are crawled |
+| `GET /v1/boards/{role}?puuid=` | The role's `rift_types::Board`s, with where the signed-in player (`Authorization: Bearer`), or else `puuid`, stands |
+| `POST /v1/boards` | Takes a `rift_types::GameClaim` and reads the player's numbers from the match's challenges. Answers the role's boards, `404` while Riot has not published the game, `422` for an unranked game, a remake, or no role |
+| `POST /v1/auth/start` | A `rift_types::SignInStart`: Riot's sign-in page for the player's browser, and a handle. `503` while signing in is off |
+| `GET /v1/auth/callback?code&state` | Where Riot sends the browser back. Answers a page that sends the player back to Rift |
+| `POST /v1/auth/finish` | Takes a `rift_types::SignInFinish`. `200` with a `rift_types::Session` once, `202` while the player has not signed in, `404` for an unknown or expired handle |
+| `GET`, `DELETE /v1/auth/session` | With `Authorization: Bearer`: the `rift_types::Account`, or `401`; `DELETE` signs out |
 
 A profile costs four calls plus one per match (20 matches), and matches are cached for good. A development key allows 100 calls every 2 minutes, so a cold profile uses about a quarter of that. Profiles are reused for 2 minutes.
 

@@ -6,8 +6,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use rift_types::{
-    Ability, Benchmark, Better, Board, BoardRow, ChampionBuild, ChampionId, ChampionRoleStats, Matchup, Matchups,
-    Patch, RankFilter, Role, RunePage, Spread, StatsSnapshot,
+    Ability, Account, Benchmark, Better, Board, BoardRow, ChampionBuild, ChampionId, ChampionRoleStats, Matchup,
+    Matchups, Patch, RankFilter, RiotId, Role, RunePage, Spread, StatsSnapshot,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -51,10 +51,22 @@ CREATE TABLE IF NOT EXISTS board_games (
     value REAL NOT NULL,
     PRIMARY KEY (board, match_id, puuid)
 );
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    puuid TEXT NOT NULL,
+    game_name TEXT NOT NULL,
+    tag_line TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_by_puuid ON sessions (puuid, created_at);
 ";
 
 #[derive(Debug)]
 pub struct Store(Mutex<Connection>);
+
+fn account(row: &rusqlite::Row<'_>) -> rusqlite::Result<Account> {
+    Ok(Account { puuid: row.get(0)?, riot_id: RiotId { game_name: row.get(1)?, tag_line: row.get(2)? } })
+}
 
 /// `GOLD`, or `ALL` for every rank, as the desktop app sends it.
 fn text<T: Serialize>(value: T) -> String {
@@ -178,6 +190,46 @@ impl Store {
         });
     }
 
+    /// Keeps a signed-in player's session under the hash of its token.
+    pub fn add_session(&self, token_hash: &str, account: &Account, at: i64) {
+        self.with(|conn| {
+            conn.execute(
+                "INSERT INTO sessions (token_hash, puuid, game_name, tag_line, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![token_hash, account.puuid, account.riot_id.game_name, account.riot_id.tag_line, at],
+            )
+            .map(|_| ())
+        });
+    }
+
+    /// The account a session token's hash signs in.
+    pub fn session(&self, token_hash: &str) -> Option<Account> {
+        self.with(|conn| {
+            conn.query_row(
+                "SELECT puuid, game_name, tag_line FROM sessions WHERE token_hash = ?1",
+                [token_hash],
+                account,
+            )
+            .optional()
+        })
+    }
+
+    /// Signs a session out. Its player's name leaves the boards once no session of theirs is left.
+    pub fn end_session(&self, token_hash: &str) {
+        self.with(|conn| conn.execute("DELETE FROM sessions WHERE token_hash = ?1", [token_hash]).map(|_| ()));
+    }
+
+    /// The player's account, with its latest Riot ID, while any session of theirs is signed in.
+    fn signed_in(&self, puuid: &str) -> Option<Account> {
+        self.with(|conn| {
+            conn.query_row(
+                "SELECT puuid, game_name, tag_line FROM sessions WHERE puuid = ?1 ORDER BY created_at DESC LIMIT 1",
+                [puuid],
+                account,
+            )
+            .optional()
+        })
+    }
+
     /// One board: each player's best game, best first, and where `puuid` stands.
     pub fn board(&self, spec: &Spec, puuid: Option<&str>) -> Board {
         let order = match spec.better {
@@ -197,9 +249,14 @@ impl Store {
         });
         // Tied players share the place of the first of them.
         let row = |i: usize| {
-            let value = bests[i].1;
-            let rank = bests.iter().position(|b| b.1.total_cmp(&value).is_eq()).unwrap_or(i) + 1;
-            BoardRow { rank: u32::try_from(rank).unwrap_or(u32::MAX), value, champion: ChampionId(bests[i].2) }
+            let (puuid, value, champion) = &bests[i];
+            let rank = bests.iter().position(|b| b.1.total_cmp(value).is_eq()).unwrap_or(i) + 1;
+            BoardRow {
+                rank: u32::try_from(rank).unwrap_or(u32::MAX),
+                value: *value,
+                champion: ChampionId(*champion),
+                name: self.signed_in(puuid).map(|a| a.riot_id),
+            }
         };
         Board {
             id: spec.id.to_owned(),
@@ -408,6 +465,30 @@ pub mod tests {
         assert_eq!(board.yours.map(|r| (r.rank, r.value)), Some((2, 400.0)));
         assert_eq!(store.board(dragon, Some("c")).yours, None);
         assert_eq!(store.board(dragon, None).yours, None);
+    }
+
+    #[test]
+    fn names_players_on_the_boards_only_while_they_are_signed_in() {
+        use crate::boards::BOARDS;
+        let store = Store::in_memory();
+        let cs = BOARDS.iter().find(|b| b.id == "jungle-cs-10").unwrap();
+        let entry =
+            Entry { match_id: "1".into(), champion: ChampionId(64), role: Role::Jungle, values: vec![(cs, 70.0)] };
+        store.add_board_game("a", &entry);
+        assert_eq!(store.board(cs, None).top[0].name, None);
+
+        let account = |name: &str| Account {
+            puuid: "a".into(),
+            riot_id: RiotId { game_name: name.into(), tag_line: "EUW".into() },
+        };
+        store.add_session("h1", &account("Old"), 1);
+        store.add_session("h2", &account("New"), 2);
+        assert_eq!(store.session("h1"), Some(account("Old")));
+        assert_eq!(store.board(cs, Some("a")).yours.unwrap().name, Some(account("New").riot_id), "the latest name");
+        store.end_session("h2");
+        assert_eq!(store.board(cs, None).top[0].name, Some(account("Old").riot_id));
+        store.end_session("h1");
+        assert_eq!((store.session("h1"), store.board(cs, None).top[0].name.clone()), (None, None));
     }
 
     /// The three fixture games: two from Gold, one from Diamond.

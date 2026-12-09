@@ -275,6 +275,37 @@ pub struct BoardRow {
     pub rank: u32,
     pub value: f64,
     pub champion: ChampionId,
+    /// The player's Riot ID, while they are signed in to Rift with Riot. `None` otherwise.
+    #[serde(default)]
+    pub name: Option<RiotId>,
+}
+
+/// A Riot account signed in to Rift through Riot Sign On.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Account {
+    pub puuid: String,
+    pub riot_id: RiotId,
+}
+
+/// A sign-in under way: the page to open in the player's browser, and the handle the app
+/// finishes it with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignInStart {
+    pub url: String,
+    pub handle: String,
+}
+
+/// What the app asks to finish a sign-in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignInFinish {
+    pub handle: String,
+}
+
+/// A finished sign-in: the account, and the token the app sends as `Authorization: Bearer`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Session {
+    pub token: String,
+    pub account: Account,
 }
 
 /// One event of the game. `at` is milliseconds since the game started.
@@ -548,6 +579,15 @@ pub mod routes {
     /// The global boards of one role, e.g. `/v1/boards/JUNGLE?puuid=<puuid>`. POST a [`GameClaim`]
     /// here, without the role, to put a game on its role's boards.
     pub const BOARDS: &str = "/v1/boards";
+    /// POST to start signing in with Riot; answers a [`SignInStart`](super::SignInStart).
+    pub const SIGN_IN: &str = "/v1/auth/start";
+    /// Where Riot Sign On sends the player's browser back, with `code` and `state`.
+    pub const SIGN_IN_CALLBACK: &str = "/v1/auth/callback";
+    /// POST a [`SignInFinish`](super::SignInFinish): 200 with a [`Session`](super::Session) once the
+    /// player signed in, 202 while they have not, 404 for an unknown or expired handle.
+    pub const SIGN_IN_FINISH: &str = "/v1/auth/finish";
+    /// With `Authorization: Bearer`: GET the [`Account`](super::Account), DELETE to sign out.
+    pub const SESSION: &str = "/v1/auth/session";
 }
 
 #[cfg(test)]

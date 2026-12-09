@@ -19,7 +19,8 @@ export function BoardsPage(props: { catalog: Catalog; onBack: () => void }) {
       </button>
       <h2>Boards</h2>
       <p class="meta">
-        Each player's best ranked game, with numbers read from Riot's record of it. Put a game on from Your games.
+        Each player's best ranked game, with numbers read from Riot's record of it. Put a game on from Your games. Names
+        show for players signed in with Riot.
       </p>
       <div class="role-tabs" role="tablist" aria-label="Role">
         <For each={ROLES}>
@@ -56,7 +57,16 @@ function BoardCard(props: { board: Board; name: (id: ChampionId) => string }) {
           <For each={props.board.top}>
             {(r) => (
               <li>
-                <span class="dim">#{r.rank}</span> {props.name(r.champion)} <strong>{value(r.value)}</strong>
+                <span class="dim">#{r.rank}</span>{" "}
+                <Show when={r.name}>
+                  {(n) => (
+                    <>
+                      {n().game_name}
+                      <span class="dim">#{n().tag_line}</span> ·{" "}
+                    </>
+                  )}
+                </Show>
+                {props.name(r.champion)} <strong>{value(r.value)}</strong>
               </li>
             )}
           </For>

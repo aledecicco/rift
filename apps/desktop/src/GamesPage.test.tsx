@@ -172,7 +172,7 @@ describe("GamesPage", () => {
       better: "higher",
       players: 9,
       top: [],
-      yours: { rank: 3, value: 71, champion: 62 },
+      yours: { rank: 3, value: 71, champion: 62, name: null },
     };
     const answers: [unknown, RegExp][] = [
       [{ kind: "placed", boards: [board] }, /^On the boards: #3 of 9 for jungle cs by 10 minutes\./],
