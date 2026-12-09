@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use lcu::identity::Identity;
 use lcu::live::LiveGame;
 use rift_types::Role;
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,19 @@ pub struct GameRecord {
     /// When each camp of a jungler's first clear was done, in seconds. Empty off the jungle.
     #[serde(default)]
     pub clear: Vec<f64>,
+    /// Who played it, to ask Riot for the game. `None` when the client could not say.
+    #[serde(default)]
+    pub player: Option<Identity>,
+}
+
+/// What is known about a game only once it has ended.
+#[derive(Debug, Clone, Default)]
+pub struct Ended {
+    /// Unix time in milliseconds.
+    pub at: i64,
+    pub game_id: Option<u64>,
+    pub patch: Option<String>,
+    pub player: Option<Identity>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,15 +133,15 @@ impl Tape {
 
     /// The game as kept, or `None` for a remake or a tape that saw no game.
     #[must_use]
-    pub fn finish(self, ended_at: i64, game_id: Option<u64>, patch: Option<String>) -> Option<GameRecord> {
+    pub fn finish(self, ended: Ended) -> Option<GameRecord> {
         if self.champion.is_empty() || self.seconds < SHORTEST_GAME {
             return None;
         }
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "game time is positive and small")]
         let seconds = self.seconds as u32;
         Some(GameRecord {
-            ended_at,
-            game_id,
+            ended_at: ended.at,
+            game_id: ended.game_id,
             champion: self.champion,
             role: self.role,
             opponent: self.opponent,
@@ -136,8 +150,9 @@ impl Tape {
             cs: self.cs,
             deaths: self.deaths,
             note: None,
-            patch,
+            patch: ended.patch,
             clear: self.clear.camps(),
+            player: ended.player,
         })
     }
 }
@@ -248,7 +263,7 @@ pub fn history_path(data_dir: &Path) -> PathBuf {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use lcu::live::{DeathEvent, LivePlayer};
 
     use super::*;
@@ -280,7 +295,7 @@ mod tests {
     }
 
     /// A game polled every 30 seconds with steady farm, a death at 7:00, and the end seen.
-    fn played(minutes: u32, cs_per_minute: u32) -> GameRecord {
+    pub fn played(minutes: u32, cs_per_minute: u32) -> GameRecord {
         let mut tape = Tape::default();
         for half in 0..=minutes * 2 {
             let seconds = f64::from(half) * 30.0;
@@ -290,7 +305,7 @@ mod tests {
         let mut last = snapshot(f64::from(minutes * 60) + 4.0, minutes * cs_per_minute, vec![death(420)]);
         last.won = Some(true);
         tape.update(&last);
-        tape.finish(1_000, Some(42), Some("16.23".into())).unwrap()
+        tape.finish(Ended { at: 1_000, game_id: Some(42), patch: Some("16.23".into()), player: None }).unwrap()
     }
 
     #[test]
@@ -320,8 +335,8 @@ mod tests {
     fn remakes_and_empty_tapes_are_not_kept() {
         let mut tape = Tape::default();
         tape.update(&snapshot(200.0, 10, vec![]));
-        assert_eq!(tape.finish(1, None, None), None);
-        assert_eq!(Tape::default().finish(1, None, None), None);
+        assert_eq!(tape.finish(Ended { at: 1, ..Ended::default() }), None);
+        assert_eq!(Tape::default().finish(Ended { at: 1, ..Ended::default() }), None);
     }
 
     #[test]

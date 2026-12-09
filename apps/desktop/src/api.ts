@@ -21,6 +21,7 @@ import type {
   ReplayOpened,
   Role,
   StatsResponse,
+  Timelines,
 } from "./types";
 
 const DDRAGON = "https://ddragon.leagueoflegends.com/cdn";
@@ -79,6 +80,9 @@ export const queuePhase = () => invoke<QueuePhase | null>("queue_phase");
 /** Queues the player, in their lobby or a new Ranked Solo/Duo one with these roles. */
 export const play = (roles: [Role, Role]) => invoke<QueuePhase>("play", { roles });
 export const stopQueue = () => invoke<void>("stop_queue");
+
+/** The player's games with their match-v5 timelines; fetches some missing ones each call. */
+export const fetchTimelines = () => invoke<Timelines>("timelines");
 
 export const fetchGoals = () => invoke<GoalSummary>("goals");
 export const setGoal = (goal: Goal | null) => invoke<GoalSummary>("set_goal", { goal });
