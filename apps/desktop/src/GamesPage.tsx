@@ -2,6 +2,8 @@ import { createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-j
 import { championIcon, fetchGames, onGames, setNote, watchMoment } from "./api";
 import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
+import { line } from "./TiltGuard";
+import { MIN_GAMES, records, SITUATION_TEXT } from "./tilt";
 import type { Catalog, Death, GameRecord, ReplayOpened } from "./types";
 
 interface Props {
@@ -63,7 +65,10 @@ export function GamesPage(props: Props) {
                   )}
                 </For>
               </ol>
-              <GameReview game={shown()} name={name} onChange={() => setVersion((v) => v + 1)} />
+              <div>
+                <GameReview game={shown()} name={name} onChange={() => setVersion((v) => v + 1)} />
+                <Patterns games={games()} />
+              </div>
             </div>
           )}
         </Show>
@@ -165,5 +170,25 @@ function NoteBox(props: { game: GameRecord; opponent: string; onSaved: () => voi
         {status()}
       </span>
     </form>
+  );
+}
+
+/** How the player does in the situations tilt guard watches, once there are enough games. */
+function Patterns(props: { games: GameRecord[] }) {
+  return (
+    <section class="patterns" aria-label="Your patterns">
+      <h3>Your patterns</h3>
+      <ul>
+        <For each={records(props.games)}>
+          {(t) => (
+            <li>
+              {t.games >= MIN_GAMES && t.otherGames >= MIN_GAMES
+                ? line(t)
+                : `${SITUATION_TEXT[t.situation]}: ${t.games} of ${MIN_GAMES} games needed so far.`}
+            </li>
+          )}
+        </For>
+      </ul>
+    </section>
   );
 }
