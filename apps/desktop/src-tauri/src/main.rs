@@ -4,6 +4,7 @@
 mod builds;
 mod clear;
 mod client;
+mod clips;
 mod ddragon;
 mod game;
 mod goals;
@@ -52,6 +53,10 @@ pub enum Error {
     NoSuchPlayer(String),
     #[error("could not save: {0}")]
     Io(#[from] std::io::Error),
+    #[error("Rift needs Riot's record of this game first. It arrives a few minutes after the game.")]
+    NoTimeline,
+    #[error("no kills in this game to make clips of")]
+    NothingToClip,
 }
 
 impl Serialize for Error {
@@ -448,6 +453,63 @@ async fn seek_when_loaded(seconds: u32) {
     }
 }
 
+/// Opens the game's replay and films its highlights in the background, one video file each, in
+/// the player's Videos folder under `Rift`. Progress arrives as `clips` events.
+#[tauri::command]
+async fn make_clips(
+    handle: tauri::AppHandle,
+    store: tauri::State<'_, timelines::Store>,
+    game_id: u64,
+) -> Result<lcu::replay::Opened, Error> {
+    let timeline = store.get(game_id).ok_or(Error::NoTimeline)?;
+    let shots: Vec<_> = clips::highlights(&timeline).into_iter().map(|h| h.shot).collect();
+    if shots.is_empty() {
+        return Err(Error::NothingToClip);
+    }
+    let opened = lcu::replay::open(&client_rest().await?, game_id).await?;
+    if opened == lcu::replay::Opened::Watching {
+        let folder = handle.path().video_dir().map_err(|_| Error::Malformed("no Videos folder"))?.join("Rift");
+        std::fs::create_dir_all(&folder)?;
+        tauri::async_runtime::spawn(film_all(handle, game_id, shots, folder));
+    }
+    Ok(opened)
+}
+
+/// Films each shot once the replay has loaded, telling the window after each one.
+async fn film_all(handle: tauri::AppHandle, game_id: u64, shots: Vec<lcu::director::Shot>, folder: std::path::PathBuf) {
+    let mut progress = clips::Progress { game_id, total: shots.len(), made: Vec::new(), error: None, done: false };
+    let send = |p: &clips::Progress| {
+        let _ = handle.emit_to("main", "clips", p.clone());
+    };
+    // The game presents Riot's self-signed certificate, on 127.0.0.1 only.
+    let Ok(http) = reqwest::Client::builder().danger_accept_invalid_certs(true).build() else { return };
+    let base = lcu::replay::REPLAY_API_URL;
+    let mut loaded = false;
+    for _ in 0..90 {
+        if http.get(format!("{base}/playback")).send().await.is_ok_and(|r| r.status().is_success()) {
+            loaded = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    if !loaded {
+        progress.error = Some("The replay did not load, or its API is off.".into());
+    }
+    for (i, shot) in shots.iter().enumerate().take_while(|_| loaded) {
+        let path = folder.join(format!("{game_id}-{}.webm", i + 1)).to_string_lossy().into_owned();
+        match lcu::director::film(&http, base, shot, &path).await {
+            Ok(()) => progress.made.push(path),
+            Err(e) => {
+                progress.error = Some(e.to_string());
+                break;
+            }
+        }
+        send(&progress);
+    }
+    progress.done = true;
+    send(&progress);
+}
+
 /// The player's recorded games, newest first.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
@@ -698,6 +760,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .invoke_handler(tauri::generate_handler![
             games,
+            make_clips,
             play,
             queue_phase,
             set_note,

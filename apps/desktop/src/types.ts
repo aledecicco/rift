@@ -463,3 +463,13 @@ export interface Timelines {
   /** Recorded games without a timeline yet. */
   missing: number;
 }
+
+/** Progress of the highlight clips being filmed from one game's replay. */
+export type ClipProgress = {
+  game_id: number;
+  total: number;
+  /** The video files made so far. */
+  made: string[];
+  error: string | null;
+  done: boolean;
+};

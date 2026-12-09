@@ -7,6 +7,7 @@ import type {
   ChampionDetail,
   ChampionId,
   ChampSelect,
+  ClipProgress,
   GameRecord,
   Goal,
   GoalSummary,
@@ -70,6 +71,10 @@ export const onLiveGame = (callback: (players: LivePlayer[] | null) => void) =>
 export const fetchGames = () => invoke<GameRecord[]>("games");
 /** Calls back when a game ends and has been recorded. Resolves to the function that stops listening. */
 export const onGames = (callback: () => void) => listen("games", () => callback());
+/** Opens the game's replay and films its highlights, one video each; progress comes through `onClips`. */
+export const makeClips = (gameId: number) => invoke<ReplayOpened>("make_clips", { gameId });
+export const onClips = (callback: (progress: ClipProgress) => void) =>
+  listen<ClipProgress>("clips", (event) => callback(event.payload));
 /** Keeps the player's note on a game; an empty note removes it. */
 export const setNote = (endedAt: number, note: string) => invoke<void>("set_note", { endedAt, note });
 /** Opens the game's replay at just before `at` seconds. */

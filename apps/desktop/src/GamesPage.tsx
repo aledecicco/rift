@@ -1,12 +1,12 @@
 import { createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
-import { championIcon, fetchGames, onGames, setNote, watchMoment } from "./api";
+import { championIcon, fetchGames, makeClips, onClips, onGames, setNote, watchMoment } from "./api";
 import { fullClear, preciseClock } from "./clear";
 import { OneThing } from "./OneThing";
 import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
 import { percent, winInterval } from "./tier";
 import { byDayPart, DAY_PART_TEXT, line, MIN_GAMES, records, SITUATION_TEXT } from "./tilt";
-import type { Catalog, Death, GameRecord, ReplayOpened, StatsSnapshot } from "./types";
+import type { Catalog, ClipProgress, Death, GameRecord, ReplayOpened, StatsSnapshot } from "./types";
 import { YourChampions } from "./YourChampions";
 
 interface Props {
@@ -117,6 +117,7 @@ function GameReview(props: { game: GameRecord; name: (slug: string) => string; o
         </p>
       </Show>
       <OneThing game={props.game} name={props.name(props.game.champion)} />
+      <Show when={props.game.game_id}>{(id) => <Clips gameId={id()} />}</Show>
       <Show when={props.game.opponent}>
         {(opponent) => <NoteBox game={props.game} opponent={props.name(opponent())} onSaved={props.onChange} />}
       </Show>
@@ -154,6 +155,54 @@ function GameReview(props: { game: GameRecord; name: (slug: string) => string; o
         </Show>
       </Show>
     </section>
+  );
+}
+
+/** Films the game's best moments from its replay, slowed and closed in on, into video files. */
+function Clips(props: { gameId: number }) {
+  const [status, setStatus] = createSignal("");
+  const [progress, setProgress] = createSignal<ClipProgress | null>(null);
+  const stop = onClips((p) => {
+    if (p.game_id === props.gameId) setProgress(p);
+  });
+  onCleanup(() => void stop.then((unlisten) => unlisten()));
+  const make = async () => {
+    setProgress(null);
+    try {
+      const opened = await makeClips(props.gameId);
+      setStatus(
+        opened === "watching"
+          ? "Opening the replay. Filming starts once it has loaded; keep the game window open."
+          : OPENED_TEXT[opened],
+      );
+    } catch (e) {
+      setStatus(`Could not make clips. ${String(e)}`);
+    }
+  };
+  const text = () => {
+    const p = progress();
+    if (!p) return status();
+    const made = `${p.made.length} of ${p.total} clips made`;
+    if (p.error) return `${made}. Stopped: ${p.error}`;
+    return p.done ? `${made}, in your Videos folder under Rift.` : `${made}…`;
+  };
+  return (
+    <div class="clips">
+      <button type="button" class="link" onClick={() => void make()}>
+        Make highlight clips
+      </button>
+      <Show when={text()}>
+        <span class="meta" role="status">
+          {" "}
+          {text()}
+        </span>
+      </Show>
+      <Show when={progress()?.made.length}>
+        <ul class="dim">
+          <For each={progress()?.made}>{(path) => <li>{path}</li>}</For>
+        </ul>
+      </Show>
+    </div>
   );
 }
 

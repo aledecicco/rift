@@ -3,6 +3,7 @@
 
 pub mod champ_select;
 pub mod client;
+pub mod director;
 pub mod identity;
 pub mod import;
 pub mod live;
