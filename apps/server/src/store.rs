@@ -6,12 +6,13 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use rift_types::{
-    Ability, Account, Benchmark, Better, Board, BoardRow, ChampionBuild, ChampionId, ChampionRoleStats, Matchup,
-    Matchups, Patch, RankFilter, RiotId, Role, RunePage, Spread, StatsSnapshot,
+    Ability, Account, BadgeBoard, BadgeRow, Benchmark, Better, Board, BoardRow, ChampionBuild, ChampionId,
+    ChampionRoleStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role, RunePage, Spread, StatsSnapshot,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
+use crate::badges::Rule;
 use crate::boards::{Entry, Spec};
 use crate::ingest::{Game, Pick};
 
@@ -50,6 +51,13 @@ CREATE TABLE IF NOT EXISTS board_games (
     champion INTEGER NOT NULL,
     value REAL NOT NULL,
     PRIMARY KEY (board, match_id, puuid)
+);
+CREATE TABLE IF NOT EXISTS badge_games (
+    badge TEXT NOT NULL,
+    match_id TEXT NOT NULL,
+    puuid TEXT NOT NULL,
+    champion INTEGER NOT NULL,
+    PRIMARY KEY (badge, match_id, puuid)
 );
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -186,6 +194,12 @@ impl Store {
             for (spec, value) in &entry.values {
                 insert.execute(params![spec.id, entry.match_id, puuid, entry.champion.0, value])?;
             }
+            let mut badge = conn.prepare_cached(
+                "INSERT OR IGNORE INTO badge_games (badge, match_id, puuid, champion) VALUES (?1, ?2, ?3, ?4)",
+            )?;
+            for rule in &entry.badges {
+                badge.execute(params![rule.id, entry.match_id, puuid, entry.champion.0])?;
+            }
             Ok(())
         });
     }
@@ -228,6 +242,35 @@ impl Store {
             )
             .optional()
         })
+    }
+
+    /// Who earned a badge most often, on every champion or one, and where `puuid` stands.
+    pub fn badge_board(&self, rule: &Rule, champion: Option<ChampionId>, puuid: Option<&str>) -> BadgeBoard {
+        let counts: Vec<(String, u32)> = self.with(|conn| {
+            conn.prepare_cached(
+                "SELECT puuid, COUNT(*) AS games FROM badge_games
+                 WHERE badge = ?1 AND (?2 IS NULL OR champion = ?2)
+                 GROUP BY puuid ORDER BY games DESC, puuid",
+            )?
+            .query_map(params![rule.id, champion.map(|c| c.0)], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect()
+        });
+        // Tied players share the place of the first of them.
+        let row = |i: usize| {
+            let (puuid, games) = &counts[i];
+            let rank = counts.iter().position(|c| c.1 == *games).unwrap_or(i) + 1;
+            BadgeRow {
+                rank: u32::try_from(rank).unwrap_or(u32::MAX),
+                games: *games,
+                name: self.signed_in(puuid).map(|a| a.riot_id),
+            }
+        };
+        BadgeBoard {
+            badge: rule.badge(),
+            players: u32::try_from(counts.len()).unwrap_or(u32::MAX),
+            top: (0..counts.len().min(10)).map(row).collect(),
+            yours: puuid.and_then(|p| counts.iter().position(|c| c.0 == p)).map(row),
+        }
     }
 
     /// One board, of every champion or one: each player's best game, best first, and where
@@ -450,6 +493,7 @@ pub mod tests {
             champion: ChampionId(champion),
             role: Role::Jungle,
             values,
+            badges: vec![],
         };
         store.add_board_game("a", &game("1", 64, vec![(cs, 60.0), (dragon, 400.0)]));
         store.add_board_game("a", &game("2", 64, vec![(cs, 75.0), (dragon, 420.0)]));
@@ -473,12 +517,45 @@ pub mod tests {
     }
 
     #[test]
+    fn counts_the_games_each_player_earned_a_badge_in() {
+        use crate::badges::RULES;
+        let store = Store::in_memory();
+        let [penta, dance] = ["penta", "dance"].map(|id| RULES.iter().find(|r| r.id == id).unwrap());
+        let game = |id: &str, champion: u32, badges: Vec<&'static Rule>| Entry {
+            match_id: id.into(),
+            champion: ChampionId(champion),
+            role: Role::Middle,
+            values: vec![],
+            badges,
+        };
+        store.add_board_game("a", &game("1", 103, vec![penta, dance]));
+        store.add_board_game("a", &game("2", 7, vec![penta]));
+        store.add_board_game("a", &game("2", 7, vec![penta]));
+        store.add_board_game("b", &game("3", 103, vec![penta]));
+        store.add_board_game("c", &game("4", 103, vec![penta]));
+
+        let board = store.badge_board(penta, None, Some("b"));
+        let top: Vec<_> = board.top.iter().map(|r| (r.rank, r.games)).collect();
+        assert_eq!(top, [(1, 2), (2, 1), (2, 1)], "a game sent twice counts once");
+        assert_eq!((board.players, board.badge.title.as_str()), (3, "Penta"));
+        assert_eq!(board.yours.map(|r| (r.rank, r.games)), Some((2, 1)));
+        let ahri = store.badge_board(penta, Some(ChampionId(103)), Some("a"));
+        assert_eq!((ahri.players, ahri.yours.map(|r| r.games)), (3, Some(1)));
+        assert_eq!(store.badge_board(dance, None, Some("b")).yours, None);
+    }
+
+    #[test]
     fn names_players_on_the_boards_only_while_they_are_signed_in() {
         use crate::boards::BOARDS;
         let store = Store::in_memory();
         let cs = BOARDS.iter().find(|b| b.id == "jungle-cs-10").unwrap();
-        let entry =
-            Entry { match_id: "1".into(), champion: ChampionId(64), role: Role::Jungle, values: vec![(cs, 70.0)] };
+        let entry = Entry {
+            match_id: "1".into(),
+            champion: ChampionId(64),
+            role: Role::Jungle,
+            values: vec![(cs, 70.0)],
+            badges: vec![],
+        };
         store.add_board_game("a", &entry);
         assert_eq!(store.board(cs, None, None).top[0].name, None);
 

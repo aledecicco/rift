@@ -3,7 +3,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
 import { BoardsPage } from "./BoardsPage";
 import { catalog } from "./testing/fixtures";
-import type { Board, Role } from "./types";
+import type { BadgeBoard, Board, Role } from "./types";
 
 afterEach(async () => {
   cleanup();
@@ -47,9 +47,27 @@ const boards = (role: Role): Board[] => [
   },
 ];
 
+const badgeBoards: BadgeBoard[] = [
+  {
+    badge: { id: "penta", title: "Penta", description: "A pentakill" },
+    players: 3,
+    top: [
+      { rank: 1, games: 4, name: { game_name: "Caps", tag_line: "EUW" } },
+      { rank: 2, games: 1, name: null },
+    ],
+    yours: { rank: 2, games: 1, name: null },
+  },
+  { badge: { id: "dance", title: "Dance Partner", description: "Danced" }, players: 0, top: [], yours: null },
+];
+
 function serve(answer: (role: Role) => Board[] | Error) {
   const asked: string[] = [];
   mockIPC((cmd, args) => {
+    if (cmd === "badge_boards") {
+      const { champion } = args as { champion: number | null };
+      asked.push(`BADGES ${champion}`);
+      return badgeBoards;
+    }
     if (cmd !== "boards") throw new Error(`unexpected ${cmd}`);
     const { role, champion } = args as { role: Role; champion: number | null };
     asked.push(champion === null ? role : `${role} ${champion}`);
@@ -90,6 +108,17 @@ describe("BoardsPage", () => {
     fireEvent.change(picker, { target: { value: "" } });
     await screen.findByRole("region", { name: "UTILITY CS at 10 minutes" });
     expect(asked).toEqual(["JUNGLE", "UTILITY", "UTILITY 103", "UTILITY"]);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Badges" }));
+    const penta = await screen.findByRole("region", { name: "Penta" });
+    expect(
+      within(penta)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["#1 Caps#EUW 4 games", "#2 A player 1 game"]);
+    expect(within(penta).getByText(/3 players/).textContent).toBe("3 players · You: #2, 1 game");
+    expect(within(screen.getByRole("region", { name: "Dance Partner" })).getByText("Nobody yet.")).toBeTruthy();
+    expect(asked.at(-1)).toBe("BADGES null");
   });
 
   test("says when there is no server, and when the boards fail", async () => {

@@ -2,7 +2,7 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, Matchup, Matchups, Patch,
+    BadgeBoard, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, Matchup, Matchups, Patch,
     PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Session, SignInFinish, SignInStart, Spread,
     StatsSnapshot, routes,
 };
@@ -279,6 +279,23 @@ impl StatsSource {
         let query: Vec<_> =
             puuid.map(|p| ("puuid", p)).into_iter().chain(champion.as_deref().map(|c| ("champion", c))).collect();
         let url = format!("{base_url}{}/{}", routes::BOARDS, role.as_str());
+        Ok(signed(http.get(url), token).query(&query).send().await?.error_for_status()?.json().await?)
+    }
+
+    /// Who earned each badge most often, on every champion or `champion`, with where the
+    /// signed-in player, or else `puuid`, stands. Empty without a server.
+    pub async fn badge_boards(
+        &self,
+        http: &reqwest::Client,
+        champion: Option<ChampionId>,
+        puuid: Option<&str>,
+        token: Option<&str>,
+    ) -> Result<Vec<BadgeBoard>, Error> {
+        let Self::Remote { base_url } = self else { return Ok(Vec::new()) };
+        let champion = champion.map(|c| c.0.to_string());
+        let query: Vec<_> =
+            puuid.map(|p| ("puuid", p)).into_iter().chain(champion.as_deref().map(|c| ("champion", c))).collect();
+        let url = format!("{base_url}{}", routes::BADGES);
         Ok(signed(http.get(url), token).query(&query).send().await?.error_for_status()?.json().await?)
     }
 
@@ -701,6 +718,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn reads_the_badge_boards() {
+        use rift_types::{Badge, BadgeRow};
+        use wiremock::matchers::{header, path, query_param};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let board = BadgeBoard {
+            badge: Badge { id: "penta".into(), title: "Penta".into(), description: "A pentakill".into() },
+            players: 1,
+            top: vec![BadgeRow { rank: 1, games: 2, name: None }],
+            yours: None,
+        };
+        let server = MockServer::start().await;
+        Mock::given(path("/v1/badges"))
+            .and(query_param("champion", "103"))
+            .and(header("authorization", "Bearer tok"))
+            .respond_with(ResponseTemplate::new(200).set_body_json([&board]))
+            .mount(&server)
+            .await;
+        let http = reqwest::Client::new();
+        let source = StatsSource::from_url(Some(server.uri()));
+        assert_eq!(source.badge_boards(&http, Some(ChampionId(103)), Some("me"), Some("tok")).await.unwrap(), [board]);
+        assert!(source.badge_boards(&http, None, None, None).await.is_err());
+        assert_eq!(StatsSource::Mock.badge_boards(&http, None, None, None).await.unwrap(), [] as [BadgeBoard; 0]);
+    }
+
+    #[tokio::test]
     async fn timelines_come_from_the_server_and_never_from_the_mock() {
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -716,6 +759,7 @@ mod tests {
             opponent: vec![],
             gold_lead: vec![],
             events: vec![],
+            badges: Some(vec![]),
         };
         let server = MockServer::start().await;
         Mock::given(method("GET"))

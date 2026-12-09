@@ -1,5 +1,16 @@
-import { createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
-import { championIcon, fetchGames, makeClips, onClips, onGames, setNote, submitGame, watchMoment } from "./api";
+import { createEffect, createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
+import {
+  championIcon,
+  fetchGames,
+  fetchTimelines,
+  makeClips,
+  onClips,
+  onGames,
+  setNote,
+  submitGame,
+  watchMoment,
+} from "./api";
+import { badgesByGame, tally } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
 import { fullClear, preciseClock } from "./clear";
 import { OneThing } from "./OneThing";
@@ -7,7 +18,7 @@ import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
 import { percent, winInterval } from "./tier";
 import { byDayPart, DAY_PART_TEXT, line, MIN_GAMES, records, SITUATION_TEXT } from "./tilt";
-import type { Catalog, ClipProgress, Death, GameRecord, ReplayOpened, StatsSnapshot } from "./types";
+import type { Badge, Catalog, ClipProgress, Death, GameRecord, OwnGame, ReplayOpened, StatsSnapshot } from "./types";
 import { YourChampions } from "./YourChampions";
 import { YourYear } from "./YourYear";
 
@@ -35,6 +46,15 @@ export function GamesPage(props: Props) {
   const [chosen, setChosen] = createSignal<number | null>(null);
   const game = () => games().find((g) => g.ended_at === chosen()) ?? games()[0];
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+  // Badges come with the games' timelines from the Rift server; the page shows without them.
+  const [owned, setOwned] = createSignal<OwnGame[]>([]);
+  createEffect(version, () => {
+    fetchTimelines()
+      .then((t) => setOwned(t.games))
+      .catch(() => setOwned([]));
+  });
+  const badges = createMemo(() => badgesByGame(owned()));
+  const badgesOf = (g: GameRecord) => badges().get(g.ended_at) ?? [];
 
   return (
     <article class="games-page">
@@ -66,6 +86,11 @@ export function GamesPage(props: Props) {
                         <span class="dim">
                           {clock(g.seconds)} · {g.deaths.length} deaths
                         </span>
+                        <Show when={badgesOf(g).length > 0}>
+                          <span class="game-badge-row">
+                            <BadgeChips badges={badgesOf(g)} max={2} />
+                          </span>
+                        </Show>
                       </button>
                     </li>
                   )}
@@ -73,7 +98,22 @@ export function GamesPage(props: Props) {
               </ol>
               <div>
                 <GameReview game={shown()} name={name} onChange={() => setVersion((v) => v + 1)} />
+                <Show when={badgesOf(shown()).length > 0}>
+                  <section class="game-badges" aria-label="Badges in this game">
+                    <h4>Badges</h4>
+                    <ul>
+                      <For each={badgesOf(shown())}>
+                        {(b) => (
+                          <li>
+                            <span class="badge-chip">{b.title}</span> <span class="dim">{b.description}</span>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </section>
+                </Show>
                 <Patterns games={games()} />
+                <YourBadges games={owned()} />
                 <YourChampions games={games()} catalog={props.catalog} snapshot={props.snapshot} />
                 <YourYear games={games()} name={name} />
               </div>
@@ -82,6 +122,54 @@ export function GamesPage(props: Props) {
         </Show>
       </Loading>
     </article>
+  );
+}
+
+/** A game's badges, shortened to `max` and a count of the rest. */
+function BadgeChips(props: { badges: Badge[]; max: number }) {
+  const rest = () => props.badges.length - props.max;
+  return (
+    <Show when={props.badges.length > 0}>
+      <span class="badge-chips">
+        <For each={props.badges.slice(0, props.max)}>
+          {(b) => (
+            <span class="badge-chip" title={b.description}>
+              {b.title}
+            </span>
+          )}
+        </For>
+        <Show when={rest() > 0}>
+          <span class="dim">+{rest()}</span>
+        </Show>
+      </span>
+    </Show>
+  );
+}
+
+/** Every badge the player earned, how often, and their runs of games in a row with it. */
+function YourBadges(props: { games: OwnGame[] }) {
+  const found = () => tally(props.games);
+  return (
+    <Show when={found().length > 0}>
+      <section class="your-badges" aria-label="Your badges">
+        <h3>Your badges</h3>
+        <ul>
+          <For each={found()}>
+            {(t) => (
+              <li title={t.badge.description}>
+                <span class="badge-chip">{t.badge.title}</span> ×{t.games}
+                <Show when={t.streak > 1}>
+                  <strong> · {t.streak} games in a row</strong>
+                </Show>
+                <Show when={t.best > 1 && t.best > t.streak}>
+                  <span class="dim"> · best run {t.best}</span>
+                </Show>
+              </li>
+            )}
+          </For>
+        </ul>
+      </section>
+    </Show>
   );
 }
 

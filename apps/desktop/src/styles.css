@@ -1159,3 +1159,29 @@ footer {
   padding: 0;
   line-height: 1.6;
 }
+
+.badge-chips {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.badge-chip {
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  padding: 0 0.45rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.your-badges ul,
+.game-badges ul {
+  list-style: none;
+  padding: 0;
+  line-height: 1.9;
+}
+
+.game-badge-row {
+  grid-column: 1 / -1;
+}

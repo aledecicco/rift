@@ -206,6 +206,39 @@ pub struct PlayerTimeline {
     pub gold_lead: Vec<i64>,
     /// What the player did and what happened around them, in order.
     pub events: Vec<TimelineEvent>,
+    /// The badges the player earned in the game. `None` in timelines kept before badges existed.
+    #[serde(default)]
+    pub badges: Option<Vec<Badge>>,
+}
+
+/// Something rare a player did in a game, read from Riot's record of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Badge {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+}
+
+/// The players who earned one badge most often, in games put on the boards.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BadgeBoard {
+    pub badge: Badge,
+    /// Players who earned it at least once.
+    pub players: u32,
+    /// The ten who earned it most.
+    pub top: Vec<BadgeRow>,
+    /// The asking player's count and place.
+    pub yours: Option<BadgeRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BadgeRow {
+    /// From 1.
+    pub rank: u32,
+    /// Games in which the player earned the badge.
+    pub games: u32,
+    /// The player's Riot ID, while they are signed in to Rift with Riot.
+    pub name: Option<RiotId>,
 }
 
 /// A player at the end of one minute.
@@ -579,6 +612,8 @@ pub mod routes {
     /// The global boards of one role, e.g. `/v1/boards/JUNGLE?puuid=<puuid>`. POST a [`GameClaim`]
     /// here, without the role, to put a game on its role's boards.
     pub const BOARDS: &str = "/v1/boards";
+    /// Badge boards: who earned each badge most often, e.g. `/v1/badges?puuid=<puuid>&champion=64`.
+    pub const BADGES: &str = "/v1/badges";
     /// POST to start signing in with Riot; answers a [`SignInStart`](super::SignInStart).
     pub const SIGN_IN: &str = "/v1/auth/start";
     /// Where Riot Sign On sends the player's browser back, with `code` and `state`.

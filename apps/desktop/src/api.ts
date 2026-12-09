@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   Account,
+  BadgeBoard,
   Benchmark,
   Board,
   BuildView,
@@ -82,6 +83,9 @@ export const onClips = (callback: (progress: ClipProgress) => void) =>
 export const submitGame = (endedAt: number) => invoke<Submitted>("submit_game", { endedAt });
 /** The global boards of one role, of every champion or one, with where the player stands. */
 export const fetchBoards = (role: Role, champion: ChampionId | null) => invoke<Board[]>("boards", { role, champion });
+
+/** Who earned each badge most often, of every champion or one, with where the player stands. */
+export const fetchBadgeBoards = (champion: ChampionId | null) => invoke<BadgeBoard[]>("badge_boards", { champion });
 
 /** The Riot account signed in to Rift, if any. */
 export const fetchAccount = () => invoke<Account | null>("account");

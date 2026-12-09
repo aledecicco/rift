@@ -450,7 +450,22 @@ export interface PlayerTimeline {
   /** The player's team's gold minus the enemy's, each minute. */
   gold_lead: number[];
   events: TimelineEvent[];
+  /** Badges earned in the game; null in timelines kept before badges existed. */
+  badges: Badge[] | null;
 }
+
+/** Something rare a player did in a game, read from Riot's record of it. */
+export type Badge = { id: string; title: string; description: string };
+
+/** The players who earned one badge most often, in games put on the boards. */
+export type BadgeBoard = {
+  badge: Badge;
+  players: number;
+  top: BadgeRow[];
+  yours: BadgeRow | null;
+};
+
+export type BadgeRow = { rank: number; games: number; name: RiotId | null };
 
 export interface OwnGame {
   ended_at: number;

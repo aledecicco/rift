@@ -6,6 +6,7 @@
 use rift_types::{Better, ChampionId, GameClaim, Role, Unit};
 use serde::Deserialize;
 
+use crate::badges::{self, Rule, Stats};
 use crate::riot::{Cluster, Error, Host, Riot};
 
 /// One board: a number from Riot's record of the game, for one role.
@@ -110,6 +111,11 @@ struct Participant {
     game_ended_in_early_surrender: bool,
     #[serde(default)]
     challenges: serde_json::Map<String, serde_json::Value>,
+    #[serde(default)]
+    win: bool,
+    /// The rest of match-v5's fields, for badges.
+    #[serde(flatten)]
+    fields: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -189,6 +195,8 @@ pub struct Entry {
     pub role: Role,
     /// Each board's number, for those Riot recorded in this game.
     pub values: Vec<(&'static Spec, f64)>,
+    /// The badges the player earned in it.
+    pub badges: Vec<&'static Rule>,
 }
 
 /// Why a game does not go on the boards.
@@ -244,7 +252,8 @@ fn entry(match_id: String, game: &Match, timeline: Option<&Timeline>, puuid: &st
             Some((spec, value.filter(|v| v.is_finite())?))
         })
         .collect();
-    Some(Ok(Entry { match_id, champion: ChampionId(me.champion_id), role, values }))
+    let badges = badges::earned(&Stats { fields: &me.fields, challenges: &me.challenges, win: me.win });
+    Some(Ok(Entry { match_id, champion: ChampionId(me.champion_id), role, values, badges }))
 }
 
 #[cfg(test)]
