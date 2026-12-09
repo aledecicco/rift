@@ -15,6 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: ../../scripts/check-policy.sh
+      - run: ../../scripts/check-paths.sh
       - uses: pnpm/action-setup@v6
         with:
           version: 12.26.0
