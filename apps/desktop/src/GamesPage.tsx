@@ -8,6 +8,7 @@ import { percent, winInterval } from "./tier";
 import { byDayPart, DAY_PART_TEXT, line, MIN_GAMES, records, SITUATION_TEXT } from "./tilt";
 import type { Catalog, ClipProgress, Death, GameRecord, ReplayOpened, StatsSnapshot, Submitted } from "./types";
 import { YourChampions } from "./YourChampions";
+import { YourYear } from "./YourYear";
 
 interface Props {
   catalog: Catalog;
@@ -73,6 +74,7 @@ export function GamesPage(props: Props) {
                 <GameReview game={shown()} name={name} onChange={() => setVersion((v) => v + 1)} />
                 <Patterns games={games()} />
                 <YourChampions games={games()} catalog={props.catalog} snapshot={props.snapshot} />
+                <YourYear games={games()} name={name} />
               </div>
             </div>
           )}
