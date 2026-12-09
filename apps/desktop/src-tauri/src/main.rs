@@ -6,6 +6,7 @@ mod client;
 mod ddragon;
 mod game;
 mod goals;
+mod history;
 mod overlay;
 mod patch_notes;
 mod profiles;
@@ -291,6 +292,82 @@ impl Goals {
     }
 }
 
+/// The player's own games, kept on this computer, and the game being recorded.
+#[derive(Debug)]
+struct GameLog {
+    path: std::path::PathBuf,
+    history: std::sync::Mutex<history::History>,
+    tape: std::sync::Mutex<history::Tape>,
+}
+
+impl GameLog {
+    fn open(path: std::path::PathBuf) -> Self {
+        let history = history::History::load(&path);
+        Self { path, history: std::sync::Mutex::new(history), tape: std::sync::Mutex::default() }
+    }
+
+    /// A panic elsewhere never loses the player's games.
+    fn history(&self) -> std::sync::MutexGuard<'_, history::History> {
+        self.history.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Records the moment and answers how the player stands against their best game.
+    fn follow(&self, game: &LiveGame) -> Option<history::Ghost> {
+        self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner).update(game);
+        self.history().ghost(game)
+    }
+
+    /// Keeps the game that just ended, and starts a fresh tape.
+    fn finish_game(&self, ended_at: i64) -> std::io::Result<()> {
+        let tape = std::mem::take(&mut *self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
+        let Some(game) = tape.finish(ended_at) else { return Ok(()) };
+        let mut history = self.history();
+        history.record(game);
+        history.save(&self.path)
+    }
+}
+
+/// Unix time in milliseconds.
+fn now_millis() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .and_then(|d| i64::try_from(d.as_millis()).ok())
+        .unwrap_or_default()
+}
+
+/// What the overlay shows for a moment of the game, or `None` once the game has ended, when the
+/// game's goal result and record are kept.
+async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Option<Overlay> {
+    let goals = handle.state::<Goals>();
+    let log = handle.state::<GameLog>();
+    if let Some(game) = game {
+        let ghost = log.follow(&game);
+        handle.state::<AppState>().overlay(&game).await.ok().flatten().map(|mut o| {
+            o.goal = goals.follow(&game);
+            o.ghost = ghost;
+            o
+        })
+    } else {
+        if let Err(e) = goals.finish_game() {
+            eprintln!("could not save the goal's result: {e}");
+        }
+        if let Err(e) = log.finish_game(now_millis()) {
+            eprintln!("could not save the game: {e}");
+        }
+        let _ = handle.emit_to("main", "goals", goals.summary());
+        let _ = handle.emit_to("main", "games", ());
+        None
+    }
+}
+
+/// The player's recorded games, newest first.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn games(log: tauri::State<'_, GameLog>) -> Vec<history::GameRecord> {
+    log.history().games.iter().rev().cloned().collect()
+}
+
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
 fn goals(goals: tauri::State<'_, Goals>) -> goals::GoalSummary {
@@ -501,6 +578,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let data_dir = app.path().app_data_dir()?;
             app.manage(Goals::open(goals::book_path(&data_dir)));
+            app.manage(GameLog::open(history::history_path(&data_dir)));
             let window = overlay_window(app, args.as_deref())?;
             let (games, mut snapshots) = tokio::sync::watch::channel(None);
             tauri::async_runtime::spawn(game::watch(
@@ -523,19 +601,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if changed {
                         let _ = handle.emit_to("main", "live-game", players);
                     }
-                    let goals = handle.state::<Goals>();
-                    let shown = if let Some(game) = game {
-                        handle.state::<AppState>().overlay(&game).await.ok().flatten().map(|mut o| {
-                            o.goal = goals.follow(&game);
-                            o
-                        })
-                    } else {
-                        if let Err(e) = goals.finish_game() {
-                            eprintln!("could not save the goal's result: {e}");
-                        }
-                        let _ = handle.emit_to("main", "goals", goals.summary());
-                        None
-                    };
+                    let shown = overlay_for(&handle, game).await;
                     let _ = if shown.is_some() { window.show() } else { window.hide() };
                     let _ = handle.emit_to("overlay", "overlay", shown);
                 }
@@ -543,6 +609,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            games,
             catalog,
             champion,
             stats,
@@ -569,6 +636,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_is_recorded_and_raced_the_next_time() {
+        let dir = std::env::temp_dir().join(format!("rift-app-games-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = history::history_path(&dir);
+        let read = |name: &str| {
+            let fixture = format!("{}/../../../crates/lcu/fixtures/live/{name}.json", env!("CARGO_MANIFEST_DIR"));
+            lcu::live::parse(&serde_json::from_str(&std::fs::read_to_string(fixture).unwrap()).unwrap()).unwrap()
+        };
+
+        let log = GameLog::open(path.clone());
+        for name in ["early", "mid", "late", "ended"] {
+            assert_eq!(log.follow(&read(name)), None, "no past game to race");
+        }
+        log.finish_game(7).unwrap();
+        log.finish_game(8).unwrap();
+
+        let reopened = GameLog::open(path);
+        let games = reopened.history().games.clone();
+        assert_eq!(games.len(), 1, "one game, kept once");
+        assert_eq!((games[0].ended_at, games[0].won, games[0].deaths.len()), (7, Some(true), 5));
+        let ghost = reopened.follow(&read("mid")).unwrap();
+        assert_eq!((ghost.cs, ghost.best_played_at), (60, 7));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn a_goal_is_followed_through_a_game_and_its_result_kept() {
@@ -705,7 +798,7 @@ mod tests {
             creep_score: 14,
             deaths: 0,
             items: vec![],
-            players: vec![],
+            ..LiveGame::default()
         };
 
         let first = state.overlay(&game).await.unwrap().unwrap();

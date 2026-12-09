@@ -9,7 +9,7 @@ use serde_json::Value;
 pub const ALL_GAME_DATA_URL: &str = "https://127.0.0.1:2999/liveclientdata/allgamedata";
 
 /// What the overlay knows about the local player at one moment.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct LiveGame {
     /// Seconds since the game started.
     pub game_time: f64,
@@ -22,8 +22,27 @@ pub struct LiveGame {
     pub creep_score: u32,
     pub deaths: u32,
     pub items: Vec<u32>,
+    /// Gold in hand, not yet spent.
+    pub current_gold: u32,
+    /// Each time the local player died so far, oldest first.
+    pub my_deaths: Vec<DeathEvent>,
+    /// `Some` once the game has ended: whether the local player's team won.
+    pub won: Option<bool>,
     /// All ten players, the local player's team first, each team from top to support.
     pub players: Vec<LivePlayer>,
+}
+
+/// One death of the local player, as the scoreboard showed it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeathEvent {
+    /// Whole seconds since the game started.
+    pub at: u32,
+    /// The killer's champion, `None` for a turret, minion or monster.
+    pub killer: Option<String>,
+    /// The killer's level when this snapshot was taken, about a second after the death.
+    pub killer_level: Option<u8>,
+    /// Enemy champions credited with the kill or an assist.
+    pub enemies: u8,
 }
 
 /// A player as the loading screen and scoreboard show them.
@@ -57,6 +76,35 @@ struct Raw {
     game_data: RawGameData,
     active_player: RawActivePlayer,
     all_players: Vec<RawPlayer>,
+    #[serde(default)]
+    events: RawEvents,
+}
+
+#[derive(Deserialize, Default)]
+struct RawEvents {
+    /// Read one at a time, so an event of an unexpected shape is skipped, not the whole snapshot.
+    #[serde(rename = "Events", default)]
+    events: Vec<Value>,
+}
+
+/// Only the events read here.
+#[derive(Deserialize)]
+#[serde(tag = "EventName")]
+enum RawEvent {
+    ChampionKill {
+        #[serde(rename = "EventTime")]
+        time: f64,
+        #[serde(rename = "KillerName")]
+        killer: String,
+        #[serde(rename = "VictimName")]
+        victim: String,
+        #[serde(rename = "Assisters", default)]
+        assisters: Vec<String>,
+    },
+    GameEnd {
+        #[serde(rename = "Result")]
+        result: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -70,6 +118,8 @@ struct RawGameData {
 struct RawActivePlayer {
     riot_id: String,
     level: u8,
+    #[serde(default)]
+    current_gold: f64,
     abilities: RawAbilities,
 }
 
@@ -95,6 +145,10 @@ struct RawPlayer {
     #[serde(default)]
     is_bot: bool,
     raw_champion_name: String,
+    #[serde(default)]
+    summoner_name: String,
+    #[serde(default)]
+    level: u8,
     #[serde(default)]
     position: String,
     team: String,
@@ -141,6 +195,7 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
         .collect::<Option<Vec<_>>>()?;
     // The API lists players in no fixed order, so each team goes top to support.
     players.sort_by_key(|p| (!p.ally, p.position.map_or(Role::ALL.len(), |r| r as usize)));
+    let events: Vec<RawEvent> = raw.events.events.iter().filter_map(|e| RawEvent::deserialize(e).ok()).collect();
     let abilities = raw.active_player.abilities;
     Some(LiveGame {
         game_time: raw.game_data.game_time,
@@ -151,8 +206,63 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
         creep_score: me.scores.creep_score,
         deaths: me.scores.deaths,
         items: me.items.iter().map(|i| i.item_id).collect(),
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "gold in hand is small and never negative"
+        )]
+        current_gold: raw.active_player.current_gold.max(0.0) as u32,
+        my_deaths: my_deaths(&events, &raw.all_players, me),
+        won: events.iter().find_map(|e| match e {
+            RawEvent::GameEnd { result } => Some(result == "Win"),
+            RawEvent::ChampionKill { .. } => None,
+        }),
         players,
     })
+}
+
+/// Kill events name players by their game name, the part of the Riot ID before `#`, or by their
+/// summoner name, depending on the client version, so any of them matches.
+fn named<'a>(players: &'a [RawPlayer], name: &str) -> Option<&'a RawPlayer> {
+    players.iter().find(|p| {
+        p.riot_id == name
+            || p.riot_id.split('#').next() == Some(name)
+            || (!p.summoner_name.is_empty() && p.summoner_name == name)
+    })
+}
+
+fn my_deaths(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer) -> Vec<DeathEvent> {
+    let enemy = |name: &str| named(players, name).filter(|p| p.team != me.team);
+    events
+        .iter()
+        .filter_map(|e| match e {
+            RawEvent::ChampionKill { time, killer, victim, assisters }
+                if named(players, victim).is_some_and(|v| v.riot_id == me.riot_id) =>
+            {
+                let killer = enemy(killer);
+                let mut credited: Vec<&str> = killer
+                    .into_iter()
+                    .chain(assisters.iter().filter_map(|a| enemy(a)))
+                    .map(|p| p.riot_id.as_str())
+                    .collect();
+                credited.sort_unstable();
+                credited.dedup();
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "game time is positive and far below u32::MAX"
+                )]
+                let at = time.max(0.0) as u32;
+                Some(DeathEvent {
+                    at,
+                    killer: killer.and_then(champion),
+                    killer_level: killer.map(|k| k.level).filter(|&l| l > 0),
+                    enemies: u8::try_from(credited.len()).unwrap_or(u8::MAX),
+                })
+            }
+            RawEvent::ChampionKill { .. } | RawEvent::GameEnd { .. } => None,
+        })
+        .collect()
 }
 
 fn champion(player: &RawPlayer) -> Option<String> {
@@ -193,6 +303,38 @@ mod tests {
         assert_eq!(game.deaths, 1);
         assert!(game.items.contains(&6690));
         assert!((game.cs_per_minute() - 6.0).abs() < 0.01, "{}", game.cs_per_minute());
+    }
+
+    #[test]
+    fn explains_each_of_the_players_deaths() {
+        let mid = parse(&fixture("mid")).unwrap();
+        assert_eq!(mid.current_gold, 412);
+        assert_eq!(
+            mid.my_deaths,
+            [DeathEvent { at: 412, killer: Some("Jax".into()), killer_level: Some(8), enemies: 2 }],
+            "a kill by the player, a dragon and a malformed kill are not deaths"
+        );
+        assert_eq!(mid.won, None);
+
+        let late = parse(&fixture("late")).unwrap();
+        assert_eq!(late.my_deaths.len(), late.deaths as usize, "one event for each death on the scoreboard");
+        let summary: Vec<_> = late.my_deaths.iter().map(|d| (d.at, d.killer.as_deref(), d.enemies)).collect();
+        assert_eq!(
+            summary,
+            [
+                (412, Some("Jax"), 2),
+                (905, Some("Akali"), 3),
+                (1203, None, 0),
+                (1450, Some("Pantheon"), 1),
+                (1702, Some("Caitlyn"), 4),
+            ],
+            "names match by Riot ID or game name, and a turret is no champion"
+        );
+    }
+
+    #[test]
+    fn knows_the_result_once_the_game_ends() {
+        assert_eq!(parse(&fixture("ended")).unwrap().won, Some(true));
     }
 
     #[test]

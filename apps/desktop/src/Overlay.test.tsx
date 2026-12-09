@@ -27,6 +27,7 @@ function midGame(): OverlayData {
     ],
     goal: null,
     pace: null,
+    ghost: null,
   };
 }
 
@@ -93,6 +94,20 @@ describe("Overlay", () => {
     const pace = document.querySelector(".pace");
     expect(pace?.textContent).toBe("Pace 81 CS · usually 62–78");
     expect(pace?.className).toBe("pace ahead");
+  });
+
+  test("races the player's best game on the champion", async () => {
+    render(() => <Overlay />);
+    await update(midGame());
+    expect(document.querySelector(".ghost")).toBeNull();
+
+    await update({ ...midGame(), ghost: { cs: 58, best: 61, best_played_at: 1_700_000_000_000 } });
+    const ghost = document.querySelector(".ghost");
+    expect(ghost?.textContent).toBe("Your best 61 CS · −3");
+    expect(ghost?.className).toBe("ghost behind");
+
+    await update({ ...midGame(), ghost: { cs: 61, best: 61, best_played_at: 1_700_000_000_000 } });
+    expect(document.querySelector(".ghost")?.textContent).toBe("Your best 61 CS · ±0");
   });
 
   test("clears when the game ends", async () => {

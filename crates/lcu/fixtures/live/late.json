@@ -18,7 +18,8 @@
       "W": {
         "abilityLevel": 3
       }
-    }
+    },
+    "currentGold": 1840.5
   },
   "allPlayers": [
     {
@@ -53,7 +54,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 17
     },
     {
       "riotId": "Player1#RIFT",
@@ -84,7 +86,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 16
     },
     {
       "riotId": "Player2#RIFT",
@@ -118,7 +121,8 @@
         {
           "itemID": 3364
         }
-      ]
+      ],
+      "level": 18
     },
     {
       "riotId": "Player3#RIFT",
@@ -149,7 +153,8 @@
         {
           "itemID": 3363
         }
-      ]
+      ],
+      "level": 16
     },
     {
       "riotId": "Player4#RIFT",
@@ -183,7 +188,8 @@
         {
           "itemID": 3364
         }
-      ]
+      ],
+      "level": 14
     },
     {
       "riotId": "Player5#RIFT",
@@ -214,7 +220,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 16
     },
     {
       "riotId": "Myself#RIFT",
@@ -242,7 +249,8 @@
         {
           "itemID": 3364
         }
-      ]
+      ],
+      "level": 16
     },
     {
       "riotId": "Player7#RIFT",
@@ -276,7 +284,8 @@
         {
           "itemID": 3340
         }
-      ]
+      ],
+      "level": 17
     },
     {
       "riotId": "Player8#RIFT",
@@ -307,7 +316,8 @@
         {
           "itemID": 3363
         }
-      ]
+      ],
+      "level": 15
     },
     {
       "riotId": "Player9#RIFT",
@@ -338,7 +348,91 @@
         {
           "itemID": 3364
         }
-      ]
+      ],
+      "level": 13
     }
-  ]
+  ],
+  "events": {
+    "Events": [
+      {
+        "EventID": 0,
+        "EventName": "GameStart",
+        "EventTime": 0.03
+      },
+      {
+        "EventID": 1,
+        "EventName": "ChampionKill",
+        "EventTime": 301.2,
+        "KillerName": "Myself",
+        "VictimName": "Player1",
+        "Assisters": [
+          "Player7"
+        ]
+      },
+      {
+        "EventID": 2,
+        "EventName": "ChampionKill",
+        "EventTime": 412.3,
+        "KillerName": "Player1",
+        "VictimName": "Myself",
+        "Assisters": [
+          "Player2"
+        ]
+      },
+      {
+        "EventID": 3,
+        "EventName": "DragonKill",
+        "EventTime": 480.0,
+        "DragonType": "Fire",
+        "Stolen": "False",
+        "KillerName": "Player1",
+        "Assisters": []
+      },
+      {
+        "EventID": 4,
+        "EventName": "ChampionKill",
+        "EventTime": 500.0,
+        "KillerName": "Player0"
+      },
+      {
+        "EventID": 5,
+        "EventName": "ChampionKill",
+        "EventTime": 905.0,
+        "KillerName": "Player2#RIFT",
+        "VictimName": "Myself",
+        "Assisters": [
+          "Player1",
+          "Player4"
+        ]
+      },
+      {
+        "EventID": 6,
+        "EventName": "ChampionKill",
+        "EventTime": 1203.6,
+        "KillerName": "Turret_T1_C_05_A",
+        "VictimName": "Myself",
+        "Assisters": []
+      },
+      {
+        "EventID": 7,
+        "EventName": "ChampionKill",
+        "EventTime": 1450.2,
+        "KillerName": "Player0",
+        "VictimName": "Myself",
+        "Assisters": []
+      },
+      {
+        "EventID": 8,
+        "EventName": "ChampionKill",
+        "EventTime": 1702.9,
+        "KillerName": "Player3",
+        "VictimName": "Myself",
+        "Assisters": [
+          "Player4",
+          "Player1",
+          "Player0"
+        ]
+      }
+    ]
+  }
 }

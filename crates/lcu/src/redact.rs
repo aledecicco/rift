@@ -7,8 +7,10 @@ use serde_json::Value;
 /// Keys whose values identify a real player, in LCU and Live Client payloads.
 const IDENTIFYING_KEYS: &[&str] = &[
     "accountId",
+    "Assisters",
     "gameName",
     "internalName",
+    "KillerName",
     "obfuscatedPuuid",
     "obfuscatedSummonerId",
     "playerId",
@@ -20,6 +22,7 @@ const IDENTIFYING_KEYS: &[&str] = &[
     "summonerInternalName",
     "summonerName",
     "tagLine",
+    "VictimName",
 ];
 
 /// Maps each real value to the same placeholder everywhere, so references between payloads still line up.
@@ -34,7 +37,10 @@ impl Redactor {
             Value::Object(map) => {
                 for (key, child) in map.iter_mut() {
                     if IDENTIFYING_KEYS.contains(&key.as_str()) {
-                        self.replace(child);
+                        match child {
+                            Value::Array(names) => names.iter_mut().for_each(|name| self.replace(name)),
+                            _ => self.replace(child),
+                        }
                     } else {
                         self.redact(child);
                     }
@@ -92,6 +98,22 @@ mod tests {
             })
         );
         assert_eq!(later, json!({ "allPlayers": [{ "riotIdGameName": "player-1", "level": 3 }] }));
+    }
+
+    #[test]
+    fn kill_events_name_the_same_placeholders_as_the_scoreboard() {
+        let mut redactor = Redactor::default();
+        let mut game = json!({
+            "allPlayers": [{ "riotIdGameName": "Faker" }, { "riotIdGameName": "Keria" }],
+            "events": { "Events": [
+                { "EventName": "ChampionKill", "KillerName": "Faker", "VictimName": "Keria", "Assisters": ["Keria", "Zeus"] }
+            ] }
+        });
+        redactor.redact(&mut game);
+        assert_eq!(
+            game["events"]["Events"][0],
+            json!({ "EventName": "ChampionKill", "KillerName": "player-1", "VictimName": "player-2", "Assisters": ["player-2", "player-3"] })
+        );
     }
 
     #[test]

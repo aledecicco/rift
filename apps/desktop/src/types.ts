@@ -164,6 +164,15 @@ export interface Overlay {
   items: { item: Item; owned: boolean }[];
   goal: GoalProgress | null;
   pace: Pace | null;
+  ghost: Ghost | null;
+}
+
+/** The player's CS against their own best game on the champion, at the same moment. */
+export interface Ghost {
+  cs: number;
+  best: number;
+  /** Unix time in milliseconds. */
+  best_played_at: number;
 }
 
 export type Goal =
