@@ -373,6 +373,8 @@ export interface GameRecord {
   /** CS by the end of each minute, from minute 1. */
   cs: number[];
   deaths: Death[];
+  /** The player's own line about the game. */
+  note: string | null;
 }
 
 export interface Death {

@@ -68,6 +68,8 @@ export const onLiveGame = (callback: (players: LivePlayer[] | null) => void) =>
 export const fetchGames = () => invoke<GameRecord[]>("games");
 /** Calls back when a game ends and has been recorded. Resolves to the function that stops listening. */
 export const onGames = (callback: () => void) => listen("games", () => callback());
+/** Keeps the player's note on a game; an empty note removes it. */
+export const setNote = (endedAt: number, note: string) => invoke<void>("set_note", { endedAt, note });
 /** Opens the game's replay at just before `at` seconds. */
 export const watchMoment = (gameId: number, at: number) => invoke<ReplayOpened>("watch_moment", { gameId, at });
 

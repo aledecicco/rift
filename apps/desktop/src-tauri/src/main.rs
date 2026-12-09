@@ -365,6 +365,17 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
     }
 }
 
+/// Keeps the player's note on one of their games.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn set_note(log: tauri::State<'_, GameLog>, ended_at: i64, note: String) -> Result<(), Error> {
+    let mut history = log.history();
+    if history.annotate(ended_at, &note) {
+        history.save(&log.path)?;
+    }
+    Ok(())
+}
+
 /// Seconds of play shown before the moment asked for, to see it coming.
 const REPLAY_LEAD: u32 = 15;
 
@@ -639,6 +650,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .invoke_handler(tauri::generate_handler![
             games,
+            set_note,
             watch_moment,
             catalog,
             champion,

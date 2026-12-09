@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
-import { championIcon, fetchGames, onGames, watchMoment } from "./api";
+import { championIcon, fetchGames, onGames, setNote, watchMoment } from "./api";
 import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
 import type { Catalog, Death, GameRecord, ReplayOpened } from "./types";
@@ -63,7 +63,7 @@ export function GamesPage(props: Props) {
                   )}
                 </For>
               </ol>
-              <GameReview game={shown()} name={name} />
+              <GameReview game={shown()} name={name} onChange={() => setVersion((v) => v + 1)} />
             </div>
           )}
         </Show>
@@ -80,7 +80,7 @@ function Result(props: { won: boolean | null }) {
   );
 }
 
-function GameReview(props: { game: GameRecord; name: (slug: string) => string }) {
+function GameReview(props: { game: GameRecord; name: (slug: string) => string; onChange: () => void }) {
   const [opened, setOpened] = createSignal<{ at: number; text: string } | null>(null);
   const watch = async (death: Death) => {
     const gameId = props.game.game_id;
@@ -100,6 +100,9 @@ function GameReview(props: { game: GameRecord; name: (slug: string) => string })
         <Show when={props.game.opponent}>{(o) => <span class="dim"> vs {props.name(o())}</span>}</Show>{" "}
         <Result won={props.game.won} /> <span class="dim">· {clock(props.game.seconds)}</span>
       </h3>
+      <Show when={props.game.opponent}>
+        {(opponent) => <NoteBox game={props.game} opponent={props.name(opponent())} onSaved={props.onChange} />}
+      </Show>
       <Show when={props.game.deaths.length > 0} fallback={<p>No deaths. A clean game.</p>}>
         <Show when={repeated()}>{(p) => <p class="pattern">{PATTERN_TEXT[p().cause](p().count)}</p>}</Show>
         <ol class="deaths" aria-label="Deaths">
@@ -134,5 +137,33 @@ function GameReview(props: { game: GameRecord; name: (slug: string) => string })
         </Show>
       </Show>
     </section>
+  );
+}
+
+/** One line for the next time the player meets this opponent, shown again in champion select. */
+function NoteBox(props: { game: GameRecord; opponent: string; onSaved: () => void }) {
+  const [status, setStatus] = createSignal("");
+  const save = async (e: SubmitEvent) => {
+    e.preventDefault();
+    const note = new FormData(e.currentTarget as HTMLFormElement).get("note");
+    try {
+      await setNote(props.game.ended_at, String(note ?? ""));
+      setStatus("Saved. It comes back in champion select.");
+      props.onSaved();
+    } catch (err) {
+      setStatus(`Could not save the note. ${String(err)}`);
+    }
+  };
+  return (
+    <form class="note-box" onSubmit={(e) => void save(e)}>
+      <label>
+        A line for next time against {props.opponent}
+        <textarea name="note" rows="2" maxlength="280" value={props.game.note ?? ""} />
+      </label>
+      <button type="submit">Save note</button>
+      <span class="meta" role="status">
+        {status()}
+      </span>
+    </form>
   );
 }

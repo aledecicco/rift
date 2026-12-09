@@ -21,5 +21,6 @@ export const game = (overrides: Partial<GameRecord> = {}): GameRecord => ({
   seconds: 1834,
   cs: Array.from({ length: 30 }, (_, i) => (i + 1) * 7),
   deaths: [],
+  note: null,
   ...overrides,
 });

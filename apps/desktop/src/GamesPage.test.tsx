@@ -19,6 +19,12 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching") {
   mockIPC(
     (cmd, args) => {
       if (cmd === "games") return [...games];
+      if (cmd === "set_note") {
+        const { endedAt, note } = args as { endedAt: number; note: string };
+        const i = games.findIndex((g) => g.ended_at === endedAt);
+        games[i] = { ...(games[i] as GameRecord), note };
+        return null;
+      }
       if (cmd === "watch_moment") {
         watched.push(args);
         return opened;
@@ -50,8 +56,18 @@ describe("GamesPage", () => {
     expect(deaths[1]?.textContent).toContain("2,100 gold unspent");
 
     fireEvent.click(within(review).getByRole("button", { name: "Watch from 6:30" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Opening the replay");
+    expect(await screen.findByText(/Opening the replay/)).toBeTruthy();
     expect(watched).toEqual([{ gameId: 42, at: 405 }]);
+  });
+
+  test("keeps a note for the next time against the same opponent", async () => {
+    const { games } = serve([game()]);
+    page();
+    const box = await screen.findByLabelText("A line for next time against Wukong");
+    fireEvent.input(box, { target: { value: "Dodge his E, then trade" } });
+    fireEvent.submit(box.closest("form") as HTMLFormElement);
+    expect(await screen.findByText("Saved. It comes back in champion select.")).toBeTruthy();
+    expect(games[0]?.note).toBe("Dodge his E, then trade");
   });
 
   test("switches to an older game", async () => {

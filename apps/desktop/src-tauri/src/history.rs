@@ -14,6 +14,8 @@ const SHORTEST_GAME: f64 = 5.0 * 60.0;
 const MINUTES: usize = 60;
 /// Games kept on disk, newest last.
 const KEPT: usize = 500;
+/// Characters kept of a note: a line, not an essay.
+const NOTE_LENGTH: usize = 280;
 /// Ghost waits until the lane has settled.
 const GHOST_FROM: f64 = 3.0 * 60.0;
 /// Ghost races the best game by CS at this minute.
@@ -37,6 +39,9 @@ pub struct GameRecord {
     /// CS by the end of each minute, from minute 1.
     pub cs: Vec<u32>,
     pub deaths: Vec<Death>,
+    /// The player's own line about the game, for the next time they meet this opponent.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,6 +119,7 @@ impl Tape {
             seconds,
             cs: self.cs,
             deaths: self.deaths,
+            note: None,
         })
     }
 }
@@ -157,6 +163,15 @@ impl History {
         self.games.push(game);
         let excess = self.games.len().saturating_sub(KEPT);
         self.games.drain(..excess);
+    }
+
+    /// Keeps `note` on the game that ended at `ended_at`; an empty note removes it. `false` when no
+    /// such game is kept.
+    pub fn annotate(&mut self, ended_at: i64, note: &str) -> bool {
+        let Some(game) = self.games.iter_mut().find(|g| g.ended_at == ended_at) else { return false };
+        let note = note.trim();
+        game.note = (!note.is_empty()).then(|| note.chars().take(NOTE_LENGTH).collect());
+        true
     }
 
     /// The game on `champion` with the most CS at ten minutes; the earlier one on a tie.
@@ -285,6 +300,19 @@ mod tests {
         assert_eq!(history.ghost(&snapshot(120.0, 10, vec![])), None, "too early to compare");
         assert_eq!(history.ghost(&snapshot(26.0 * 60.0, 150, vec![])), None, "past the end of the best game");
         assert_eq!(History::default().ghost(&now), None);
+    }
+
+    #[test]
+    fn notes_are_kept_trimmed_and_removed_when_emptied() {
+        let mut history = History::default();
+        history.record(played(20, 7));
+        assert!(history.annotate(1_000, "  Syndra outranges me: farm under tower until 6  "));
+        assert_eq!(history.games[0].note.as_deref(), Some("Syndra outranges me: farm under tower until 6"));
+        assert!(history.annotate(1_000, &"x".repeat(400)));
+        assert_eq!(history.games[0].note.as_ref().map(String::len), Some(NOTE_LENGTH));
+        assert!(history.annotate(1_000, " "));
+        assert_eq!(history.games[0].note, None);
+        assert!(!history.annotate(5, "no such game"));
     }
 
     #[test]
