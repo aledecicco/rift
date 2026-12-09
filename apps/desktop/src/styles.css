@@ -843,3 +843,15 @@ footer {
 .patterns h3 {
   margin: 0 0 0.4rem;
 }
+
+.one-thing {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.one-thing h4 {
+  margin: 0 0 0.25rem;
+  color: var(--accent);
+}

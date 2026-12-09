@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
 import { championIcon, fetchGames, onGames, setNote, watchMoment } from "./api";
+import { OneThing } from "./OneThing";
 import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
 import { line } from "./TiltGuard";
@@ -105,6 +106,7 @@ function GameReview(props: { game: GameRecord; name: (slug: string) => string; o
         <Show when={props.game.opponent}>{(o) => <span class="dim"> vs {props.name(o())}</span>}</Show>{" "}
         <Result won={props.game.won} /> <span class="dim">· {clock(props.game.seconds)}</span>
       </h3>
+      <OneThing game={props.game} name={props.name(props.game.champion)} />
       <Show when={props.game.opponent}>
         {(opponent) => <NoteBox game={props.game} opponent={props.name(opponent())} onSaved={props.onChange} />}
       </Show>

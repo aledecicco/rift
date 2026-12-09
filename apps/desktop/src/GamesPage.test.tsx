@@ -15,6 +15,7 @@ afterEach(async () => {
 
 function serve(served: GameRecord[], opened: ReplayOpened = "watching") {
   const games = [...served];
+  const goals: unknown[] = [];
   const watched: unknown[] = [];
   mockIPC(
     (cmd, args) => {
@@ -25,6 +26,11 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching") {
         games[i] = { ...(games[i] as GameRecord), note };
         return null;
       }
+      if (cmd === "benchmark") return null;
+      if (cmd === "set_goal") {
+        goals.push((args as { goal: unknown }).goal);
+        return { goal: null, results: [], streak: 0 };
+      }
       if (cmd === "watch_moment") {
         watched.push(args);
         return opened;
@@ -33,7 +39,7 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching") {
     },
     { shouldMockEvents: true },
   );
-  return { watched, games };
+  return { watched, games, goals };
 }
 
 const page = () => render(() => <GamesPage catalog={catalog} onBack={() => {}} />);
@@ -68,6 +74,18 @@ describe("GamesPage", () => {
     fireEvent.submit(box.closest("form") as HTMLFormElement);
     expect(await screen.findByText("Saved. It comes back in champion select.")).toBeTruthy();
     expect(games[0]?.note).toBe("Dodge his E, then trade");
+  });
+
+  test("offers the game's one thing as the next focus goal", async () => {
+    const { goals } = serve([game({ deaths: [death({ at: 190 }), death({ at: 560 })] })]);
+    page();
+    const card = await screen.findByRole("region", { name: "The one thing" });
+    expect(card.textContent).toContain("You died 2 times before 10:00, at 3:10, 9:20.");
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Make “At most 1 death before 10 minutes” my focus goal" }),
+    );
+    expect(await within(card).findByText("Set. The overlay tracks it next game.")).toBeTruthy();
+    expect(goals).toEqual([{ kind: "deaths_before_ten", max: 1 }]);
   });
 
   test("switches to an older game", async () => {
