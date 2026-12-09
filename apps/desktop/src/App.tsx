@@ -13,6 +13,7 @@ import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
 import { GamesPage } from "./GamesPage";
 import { GoalCard } from "./GoalCard";
+import { LanePlan } from "./LanePlan";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { PatchNotesPage } from "./PatchNotesPage";
 import { PlayButton } from "./PlayButton";
@@ -179,12 +180,15 @@ export function App() {
             </Show>
             <Show when={liveGame()}>
               {(players) => (
-                <LiveGamePanel
-                  players={players()}
-                  region={region()}
-                  catalog={catalog()}
-                  onOpenPlayer={(riotId) => setPlayer({ region: region(), riotId })}
-                />
+                <>
+                  <LanePlan players={players()} catalog={catalog()} rank={rank()} />
+                  <LiveGamePanel
+                    players={players()}
+                    region={region()}
+                    catalog={catalog()}
+                    onOpenPlayer={(riotId) => setPlayer({ region: region(), riotId })}
+                  />
+                </>
               )}
             </Show>
             <Show

@@ -91,4 +91,27 @@ describe("DraftHelp", () => {
     help();
     expect(await screen.findByText("None of your recent champions is free for this role.")).toBeTruthy();
   });
+
+  test("reads the shape of both teams, and marks the pick that balances the player's damage", async () => {
+    serve([62]);
+    const draft = midDraft();
+    const select = {
+      ...draft,
+      allies: draft.allies.map((p) => (p.is_me ? { ...p, champion: null } : { ...p, champion: 103 })),
+      enemies: draft.enemies.map((p) => ({ ...p, champion: null })),
+      ally_bans: [],
+      enemy_bans: [],
+    };
+    render(() => <DraftHelp select={select} catalog={catalog} snapshot={snapshot} rank="ALL" onOpen={() => {}} />);
+    const shapes = await screen.findByRole("list", { name: "Team shapes" });
+    expect(
+      within(shapes)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Your team so far deals mostly magic damage. A physical pick keeps the enemy from building against one type.",
+      "No tank or fighter on your team yet: somebody will need to stand in front.",
+    ]);
+    expect(await screen.findByText("Balances your damage")).toBeTruthy();
+  });
 });

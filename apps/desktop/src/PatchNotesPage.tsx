@@ -1,11 +1,31 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchMyChampions, fetchPatchNotes, itemIcon } from "./api";
+import { championIcon, fetchGames, fetchMyChampions, fetchPatchNotes, itemIcon } from "./api";
+import { EFFECT_GAMES, type Effect, patchEffect, type Side, told } from "./patcheffect";
+import { percent } from "./tier";
 import type { Catalog, ChampionNotes, Change } from "./types";
 
 interface Props {
   catalog: Catalog;
   onBack: () => void;
   onOpen: (slug: string) => void;
+}
+
+const rate = (s: Side) => percent(s.wins / s.games);
+const cs = (s: Side) => (s.csAtTen === null ? "–" : s.csAtTen.toFixed(0));
+
+/** The player's own games on a changed champion, on the old patch against the new one. */
+function EffectLine(props: { effect: Effect; from: string; to: string }) {
+  const e = () => props.effect;
+  return (
+    <li>
+      <strong>{e().champion.name}</strong>: win rate {rate(e().before)} → {rate(e().after)}, CS at 10 {cs(e().before)} →{" "}
+      {cs(e().after)}{" "}
+      <span class="dim">
+        ({e().before.games} games on {props.from}, {e().after.games} on {props.to}
+        {told(e()) ? "" : `; too few to tell yet, ${EFFECT_GAMES} a side`})
+      </span>
+    </li>
+  );
 }
 
 const VERDICT_LABEL = { buff: "Buff", nerf: "Nerf", changed: "Changed" } as const;
@@ -35,6 +55,8 @@ function Changes(props: { changes: Change[]; isNew: boolean }) {
 export function PatchNotesPage(props: Props) {
   const notes = createMemo(() => fetchPatchNotes());
   const mine = createMemo(() => fetchMyChampions().catch(() => []));
+  const games = createMemo(() => fetchGames().catch(() => []));
+  const effects = () => patchEffect(games(), notes().from, notes().to, notes().champions);
   const split = () => {
     const pool = new Set(mine());
     const yours: ChampionNotes[] = [];
@@ -79,6 +101,15 @@ export function PatchNotesPage(props: Props) {
             Exact numbers from Riot's game data. Changes to damage and scaling appear as text changes; read the full
             patch notes for those.
           </p>
+
+          <Show when={effects().length > 0}>
+            <section class="patch-effect" aria-label="What it did to you">
+              <h3>What it did to you</h3>
+              <ul>
+                <For each={effects()}>{(e) => <EffectLine effect={e} from={notes().from} to={notes().to} />}</For>
+              </ul>
+            </section>
+          </Show>
 
           <section aria-label="Your champions">
             <h3>Your champions</h3>

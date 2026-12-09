@@ -318,9 +318,9 @@ impl GameLog {
     }
 
     /// Keeps the game that just ended, and starts a fresh tape.
-    fn finish_game(&self, ended_at: i64, game_id: Option<u64>) -> std::io::Result<()> {
+    fn finish_game(&self, ended_at: i64, game_id: Option<u64>, patch: Option<String>) -> std::io::Result<()> {
         let tape = std::mem::take(&mut *self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-        let Some(game) = tape.finish(ended_at, game_id) else { return Ok(()) };
+        let Some(game) = tape.finish(ended_at, game_id, patch) else { return Ok(()) };
         let mut history = self.history();
         history.record(game);
         history.save(&self.path)
@@ -356,7 +356,8 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
             Ok(rest) => lcu::replay::current_game_id(&rest).await.ok().flatten(),
             Err(_) => None,
         };
-        if let Err(e) = log.finish_game(now_millis(), game_id) {
+        let patch = handle.state::<AppState>().catalog().await.ok().map(|c| c.patch.as_str().to_owned());
+        if let Err(e) = log.finish_game(now_millis(), game_id, patch) {
             eprintln!("could not save the game: {e}");
         }
         let _ = handle.emit_to("main", "goals", goals.summary());
@@ -713,8 +714,8 @@ mod tests {
         for name in ["early", "mid", "late", "ended"] {
             assert_eq!(log.follow(&read(name)), None, "no past game to race");
         }
-        log.finish_game(7, Some(42)).unwrap();
-        log.finish_game(8, None).unwrap();
+        log.finish_game(7, Some(42), Some("16.23".into())).unwrap();
+        log.finish_game(8, None, None).unwrap();
 
         let reopened = GameLog::open(path);
         let games = reopened.history().games.clone();
