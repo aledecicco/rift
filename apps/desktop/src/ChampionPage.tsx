@@ -12,6 +12,8 @@ interface Props {
   rank: RankFilter;
   /** This champion's rows from the current stats snapshot, one per role. */
   roles: TierRow[];
+  /** True during champion select, so the build offers its imports. */
+  canImport: boolean;
   onBack: () => void;
 }
 
@@ -69,6 +71,7 @@ export function ChampionPage(props: Props) {
               version={props.version}
               rank={props.rank}
               roles={byGames().map((r) => r.role)}
+              canImport={props.canImport}
             />
           </Show>
           <Show when={byGames()[0]}>

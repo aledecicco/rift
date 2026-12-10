@@ -35,7 +35,7 @@ const names = (list: string) =>
 describe("BuildPanel", () => {
   test("shows runes, spells, items and skill order for the most played role", async () => {
     const asked = serve();
-    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="GOLD" roles={["MIDDLE", "UTILITY"]} />);
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="GOLD" roles={["MIDDLE", "UTILITY"]} canImport />);
 
     expect(await screen.findByText("52.5% win rate · 4,000 games")).toBeTruthy();
     expect(asked).toEqual([{ slug: "Ahri", role: "MIDDLE", rank: "GOLD" }]);
@@ -60,7 +60,7 @@ describe("BuildPanel", () => {
   test("switches role from the tabs", async () => {
     const asked = serve();
     const user = userEvent.setup();
-    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE", "TOP"]} />);
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE", "TOP"]} canImport />);
     await screen.findByText("Ignite");
 
     await user.click(screen.getByRole("button", { name: "Top" }));
@@ -70,14 +70,14 @@ describe("BuildPanel", () => {
 
   test("has no tabs for a single role", async () => {
     serve();
-    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} />);
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} canImport />);
     await screen.findByText("Ignite");
     expect(screen.queryByRole("button", { name: "Mid" })).toBeNull();
   });
 
   test("reports a build that cannot load", async () => {
     serve("unexpected data: unknown rune style");
-    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} />);
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} canImport />);
     expect(await screen.findByText(/Could not load the build\. .*unknown rune style/)).toBeTruthy();
   });
 });
@@ -86,7 +86,7 @@ describe("importing into the client", () => {
   test("imports runes and spells for the chosen role on click", async () => {
     const asked = serve();
     const user = userEvent.setup();
-    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="GOLD" roles={["MIDDLE", "TOP"]} />);
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="GOLD" roles={["MIDDLE", "TOP"]} canImport />);
     await screen.findByText("Ignite");
 
     await user.click(screen.getByRole("button", { name: "Import runes" }));
@@ -107,16 +107,24 @@ describe("importing into the client", () => {
   test("names the player's page the runes were written over when every slot was taken", async () => {
     serve(undefined, undefined, "My Ahri");
     const user = userEvent.setup();
-    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} />);
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} canImport />);
     await screen.findByText("Ignite");
     await user.click(screen.getByRole("button", { name: "Import runes" }));
     expect(await screen.findByText("Runes written over your page “My Ahri”.")).toBeTruthy();
   });
 
+  test("offers no imports outside champion select", async () => {
+    const asked = serve();
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} canImport={false} />);
+    await screen.findByText("Ignite");
+    expect(screen.queryByRole("button", { name: /^Import/ })).toBeNull();
+    expect(asked).toEqual([{ slug: "Ahri", role: "MIDDLE", rank: "ALL" }]);
+  });
+
   test("shows why an import failed", async () => {
     serve(undefined, "the League client is not running");
     const user = userEvent.setup();
-    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} />);
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} canImport />);
 
     await user.click(screen.getByRole("button", { name: "Import runes" }));
     expect(await screen.findByText("the League client is not running")).toBeTruthy();

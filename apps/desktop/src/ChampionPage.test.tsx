@@ -94,7 +94,9 @@ function serve(response: ChampionDetail | string) {
 describe("ChampionPage", () => {
   test("shows the kit with costs in the champion's resource", async () => {
     const asked = serve(ahri);
-    render(() => <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} onBack={() => {}} />);
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
 
     expect(await screen.findByRole("heading", { name: "Ahri" })).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "champion", slug: "Ahri" });
@@ -110,7 +112,9 @@ describe("ChampionPage", () => {
 
   test("lists roles by games played and builds the most played", async () => {
     const asked = serve(ahri);
-    render(() => <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} onBack={() => {}} />);
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
     await screen.findByRole("heading", { name: "Ahri" });
 
     const table = screen.getAllByRole("table")[0] as HTMLElement;
@@ -126,9 +130,24 @@ describe("ChampionPage", () => {
     expect(asked).toContainEqual({ cmd: "benchmark", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
   });
 
+  test("offers imports only during champion select", async () => {
+    serve(ahri);
+    const { unmount } = render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
+    expect(await screen.findByText("Q › E › W")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Import runes" })).toBeNull();
+    unmount();
+
+    render(() => <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport onBack={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Import runes" })).toBeTruthy();
+  });
+
   test("says when a champion has no games at this rank, and shows no build", async () => {
     const asked = serve(ahri);
-    render(() => <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={[]} onBack={() => {}} />);
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={[]} canImport={false} onBack={() => {}} />
+    ));
     expect(await screen.findByText("No games recorded for this champion at this rank.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Build" })).toBeNull();
     expect(asked.map((a) => (a as { cmd: string }).cmd)).not.toContain("build");
@@ -138,7 +157,9 @@ describe("ChampionPage", () => {
     serve("network: offline");
     const onBack = vi.fn();
     const user = userEvent.setup();
-    render(() => <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} onBack={onBack} />);
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={onBack} />
+    ));
 
     expect(await screen.findByText(/Could not load this champion\. .*offline/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Back" }));

@@ -316,6 +316,7 @@ describe("App", () => {
     expect(await screen.findByText("Teleport")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "build")?.args).toEqual({ slug: "MonkeyKing", role: "TOP", rank: "ALL" });
     expect(screen.queryByRole("group", { name: "Role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Import runes" }), "imports wait for champion select").toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByRole("table")).toBeTruthy();

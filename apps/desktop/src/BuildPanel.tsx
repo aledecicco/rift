@@ -9,6 +9,8 @@ interface Props {
   rank: RankFilter;
   /** Roles the champion is played in, most played first. Must not be empty. */
   roles: Role[];
+  /** True during champion select, the only time the player imports. */
+  canImport: boolean;
 }
 
 const ABILITIES: Ability[] = ["Q", "W", "E", "R"];
@@ -61,31 +63,33 @@ export function BuildPanel(props: Props) {
           </div>
         </Show>
       </div>
-      <div class="imports">
-        <button
-          type="button"
-          onClick={() =>
-            run(importRunes, (replaced) =>
-              replaced ? `Runes written over your page “${replaced}”.` : "Rune page imported into the client.",
-            )
-          }
-        >
-          Import runes
-        </button>
-        <button type="button" onClick={() => run(importSpells, () => "Summoner spells set.")}>
-          Import spells
-        </button>
-        <button type="button" onClick={() => run(importItems, () => "Item set added to the shop.")}>
-          Import items
-        </button>
-        <Show when={status()}>
-          {(text) => (
-            <span class="meta" role="status">
-              {text()}
-            </span>
-          )}
-        </Show>
-      </div>
+      <Show when={props.canImport}>
+        <div class="imports">
+          <button
+            type="button"
+            onClick={() =>
+              run(importRunes, (replaced) =>
+                replaced ? `Runes written over your page “${replaced}”.` : "Rune page imported into the client.",
+              )
+            }
+          >
+            Import runes
+          </button>
+          <button type="button" onClick={() => run(importSpells, () => "Summoner spells set.")}>
+            Import spells
+          </button>
+          <button type="button" onClick={() => run(importItems, () => "Item set added to the shop.")}>
+            Import items
+          </button>
+          <Show when={status()}>
+            {(text) => (
+              <span class="meta" role="status">
+                {text()}
+              </span>
+            )}
+          </Show>
+        </div>
+      </Show>
       <Errored fallback={(err) => <p class="error">Could not load the build. {String(err())}</p>}>
         <Loading fallback={<p class="meta">Loading build…</p>}>
           <BuildBody build={build()} version={props.version} />
