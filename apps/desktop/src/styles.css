@@ -551,13 +551,24 @@ footer {
   flex-direction: column;
   gap: 4px;
 }
-.roles-pick select {
-  flex: 1;
-  min-width: 110px;
-  background-color: rgb(12 13 18 / 0.8);
-  font: 700 15px var(--display);
+.roles-pick .segmented button {
+  padding: 0 10px;
+  font-size: 13px;
+}
+.roles-pick .segmented button[aria-pressed="false"] {
+  background: rgb(12 13 18 / 0.8);
+}
+.role-order {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  border: 1px solid var(--line);
+  border-right: 0;
+  background: rgb(12 13 18 / 0.8);
+  font: 700 12px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  color: var(--dim);
 }
 .session {
   display: flex;

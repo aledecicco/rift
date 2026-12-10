@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { PlayButton } from "./PlayButton";
@@ -57,7 +57,13 @@ describe("PlayButton", () => {
     render(() => <PlayButton now={() => new Date(2026, 0, 5, 18).getTime()} pollMs={60_000} />);
     expect(await screen.findByText("Fresh")).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("First role"), { target: { value: "JUNGLE" } });
+    const first = within(screen.getByRole("group", { name: "First role" }));
+    expect(first.getByRole("button", { name: "Mid" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(first.getByRole("button", { name: "Jungle" }));
+    await waitFor(() =>
+      expect(first.getByRole("button", { name: "Jungle" }).getAttribute("aria-pressed")).toBe("true"),
+    );
+    expect(first.getByRole("button", { name: "Mid" }).getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(await button());
     await waitFor(async () => expect(await label()).toBe("Stop"));
     expect(calls).toEqual([{ roles: ["JUNGLE", "TOP"] }]);
@@ -66,6 +72,17 @@ describe("PlayButton", () => {
     fireEvent.click(await button());
     await waitFor(async () => expect(await label()).toBe("Play"));
     expect(calls).toEqual([{ roles: ["JUNGLE", "TOP"] }, "stop"]);
+  });
+
+  test("trades the two roles when the second is picked first", async () => {
+    serve([], "idle");
+    render(() => <PlayButton pollMs={60_000} />);
+    const second = within(await screen.findByRole("group", { name: "Second role" }));
+    fireEvent.click(second.getByRole("button", { name: "Mid" }));
+    expect(localStorage.getItem("rift.roles")).toBe('["TOP","MIDDLE"]');
+    const first = within(screen.getByRole("group", { name: "First role" }));
+    await waitFor(() => expect(first.getByRole("button", { name: "Top" }).getAttribute("aria-pressed")).toBe("true"));
+    expect(second.getByRole("button", { name: "Mid" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   test("turns tired, with the player's own record, in a situation where they do worse", async () => {
