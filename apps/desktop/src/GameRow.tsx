@@ -1,5 +1,5 @@
 import { createSignal, For, Show, untrack } from "solid-js";
-import { championIcon, itemIcon, spellIcon } from "./api";
+import { championArt, itemIcon, spellIcon } from "./api";
 import { BadgeChips } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { GameReview } from "./GameReview";
@@ -74,7 +74,7 @@ export function GameRow(props: Props) {
         </span>
         <span class="portrait">
           <Show when={l().champion} fallback={<span class="slot" />}>
-            {(slug) => <img src={championIcon(props.catalog.version, slug())} alt="" width="40" height="40" />}
+            {(slug) => <img src={championArt("tiles", slug(), l().skin)} alt="" width="40" height="40" />}
           </Show>
           <Show when={l().level}>
             {(level) => (
@@ -105,7 +105,7 @@ export function GameRow(props: Props) {
             </Show>
             <Show when={l().queue}>
               {(queue) => (
-                <span>
+                <span class="queue">
                   {l().role ? "· " : ""}
                   {queueLabel(queue())}
                 </span>

@@ -81,12 +81,18 @@ describe("GameRow", () => {
     expect(shown.getByText("28:14")).toBeTruthy();
     expect(shown.getByText("31 min ago")).toBeTruthy();
     expect(shown.queryByTitle("Champion level"), "a profile's list has no levels").toBeNull();
+    expect(bar().querySelector(".portrait img")?.getAttribute("src"), "the default skin's tile").toBe(
+      "https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/Ahri_0.jpg",
+    );
   });
 
   test("shows a recorded game with what its record and timeline know", () => {
     const t = timeline({ me: [{ ...minute(7), level: 14 }], badges: [{ id: "a", title: "Matrix", description: "" }] });
-    row(recordLine(game({ ended_at: NOW - 3 * HOUR, deaths: [death()], won: false }), t, null, catalog));
+    row(recordLine(game({ ended_at: NOW - 3 * HOUR, deaths: [death()], won: false, skin: 14 }), t, null, catalog));
     const shown = within(bar());
+    expect(bar().querySelector(".portrait img")?.getAttribute("src"), "the skin the player wore").toBe(
+      "https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/Ahri_14.jpg",
+    );
     expect(shown.getByTitle("Defeat").textContent).toBe("L");
     expect(shown.getByTitle("Champion level").textContent).toBe("14");
     expect(shown.getByText("0 / 1 / 0")).toBeTruthy();

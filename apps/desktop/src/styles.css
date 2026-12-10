@@ -1941,10 +1941,10 @@ tbody tr:hover {
 }
 .game-line .sub {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-width: 0;
-  overflow: hidden;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1956,8 +1956,15 @@ tbody tr:hover {
   align-items: center;
   gap: 4px;
 }
+/* The dot after the role sits a word space away, not the chips' gap. */
+.game-line .sub .role + .queue {
+  margin-left: -4px;
+}
+/* Set solid, so a row with badges holds the height of one without. */
 .game-line .badge-chip {
+  padding: 2px 6px;
   font-size: 11px;
+  line-height: 1;
 }
 .game-line > .spells {
   grid-area: spells;
@@ -2023,7 +2030,8 @@ tbody tr:hover {
     grid-template-areas: "result portrait champ kda cs when go";
   }
   .game-line > .spells,
-  .game-line > .items {
+  .game-line > .items,
+  .game-line .sub .queue {
     display: none;
   }
 }

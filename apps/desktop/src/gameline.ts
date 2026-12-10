@@ -21,6 +21,8 @@ export interface GameLine {
   match: { region: Region; id: string } | null;
   /** Data Dragon id; null for a champion this patch does not have. */
   champion: string | null;
+  /** The skin the player wore, by Data Dragon skin number; null for the default, as in every profile's games. */
+  skin: number | null;
   role: Role | null;
   /** Champion level at the end. */
   level: number | null;
@@ -64,6 +66,7 @@ export function matchLine(m: MatchView, region: Region, catalog: Catalog): GameL
   return {
     match: { region, id: m.id },
     champion: slugOf(catalog, m.champion),
+    skin: null,
     role: m.role,
     level: null,
     won: m.win,
@@ -95,6 +98,7 @@ export function recordLine(
 ): GameLine {
   const count = (kind: "kill" | "assist") => timeline?.events.filter((e) => e.kind === kind).length ?? null;
   const known = {
+    skin: r.skin,
     level: timeline?.me.at(-1)?.level ?? null,
     badges: timeline?.badges ?? [],
     record: r,

@@ -21,6 +21,7 @@ describe("recordLine", () => {
     expect(line).toEqual({
       match: { region: "EUW1", id: "EUW1_42" },
       champion: "Ahri",
+      skin: null,
       role: "MIDDLE",
       level: null,
       won: null,
@@ -49,6 +50,7 @@ describe("recordLine", () => {
     });
     expect(recordLine(game(), t, null, catalog)).toMatchObject({ level: 16, kills: 2, assists: 3, badges: [penta] });
     expect(recordLine(game(), timeline({ badges: null }), null, catalog).badges).toEqual([]);
+    expect(recordLine(game({ skin: 7 }), null, null, catalog).skin, "the skin the player wore").toBe(7);
   });
 
   test("takes Riot's score and build from the player's profile, and keeps the record", () => {
@@ -56,6 +58,9 @@ describe("recordLine", () => {
     const r = game({ game_id: 7_200_000_014, ended_at: NOW - 5 });
     const line = recordLine(r, null, m ?? null, catalog);
     expect(line).toMatchObject({ kills: 5, deaths: 2, assists: 9, cs: 211, queue: 420, endedAt: NOW - 5, record: r });
+    expect(recordLine({ ...r, skin: 3 }, null, m ?? null, catalog).skin, "the record's skin over the profile's").toBe(
+      3,
+    );
     expect(line.items?.map((i) => i.name)).toEqual(["Rabadon's Deathcap"]);
   });
 });
