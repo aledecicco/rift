@@ -145,6 +145,8 @@ export const onGoals = (callback: (goals: GoalSummary) => void) =>
 
 export const checkUpdate = () => invoke<string | null>("check_update");
 export const installUpdate = () => invoke<void>("install_update");
+/** Opens the folder of Rift's diagnostic log, for a bug report. */
+export const openLogFolder = () => invoke<void>("open_log_folder");
 
 export const championIcon = (version: string, slug: string) => `${DDRAGON}/${version}/img/champion/${slug}.png`;
 export const spellIcon = (version: string, file: string) => `${DDRAGON}/${version}/img/spell/${file}`;

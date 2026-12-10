@@ -99,6 +99,7 @@ function serve(
         case "check_update":
         case "account":
         case "benchmark":
+        case "open_log_folder":
           return null;
         case "champ_select":
           return handlers.champSelect ?? null;
@@ -400,6 +401,14 @@ describe("App", () => {
     serve();
     render(() => <App />);
     expect(screen.getByText(/isn't endorsed by Riot Games/)).toBeTruthy();
+  });
+
+  test("opens the log folder from the footer, for a bug report", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(() => <App />);
+    await user.click(screen.getByRole("button", { name: "Open log folder" }));
+    expect(calls.map((c) => c.cmd)).toContain("open_log_folder");
   });
 
   test("opens a champion page from the list and comes back", async () => {
