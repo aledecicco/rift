@@ -32,7 +32,7 @@ Two claims carry equal weight, and Rift stands on the combination:
 ## Operating Context
 
 - Ranked Solo/Duo (queue 420) is the core data source; Arena and Augment win rates are never shown (Riot ban).
-- Data: Data Dragon and CommunityDragon for static data; ability clips played straight from Riot's own CDN (`lol.dyn.riotcdn.net`), never rehosted; the League client (LCU) and the Live Client Data API on port 2999 locally; Riot's web APIs only through the Rift server (`apps/server`), which holds the API key.
+- Data: Data Dragon and CommunityDragon for static data (the lane icons are Riot's own position icons from the League client, taken once from CommunityDragon and kept in the app); ability clips played straight from Riot's own CDN (`lol.dyn.riotcdn.net`), never rehosted; the League client (LCU) and the Live Client Data API on port 2999 locally; Riot's web APIs only through the Rift server (`apps/server`), which holds the API key.
 - Without `RIFT_STATS_URL` / `RIFT_SERVER_URL`, stats, builds and profiles are mock data, labelled "Mock stats" in the header. Features that need the server and cannot work without it (boards, Sign in with Riot, putting a game on the boards, server-backed Insights) are disabled, never explained. The app never mentions the server, environment variables or how it is set up.
 - The overlay is read in a glance during play, over the game, at any resolution.
 - Champion select is time-pressured; imports happen only on a click.

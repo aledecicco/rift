@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-10T14:16:18+00:00",
+  "generatedAt": "2026-12-10T16:33:56+00:00",
   "title": "Design System: Rift",
   "extensions": {
     "colorMeta": {
@@ -340,7 +340,7 @@
       "kind": "chip",
       "refersTo": "segmented-active",
       "description": "Every group of choices is one joined control: Raise buttons 1px apart on a Line frame, only the outer corners at 2px, the selected one Paper. Roles carry their lane icon. Grids (regions, goal kinds) are the same toolbar in rows.",
-      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">ALL ROLES</button><button><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M4 16V4h12\"/><path d=\"M8 8h5v5H8z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M20 8v12H8\" opacity=\"0.4\"/></svg>TOP</button><button><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M12 21V10\"/><path d=\"M12 21C8 17 6 13 6 4c3 3 5 6 6 10M12 21c4-4 6-8 6-17-3 3-5 6-6 10\"/></svg>JUNGLE</button><button><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M6 18 18 6\"/><path d=\"M4 13V4h9M20 11v9h-9\" opacity=\"0.4\"/></svg>MID</button></div>",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">ALL ROLES</button><button><svg width=\"16\" height=\"16\" viewBox=\"0 0 34 34\" fill=\"currentColor\" fill-rule=\"evenodd\" aria-hidden=\"true\"><path d=\"M21,14H14v7h7V14Zm5-3V26L11.014,26l-4,4H30V7.016Z\" opacity=\"0.5\"/><path d=\"M4 4 4.003 28.045 9 23 9 9 23 9 28.045 4.003Z\"/></svg>TOP</button><button><svg width=\"16\" height=\"16\" viewBox=\"0 0 34 34\" fill=\"currentColor\" fill-rule=\"evenodd\" aria-hidden=\"true\"><path d=\"M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z\"/></svg>JUNGLE</button><button><svg width=\"16\" height=\"16\" viewBox=\"0 0 34 34\" fill=\"currentColor\" fill-rule=\"evenodd\" aria-hidden=\"true\"><path d=\"M30,12.968l-4.008,4L26,26H17l-4,4H30ZM16.979,8L21,4H4V20.977L8,17,8,8h8.981Z\" opacity=\"0.5\"/><path d=\"M25 4 4 25 4 30 9 30 30 9 30 4Z\"/></svg>MID</button></div>",
       "css": ".ds-seg { display: inline-flex; gap: 1px; border: 1px solid #2b2d3b; border-radius: 2px; background: #2b2d3b; } .ds-seg button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; background: #1e202b; border: 0; border-radius: 0; color: #9c9eae; font: 700 14px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; } .ds-seg button:not([aria-pressed='true']):hover { background: #282b38; color: #f4f4f6; } .ds-seg button[aria-pressed='true'] { background: #f4f4f6; color: #0c0d12; } .ds-seg button:focus-visible { position: relative; z-index: 1; outline: 2px solid #f4f4f6; outline-offset: 2px; }"
     },
     {
@@ -408,6 +408,14 @@
       "css": ".ds-builds { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px; width: 880px; } .ds-builds button { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; align-items: center; padding: 8px 10px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; text-align: left; font-family: 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; line-height: 1; cursor: pointer; } .ds-builds button:hover { background: #282b38; } .ds-builds .k { grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; background: #16171f; } .ds-builds .p { grid-row: span 2; display: flex; gap: 2px; } .ds-builds .p i { width: 26px; height: 26px; background: #16171f; } .ds-builds b { align-self: end; font-size: 24px; text-align: right; } .ds-builds small { align-self: start; font: 700 12px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.06em; color: #9c9eae; text-align: right; white-space: nowrap; } .ds-builds em { margin-right: 6px; padding: 1px 4px; font-style: normal; background: #f4f4f6; color: #0c0d12; } .ds-builds button[aria-selected='true'] { background: #f4f4f6; border-color: #f4f4f6; color: #0c0d12; } .ds-builds button[aria-selected='true'] small { color: #0c0d12; } .ds-builds button[aria-selected='true'] em { background: #0c0d12; color: #f4f4f6; } .ds-builds button:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
     },
     {
+      "name": "Build Body",
+      "kind": "custom",
+      "refersTo": "build-body",
+      "description": "The picked build as a rundown under its tabs: a fixed 56px label column, one row per part under a Line rule. Rune trees with the keystone at 48px on Raise and the secondary tagged; spell and item tiles; the core items as a numbered path; the skill grid in Ally Blue.",
+      "html": "<dl class=\"ds-bb\"><div><dt>RUNES</dt><dd class=\"t\"><div><p class=\"h\"><i class=\"s\"></i>PRECISION</p><p class=\"k\"><i></i>CONQUEROR</p><p class=\"r\"><i></i>TRIUMPH</p><p class=\"r\"><i></i>LEGEND: ALACRITY</p></div><div><p class=\"h\"><i class=\"s s2\"></i>INSPIRATION <em>SECONDARY</em></p><p class=\"r2\"><i></i>BISCUIT DELIVERY</p><p class=\"r2\"><i></i>COSMIC INSIGHT</p></div></dd></div><div><dt>SPELLS</dt><dd><span class=\"tile\"><i></i>FLASH</span><span class=\"tile\"><i></i>SMITE</span></dd></div><div><dt>CORE</dt><dd><ol class=\"p\"><li><i></i>ECLIPSE</li><li><i></i>PLATED STEELCAPS</li><li><i></i>BLACK CLEAVER</li><li><i></i>DEATH'S DANCE</li></ol></dd></div><div><dt>SKILLS</dt><dd><p class=\"m\"><small>MAX</small>Q › W › E</p></dd></div></dl>",
+      "css": ".ds-bb { width: 520px; margin: 0; padding: 0 16px 16px; background: #16171f; font-family: 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; color: #f4f4f6; } .ds-bb > div { display: grid; grid-template-columns: 56px 1fr; column-gap: 12px; padding: 14px 0; border-top: 1px solid #2b2d3b; } .ds-bb dt { font-weight: 700; font-size: 13px; line-height: 20px; letter-spacing: 0.06em; color: #9c9eae; } .ds-bb dd { margin: 0; } .ds-bb .t { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; } .ds-bb p { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 15px; } .ds-bb .h { font-weight: 700; letter-spacing: 0.04em; } .ds-bb i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #282b38; } .ds-bb .s { width: 20px; height: 20px; margin-inline: 14px; } .ds-bb .k { padding: 6px; background: #1e202b; font-size: 20px; font-weight: 700; } .ds-bb .k i { width: 48px; height: 48px; } .ds-bb .r { padding-inline: 6px; } .ds-bb .r i { margin-inline: 10px; } .ds-bb .s2 { margin-inline: 4px; } .ds-bb em { padding: 3px 6px 2px; border: 1px solid #2b2d3b; font-style: normal; font-size: 11px; letter-spacing: 0.06em; color: #9c9eae; } .ds-bb .tile { display: inline-flex; align-items: center; gap: 10px; margin-right: 4px; padding: 4px 14px 4px 4px; background: #1e202b; font-weight: 700; font-size: 15px; } .ds-bb .tile i { width: 32px; height: 32px; border-radius: 0; background: #16171f; } .ds-bb .p { display: flex; gap: 22px; margin: 0; padding: 0; list-style: none; counter-reset: c; } .ds-bb .p li { position: relative; display: grid; justify-items: center; gap: 6px; width: 88px; counter-increment: c; font-weight: 700; font-size: 12px; line-height: 1.1; text-align: center; letter-spacing: 0.04em; } .ds-bb .p li::before { content: counter(c); position: absolute; top: -4px; left: calc(50% - 24px); min-width: 16px; padding: 1px 2px 0; background: #0c0d12; font-size: 11px; } .ds-bb .p li + li::after { content: '›'; position: absolute; left: -15px; top: 10px; color: #9c9eae; } .ds-bb .p i { width: 40px; height: 40px; border-radius: 0; background: #1e202b; } .ds-bb .m { font-weight: 700; font-size: 18px; } .ds-bb small { font-size: 13px; letter-spacing: 0.06em; color: #9c9eae; }"
+    },
+    {
       "name": "Verdict Tile",
       "kind": "card",
       "refersTo": "verdict-tile",
@@ -454,6 +462,14 @@
       "description": "Labels placeholder data in the score bug.",
       "html": "<span class=\"ds-mock\">MOCK STATS</span>",
       "css": ".ds-mock { display: inline-block; padding: 3px 8px; background: #f5c84b; color: #0c0d12; font: 700 13px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; }"
+    },
+    {
+      "name": "Pick Suggestions",
+      "kind": "custom",
+      "refersTo": "pick-suggestions",
+      "description": "PICKS FOR YOU in champion select until the player locks in: up to three Raise rows 2px apart, a 40px portrait, the 20px name over a Dim label naming what the win rate is measured against, and the win rate at 22px in Paper.",
+      "html": "<section class=\"ds-picks\"><header><h3>PICKS FOR YOU</h3><span>FROM YOUR CHAMPIONS · JUNGLE</span></header><ol><li><i></i><b>SYLAS</b><small>WIN RATE VS KINDRED <em>BALANCES YOUR DAMAGE</em></small><strong>55.8%</strong></li><li><i></i><b>LEE SIN</b><small>WIN RATE VS KINDRED</small><strong>52.2%</strong></li></ol></section>",
+      "css": ".ds-picks { width: 500px; padding: 16px; background: #16171f; color: #f4f4f6; font-family: 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; } .ds-picks header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; } .ds-picks h3 { margin: 0; font-size: 18px; letter-spacing: 0.02em; } .ds-picks header span { font-weight: 700; font-size: 13px; letter-spacing: 0.06em; color: #9c9eae; } .ds-picks ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; } .ds-picks li { display: grid; grid-template-columns: 40px 1fr auto; column-gap: 12px; align-items: center; padding: 6px 14px 6px 6px; background: #1e202b; line-height: 1; } .ds-picks li:hover { background: #282b38; } .ds-picks i { grid-row: span 2; width: 40px; height: 40px; background: #16171f; } .ds-picks b { align-self: end; font-size: 20px; letter-spacing: 0.02em; } .ds-picks small { grid-column: 2; align-self: start; display: flex; gap: 8px; align-items: center; margin-top: 4px; font-weight: 700; font-size: 12px; letter-spacing: 0.06em; color: #9c9eae; } .ds-picks em { padding: 2px 5px; border: 1px solid #4c8dff; font-style: normal; font-size: 11px; color: #8db5ff; } .ds-picks strong { grid-column: 3; grid-row: 1 / span 2; font-size: 22px; }"
     }
   ],
   "narrative": {
@@ -469,7 +485,7 @@
       "Square corners, flat bars, no shadows.",
       "One on-air red, used for the live moment and nothing else; blue for ally, win and better, rose for enemy, loss and worse.",
       "Toolbars (joined rows and grids of choices) and portrait pickers instead of dropdowns.",
-      "Lane icons drawn for Rift where a role is scanned, words where it is read."
+      "Riot's own lane icons where a role is scanned, words where it is read."
     ],
     "rules": [
       {
@@ -514,7 +530,7 @@
       "Do use a lane icon where a role is scanned (role pickers and filters, lineups, a standings role line) and the word where it is read (headings, sentences, lower thirds); an icon alone carries the role's name.",
       "Do hold Saira number columns still with fixed column widths, since Saira has no tabular figures.",
       "Do keep corners square (2px on form controls only) and surfaces flat, stepping Ground, Bar, Raise for depth.",
-      "Do draw icons as authored 24-grid SVGs with a 2px square-capped stroke.",
+      "Do draw icons as authored 24-grid SVGs with a 2px square-capped stroke; lanes are the exception, Riot's own position icons filled in currentColor.",
       "Do keep mock data badged in Mock Amber.",
       "Do disable a feature that cannot work yet at 50% opacity with no explanation.",
       "Do honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.",
@@ -528,7 +544,7 @@
       "Don't add a sentence explaining why a feature is switched off.",
       "Don't use colour stripes down the side of cards, rows or callouts.",
       "Don't use gradient text.",
-      "Don't use glyph or emoji icons, an icon font, or Riot's own position icons.",
+      "Don't use glyph or emoji icons, an icon font, or a lane icon of Rift's own drawing: lanes are Riot's.",
       "Don't round the buttons inside a toolbar; only its outer corners take the 2px.",
       "Don't add shadows or glows to lift a surface.",
       "Don't round bars, panels, lower thirds, plates or broadcast buttons.",
