@@ -3,11 +3,15 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ProfilePage } from "./ProfilePage";
-import { caps, capsGame, catalog } from "./testing/fixtures";
+import { caps, capsGame, catalog, snapshot } from "./testing/fixtures";
+import { game } from "./testing/games";
+import { own } from "./testing/timelines";
 import type { MatchDetailView, ProfileView } from "./types";
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // A game's review stops listening asynchronously; let it finish before the event mock goes.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   clearMocks();
 });
 
@@ -20,35 +24,54 @@ function serve(profile: Answer<ProfileView>, game: Answer<MatchDetailView | null
     if (typeof value === "string") throw value;
     return value;
   };
-  mockIPC((cmd, args) => {
-    if (cmd === "profile") {
-      calls.profiles.push(args);
-      return answer(profile);
-    }
-    if (cmd === "match_detail") {
-      calls.games.push(args);
-      return answer(game);
-    }
-    throw new Error(`unexpected ${cmd}`);
-  });
+  mockIPC(
+    (cmd, args) => {
+      if (cmd === "profile") {
+        calls.profiles.push(args);
+        return answer(profile);
+      }
+      if (cmd === "match_detail") {
+        calls.games.push(args);
+        return answer(game);
+      }
+      throw new Error(`unexpected ${cmd}`);
+    },
+    { shouldMockEvents: true },
+  );
   return calls;
 }
 
-const page = (onOpen = () => {}, onBack = () => {}, onOpenPlayer?: (riotId: string) => void) =>
+const page = (
+  more: Partial<{
+    onBack: () => void;
+    onOpenPlayer: (riotId: string) => void;
+    onOpenChampion: (slug: string) => void;
+    own: Parameters<typeof ProfilePage>[0]["own"];
+  }> = {},
+) =>
   render(() => (
     <ProfilePage
       region="EUW1"
       riotId="Caps#EUW"
       catalog={catalog}
-      onBack={onBack}
-      onOpen={onOpen}
-      onOpenPlayer={onOpenPlayer}
+      snapshot={snapshot}
+      onBack={more.onBack ?? (() => {})}
+      detail={{
+        online: false,
+        rarity: new Map(),
+        onChange: () => {},
+        onOpenPlayer: more.onOpenPlayer,
+        onOpenChampion: more.onOpenChampion,
+      }}
+      own={more.own}
     />
   ));
 
+const history = () => screen.findByRole("list", { name: "Match history" });
+
 /** Opens the details of the newest game and waits for its teams. */
 async function openFirstGame(user = userEvent.setup()) {
-  const expand = (await screen.findAllByRole("button", { name: "Game details" }))[0] as HTMLElement;
+  const expand = within(await history()).getAllByRole("button", { name: "Ahri" })[0] as HTMLElement;
   await user.click(expand);
   return expand;
 }
@@ -72,43 +95,29 @@ describe("ProfilePage", () => {
     expect(solo.getByText("120W 110L · 52.2%")).toBeTruthy();
   });
 
-  test("lists recent games newest first with result, score, farm and build", async () => {
+  test("lists recent games newest first as the same rows as every list", async () => {
     serve(caps());
     page();
 
-    const games = within(await screen.findByRole("list", { name: "Match history" })).getAllByRole("listitem", {
-      name: (_, el) => el.classList.contains("match"),
-    });
-    expect(games.map((g) => g.className)).toEqual(["match win", "match loss"]);
-    const [won, lost] = games.map((g) => within(g as HTMLElement));
-    expect(won?.getByText("Victory")).toBeTruthy();
-    expect(won?.getByText("Ranked Solo/Duo")).toBeTruthy();
-    expect(won?.getByText("28:14 · 1 h ago")).toBeTruthy();
+    const games = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
+    expect(games.map((g) => g.className)).toEqual(["game-row win", "game-row loss"]);
+    const [won, lost] = games.map((g) => within(g));
+    expect(won?.getByTitle("Victory")).toBeTruthy();
+    expect(won?.getByText("Mid · Ranked Solo/Duo")).toBeTruthy();
     expect(won?.getByText("5 / 2 / 9")).toBeTruthy();
-    expect(won?.getByText("7.0 KDA")).toBeTruthy();
-    expect(won?.getByText("7.5/min")).toBeTruthy();
-    expect(won?.getByAltText("Ignite")).toBeTruthy();
-    expect(
-      within(won?.getByRole("list", { name: "Items" }) as HTMLElement)
-        .getAllByRole("img")
-        .map((i) => i.getAttribute("alt")),
-    ).toEqual(["Rabadon's Deathcap", "Stealth Ward"]);
+    expect(won?.getByText("28:14")).toBeTruthy();
+    expect(won?.getByText("31 min ago")).toBeTruthy();
     expect(lost?.getByText("ARAM")).toBeTruthy();
     expect(lost?.getByText("Perfect KDA")).toBeTruthy();
-    expect(lost?.getByText("20:00 · 1 d ago")).toBeTruthy();
+    expect(lost?.getByText("1 d ago")).toBeTruthy();
     expect(screen.getByText("1W 1L")).toBeTruthy();
   });
 
-  test("opens a played champion and goes back", async () => {
+  test("goes back", async () => {
     serve(caps());
-    const onOpen = vi.fn();
     const onBack = vi.fn();
-    const user = userEvent.setup();
-    page(onOpen, onBack);
-
-    await user.click(await screen.findByRole("button", { name: /Wukong/ }));
-    await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
+    page({ onBack });
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Back" }));
     expect(onBack).toHaveBeenCalledOnce();
   });
 
@@ -118,8 +127,8 @@ describe("ProfilePage", () => {
     serve(profile);
     page();
 
-    expect(await screen.findByText("Remake")).toBeTruthy();
-    expect(screen.getByText("Remake").closest("li")?.className).toBe("match remake");
+    expect(await screen.findByTitle("Remake")).toBeTruthy();
+    expect(screen.getByTitle("Remake").closest("li")?.className).toBe("game-row remake");
     expect(screen.getByText("1W 0L")).toBeTruthy();
   });
 
@@ -151,7 +160,7 @@ describe("ProfilePage", () => {
 
     expect(expand.getAttribute("aria-expanded")).toBe("true");
     const panel = document.getElementById(expand.getAttribute("aria-controls") ?? "") as HTMLElement;
-    expect(panel.closest("li")?.className, "under its own row").toBe("match win");
+    expect(panel.closest("li")?.className, "under its own row").toBe("game-row win open");
     expect(await within(panel).findByText("Loading…")).toBeTruthy();
     expect(calls.games).toEqual([{ region: "EUW1", riotId: "Caps#EUW", matchId: "EUW1_7200000014" }]);
     answer(capsGame());
@@ -202,18 +211,52 @@ describe("ProfilePage", () => {
     expect(calls.games.length).toBe(1);
   });
 
-  test("opens the profile of another player in the game", async () => {
+  test("opens the profile of another player in the game, and any champion in it", async () => {
     serve(caps());
     const onOpenPlayer = vi.fn();
+    const onOpenChampion = vi.fn();
     const user = userEvent.setup();
-    page(undefined, undefined, onOpenPlayer);
+    page({ onOpenPlayer, onOpenChampion });
 
     await openFirstGame(user);
-    await teams();
+    const [ours] = await teams();
     expect(screen.queryByRole("button", { name: "Caps" }), "their own line").toBeNull();
     await user.click(screen.getByRole("button", { name: "Someone" }));
+    await user.click(within(ours as HTMLElement).getByRole("button", { name: "Ahri" }));
 
     expect(onOpenPlayer).toHaveBeenCalledWith("Someone#EUW");
+    expect(onOpenChampion).toHaveBeenCalledWith("Ahri");
+  });
+
+  test("on the player's own profile, leads with their year, badges and champions, and opens their review", async () => {
+    serve(caps());
+    const penta = { id: "penta", title: "Penta", description: "A pentakill" };
+    const recorded = game({ game_id: 7_200_000_014, ended_at: Date.now() - 1_800_000 });
+    // Enough games this year for a look back.
+    const older = Array.from({ length: 20 }, (_, i) =>
+      game({ game_id: i, ended_at: recorded.ended_at - (i + 1) * 60_000 }),
+    );
+    const records = [recorded, ...older];
+    page({ own: { records, timelines: [own(recorded.ended_at, { badges: [penta] })], matches: [] } });
+
+    expect(await screen.findByRole("region", { name: "Your year" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Your badges" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Your champions" })).toBeTruthy();
+    const [mine, theirs] = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
+    expect(within(mine as HTMLElement).getByText("Penta")).toBeTruthy();
+
+    await openFirstGame();
+    expect(within(mine as HTMLElement).getByRole("region", { name: "Game review" })).toBeTruthy();
+    await userEvent.setup().click(within(theirs as HTMLElement).getByRole("button", { name: "Wukong" }));
+    expect(within(theirs as HTMLElement).queryByRole("region", { name: "Game review" }), "not recorded").toBeNull();
+  });
+
+  test("keeps the player's own sections off someone else's profile", async () => {
+    serve(caps());
+    page();
+    await history();
+    expect(screen.queryByRole("region", { name: "Your year" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your champions" })).toBeNull();
   });
 
   test("names players without links when the page cannot open profiles", async () => {

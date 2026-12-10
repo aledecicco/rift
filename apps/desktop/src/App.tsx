@@ -11,19 +11,25 @@ import {
   Switch,
 } from "solid-js";
 import {
+  fetchBadgeRarity,
   fetchCatalog,
   fetchChampSelect,
   fetchGames,
   fetchLiveGame,
+  fetchMe,
+  fetchProfile,
   fetchStats,
+  fetchTimelines,
   onChampSelect,
   onGames,
   onLiveGame,
   queuePhase,
 } from "./api";
 import { BoardsPage } from "./BoardsPage";
+import { type Rarity, rarities } from "./badges";
 import { ChampionPage } from "./ChampionPage";
 import { GamesPage } from "./GamesPage";
+import { type Own, ownLines } from "./gameline";
 import { type Destination, Home } from "./Home";
 import { InsightsPage } from "./InsightsPage";
 import { AfterNow, DraftNow, GameNow } from "./NowViews";
@@ -32,12 +38,24 @@ import { PlayerSearch } from "./PlayerSearch";
 import { ProfilePage } from "./ProfilePage";
 import { type LivePhase, livePhase, PHASE_LABEL } from "./phase";
 import { mainRoles } from "./pool";
+import { riotIdText } from "./profile";
 import { ReadyCheck } from "./ReadyCheck";
 import { SignIn } from "./SignIn";
 import { favouriteSkins } from "./skins";
 import { TierList } from "./TierList";
 import { tierRows } from "./tier";
-import type { ChampSelect, GameRecord, LivePlayer, QueuePhase, RankFilter, Region, Role } from "./types";
+import type {
+  ChampSelect,
+  GameRecord,
+  LivePlayer,
+  MatchView,
+  Me,
+  OwnGame,
+  QueuePhase,
+  RankFilter,
+  Region,
+  Role,
+} from "./types";
 import { UpdateBanner } from "./UpdateBanner";
 
 type View =
@@ -100,9 +118,17 @@ export function App(props: { now?: () => number }) {
   const stopLive = follow(onLiveGame, fetchLiveGame, setLiveGame);
   // Read without suspending: the phase and the home screen work before (and without) the player's games.
   const [games, setGames] = createSignal<GameRecord[]>([]);
+  // Their timelines come from the Rift server, for the badges, levels and takedowns of each game.
+  const [timelines, setTimelines] = createSignal<OwnGame[]>([]);
   const loadGames = () =>
     void fetchGames().then(
-      (all) => setGames(all),
+      (all) => {
+        setGames(all);
+        fetchTimelines().then(
+          (t) => setTimelines(t.games),
+          () => setTimelines([]),
+        );
+      },
       () => {},
     );
   loadGames();
@@ -136,6 +162,41 @@ export function App(props: { now?: () => number }) {
     const chosen = chosenRole();
     return chosen === undefined ? (roles()[0] ?? null) : chosen;
   };
+  /** The signed-in player: undefined until the client answers, null without one. Read again when the client opens. */
+  const [me, setMe] = createSignal<Me | null | undefined>(undefined);
+  const readMe = () =>
+    void fetchMe().then(
+      (m) => setMe(m),
+      () => setMe(null),
+    );
+  readMe();
+  const meId = () => {
+    const m = me();
+    return m ? riotIdText(m.riot_id) : null;
+  };
+  // The player's profile from the Rift server fills in each recorded game's score and build.
+  const [matches, setMatches] = createSignal<MatchView[]>([]);
+  createEffect(
+    () => ({ id: online() ? meId() : null, region: ownRegion(), played: games().length }),
+    ({ id, region }) => {
+      if (id === null) return void setMatches([]);
+      fetchProfile(region, id).then(
+        (p) => setMatches(p.matches),
+        () => setMatches([]),
+      );
+    },
+  );
+  const own = (): Own => ({ records: games(), timelines: timelines(), matches: matches() });
+  // How rare each badge is, once a session; without the stats server plates show no rarity.
+  const [rarity, setRarity] = createSignal(new Map<string, Rarity>());
+  fetchBadgeRarity().then(
+    (found) => setRarity(rarities(found)),
+    () => {},
+  );
+  const lines = createMemo(() => ownLines(own(), catalog()));
+  /** Whether a profile is the signed-in player's own. */
+  const isMe = (region: Region, riotId: string) =>
+    region === ownRegion() && riotId.toLowerCase() === meId()?.toLowerCase();
   const rows = createMemo(() => tierRows(catalog(), stats().snapshot));
 
   const [movedOnFrom, setMovedOnFrom] = createSignal<number | null>(null);
@@ -149,6 +210,12 @@ export function App(props: { now?: () => number }) {
   readQueue();
   const queueTimer = setInterval(readQueue, QUEUE_MS);
   onCleanup(() => clearInterval(queueTimer));
+  createEffect(
+    () => queue() !== null,
+    (open) => {
+      if (open) readMe();
+    },
+  );
   const phase = createMemo(() => livePhase(champSelect(), liveGame(), queue(), games()[0], clock(), movedOnFrom()));
 
   let previous: LivePhase = "home";
@@ -306,7 +373,9 @@ export function App(props: { now?: () => number }) {
               <Match when={view().kind === "now"}>
                 <Home
                   catalog={catalog()}
+                  me={me()}
                   games={games()}
+                  recent={lines()}
                   rows={rows()}
                   online={online()}
                   onOpen={openChampion}
@@ -330,9 +399,17 @@ export function App(props: { now?: () => number }) {
               <Match when={view().kind === "games"}>
                 <GamesPage
                   catalog={catalog()}
-                  snapshot={stats().snapshot}
-                  online={online()}
+                  games={lines()}
+                  detail={{
+                    owner: online() ? meId() : null,
+                    online: online(),
+                    rarity: rarity(),
+                    onChange: loadGames,
+                    onOpenPlayer: openPlayer,
+                    onOpenChampion: openChampion,
+                  }}
                   selected={selectedGame()}
+                  now={props.now}
                 />
               </Match>
               <Match when={view().kind === "insights"}>
@@ -362,9 +439,17 @@ export function App(props: { now?: () => number }) {
                     region={p().region}
                     riotId={p().riotId}
                     catalog={catalog()}
+                    snapshot={stats().snapshot}
                     onBack={goBack}
-                    onOpen={openChampion}
-                    onOpenPlayer={(id) => go({ kind: "player", region: p().region, riotId: id })}
+                    detail={{
+                      online: online(),
+                      rarity: rarity(),
+                      onChange: loadGames,
+                      onOpenPlayer: (id) => go({ kind: "player", region: p().region, riotId: id }),
+                      onOpenChampion: openChampion,
+                    }}
+                    own={isMe(p().region, p().riotId) ? own() : undefined}
+                    now={props.now}
                   />
                 )}
               </Match>

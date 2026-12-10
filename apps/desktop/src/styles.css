@@ -902,6 +902,11 @@ footer {
   padding: 14px;
   background: var(--bar);
 }
+/* The recent games stack on the ground like every list of games, their heading level with the panel beside. */
+.home-columns .recent {
+  padding: 14px 0 0;
+  background: none;
+}
 .home-columns header {
   display: flex;
   justify-content: space-between;
@@ -913,11 +918,9 @@ footer {
   padding: 0;
   list-style: none;
 }
-.recent li,
 .peek li {
   border-top: 1px solid var(--line);
 }
-.recent-row,
 .peek-row {
   display: grid;
   align-items: center;
@@ -929,19 +932,11 @@ footer {
   background: none;
   text-align: left;
 }
-.recent-row {
-  grid-template-columns: 28px 22px 1fr 64px 52px 64px;
-}
 .peek-row {
   grid-template-columns: 24px 28px 1fr auto;
 }
-.recent-row .name,
 .peek-row .name {
   font-weight: 600;
-}
-.recent li.win,
-.recent li.loss {
-  color: inherit;
 }
 button.third {
   min-height: 0;
@@ -1856,47 +1851,187 @@ tbody tr:hover {
   color: #fff;
 }
 
-.games {
+/* Games: one bar per game, tinted by its result, the same on Home, Games and every profile. */
+.game-rows {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: var(--gap);
-  align-items: start;
-}
-.game-list {
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  gap: 2px;
+  container-type: inline-size;
 }
-.game-list button {
-  display: grid;
-  grid-template-columns: 22px 28px 1fr auto;
-  align-items: center;
-  gap: 4px 10px;
-  width: 100%;
-  border: 0;
+.game-row {
   background: var(--bar);
-  text-align: left;
 }
-.game-list button .dim {
-  font-size: 12px;
+.game-row.win {
+  background: color-mix(in srgb, var(--blue) 9%, var(--bar));
+  color: inherit;
 }
-.game-list .name {
-  font-weight: 600;
+.game-row.loss {
+  background: color-mix(in srgb, var(--rose) 9%, var(--bar));
+  color: inherit;
+}
+.game-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 40px minmax(0, 1fr) 18px 84px 72px 174px 64px 20px;
+  grid-template-areas: "result portrait champ spells kda cs items when go";
+  align-items: center;
+  column-gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  font-family: var(--display);
+  text-transform: uppercase;
+  line-height: 1;
+  transition: background 150ms var(--ease);
+}
+.game-line:hover,
+.game-row.open > .game-line {
+  background: rgb(255 255 255 / 0.04);
+}
+.game-row.remake > .game-line {
+  opacity: 0.6;
+}
+.game-line > .result {
+  grid-area: result;
+  display: grid;
+  place-items: center;
+  height: 22px;
+  padding: 0;
+}
+.game-line > .portrait {
+  grid-area: portrait;
+}
+.game-line .portrait .slot {
+  width: 40px;
+  height: 40px;
+}
+.game-line > .champ {
+  grid-area: champ;
+  display: grid;
+  gap: 4px;
   min-width: 0;
+}
+/* The whole bar presses the game; the champion's name alone names it. */
+.game-line .name {
+  justify-self: start;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 700 17px / 1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: inherit;
+  text-underline-offset: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.game-list li.win,
-.game-list li.loss {
-  color: inherit;
+.game-line .name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
-.game-list button.chosen {
-  background: var(--raise);
-  outline: 1px solid var(--text);
-  outline-offset: -1px;
+.game-line .name:hover:not(:disabled) {
+  background: none;
+}
+.game-line:hover .name {
+  text-decoration: underline;
+}
+.game-line .sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.game-line .badge-chip {
+  font-size: 11px;
+}
+.game-line > .spells {
+  grid-area: spells;
+  display: grid;
+  gap: 2px;
+}
+.game-line > .spells,
+.game-line > .items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-line .score {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  white-space: nowrap;
+}
+.game-line .score b {
+  font-size: 16px;
+}
+.game-line .score span {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.game-line > .kda {
+  grid-area: kda;
+}
+.game-line > .cs {
+  grid-area: cs;
+}
+.game-line > .items {
+  grid-area: items;
+  display: flex;
+  gap: 2px;
+}
+.game-line .items li,
+.game-line .items .slot {
+  width: 22px;
+  height: 22px;
+  background: rgb(12 13 18 / 0.5);
+}
+.game-line .items .trinket {
+  margin-left: 4px;
+}
+.game-line > .when {
+  grid-area: when;
+}
+.game-line > .icon {
+  grid-area: go;
+  color: var(--dim);
+  transition: transform 150ms var(--ease);
+}
+.game-row.open > .game-line > .icon {
+  transform: rotate(180deg);
+}
+/* A narrow list keeps the score and drops the build. */
+@container (max-width: 720px) {
+  .game-line {
+    grid-template-columns: 22px 40px minmax(0, 1fr) 84px 72px 64px 20px;
+    grid-template-areas: "result portrait champ kda cs when go";
+  }
+  .game-line > .spells,
+  .game-line > .items {
+    display: none;
+  }
+}
+/* Opened under its row: the review, then both teams, on the ground. */
+.game-detail {
+  padding: 12px 0 24px;
+  background: var(--ground);
+}
+.game-detail .game-review > h3 {
+  display: none;
+}
+.game-detail .game-review + .lineups {
+  margin-top: 24px;
 }
 .game-review h3 {
   margin-top: 0;
@@ -2035,77 +2170,6 @@ tbody tr:hover {
 .rank p {
   margin: 0;
 }
-.matches {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-}
-.match {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  background: var(--bar);
-}
-.match.win {
-  background: color-mix(in srgb, var(--blue) 9%, var(--bar));
-  color: inherit;
-}
-.match.loss {
-  background: color-mix(in srgb, var(--rose) 9%, var(--bar));
-  color: inherit;
-}
-.match.win strong {
-  color: var(--blue-ink);
-}
-.match.loss strong {
-  color: var(--rose);
-}
-.match.remake {
-  opacity: 0.6;
-}
-.match-meta,
-.match .score {
-  display: grid;
-  font-size: 13px;
-}
-.match .spells,
-.match .items {
-  display: flex;
-  gap: 2px;
-  list-style: none;
-}
-.match .items .trinket {
-  margin-left: 4px;
-}
-.match {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-.expand {
-  margin-left: auto;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  padding: 0;
-  background: none;
-  border-color: transparent;
-}
-.expand .icon {
-  transition: transform 150ms var(--ease);
-}
-.expand[aria-expanded="true"] .icon {
-  transform: rotate(180deg);
-}
-/* Under the row, edge to edge: the two teams as bars on the ground. */
-.match-detail {
-  flex: 1 0 100%;
-  margin: 0 -12px -8px;
-  padding: 4px 0 8px;
-  background: var(--ground);
-}
 .lineups {
   display: grid;
   gap: 8px;
@@ -2194,8 +2258,13 @@ tbody tr:hover {
 }
 .lineup .items {
   flex-wrap: nowrap;
+  gap: 2px;
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+.lineup .items .trinket {
+  margin-left: 4px;
 }
 .lineup .items li.slot {
   width: 22px;
@@ -2674,9 +2743,6 @@ tbody tr:hover {
   padding: 8px 12px 10px;
   background: var(--raise);
 }
-.game-badge-row {
-  grid-column: 3 / -1;
-}
 .patch-notes > section {
   margin-top: 20px;
 }
@@ -2885,9 +2951,6 @@ tbody tr:hover {
 }
 
 @media (max-width: 1000px) {
-  .games {
-    grid-template-columns: 1fr;
-  }
   .home-top {
     grid-template-columns: 1fr;
   }

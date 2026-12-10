@@ -1,25 +1,26 @@
-import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchMatchDetail, itemIcon, spellIcon } from "./api";
-import { Icon } from "./icons";
+import { riotIdText } from "./profile";
 import { ROLE_LABEL } from "./tier";
-import type { Catalog, MatchDetailView, PlayerView, Region, RiotId, TeamView } from "./types";
+import type { Catalog, MatchDetailView, PlayerView, Region, TeamView } from "./types";
 
 interface Props {
   region: Region;
-  /** The player whose profile the game was opened from. */
-  riotId: string;
+  /** The player whose game it is, by Riot ID: their team comes first and their line is marked. */
+  owner: string;
   matchId: string;
   catalog: Catalog;
   /** Opens another player's profile by Riot ID. */
   onOpenPlayer?: (riotId: string) => void;
+  /** Opens a champion's page. */
+  onOpenChampion?: (slug: string) => void;
 }
 
 /** 12,345 as 12.3K. */
 const thousands = (n: number) => `${(n / 1000).toFixed(1)}K`;
-const riotIdText = (id: RiotId) => `${id.game_name}#${id.tag_line}`;
 const sum = (players: PlayerView[], of: (p: PlayerView) => number) => players.reduce((total, p) => total + of(p), 0);
 
-/** The profile owner's team first, tinted as theirs, the other as the opponents'. */
+/** The owner's team first, tinted as theirs, the other as the opponents'. */
 function sides(detail: MatchDetailView): { team: TeamView; side: "ally" | "enemy" | null }[] {
   const ours = detail.teams.findIndex((t) => t.players.some((p) => p.owner));
   const [first, second] = ours === 1 ? [detail.teams[1], detail.teams[0]] : detail.teams;
@@ -29,41 +30,9 @@ function sides(detail: MatchDetailView): { team: TeamView; side: "ally" | "enemy
   ];
 }
 
-/**
- * A button that opens both teams of a game in a panel below it. The game loads on the first open
- * and stays loaded while the panel closes and opens again.
- */
-export function GameDetails(props: Props) {
-  const [open, setOpen] = createSignal(false);
-  const [asked, setAsked] = createSignal(false);
-  const panel = `game-${props.matchId}`;
-  return (
-    <>
-      <button
-        type="button"
-        class="expand"
-        aria-label="Game details"
-        aria-expanded={open() ? "true" : "false"}
-        aria-controls={panel}
-        onClick={() => {
-          setAsked(true);
-          setOpen(!open());
-        }}
-      >
-        <Icon name="down" />
-      </button>
-      <div class="match-detail" id={panel} hidden={!open()}>
-        <Show when={asked()}>
-          <Scoreboards {...props} />
-        </Show>
-      </div>
-    </>
-  );
-}
-
 /** Both teams of one game, as two scoreboards. */
-function Scoreboards(props: Props) {
-  const detail = createMemo(() => fetchMatchDetail(props.region, props.riotId, props.matchId));
+export function Teams(props: Props) {
+  const detail = createMemo(() => fetchMatchDetail(props.region, props.owner, props.matchId));
   const champion = (id: number) => props.catalog.champions.find((c) => c.id === id);
 
   const Player = (p: PlayerView) => (
@@ -96,7 +65,16 @@ function Scoreboards(props: Props) {
               )}
             </Show>
             <small class="dim">
-              {champion(p.champion)?.name ?? "Unknown"}
+              <Show
+                when={props.onOpenChampion && champion(p.champion)}
+                fallback={champion(p.champion)?.name ?? "Unknown"}
+              >
+                {(c) => (
+                  <button type="button" class="name" onClick={() => props.onOpenChampion?.(c().slug)}>
+                    {c().name}
+                  </button>
+                )}
+              </Show>
               {p.role ? ` · ${ROLE_LABEL[p.role]}` : ""}
             </small>
           </span>

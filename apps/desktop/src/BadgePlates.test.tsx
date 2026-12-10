@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
 import { BadgeChips, BadgeRuns, YourBadges } from "./BadgePlates";
+import { rarities } from "./badges";
 import { own } from "./testing/timelines";
 
 afterEach(() => {
@@ -43,6 +44,45 @@ describe("YourBadges", () => {
 
     const { container } = render(() => <YourBadges games={[own(1)]} rarity={new Map()} />);
     expect(container.textContent).toBe("");
+  });
+});
+
+describe("YourBadges with rarity", () => {
+  test("names how rare each badge is, and the ones still to earn by tier", () => {
+    const [penta, dance, thief, baron] = [
+      badge("penta", "Penta"),
+      badge("dance", "Dance Partner"),
+      badge("thief", "Thief"),
+      badge("solo-baron", "Solo Baron"),
+    ];
+    const rarity = rarities([
+      { badge: penta, games: 8, of: 12_000 },
+      { badge: dance, games: 60, of: 12_000 },
+      { badge: thief, games: 400, of: 12_000 },
+      { badge: baron, games: 2, of: 12_000 },
+    ]);
+    render(() => <YourBadges games={[own(1, { badges: [dance] }), own(2, { badges: [penta] })]} rarity={rarity} />);
+
+    const yours = screen.getByRole("region", { name: "Your badges" });
+    const shelf = within(yours).getAllByRole("list")[0] as HTMLElement;
+    expect(
+      within(shelf)
+        .getAllByRole("listitem")
+        .map((li) => li.querySelector(".rarity")?.textContent),
+    ).toEqual(["epic1 in 200 games", "legendary1 in 1,500 games"]);
+    const toEarn = within(yours).getByRole("list", { name: "Badges still to earn" });
+    expect([...toEarn.children].map((tier) => tier.textContent)).toEqual([
+      "rareThief 1 in 30 games",
+      "legendarySolo Baron 1 in 6,000 games",
+    ]);
+    expect(toEarn.querySelector(".to-earn-badge")?.getAttribute("title")).toBe("Thief happened");
+  });
+
+  test("shows no rarity without the stats server's counts", () => {
+    render(() => <YourBadges games={[own(1, { badges: [badge("penta", "Penta")] })]} rarity={new Map()} />);
+    const yours = screen.getByRole("region", { name: "Your badges" });
+    expect(yours.querySelector(".rarity")).toBeNull();
+    expect(within(yours).queryByRole("list", { name: "Badges still to earn" })).toBeNull();
   });
 });
 

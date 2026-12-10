@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/te
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { type Rarity, rarities } from "./badges";
 import { GameReview } from "./GameReview";
 import { catalog } from "./testing/fixtures";
 import { death, game } from "./testing/games";
@@ -43,8 +44,10 @@ function serve(opened: ReplayOpened = "watching", clips: ReplayOpened | Error = 
 
 const name = (slug: string) => catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
 
-const review = (g: GameRecord, props: { online?: boolean; badges?: Badge[]; onChange?: () => void } = {}) =>
-  render(() => <GameReview game={g} name={name} onChange={props.onChange ?? (() => {})} {...props} />);
+const review = (
+  g: GameRecord,
+  props: { online?: boolean; badges?: Badge[]; rarity?: Map<string, Rarity>; onChange?: () => void } = {},
+) => render(() => <GameReview game={g} name={name} onChange={props.onChange ?? (() => {})} {...props} />);
 
 describe("GameReview", () => {
   test("explains each death and opens the replay just before it", async () => {
@@ -121,11 +124,17 @@ describe("GameReview", () => {
     expect(shown.querySelector(".clear-splits .third")?.textContent).toBe("Full clear3:12.4");
   });
 
-  test("leads with the badges earned in the game", async () => {
+  test("leads with the badges earned in the game, with how rare each is", async () => {
     serve();
-    review(game(), { badges: [{ id: "penta", title: "Penta", description: "A pentakill" }] });
+    const penta = { id: "penta", title: "Penta", description: "A pentakill" };
+    review(game(), { badges: [penta] });
     const here = await screen.findByRole("list", { name: "Badges in this game" });
     expect(here.textContent).toBe("PentaA pentakill");
+    cleanup();
+
+    review(game(), { badges: [penta], rarity: rarities([{ badge: penta, games: 8, of: 12_000 }]) });
+    const rare = await screen.findByRole("list", { name: "Badges in this game" });
+    expect(rare.querySelector(".rarity")?.textContent).toBe("legendary1 in 1,500 games");
   });
 
   test("films the game's highlights and follows the clips as they are made", async () => {
