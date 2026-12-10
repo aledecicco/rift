@@ -2,9 +2,9 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    BadgeBoard, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, MatchDetail, Matchup,
-    Matchups, Patch, PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Session, SignInFinish, SignInStart,
-    Spread, StatsSnapshot, routes,
+    BadgeBoard, BadgeRarity, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, MatchDetail,
+    Matchup, Matchups, Patch, PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Session, SignInFinish,
+    SignInStart, Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -289,6 +289,15 @@ impl StatsSource {
             puuid.map(|p| ("puuid", p)).into_iter().chain(champion.as_deref().map(|c| ("champion", c))).collect();
         let url = format!("{base_url}{}", routes::BADGES);
         Ok(signed(http.get(url), token).query(&query).send().await?.error_for_status()?.json().await?)
+    }
+
+    /// How often each badge is earned in crawled ranked games of `patch`, of every rank. Empty
+    /// without a server: rarity is never made up.
+    pub async fn badge_rarity(&self, http: &reqwest::Client, patch: &Patch) -> Result<Vec<BadgeRarity>, Error> {
+        let Self::Remote { base_url } = self else { return Ok(Vec::new()) };
+        let url = format!("{base_url}{}", routes::BADGE_RARITY);
+        let query = StatsQuery { patch, rank: RankFilter::All };
+        Ok(http.get(url).query(&query).send().await?.error_for_status()?.json().await?)
     }
 
     /// Starts signing in with Riot. `None` without a server, or while the server has no Riot Sign
@@ -760,6 +769,29 @@ mod tests {
         assert_eq!(source.badge_boards(&http, Some(ChampionId(103)), Some("me"), Some("tok")).await.unwrap(), [board]);
         assert!(source.badge_boards(&http, None, None, None).await.is_err());
         assert_eq!(StatsSource::Mock.badge_boards(&http, None, None, None).await.unwrap(), [] as [BadgeBoard; 0]);
+    }
+
+    #[tokio::test]
+    async fn badge_rarity_comes_from_the_server_and_never_from_the_mock() {
+        use rift_types::Badge;
+        use wiremock::matchers::{path, query_param};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let penta = Badge { id: "penta".into(), title: "Penta".into(), description: "A pentakill".into() };
+        let rarity = BadgeRarity { badge: penta, games: 3, of: 4_000 };
+        let server = MockServer::start().await;
+        Mock::given(path(routes::BADGE_RARITY))
+            .and(query_param("patch", "16.23"))
+            .and(query_param("rank", "ALL"))
+            .respond_with(ResponseTemplate::new(200).set_body_json([&rarity]))
+            .mount(&server)
+            .await;
+        let http = reqwest::Client::new();
+        let source = StatsSource::from_url(Some(server.uri()));
+        assert_eq!(source.badge_rarity(&http, &patch()).await.unwrap(), [rarity]);
+        let other = Patch::from_ddragon_version("16.22.1").unwrap();
+        assert!(source.badge_rarity(&http, &other).await.is_err(), "a failed answer is an error, not no rarity");
+        assert_eq!(StatsSource::Mock.badge_rarity(&http, &patch()).await.unwrap(), [] as [BadgeRarity; 0]);
     }
 
     #[tokio::test]
