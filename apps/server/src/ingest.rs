@@ -4,6 +4,7 @@
 use rift_types::{Ability, ChampionId, Patch, Role, RunePage};
 use serde::{Deserialize, Serialize};
 
+use crate::badges::{self, Stats};
 use crate::ddragon::ItemKinds;
 
 pub const RANKED_SOLO: u16 = 420;
@@ -47,6 +48,9 @@ pub struct Pick {
     /// Gold earned by the end of each minute, alongside `cs`.
     #[serde(default)]
     pub gold: Vec<u32>,
+    /// The ids of the badges earned. `None` for picks crawled before badges existed.
+    #[serde(default)]
+    pub badges: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -101,6 +105,11 @@ struct Participant {
     summoner1_id: u32,
     summoner2_id: u32,
     perks: Perks,
+    #[serde(default)]
+    challenges: serde_json::Map<String, serde_json::Value>,
+    /// The rest of match-v5's fields, for badges.
+    #[serde(flatten)]
+    fields: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -273,6 +282,12 @@ fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {
         core_item_times,
         cs: Vec::new(),
         gold: Vec::new(),
+        badges: Some(
+            badges::earned(&Stats { fields: &p.fields, challenges: &p.challenges, win: p.win })
+                .iter()
+                .map(|rule| rule.id.to_owned())
+                .collect(),
+        ),
     })
 }
 
@@ -368,6 +383,7 @@ pub mod tests {
                 core_item_times: vec![500, 700, 1100, 1300],
                 cs: ahri.cs.clone(),
                 gold: ahri.gold.clone(),
+                badges: Some(vec!["penta".into(), "dance".into()]),
             }
         );
         assert_eq!(ahri.cs.len(), 30, "a minute at a time, up to 30");

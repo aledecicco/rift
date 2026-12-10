@@ -6,13 +6,13 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use rift_types::{
-    Ability, Account, BadgeBoard, BadgeRow, Benchmark, Better, Board, BoardRow, ChampionBuild, ChampionId,
+    Ability, Account, BadgeBoard, BadgeRarity, BadgeRow, Benchmark, Better, Board, BoardRow, ChampionBuild, ChampionId,
     ChampionRoleStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role, RunePage, Spread, StatsSnapshot,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use crate::badges::Rule;
+use crate::badges::{RULES, Rule};
 use crate::boards::{Entry, Spec};
 use crate::ingest::{Game, Pick};
 
@@ -354,6 +354,29 @@ impl Store {
     }
 
     /// The most played build of a champion in a role. `None` before any game was crawled.
+    /// How many crawled picks earned each badge, out of the picks read for badges.
+    pub fn badge_rarity(&self, patch: &Patch, rank: RankFilter) -> Vec<BadgeRarity> {
+        let read: Vec<Vec<String>> = self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT p.pick FROM picks p JOIN matches m ON m.id = p.match_id
+                 WHERE m.counted = 1 AND m.patch = ?1 AND (?2 = 'ALL' OR m.rank = ?2)",
+            )?;
+            let rows = stmt.query_map(params![patch.as_str(), text(rank)], |r| r.get::<_, String>(0))?;
+            Ok(rows
+                .filter_map(|r| r.ok().and_then(|json| serde_json::from_str::<Pick>(&json).ok()))
+                .filter_map(|pick| pick.badges)
+                .collect())
+        });
+        let of = u32::try_from(read.len()).unwrap_or(u32::MAX);
+        RULES
+            .iter()
+            .map(|rule| {
+                let games = read.iter().filter(|ids| ids.iter().any(|id| id == rule.id)).count();
+                BadgeRarity { badge: rule.badge(), games: u32::try_from(games).unwrap_or(u32::MAX), of }
+            })
+            .collect()
+    }
+
     fn picks(&self, champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Vec<Pick> {
         self.with(|c| {
             let mut stmt = c.prepare(
@@ -602,6 +625,26 @@ pub mod tests {
         assert_eq!(gold.rows.iter().find(|r| r.champion == ChampionId(103)).map(|r| r.wins), Some(2));
 
         assert_eq!(store.snapshot(&Patch::from_ddragon_version("16.22.1").unwrap(), RankFilter::All).total_matches, 0);
+    }
+
+    #[tokio::test]
+    async fn rates_each_badge_over_the_picks_read_for_badges() {
+        let store = crawled().await;
+        let mut before_badges = game_fixture(1).await.unwrap();
+        before_badges.id = "EUW1_7400000009".into();
+        for pick in &mut before_badges.picks {
+            pick.badges = None;
+        }
+        store.insert_game(&before_badges, RankFilter::Gold);
+        let rate = |rank, id: &str| {
+            let r = store.badge_rarity(&patch(), rank).into_iter().find(|r| r.badge.id == id).unwrap();
+            (r.games, r.of)
+        };
+
+        assert_eq!(rate(RankFilter::All, "penta"), (1, 30), "picks crawled before badges are left out");
+        assert_eq!(rate(RankFilter::Gold, "dance"), (1, 20));
+        assert_eq!(rate(RankFilter::Diamond, "penta"), (0, 10));
+        assert_eq!(store.badge_rarity(&patch(), RankFilter::All).len(), RULES.len());
     }
 
     #[tokio::test]

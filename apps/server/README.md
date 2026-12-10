@@ -52,6 +52,12 @@ In the image the server listens on all interfaces and keeps its database in `/da
 
 Each round takes a few players from every tier through league-v4, then walks their ranked solo matches (queue 420) back to the start of the current patch. A game is tagged with the tier of the player it was found through. Remakes and early surrenders are skipped. Each pick stores its runes, spells, skill order, starting items, first four core items and when they were bought, and its CS and gold at each of the first 30 minutes; a build is the most common choice of each. Players are crawled again after 24 hours.
 
+Each pick also stores the badges it earned, so the crawl shows how rare each badge is. To list them, rarest first, after the crawler has stored some games:
+
+```bash
+curl -s 'http://127.0.0.1:8787/v1/badges/rarity?patch=16.23' | jq -r 'sort_by(.games)[] | "\(.games)/\(.of)  \(.badge.title)"'
+```
+
 The crawler uses at most 70% of each rate-limit window, so profile lookups always have room. Restarting is safe: stored matches are not fetched again.
 
 ## Routes
@@ -68,6 +74,7 @@ The crawler uses at most 70% of each rate-limit window, so profile lookups alway
 | `GET /v1/boards/{role}?puuid=&champion=` | The role's `rift_types::Board`s, of every champion or one, with where the signed-in player (`Authorization: Bearer`), or else `puuid`, stands |
 | `POST /v1/boards` | Takes a `rift_types::GameClaim` and reads the player's numbers from the match's challenges. Answers the role's boards, `404` while Riot has not published the game, `422` for an unranked game, a remake, or no role |
 | `GET /v1/badges?puuid=&champion=` | A `rift_types::BadgeBoard` per badge: who earned it in the most games put on the boards, on every champion or one |
+| `GET /v1/badges/rarity?patch=16.23&rank=ALL` | A `rift_types::BadgeRarity` per badge: how many crawled picks earned it, out of the picks read for badges |
 | `POST /v1/auth/start` | A `rift_types::SignInStart`: Riot's sign-in page for the player's browser, and a handle. `503` while signing in is off |
 | `GET /v1/auth/callback?code&state` | Where Riot sends the browser back. Answers a page that sends the player back to Rift |
 | `POST /v1/auth/finish` | Takes a `rift_types::SignInFinish`. `200` with a `rift_types::Session` once, `202` while the player has not signed in, `404` for an unknown or expired handle |

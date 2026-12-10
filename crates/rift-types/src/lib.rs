@@ -219,6 +219,16 @@ pub struct Badge {
     pub description: String,
 }
 
+/// How often a badge is earned in crawled ranked games.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BadgeRarity {
+    pub badge: Badge,
+    /// Picks that earned it.
+    pub games: u32,
+    /// Picks read for badges.
+    pub of: u32,
+}
+
 /// The players who earned one badge most often, in games put on the boards.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BadgeBoard {
@@ -614,6 +624,7 @@ pub mod routes {
     pub const BOARDS: &str = "/v1/boards";
     /// Badge boards: who earned each badge most often, e.g. `/v1/badges?puuid=<puuid>&champion=64`.
     pub const BADGES: &str = "/v1/badges";
+    pub const BADGE_RARITY: &str = "/v1/badges/rarity";
     /// POST to start signing in with Riot; answers a [`SignInStart`](super::SignInStart).
     pub const SIGN_IN: &str = "/v1/auth/start";
     /// Where Riot Sign On sends the player's browser back, with `code` and `state`.
