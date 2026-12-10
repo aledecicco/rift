@@ -670,6 +670,24 @@ footer {
 .goal-card input[type="number"] {
   width: 72px;
 }
+.goal-kinds {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.goal-kinds button {
+  font: 700 14px / 1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--dim);
+  text-align: left;
+}
+.goal-kinds button[aria-pressed="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
+}
 .streak {
   color: var(--blue-ink);
   font-weight: 600;

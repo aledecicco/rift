@@ -75,18 +75,22 @@ export function GoalCard() {
             save(makeGoal(kind(), n()));
           }}
         >
-          <select
-            aria-label="Goal"
-            value={kind()}
-            onChange={(e) => {
-              // Solid applies both writes together, so the new kind's start is looked up here.
-              const next = e.currentTarget.value as GoalKind;
-              setKind(next);
-              setN(GOAL_KINDS.find((k) => k.kind === next)?.start ?? 0);
-            }}
-          >
-            <For each={GOAL_KINDS}>{(k) => <option value={k.kind}>{k.label}</option>}</For>
-          </select>
+          <div class="goal-kinds" role="group" aria-label="Goal">
+            <For each={GOAL_KINDS}>
+              {(k) => (
+                <button
+                  type="button"
+                  aria-pressed={kind() === k.kind ? "true" : "false"}
+                  onClick={() => {
+                    setKind(k.kind);
+                    setN(k.start);
+                  }}
+                >
+                  {k.label}
+                </button>
+              )}
+            </For>
+          </div>
           <input
             type="number"
             aria-label={kind().startsWith("deaths") ? "At most" : "Target"}
