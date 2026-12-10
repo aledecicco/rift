@@ -3213,6 +3213,8 @@ tbody tr:hover {
 }
 .overlay {
   display: grid;
+  /* Lines never widen the panel: a long one gives way inside it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 8px 10px;
   background: rgb(12 13 18 / 0.86);
@@ -3244,6 +3246,13 @@ tbody tr:hover {
   letter-spacing: 0.06em;
   color: var(--dim);
 }
+/* The lane opponent's name labels their finished item, in Rose; the longest names give way. */
+.overlay .finished .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--rose);
+}
 .overlay .goal.on_track .label,
 .overlay .goal.met .label {
   color: var(--blue-ink);
@@ -3256,7 +3265,8 @@ tbody tr:hover {
   font: 700 15px var(--display);
   text-transform: uppercase;
 }
-.overlay .cs > b {
+.overlay .cs > b,
+.overlay .respawn > b {
   font-size: 22px;
 }
 .overlay p > .dim {
@@ -3286,6 +3296,37 @@ tbody tr:hover {
 .overlay .skill.now kbd {
   background: var(--live);
   color: #fff;
+}
+/* A trailing detail gives way before a line outgrows the panel. */
+.overlay p > .dim:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The lane opponent's level after their name, which gives way first so the level always shows. */
+.overlay .rival > .dim {
+  display: inline-flex;
+  gap: 0.3em;
+}
+.overlay .rival > .dim > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The lane opponent's finished item: its icon beside its name, which gives way inside the line. */
+.overlay .finished {
+  align-items: center;
+}
+.overlay .finished img {
+  flex: none;
+  background: var(--raise);
+  color: transparent;
+  font-size: 0;
+}
+.overlay .finished > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .overlay .path {
   display: flex;

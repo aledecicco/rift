@@ -7,11 +7,17 @@ import { FULL_CLEAR, preciseClock } from "./clear";
 import { progressParts, STATE_LABEL } from "./goals";
 import { Icon } from "./icons";
 import { clock } from "./PacePanel";
-import type { Overlay as OverlayData } from "./types";
+import { causes } from "./review";
+import type { GoalProgress, Overlay as OverlayData } from "./types";
 
 /**
- * The in-game overlay window. It only repeats the build picked before the game and the player's own
- * numbers. It stays faint and lets the mouse through, until Tab holds it forward and it can be dragged.
+ * The in-game overlay window. It only repeats the build picked before the game, the player's own
+ * numbers and what the Tab scoreboard shows of the lane opponent. It stays faint and lets the mouse
+ * through, until Tab holds it forward and it can be dragged.
+ *
+ * While the player is dead, the death recap takes the place of the lines about farming, warding and
+ * the first clear, which wait for the respawn: the build, the lane opponent and the camps stay, since
+ * a dead player can still shop and level a skill and comes back to the same lane.
  */
 export function Overlay() {
   const [overlay, setOverlay] = createSignal<OverlayData | null>(null);
@@ -29,62 +35,150 @@ export function Overlay() {
     <Show when={overlay()}>
       {(o) => (
         <section class={{ overlay: true, held: held() }} aria-label="Overlay" onMouseDown={drag}>
-          <Line class="cs" label="CS/min">
-            <b>{o().cs_per_minute.toFixed(1)}</b>
-          </Line>
-          <Show when={o().goal}>
-            {(goal) => {
-              const parts = () => progressParts(goal());
-              return (
-                <Line class={`goal ${goal().state}`} label={STATE_LABEL[goal().state]}>
-                  <b>{parts().value}</b>
-                  <Show when={parts().detail}>
-                    {(detail) => (
-                      <>
-                        {" "}
-                        <span class="dim">{detail()}</span>
-                      </>
-                    )}
-                  </Show>
+          <Show
+            when={o().dead}
+            fallback={
+              <>
+                <Line class="cs" label="CS/min">
+                  <b>{o().cs_per_minute.toFixed(1)}</b>
                 </Line>
-              );
-            }}
-          </Show>
-          <Show when={o().pace}>
-            {(pace) => {
-              const expected = () => Math.round(pace().typical.mid);
-              return (
-                <Line
-                  class="pace"
-                  label="CS"
-                  title="Your CS against what players on this champion and role have by now, this patch"
-                >
-                  <b>{pace().cs}</b> <Gap by={pace().cs - expected()} side={pace().standing} />{" "}
-                  <span class="dim">expected {expected()}</span>
+                <Show when={o().goal}>{(goal) => <GoalLine goal={goal()} />}</Show>
+                <Show when={o().pace}>
+                  {(pace) => {
+                    const expected = () => Math.round(pace().typical.mid);
+                    return (
+                      <Line
+                        class="pace"
+                        label="CS"
+                        title="Your CS against what players on this champion and role have by now, this patch"
+                      >
+                        <b>{pace().cs}</b> <Gap by={pace().cs - expected()} side={pace().standing} />{" "}
+                        <span class="dim">expected {expected()}</span>
+                      </Line>
+                    );
+                  }}
+                </Show>
+                <Show when={o().vision}>
+                  {(vision) => (
+                    <Line
+                      class="vision"
+                      label="Vision"
+                      title="Your vision score against your own usual by now in this role"
+                    >
+                      <b>{vision().score}</b>
+                      <Show when={vision().usual}>
+                        {(usual) => {
+                          const mark = () => Math.round(usual().typical.mid);
+                          return (
+                            <>
+                              {" "}
+                              <Gap by={vision().score - mark()} side={usual().standing} />{" "}
+                              <span class="dim">usual {mark()}</span>
+                            </>
+                          );
+                        }}
+                      </Show>
+                    </Line>
+                  )}
+                </Show>
+                <Show when={o().clear}>
+                  {(split) => (
+                    <Line
+                      class="clear"
+                      label="First clear"
+                      title="Your first jungle clear against your fastest full clear on this champion"
+                    >
+                      <b>
+                        {split().camp < FULL_CLEAR ? `Camp ${split().camp}/${FULL_CLEAR}` : preciseClock(split().at)}
+                      </b>
+                      <Show when={split().best}>
+                        {(best) => {
+                          const ahead = () => Math.round((best() - split().at) * 10) / 10;
+                          return (
+                            <>
+                              {" "}
+                              <Gap by={ahead()} side={sideOf(ahead())} unit="s" />
+                            </>
+                          );
+                        }}
+                      </Show>
+                    </Line>
+                  )}
+                </Show>
+              </>
+            }
+          >
+            {(dead) => (
+              <>
+                <Line class="respawn" label="Respawn">
+                  <b>{clock(Math.ceil(dead().respawn))}</b>
                 </Line>
-              );
-            }}
-          </Show>
-          <Show when={o().clear}>
-            {(split) => (
-              <Line
-                class="clear"
-                label="First clear"
-                title="Your first jungle clear against your fastest full clear on this champion"
-              >
-                <b>{split().camp < FULL_CLEAR ? `Camp ${split().camp}/${FULL_CLEAR}` : preciseClock(split().at)}</b>
-                <Show when={split().best}>
-                  {(best) => {
-                    const ahead = () => Math.round((best() - split().at) * 10) / 10;
+                <Show when={dead().death}>
+                  {(death) => {
+                    // The review's own reading of the death, so the overlay and the review never disagree.
+                    const found = () => new Set(causes(death(), () => dead().killer ?? "").map((c) => c.cause));
                     return (
                       <>
-                        {" "}
-                        <Gap by={ahead()} side={sideOf(ahead())} unit="s" />
+                        <Line class="killer" label="Killed by">
+                          <b>{dead().killer ?? "Turret or monster"}</b>
+                        </Line>
+                        <Show when={found().has("outnumbered") || found().has("duel")}>
+                          <Line class="enemies" label="Enemies">
+                            <b>{death().enemies}</b>
+                          </Line>
+                        </Show>
+                        <Show when={found().has("levels") && death().killer_level}>
+                          {(killer) => (
+                            <Line class="levels" label="Level" title="Your level against your killer's">
+                              <b>{death().level}</b> <Gap by={death().level - killer()} side="behind" />{" "}
+                              <span class="dim">killer {killer()}</span>
+                            </Line>
+                          )}
+                        </Show>
+                        <Show when={found().has("unspent")}>
+                          <Line class="unspent" label="Unspent">
+                            <b>{gold(death().unspent_gold)}</b> <span class="dim">gold</span>
+                          </Line>
+                        </Show>
                       </>
                     );
                   }}
                 </Show>
-              </Line>
+                <Show when={DEATH_GOALS.has(o().goal?.goal.kind) && o().goal}>
+                  {(goal) => <GoalLine goal={goal()} />}
+                </Show>
+              </>
+            )}
+          </Show>
+          <Show when={o().opponent}>
+            {(rival) => (
+              <>
+                {/* While dead, the recap's own level line speaks for the fight. */}
+                <Show when={!o().dead && rival().level > o().level}>
+                  <Line
+                    class="rival"
+                    label="Level"
+                    title="Your level against your lane opponent's, as the Tab scoreboard shows them"
+                  >
+                    <b>{o().level}</b> <Gap by={o().level - rival().level} side="behind" />{" "}
+                    <span class="dim">
+                      <span>{rival().champion}</span> {rival().level}
+                    </span>
+                  </Line>
+                </Show>
+                <Show when={rival().finished}>
+                  {(item) => (
+                    <Line
+                      class="finished"
+                      label={rival().champion}
+                      title={`${rival().champion} just finished ${item().name}, as the Tab scoreboard shows`}
+                    >
+                      <img src={itemIcon(o().version, item().id)} alt="" width="20" height="20" />
+                      <b>{item().name}</b>
+                    </Line>
+                  )}
+                </Show>
+              </>
             )}
           </Show>
           <For each={RESPAWN_LINES}>
@@ -159,6 +253,9 @@ export function Overlay() {
 
 const gold = (n: number) => n.toLocaleString("en-US");
 
+/** Focus goals about deaths, which the death recap keeps. */
+const DEATH_GOALS = new Set<GoalProgress["goal"]["kind"] | undefined>(["deaths", "deaths_before_ten"]);
+
 /** Respawns shown on each line. */
 const RESPAWNS_SHOWN = 3;
 /** Small camps and buffs come back on lines of their own: a buff takes five minutes, the rest 2:15. */
@@ -176,6 +273,24 @@ function Line(props: { class: string; label: string; title?: string; children: J
     <p class={props.class} title={props.title}>
       <span class="label">{props.label}</span> {props.children}
     </p>
+  );
+}
+
+/** The focus goal, its state as the label in the side colours. */
+function GoalLine(props: { goal: GoalProgress }) {
+  const parts = () => progressParts(props.goal);
+  return (
+    <Line class={`goal ${props.goal.state}`} label={STATE_LABEL[props.goal.state]}>
+      <b>{parts().value}</b>
+      <Show when={parts().detail}>
+        {(detail) => (
+          <>
+            {" "}
+            <span class="dim">{detail()}</span>
+          </>
+        )}
+      </Show>
+    </Line>
   );
 }
 

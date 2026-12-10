@@ -1016,6 +1016,10 @@ export async function installPreview() {
   if (params.get("window") === "overlay") {
     const item = (id: number, name: string, owned: boolean) => ({ item: { id, name, gold: 0 }, owned });
     const camp = Number(params.get("camp") ?? 6);
+    // `?dead=1` shows the player dead: killed by the enemy jungler two levels up, with two enemies on
+    // them and gold unspent, and a focus goal about deaths.
+    const dead = params.get("dead") === "1";
+    const level = dead ? 6 : 5;
     setTimeout(
       () =>
         void emit("overlay", {
@@ -1040,8 +1044,25 @@ export async function installPreview() {
               { item: { id: 3067, name: "Kindlegem", gold: 800 }, price: null, affordable: false },
             ],
           },
-          goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" },
+          goal: dead
+            ? { goal: { kind: "deaths", max: 4 }, value: 3, pace: null, state: "on_track" }
+            : { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" },
           pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
+          level,
+          vision: { score: 9, usual: { typical: { low: 8, mid: 11.4, high: 14 }, standing: "even" } },
+          // The enemy jungler a level up, and Kraken Slayer just finished.
+          opponent: {
+            champion: "Kindred",
+            level: level + (dead ? 2 : 1),
+            finished: { id: 6672, name: "Kraken Slayer", gold: 3000 },
+          },
+          dead: dead
+            ? {
+                respawn: 23.7,
+                death: { at: 754, killer: "Kindred", killer_level: 8, level: 6, enemies: 2, unspent_gold: 1450 },
+                killer: "Kindred",
+              }
+            : null,
           // `?camp=1` to `?camp=5` shows the first clear running; by default it is done, at 3:23.4,
           // and its camps' respawns show, as they do from eight seconds after the sixth camp.
           ...(camp < 6
