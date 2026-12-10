@@ -2,9 +2,13 @@
 // League. Loaded only by `pnpm dev` in a plain browser (see main.tsx); it never ships.
 //
 // `?phase=home|draft|game|after` picks where the client is. `window.rift.phase(...)` moves it live.
+// It answers as the Rift server would, so every screen has its numbers; `?online=0` shows Rift
+// without its server. `?form=steady|tired` sets the session the Play button reads.
 
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { AFTER_MS } from "../phase";
+import { SESSION_BREAK_MS } from "../tilt";
 import type {
   Badge,
   BuildView,
@@ -116,6 +120,20 @@ function games(now: number, justEnded: boolean): GameRecord[] {
     });
   }
   return out;
+}
+
+/**
+ * The newest games replayed as the session the next game joins, with `results`, oldest first. The
+ * last one ended after the after-game stage closed, but before the session did.
+ */
+function inSession(records: GameRecord[], now: number, results: boolean[]): GameRecord[] {
+  let end = now - (AFTER_MS + SESSION_BREAK_MS) / 2;
+  const recent = results.toReversed().map((won, i) => {
+    const g = { ...(records[i] as GameRecord), ended_at: end, won };
+    end -= g.seconds * 1000 + 3 * 60_000;
+    return g;
+  });
+  return [...recent, ...records.slice(results.length)];
 }
 
 /** Each session's results, oldest game first: strong first games, worse after two losses and late in a session. */
@@ -262,7 +280,7 @@ function timelines(catalog: Catalog, records: GameRecord[]): OwnGame[] {
     }));
 }
 
-/** Boards for the preview with `?online=1`, with made-up players. */
+/** Boards for the preview, with made-up players. */
 function boards(role: Role, catalog: Catalog) {
   const player = (game_name: string) => ({ game_name, tag_line: "EUW" });
   const row = (rank: number, value: number, slug: string, name: string | null) => ({
@@ -687,10 +705,14 @@ export async function installPreview() {
   let phase = (params.get("phase") ?? "home") as Phase;
   const now = Date.now();
   const { catalog } = await loadCatalog();
-  // `?online=1` answers as the Rift server would: real stats, boards, and games put on them.
-  const online = params.get("online") === "1";
+  // The Rift server answers, with stats, boards and the games put on them, unless `?online=0`.
+  const online = params.get("online") !== "0";
   const older = history(now);
   let records = [...games(now, phase === "after"), ...older];
+  // Steady after one game won; tired after two lost, which these games say goes worse.
+  const form = params.get("form");
+  if (form === "steady" || form === "tired")
+    records = inSession(records, now, form === "tired" ? [false, false] : [true]);
   let goals: GoalSummary = {
     goal: { kind: "cs_at_ten", target: 70 },
     // Met in the last three games, so the dots agree with the streak.
