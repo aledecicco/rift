@@ -32,6 +32,7 @@ function game(champion: string, role: Role, [at10, at15, at20]: number[], minute
     ended_at: 0,
     game_id: null,
     champion,
+    skin: null,
     role,
     opponent: null,
     won: true,
