@@ -772,7 +772,8 @@ fn overlay_window(
 ) -> tauri::Result<tauri::WebviewWindow> {
     let window = tauri::WebviewWindowBuilder::new(app, "overlay", tauri::WebviewUrl::default())
         .title("Rift overlay")
-        .inner_size(220.0, 240.0)
+        // Tall enough for every line at once: goal, pace, ghost, clear, skill, max, gold and path.
+        .inner_size(220.0, 290.0)
         .decorations(false)
         .transparent(true)
         .shadow(false)
