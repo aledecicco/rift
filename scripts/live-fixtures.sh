@@ -15,7 +15,8 @@ snapshots() {
        activePlayer: {riotId: "Myself#RIFT", level: .activePlayer.level,
          abilities: (.activePlayer.abilities | with_entries(select(.key != "Passive")) | map_values({abilityLevel}))},
        allPlayers: [.allPlayers | to_entries[] | .key as $i | .value
-         | {riotId: (if .riotId == $me then "Myself#RIFT" else "Player\($i)#RIFT" end), isBot, rawChampionName, position, team,
+         | {riotId: (if .riotId == $me then "Myself#RIFT" else "Player\($i)#RIFT" end), isBot, rawChampionName,
+            skinID, rawSkinName, position, team,
             scores: {creepScore: .scores.creepScore}, items: [.items[] | {itemID}]}]}' "$recording"
 }
 
@@ -24,4 +25,8 @@ for pair in loading:0 early:60 mid:600 late:1800; do
   name=${pair%%:*} at=${pair##*:}
   snapshots | jq -s --argjson at "$at" 'min_by((.gameData.gameTime - $at) | fabs)' >"$out/$name.json"
 done
+# The first snapshot where a player wears another champion's skin, as while Viego possesses one, when the game has one.
+snapshots | jq -s 'def champ: sub("^game_character_(skin_)?displayname_"; "") | sub("_[0-9]+$"; "");
+    map(select(any(.allPlayers[]; (.rawSkinName | champ) != (.rawChampionName | champ))))[0] // empty' >"$out/possessed.json"
+[ -s "$out/possessed.json" ] || rm "$out/possessed.json"
 wc -c "$out"/*.json

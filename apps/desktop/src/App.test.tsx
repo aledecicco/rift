@@ -129,6 +129,11 @@ function serve(
 }
 
 const sections = () => within(screen.getByRole("navigation", { name: "Sections" }));
+/** The champion art a region shows, as `splash/Ahri_7.jpg`. */
+const art = (region: string) =>
+  [...screen.getByRole("region", { name: region }).querySelectorAll("img")].map((img) =>
+    img.getAttribute("src")?.split("/").slice(-2).join("/"),
+  );
 const tab = (name: string | RegExp) => sections().getByRole("button", { name });
 
 const championOrder = () =>
@@ -173,6 +178,28 @@ describe("App", () => {
     const recent = within(screen.getByRole("region", { name: "Recent games" }));
     expect(recent.getAllByRole("listitem")).toHaveLength(3);
     expect(recent.getByText("3h ago")).toBeTruthy();
+  });
+
+  test("sets the player's champions in the skin they wear most in place of the default", async () => {
+    const games = [
+      game({ ended_at: NOW - 3 * 3_600_000, champion: "Ahri", skin: 0 }),
+      game({ ended_at: NOW - 4 * 3_600_000, champion: "Ahri", skin: 7 }),
+      game({ ended_at: NOW - 5 * 3_600_000, champion: "Ahri", skin: 7 }),
+      game({ ended_at: NOW - 6 * 3_600_000, champion: "MonkeyKing", role: "TOP", skin: null }),
+    ];
+    serve({ games });
+    render(() => <App now={() => NOW} />);
+
+    await screen.findByRole("button", { name: "Play" });
+    expect(art("Next game")).toEqual(["splash/Ahri_7.jpg"]);
+    expect(art("Your champions")).toEqual(["loading/Ahri_7.jpg", "loading/MonkeyKing_0.jpg"]);
+
+    await expect.poll(() => calls.some((c) => c.cmd === "champ_select")).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const draft = midDraft();
+    await emit("champ-select", { ...draft, allies: draft.allies.map((p) => ({ ...p, skin: p.is_me ? 0 : p.skin })) });
+    await screen.findByRole("region", { name: "Your pick" });
+    expect(art("Your pick")).toEqual(["splash/Ahri_7.jpg"]);
   });
 
   test("opens the player's own profile on their region, and a recent game on the games page", async () => {
@@ -383,6 +410,7 @@ describe("App", () => {
     expect(within(panel).getByText("Bans and picks")).toBeTruthy();
     expect(tab(/Champ select/).getAttribute("aria-current")).toBe("page");
     expect(await screen.findByRole("heading", { name: "Ahri" })).toBeTruthy();
+    expect(art("Your pick"), "the skin the player chose").toEqual(["splash/Ahri_14.jpg"]);
     expect(await screen.findByRole("button", { name: "Import runes" })).toBeTruthy();
 
     await user.click(tab("Champions"));
@@ -411,6 +439,7 @@ describe("App", () => {
 
     const panel = within(await screen.findByRole("region", { name: "Live game" }));
     expect(await panel.findAllByText("Gold II · 54 LP")).toHaveLength(2);
+    expect(art("Your game")).toEqual(["splash/Ahri_14.jpg"]);
     await user.click(panel.getByRole("button", { name: "Rekkles" }));
     expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
     expect(calls.filter((c) => c.cmd === "profile").at(-1)?.args).toEqual({ region: "EUW1", riotId: "Rekkles#EUW" });
@@ -421,11 +450,12 @@ describe("App", () => {
   });
 
   test("reviews a game that just ended, until the player moves on to the next", async () => {
-    serve({ games: [game({ ended_at: NOW - 60_000, champion: "Ahri", won: false })] });
+    serve({ games: [game({ ended_at: NOW - 60_000, champion: "Ahri", won: false, skin: 15 })] });
     const user = userEvent.setup();
     render(() => <App now={() => NOW} />);
 
     expect(await screen.findByRole("heading", { name: "Defeat" })).toBeTruthy();
+    expect(art("Result")).toEqual(["splash/Ahri_15.jpg"]);
     expect(tab(/After game/).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("region", { name: "Game review" })).toBeTruthy();
 

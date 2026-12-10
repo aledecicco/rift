@@ -1,4 +1,5 @@
 import { Show } from "solid-js";
+import { championArt } from "./api";
 import { BuildPanel } from "./BuildPanel";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
@@ -9,10 +10,9 @@ import { Icon } from "./icons";
 import { LanePlan } from "./LanePlan";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { clock } from "./PacePanel";
+import { type Favourites, ownSkin } from "./skins";
 import type { TierRow } from "./tier";
 import type { Catalog, ChampSelect, GameRecord, LivePlayer, RankFilter, Region, Role, StatsSnapshot } from "./types";
-
-const splash = (slug: string) => `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${slug}_0.jpg`;
 
 /** Champion select: both teams, the player's build ready to import, and picks from their pool. */
 export function DraftNow(props: {
@@ -23,18 +23,18 @@ export function DraftNow(props: {
   /** The player's main and second role, from their games. */
   mainRoles: Role[];
   rank: RankFilter;
+  /** The player's favourite skin on each champion. */
+  favourites: Favourites;
   onOpen: (slug: string) => void;
 }) {
-  const mine = () => {
-    const id = props.select.allies.find((p) => p.is_me)?.champion ?? null;
-    return props.catalog.champions.find((c) => c.id === id);
-  };
+  const me = () => props.select.allies.find((p) => p.is_me);
+  const mine = () => props.catalog.champions.find((c) => c.id === (me()?.champion ?? null));
   /**
    * The build's roles in order: the lane the client assigned, then the player's own roles the
    * champion is played in, then its other roles.
    */
   const roles = (slug: string): Role[] => {
-    const own = props.select.allies.find((p) => p.is_me)?.position;
+    const own = me()?.position;
     const played = props.rows.filter((r) => r.champion.slug === slug).map((r) => r.role);
     const all = [...new Set([...(own ? [own] : []), ...props.mainRoles.filter((r) => played.includes(r)), ...played])];
     return all.length > 0 ? all : [props.mainRoles[0] ?? "MIDDLE"];
@@ -58,7 +58,11 @@ export function DraftNow(props: {
           {(c) => (
             <>
               <section class="my-pick" aria-label="Your pick">
-                <img class="stage-art" src={splash(c().slug)} alt="" />
+                <img
+                  class="stage-art"
+                  src={championArt("splash", c().slug, ownSkin(props.favourites, c().slug, me()?.skin))}
+                  alt=""
+                />
                 <h2>{c().name}</h2>
               </section>
               <BuildPanel
@@ -92,6 +96,8 @@ export function GameNow(props: {
   catalog: Catalog;
   rank: RankFilter;
   region: Region;
+  /** The player's favourite skin on each champion. */
+  favourites: Favourites;
   onOpen: (slug: string) => void;
   onOpenPlayer: (riotId: string) => void;
 }) {
@@ -103,7 +109,11 @@ export function GameNow(props: {
         {(m) => (
           <>
             <section class="stage game-stage" aria-label="Your game">
-              <img class="stage-art" src={splash(m().champion)} alt="" />
+              <img
+                class="stage-art"
+                src={championArt("splash", m().champion, ownSkin(props.favourites, m().champion, m().skin))}
+                alt=""
+              />
               <div class="stage-body">
                 <h2 class="stage-title">{name(m().champion)}</h2>
                 <FocusGoal />
@@ -139,6 +149,8 @@ export function AfterNow(props: {
   catalog: Catalog;
   /** The stats server answers, so the boards and usual numbers can be shown. */
   online: boolean;
+  /** The player's favourite skin on each champion. */
+  favourites: Favourites;
   onChange: () => void;
   onDone: () => void;
 }) {
@@ -151,7 +163,15 @@ export function AfterNow(props: {
         class={["result-stage", props.game.won ? "win" : props.game.won === false ? "loss" : ""]}
         aria-label="Result"
       >
-        <img class="stage-art" src={splash(props.game.champion)} alt="" />
+        <img
+          class="stage-art"
+          src={championArt(
+            "splash",
+            props.game.champion,
+            ownSkin(props.favourites, props.game.champion, props.game.skin),
+          )}
+          alt=""
+        />
         <div class="stage-body">
           <h1 class="stage-title">{result()}</h1>
           <div class="thirds">

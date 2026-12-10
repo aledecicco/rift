@@ -33,6 +33,10 @@ pub struct GameRecord {
     pub game_id: Option<u64>,
     /// Data Dragon's champion id.
     pub champion: String,
+    /// The skin the player wore, by Data Dragon skin number, a chroma as the skin it colours.
+    /// `None` for games recorded before Rift kept it, or when the game did not say.
+    #[serde(default)]
+    pub skin: Option<u16>,
     pub role: Option<Role>,
     /// The enemy champion in the same role.
     pub opponent: Option<String>,
@@ -85,6 +89,7 @@ pub struct Death {
 #[derive(Debug, Clone, Default)]
 pub struct Tape {
     champion: String,
+    skin: Option<u16>,
     role: Option<Role>,
     opponent: Option<String>,
     seconds: f64,
@@ -111,6 +116,8 @@ impl Tape {
                 .find(|p| !p.ally && p.position.is_some() && p.position == game.position)
                 .map(|p| p.champion.clone());
         }
+        // Read on any snapshot that says, since a possession hides it for a while.
+        self.skin = self.skin.or_else(|| game.players.iter().find(|p| p.is_me)?.skin);
         // A missed second of polling leaves the same CS on each minute it skipped.
         #[expect(clippy::cast_precision_loss, reason = "minute counts are tiny")]
         while self.cs.len() < MINUTES && game.game_time >= (self.cs.len() + 1) as f64 * 60.0 {
@@ -143,6 +150,7 @@ impl Tape {
             ended_at: ended.at,
             game_id: ended.game_id,
             champion: self.champion,
+            skin: self.skin,
             role: self.role,
             opponent: self.opponent,
             won: self.won,
@@ -269,7 +277,14 @@ pub mod tests {
     use super::*;
 
     fn player(champion: &str, position: Role, ally: bool) -> LivePlayer {
-        LivePlayer { riot_id: None, champion: champion.into(), position: Some(position), ally, is_me: false }
+        LivePlayer {
+            riot_id: None,
+            champion: champion.into(),
+            position: Some(position),
+            ally,
+            is_me: false,
+            skin: None,
+        }
     }
 
     fn snapshot(seconds: f64, cs: u32, deaths: Vec<DeathEvent>) -> LiveGame {
@@ -329,6 +344,20 @@ pub mod tests {
             ("Ahri", Some(Role::Middle), Some("Syndra"))
         );
         assert_eq!((game.won, game.seconds), (Some(true), 1204));
+    }
+
+    #[test]
+    fn a_tape_keeps_the_skin_from_the_first_snapshot_that_says() {
+        let mut tape = Tape::default();
+        let mut game = snapshot(400.0, 40, vec![]);
+        tape.update(&game);
+        game.players[0] = LivePlayer { is_me: true, skin: Some(14), ..game.players[0].clone() };
+        tape.update(&game);
+        game.players[0].skin = None;
+        game.game_time = 600.0;
+        tape.update(&game);
+
+        assert_eq!(tape.finish(Ended { at: 1, ..Ended::default() }).unwrap().skin, Some(14));
     }
 
     #[test]

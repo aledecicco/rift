@@ -432,7 +432,7 @@
     "overview": "Rift is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. Everywhere else the app is standings graphics: flat, square bars stacked 2 to 4px apart on a near-black ground, each carrying a name plate and one big number, so the art and one red signal carry the energy.\n\nDensity is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a verdict tile reads 66% beside BETTER, a champion row reads S, a portrait, AHRI / MID and 52.4%. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a verdict's meaning, a patch line) and never runs longer than 72 characters. Choices are made by pressing what you see: toolbars, toolbar grids and portrait pickers, never a dropdown.\n\nThe world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Rift leads with the moment, not the menu.",
     "keyCharacteristics": [
       "A score-bug top bar with a red RIFT block and a live tally tab.",
-      "Stages: champion splash art under a left-to-right ground scrim, with a display title and lower thirds.",
+      "Stages: champion splash art in the player's own skin under a left-to-right ground scrim, with a display title and lower thirds.",
       "Two-tone lower thirds (light label block plus dark value block) as the signature device, also stood on end as badge plates and set as the champion kit's stat captions.",
       "Standings rows: a tier block, a portrait name plate and a hero number per row, 2px apart.",
       "Saira Condensed caps for names, numbers and labels; Segoe for the rare sentence.",
@@ -487,7 +487,8 @@
       "Do draw icons as authored 24-grid SVGs with a 2px square-capped stroke.",
       "Do keep mock data badged in Mock Amber.",
       "Do disable a feature that cannot work yet at 50% opacity with no explanation.",
-      "Do honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop."
+      "Do honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop.",
+      "Do show each champion in the skin its player wears, and the player's own champion in the skin they wear most in place of the default."
     ],
     "donts": [
       "Don't use red on static pages, headings, chart marks, selected states or decoration.",

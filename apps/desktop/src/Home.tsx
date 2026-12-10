@@ -1,17 +1,14 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchMe, fetchPatchNotes } from "./api";
+import { championArt, championIcon, fetchMe, fetchPatchNotes } from "./api";
 import { GoalCard } from "./GoalCard";
 import { Icon, type IconName } from "./icons";
 import { clock } from "./PacePanel";
 import { PlayButton } from "./PlayButton";
 import { mainRoles } from "./pool";
 import { rankLabel, winRate } from "./profile";
+import { favouriteSkins, ownSkin } from "./skins";
 import { percent, ROLE_LABEL, type TierRow } from "./tier";
 import type { Catalog, GameRecord, Me, Role, Verdict } from "./types";
-
-const DDRAGON = "https://ddragon.leagueoflegends.com/cdn";
-const splash = (slug: string) => `${DDRAGON}/img/champion/splash/${slug}_0.jpg`;
-const portrait = (slug: string) => `${DDRAGON}/img/champion/loading/${slug}_0.jpg`;
 
 /** Champions shown on the home row. */
 const POOL_SIZE = 5;
@@ -184,6 +181,7 @@ export function Home(props: Props) {
   const me = createMemo(() => fetchMe().catch((): Me | null => null));
   const mine = () => pool(props.games).slice(0, POOL_SIZE);
   const role = () => mainRoles(props.games)[0];
+  const favourites = createMemo(() => favouriteSkins(props.games));
   const art = () => mine()[0]?.slug ?? "Ahri";
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
   const peek = () =>
@@ -197,7 +195,7 @@ export function Home(props: Props) {
     <article class="home">
       <div class="home-top">
         <section class="stage" aria-label="Next game">
-          <img class="stage-art" src={splash(art())} alt="" />
+          <img class="stage-art" src={championArt("splash", art(), ownSkin(favourites(), art()))} alt="" />
           <div class="stage-body">
             <h1 class="stage-title">Queue up</h1>
             <Loading fallback={null}>
@@ -226,7 +224,7 @@ export function Home(props: Props) {
               {(c) => (
                 <li>
                   <button type="button" class="pool-card" onClick={() => props.onOpen(c.slug)}>
-                    <img src={portrait(c.slug)} alt="" />
+                    <img src={championArt("loading", c.slug, ownSkin(favourites(), c.slug))} alt="" />
                     <span class="pool-name">{name(c.slug)}</span>
                     <span class="pool-stats">
                       <span>{c.games} games</span>

@@ -1,5 +1,5 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchProfile } from "./api";
+import { championArt, fetchProfile } from "./api";
 import { LaneMark } from "./icons";
 import { REGION_LABEL } from "./PlayerSearch";
 import { rankLabel } from "./profile";
@@ -50,7 +50,7 @@ export function LiveGamePanel(props: Props) {
           <li class={{ me: player.is_me }}>
             <LaneMark role={player.position} />
             <button type="button" class="link pick" onClick={() => props.onOpen(player.champion)}>
-              <img src={championIcon(props.catalog.version, player.champion)} alt="" width="32" height="32" />
+              <img src={championArt("tiles", player.champion, player.skin)} alt="" width="32" height="32" />
               {name(player.champion)}
             </button>
             <Show when={player.riot_id} fallback={<span class="dim">Bot</span>}>

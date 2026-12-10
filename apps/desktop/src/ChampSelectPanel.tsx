@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { championIcon } from "./api";
+import { championArt, championIcon } from "./api";
 import { LaneMark } from "./icons";
 import type { Catalog, ChampionId, ChampSelect, ChampSelectPhase, ChampSelectPlayer, PickState } from "./types";
 
@@ -75,7 +75,7 @@ export function ChampSelectPanel(props: Props) {
             <Show when={champion(player.champion)} fallback={<span class="slot" />}>
               {(c) => (
                 <button type="button" class="link pick" onClick={() => props.onOpen(c().slug)}>
-                  <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
+                  <img src={championArt("tiles", c().slug, player.skin)} alt="" width="32" height="32" />
                   {c().name}
                 </button>
               )}

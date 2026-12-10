@@ -55,6 +55,9 @@ pub struct LivePlayer {
     pub position: Option<Role>,
     pub ally: bool,
     pub is_me: bool,
+    /// The skin the player wears, by Data Dragon skin number. `None` when the game does not say,
+    /// or names another champion's skin, as while Viego possesses a champion.
+    pub skin: Option<u16>,
 }
 
 impl LiveGame {
@@ -151,6 +154,11 @@ struct RawPlayer {
     level: u8,
     #[serde(default)]
     position: String,
+    #[serde(rename = "skinID", default)]
+    skin_id: Option<u16>,
+    /// Names the skin's champion, as in `game_character_skin_displayname_Viego_18`.
+    #[serde(default)]
+    raw_skin_name: Option<String>,
     team: String,
     scores: RawScores,
     items: Vec<RawItem>,
@@ -172,6 +180,7 @@ struct RawItem {
 }
 
 const CHAMPION_PREFIX: &str = "game_character_displayname_";
+const SKIN_PREFIX: &str = "game_character_skin_displayname_";
 
 /// Reads an `allgamedata` payload. `None` for anything else, such as the error the API returns
 /// while a game loads, or a spectated game with no local player.
@@ -190,6 +199,7 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
                 position: role(&p.position),
                 ally: p.team == me.team,
                 is_me: p.riot_id == mine,
+                skin: skin(p),
             })
         })
         .collect::<Option<Vec<_>>>()?;
@@ -267,6 +277,17 @@ fn my_deaths(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer) -> Vec<
 
 fn champion(player: &RawPlayer) -> Option<String> {
     Some(player.raw_champion_name.strip_prefix(CHAMPION_PREFIX)?.to_owned())
+}
+
+/// The skin number, while the skin's name, if the game sends one, names the player's champion.
+fn skin(player: &RawPlayer) -> Option<u16> {
+    let skin = player.skin_id?;
+    let Some(name) = &player.raw_skin_name else { return Some(skin) };
+    let owner = match name.strip_prefix(SKIN_PREFIX) {
+        Some(named) => named.rsplit_once('_').map(|(champion, _)| champion),
+        None => name.strip_prefix(CHAMPION_PREFIX),
+    };
+    (owner == player.raw_champion_name.strip_prefix(CHAMPION_PREFIX)).then_some(skin)
 }
 
 fn role(position: &str) -> Option<Role> {
@@ -369,6 +390,41 @@ mod tests {
         assert_eq!(game.players[0].riot_id.as_ref().unwrap().tag_line, "RIFT");
         let champions = |g: &LiveGame| g.players.iter().map(|p| p.champion.clone()).collect::<Vec<_>>();
         assert_eq!(champions(&game), champions(&parse(&fixture("mid")).unwrap()), "the same order all game");
+    }
+
+    /// While Viego possesses a champion, the game names that champion with Viego's skin.
+    #[test]
+    fn reads_each_players_skin_but_never_another_champions() {
+        let game = parse(&fixture("possessed")).unwrap();
+
+        let skins: Vec<_> = game.players.iter().map(|p| (p.champion.as_str(), p.skin)).collect();
+        assert_eq!(
+            skins,
+            [
+                ("Kennen", Some(4)),
+                ("Brand", None),
+                ("Ahri", Some(0)),
+                ("MissFortune", Some(18)),
+                ("Leona", Some(0)),
+                ("Darius", Some(15)),
+                ("JarvanIV", Some(7)),
+                ("Brand", Some(0)),
+                ("KogMaw", Some(0)),
+                ("Teemo", Some(16)),
+            ]
+        );
+        assert!(game.players[1].is_me);
+    }
+
+    #[test]
+    fn a_skin_without_its_name_is_taken_as_sent() {
+        let mut data = fixture("possessed");
+        let me = data["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#RIFT").unwrap();
+        me.as_object_mut().unwrap().remove("rawSkinName");
+        assert_eq!(parse(&data).unwrap().players[1].skin, Some(18));
+
+        let silent = parse(&fixture("loading")).unwrap();
+        assert!(silent.players.iter().all(|p| p.skin.is_none()), "a game that names no skin has none");
     }
 
     #[test]

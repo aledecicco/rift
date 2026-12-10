@@ -87,6 +87,15 @@ function snapshot(catalog: Catalog, rank: string): StatsSnapshot {
 const id = (slug: string, catalog: Catalog) => catalog.champions.find((c) => c.slug === slug)?.id ?? 0;
 
 const POOL = ["LeeSin", "Ahri", "Viego", "Sylas", "Jinx"];
+/** The skin the preview player wears most on each pool champion, then one they wear now and then. */
+const SKINS: Record<string, [number, number]> = {
+  LeeSin: [11, 31],
+  Ahri: [27, 15],
+  Viego: [10, 0],
+  Sylas: [13, 1],
+  Jinx: [4, 0],
+};
+const skin = (champion: string, i: number) => SKINS[champion]?.[i % 3 === 2 ? 1 : 0] ?? 0;
 
 function games(now: number, justEnded: boolean): GameRecord[] {
   const out: GameRecord[] = [];
@@ -107,6 +116,7 @@ function games(now: number, justEnded: boolean): GameRecord[] {
       ended_at: now - (justEnded ? 4 * 60_000 : 3 * 3_600_000) - i * 2.3 * 3_600_000,
       game_id: 7_400_000_000 + i,
       champion,
+      skin: skin(champion, i),
       role: jungle ? "JUNGLE" : champion === "Jinx" ? "BOTTOM" : "MIDDLE",
       opponent: ["Kindred", "Zed", "Graves", "Syndra", "Caitlyn"][i % 5] ?? null,
       won: noise(i + 3) > 0.45,
@@ -178,6 +188,8 @@ function history(now: number): GameRecord[] {
           ended_at: start + seconds * 1000,
           game_id: 7_300_000_000 + n,
           champion,
+          // Recorded before Rift kept skins.
+          skin: null,
           role: jungle ? "JUNGLE" : champion === "Jinx" ? "BOTTOM" : "MIDDLE",
           opponent: ["Kindred", "Zed", "Graves", "Syndra", "Caitlyn"][n % 5] ?? null,
           won,
@@ -464,6 +476,7 @@ function draft(catalog: Catalog): ChampSelect {
     acting: null,
     banning: null,
     summoner_spells: null,
+    skin: null,
     ...o,
   });
   const c = (slug: string) => id(slug, catalog);
@@ -471,7 +484,7 @@ function draft(catalog: Catalog): ChampSelect {
     phase: "BAN_PICK",
     queue_id: 420,
     allies: [
-      p(0, { position: "TOP", champion: c("Darius"), pick: "locked" }),
+      p(0, { position: "TOP", champion: c("Darius"), pick: "locked", skin: 15 }),
       p(1, {
         position: "JUNGLE",
         champion: c("LeeSin"),
@@ -479,6 +492,7 @@ function draft(catalog: Catalog): ChampSelect {
         is_me: true,
         acting: "pick",
         summoner_spells: [4, 11],
+        skin: 31,
       }),
       p(2, { position: "MIDDLE", champion: c("Ahri"), pick: "intent" }),
       p(3, { position: "BOTTOM", acting: "pick" }),
@@ -499,16 +513,16 @@ function draft(catalog: Catalog): ChampSelect {
 function live(): LivePlayer[] {
   const r = (game_name: string) => ({ game_name, tag_line: "EUW" });
   return [
-    { riot_id: r("Fennec"), champion: "LeeSin", position: "JUNGLE", ally: true, is_me: true },
-    { riot_id: r("Hollowpoint"), champion: "Darius", position: "TOP", ally: true, is_me: false },
-    { riot_id: r("Marisol"), champion: "Ahri", position: "MIDDLE", ally: true, is_me: false },
-    { riot_id: r("Tidecaller"), champion: "Jinx", position: "BOTTOM", ally: true, is_me: false },
-    { riot_id: null, champion: "Thresh", position: "UTILITY", ally: true, is_me: false },
-    { riot_id: r("Northwind"), champion: "Kindred", position: "JUNGLE", ally: false, is_me: false },
-    { riot_id: r("Quillon"), champion: "Zed", position: "MIDDLE", ally: false, is_me: false },
-    { riot_id: r("Bramble"), champion: "Ornn", position: "TOP", ally: false, is_me: false },
-    { riot_id: r("Saltmarsh"), champion: "Caitlyn", position: "BOTTOM", ally: false, is_me: false },
-    { riot_id: r("Larkspur"), champion: "Lulu", position: "UTILITY", ally: false, is_me: false },
+    { riot_id: r("Fennec"), champion: "LeeSin", position: "JUNGLE", ally: true, is_me: true, skin: 11 },
+    { riot_id: r("Hollowpoint"), champion: "Darius", position: "TOP", ally: true, is_me: false, skin: 15 },
+    { riot_id: r("Marisol"), champion: "Ahri", position: "MIDDLE", ally: true, is_me: false, skin: 15 },
+    { riot_id: r("Tidecaller"), champion: "Jinx", position: "BOTTOM", ally: true, is_me: false, skin: 4 },
+    { riot_id: null, champion: "Thresh", position: "UTILITY", ally: true, is_me: false, skin: 0 },
+    { riot_id: r("Northwind"), champion: "Kindred", position: "JUNGLE", ally: false, is_me: false, skin: 3 },
+    { riot_id: r("Quillon"), champion: "Zed", position: "MIDDLE", ally: false, is_me: false, skin: 0 },
+    { riot_id: r("Bramble"), champion: "Ornn", position: "TOP", ally: false, is_me: false, skin: 11 },
+    { riot_id: r("Saltmarsh"), champion: "Caitlyn", position: "BOTTOM", ally: false, is_me: false, skin: 28 },
+    { riot_id: r("Larkspur"), champion: "Lulu", position: "UTILITY", ally: false, is_me: false, skin: 6 },
   ];
 }
 

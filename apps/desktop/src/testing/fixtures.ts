@@ -100,10 +100,14 @@ const player = (cell_id: number, overrides: Partial<ChampSelect["allies"][number
   acting: null,
   banning: null,
   summoner_spells: null,
+  skin: null,
   ...overrides,
 });
 
-/** Mid-draft: the player hovers Ahri, a teammate is picking, one has planned Wukong, one locked a champion the catalog lacks. */
+/**
+ * Mid-draft: the player hovers Ahri in skin 14, a teammate is picking, one has planned Wukong, one
+ * locked a champion the catalog lacks.
+ */
 export function midDraft(): ChampSelect {
   return {
     phase: "BAN_PICK",
@@ -116,10 +120,11 @@ export function midDraft(): ChampSelect {
         is_me: true,
         acting: "pick",
         summoner_spells: [4, 12],
+        skin: 14,
       }),
       player(6, { position: "JUNGLE", acting: "pick", summoner_spells: [4, 11] }),
       player(7, { position: "MIDDLE", champion: 62, pick: "intent" }),
-      player(8, { position: "BOTTOM", champion: 999, pick: "locked" }),
+      player(8, { position: "BOTTOM", champion: 999, pick: "locked", skin: 3 }),
       player(9, { position: "UTILITY" }),
     ],
     enemies: [player(0, { champion: 62, pick: "locked" }), player(1), player(2), player(3), player(4)],
@@ -250,12 +255,12 @@ export function capsGame(): MatchDetailView {
   };
 }
 
-/** The loading screen of a game: Caps on Ahri with a bot ally, against Wukong. */
+/** The loading screen of a game: Caps on Ahri in skin 14 with a bot ally, against Wukong in skin 5. */
 export function loadingScreen(): LivePlayer[] {
   const id = (game_name: string) => ({ game_name, tag_line: "EUW" });
   return [
-    { riot_id: id("Caps"), champion: "Ahri", position: "MIDDLE", ally: true, is_me: true },
-    { riot_id: null, champion: "MonkeyKing", position: "TOP", ally: true, is_me: false },
-    { riot_id: id("Rekkles"), champion: "MonkeyKing", position: "BOTTOM", ally: false, is_me: false },
+    { riot_id: id("Caps"), champion: "Ahri", position: "MIDDLE", ally: true, is_me: true, skin: 14 },
+    { riot_id: null, champion: "MonkeyKing", position: "TOP", ally: true, is_me: false, skin: 0 },
+    { riot_id: id("Rekkles"), champion: "MonkeyKing", position: "BOTTOM", ally: false, is_me: false, skin: 5 },
   ];
 }

@@ -1,0 +1,261 @@
+{
+  "gameData": {
+    "gameTime": 224.12619018554688
+  },
+  "activePlayer": {
+    "riotId": "Myself#RIFT",
+    "level": 4,
+    "abilities": {
+      "E": {
+        "abilityLevel": 1
+      },
+      "Q": {
+        "abilityLevel": 1
+      },
+      "R": {
+        "abilityLevel": 0
+      },
+      "W": {
+        "abilityLevel": 1
+      }
+    }
+  },
+  "allPlayers": [
+    {
+      "riotId": "Player0#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Darius",
+      "skinID": 15,
+      "rawSkinName": "game_character_skin_displayname_Darius_15",
+      "position": "TOP",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 20
+      },
+      "items": [
+        {
+          "itemID": 1054
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "Player1#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_JarvanIV",
+      "skinID": 7,
+      "rawSkinName": "game_character_skin_displayname_JarvanIV_7",
+      "position": "JUNGLE",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 0
+      },
+      "items": [
+        {
+          "itemID": 1101
+        },
+        {
+          "itemID": 2003
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "Player2#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Brand",
+      "skinID": 0,
+      "rawSkinName": "game_character_displayname_Brand",
+      "position": "MIDDLE",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 10
+      },
+      "items": [
+        {
+          "itemID": 3070
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "Player3#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_KogMaw",
+      "skinID": 0,
+      "rawSkinName": "game_character_displayname_KogMaw",
+      "position": "BOTTOM",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 20
+      },
+      "items": [
+        {
+          "itemID": 1086
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "Player4#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Teemo",
+      "skinID": 16,
+      "rawSkinName": "game_character_skin_displayname_Teemo_16",
+      "position": "UTILITY",
+      "team": "ORDER",
+      "scores": {
+        "creepScore": 0
+      },
+      "items": [
+        {
+          "itemID": 3865
+        },
+        {
+          "itemID": 1042
+        },
+        {
+          "itemID": 1042
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "Player5#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Kennen",
+      "skinID": 4,
+      "rawSkinName": "game_character_skin_displayname_Kennen_4",
+      "position": "TOP",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 20
+      },
+      "items": [
+        {
+          "itemID": 1083
+        },
+        {
+          "itemID": 1001
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "Myself#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Brand",
+      "skinID": 18,
+      "rawSkinName": "game_character_skin_displayname_Viego_18",
+      "position": "JUNGLE",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 20
+      },
+      "items": [
+        {
+          "itemID": 3070
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "Player7#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Ahri",
+      "skinID": 0,
+      "rawSkinName": "game_character_displayname_Ahri",
+      "position": "MIDDLE",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 20
+      },
+      "items": [
+        {
+          "itemID": 1056
+        },
+        {
+          "itemID": 2003
+        },
+        {
+          "itemID": 2055
+        },
+        {
+          "itemID": 1052
+        },
+        {
+          "itemID": 1027
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "Player8#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_MissFortune",
+      "skinID": 18,
+      "rawSkinName": "game_character_skin_displayname_MissFortune_18",
+      "position": "BOTTOM",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 20
+      },
+      "items": [
+        {
+          "itemID": 1055
+        },
+        {
+          "itemID": 2010
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    },
+    {
+      "riotId": "Player9#RIFT",
+      "isBot": false,
+      "rawChampionName": "game_character_displayname_Leona",
+      "skinID": 0,
+      "rawSkinName": "game_character_displayname_Leona",
+      "position": "UTILITY",
+      "team": "CHAOS",
+      "scores": {
+        "creepScore": 0
+      },
+      "items": [
+        {
+          "itemID": 3865
+        },
+        {
+          "itemID": 1028
+        },
+        {
+          "itemID": 2003
+        },
+        {
+          "itemID": 2022
+        },
+        {
+          "itemID": 3340
+        }
+      ]
+    }
+  ]
+}

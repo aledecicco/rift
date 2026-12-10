@@ -12,8 +12,8 @@ sessions() {
   jq -c 'select(.source == "lcu" and .event.uri == "/lol-champ-select/v1/session" and .event.eventType != "Delete")
     | .event.data
     | {localPlayerCellId, queueId, timer: {phase: .timer.phase},
-       myTeam: [.myTeam[] | {cellId, assignedPosition, championId, championPickIntent, spell1Id, spell2Id}],
-       theirTeam: [.theirTeam[] | {cellId, assignedPosition, championId}],
+       myTeam: [.myTeam[] | {cellId, assignedPosition, championId, championPickIntent, spell1Id, spell2Id, selectedSkinId}],
+       theirTeam: [.theirTeam[] | {cellId, assignedPosition, championId, selectedSkinId}],
        actions: [.actions[] | [.[] | {actorCellId, championId, completed, isInProgress, isAllyAction, type}]]}' "$recording"
 }
 
@@ -24,6 +24,8 @@ sessions | jq -s '[.[] | select(.timer.phase == "BAN_PICK"
     and any(.actions[][]; .isInProgress and .isAllyAction and .championId != 0 and .type == "pick"))][0]' \
   >"$out/ban-pick.json"
 sessions | jq -s '[.[] | select(.timer.phase == "FINALIZATION")][0]' >"$out/finalization.json"
+# The last snapshot, with every skin chosen.
+sessions | jq -s 'last' >"$out/skins.json"
 
 for f in "$out"/*.json; do
   [ "$(jq -r 'type' "$f")" = object ] || { echo "no snapshot for $f" >&2; exit 1; }

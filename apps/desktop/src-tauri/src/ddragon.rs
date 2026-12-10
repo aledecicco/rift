@@ -71,6 +71,21 @@ pub struct ChampionDetail {
     pub resource: String,
     pub passive: Passive,
     pub spells: Vec<Spell>,
+    #[serde(skip)]
+    pub skins: Skins,
+}
+
+/// Each of a champion's skins by its number, with the skin whose art shows it: its own, or for a
+/// chroma, which has no art, the skin it colours.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Skins(BTreeMap<u16, u16>);
+
+impl Skins {
+    /// The skin whose art shows `skin`; the default skin for one Data Dragon does not list yet.
+    #[must_use]
+    pub fn art(&self, skin: u16) -> u16 {
+        self.0.get(&skin).copied().unwrap_or(0)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -111,6 +126,16 @@ struct RawDetail {
     partype: String,
     passive: RawPassive,
     spells: Vec<RawSpell>,
+    #[serde(default)]
+    skins: Vec<RawSkin>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawSkin {
+    num: u16,
+    /// Set on chromas: the skin they colour.
+    parent_skin: Option<u16>,
 }
 
 #[derive(Deserialize)]
@@ -183,6 +208,7 @@ pub async fn fetch_champion(
                 image: s.image.full,
             })
             .collect(),
+        skins: Skins(raw.skins.iter().map(|s| (s.num, s.parent_skin.unwrap_or(s.num))).collect()),
     })
 }
 
@@ -582,7 +608,13 @@ pub mod tests {
             "id": "Ahri", "key": "103", "name": "Ahri", "title": "the Nine-Tailed Fox",
             "tags": ["Mage", "Assassin"], "blurb": "A fox-like <i>vastaya</i>.", "partype": "Mana",
             "passive": { "name": "Essence Theft", "description": "Heals.<br/>More on takedowns.", "image": { "full": "Ahri_P.png" } },
-            "spells": (0..spells).map(spell).collect::<Vec<_>>()
+            "spells": (0..spells).map(spell).collect::<Vec<_>>(),
+            "skins": [
+                { "id": "103000", "num": 0, "name": "default", "chromas": false },
+                { "id": "103004", "num": 4, "name": "Popstar Ahri", "chromas": true },
+                { "id": "103008", "num": 8, "name": "Popstar Ahri (Amethyst)", "chromas": false, "parentSkin": 4 },
+                { "id": "103014", "num": 14, "name": "Star Guardian Ahri", "chromas": false }
+            ]
         }}})
     }
 
@@ -600,6 +632,7 @@ pub mod tests {
             resource: raw.partype,
             passive: Passive { name: raw.passive.name, description: String::new(), image: raw.passive.image.full },
             spells: vec![],
+            skins: Skins::default(),
         }
     }
 
@@ -637,6 +670,15 @@ pub mod tests {
         assert_eq!(ahri.spells[0].range.as_deref(), Some("970"));
         assert_eq!(ahri.spells[3].cost, None);
         assert_eq!(ahri.spells[3].range, None);
+    }
+
+    #[tokio::test]
+    async fn shows_a_chroma_in_its_skins_art() {
+        let server = serve_champion(ahri_file(4)).await;
+        let skins = fetch_champion(&reqwest::Client::new(), &server.uri(), "16.23.1", "Ahri").await.unwrap().skins;
+
+        assert_eq!([0, 4, 8, 14].map(|s| skins.art(s)), [0, 4, 4, 14]);
+        assert_eq!(skins.art(99), 0, "a skin newer than the data shows the default");
     }
 
     #[tokio::test]

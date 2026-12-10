@@ -12,8 +12,8 @@ afterEach(() => {
 });
 
 const players: LivePlayer[] = [
-  { riot_id: null, champion: "Ahri", position: "MIDDLE", ally: true, is_me: true },
-  { riot_id: null, champion: "MonkeyKing", position: "MIDDLE", ally: false, is_me: false },
+  { riot_id: null, champion: "Ahri", position: "MIDDLE", ally: true, is_me: true, skin: null },
+  { riot_id: null, champion: "MonkeyKing", position: "MIDDLE", ally: false, is_me: false, skin: 5 },
 ];
 
 const times = (first: number) => [
@@ -54,7 +54,11 @@ describe("LanePlan", () => {
     const rate = (await screen.findByText("Lane win rate")).parentElement;
     expect(rate?.textContent).toBe("Lane win rate55.0%");
     expect(rate?.nextElementSibling?.textContent).toBe("this patch · 400 games");
-    screen.getByRole("button", { name: "Wukong" }).click();
+    const opponent = screen.getByRole("button", { name: "Wukong" });
+    expect(opponent.querySelector("img")?.getAttribute("src")).toBe(
+      "https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/MonkeyKing_5.jpg",
+    );
+    opponent.click();
     expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
     const rows = within(screen.getByRole("table", { name: "Item times" })).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual(["Item times1st2nd", "You9:2015:20", "Wukong10:2016:20"]);
