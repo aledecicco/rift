@@ -938,6 +938,9 @@ tbody tr:hover {
   background: var(--bar);
 }
 .sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   background: none;
   border: 0;
   min-height: 0;
@@ -953,6 +956,16 @@ tbody tr:hover {
 }
 .sort.active {
   color: var(--text);
+}
+.sort .icon {
+  opacity: 0;
+  transition: opacity 150ms var(--ease);
+}
+.sort:hover .icon {
+  opacity: 0.5;
+}
+.sort.active .icon {
+  opacity: 1;
 }
 .champ {
   display: flex;

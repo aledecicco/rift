@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { intervalText, percent, sortRows, tierOf, tierRows, titleCase, winInterval, withMargin } from "./tier";
+import { nextSort, percent, type Sort, sortRows, tierOf, tierRows, titleCase, winInterval } from "./tier";
 import type { Catalog, StatsSnapshot } from "./types";
 
 const catalog: Catalog = {
@@ -24,6 +24,8 @@ const catalog: Catalog = {
     },
   ],
 };
+
+const TIER_FIRST: Sort = { key: "tier", direction: "descending" };
 
 const snapshot: StatsSnapshot = {
   patch: "16.23",
@@ -84,7 +86,7 @@ describe("honest win rates", () => {
         { champion: 62, role: "TOP", games: 20_000, wins: 10_600 },
       ],
     });
-    const ranked = sortRows(rows, { role: null, query: "", sort: "winLow" });
+    const ranked = sortRows(rows, { role: null, query: "", sort: TIER_FIRST });
     expect(ranked.map((r) => [r.champion.name, r.tier])).toEqual([
       ["Wukong", "S"],
       ["Ahri", null],
@@ -95,35 +97,59 @@ describe("honest win rates", () => {
     expect([0.52, 0.505, 0.49, 0.475, 0.46].map((low) => tierOf(low, low + 0.01))).toEqual(["S", "A", "B", "C", "D"]);
     expect(tierOf(0.45, 0.65), "too wide to place").toBeNull();
   });
-
-  test("explains the margin in words", () => {
-    const row = { winRate: 0.55, winLow: 0.452, winHigh: 0.644, games: 1200 };
-    expect(withMargin(row)).toBe("55.0% ±9.6");
-    expect(intervalText(row)).toBe("From 1,200 games, the true win rate is very likely between 45.2% and 64.4%.");
-  });
 });
 
 describe("sortRows", () => {
   const rows = tierRows(catalog, snapshot);
+  const by = (sort: Sort) => sortRows(rows, { role: null, query: "", sort });
 
-  test("sorts best first by the chosen key", () => {
-    const byWin = sortRows(rows, { role: null, query: "", sort: "winRate" });
-    expect(byWin.map((r) => [r.champion.name, r.role])).toEqual([
+  test("sorts high to low, or low to high, by the chosen column", () => {
+    expect(by({ key: "winRate", direction: "descending" }).map((r) => [r.champion.name, r.role])).toEqual([
       ["Ahri", "MIDDLE"],
       ["Wukong", "JUNGLE"],
       ["Wukong", "TOP"],
     ]);
-    const byGames = sortRows(rows, { role: null, query: "", sort: "games" });
-    expect(byGames.map((r) => r.games)).toEqual([300, 200, 100]);
+    expect(by({ key: "games", direction: "descending" }).map((r) => r.games)).toEqual([300, 200, 100]);
+    expect(by({ key: "games", direction: "ascending" }).map((r) => r.games)).toEqual([100, 200, 300]);
+    expect(by({ key: "banRate", direction: "descending" }).map((r) => r.banRate)).toEqual([0.05, 0, 0]);
+  });
+
+  test("keeps rows without a tier last, whichever way the tiers run", () => {
+    const placed = tierRows(catalog, {
+      ...snapshot,
+      rows: [
+        { champion: 103, role: "MIDDLE", games: 20_000, wins: 10_600 },
+        { champion: 62, role: "TOP", games: 20_000, wins: 9_000 },
+        { champion: 62, role: "JUNGLE", games: 30, wins: 10 },
+      ],
+    });
+    const tiers = (direction: Sort["direction"]) =>
+      sortRows(placed, { role: null, query: "", sort: { key: "tier", direction } }).map((r) => r.tier);
+    expect(tiers("descending")).toEqual(["S", "D", null]);
+    expect(tiers("ascending")).toEqual(["D", "S", null]);
   });
 
   test("filters by role", () => {
-    expect(sortRows(rows, { role: "TOP", query: "", sort: "winRate" }).map((r) => r.champion.name)).toEqual(["Wukong"]);
+    expect(sortRows(rows, { role: "TOP", query: "", sort: TIER_FIRST }).map((r) => r.champion.name)).toEqual([
+      "Wukong",
+    ]);
   });
 
   test("matches names case-insensitively and ignores surrounding spaces", () => {
-    expect(sortRows(rows, { role: null, query: "  wuK ", sort: "winRate" })).toHaveLength(2);
-    expect(sortRows(rows, { role: null, query: "zed", sort: "winRate" })).toEqual([]);
+    expect(sortRows(rows, { role: null, query: "  wuK ", sort: TIER_FIRST })).toHaveLength(2);
+    expect(sortRows(rows, { role: null, query: "zed", sort: TIER_FIRST })).toEqual([]);
+  });
+});
+
+test("a new column sorts high to low first, the same column flips", () => {
+  expect(nextSort(TIER_FIRST, "games")).toEqual({ key: "games", direction: "descending" });
+  expect(nextSort({ key: "games", direction: "descending" }, "games")).toEqual({
+    key: "games",
+    direction: "ascending",
+  });
+  expect(nextSort({ key: "games", direction: "ascending" }, "games")).toEqual({
+    key: "games",
+    direction: "descending",
   });
 });
 

@@ -123,7 +123,7 @@ describe("ChampionPage", () => {
       .slice(1)
       .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
     expect(firstCells).toEqual(["Mid", "Support"]);
-    expect(within(table).getByText("52.3% ±3.3")).toBeTruthy();
+    expect(within(table).getByText("52.3%")).toBeTruthy();
     expect(await screen.findByText("Q › E › W")).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
     expect(await screen.findByText("Typical pace · Mid")).toBeTruthy();

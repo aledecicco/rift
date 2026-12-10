@@ -1,16 +1,7 @@
 import { createMemo, createSignal, For } from "solid-js";
 import { championIcon } from "./api";
-import {
-  intervalText,
-  percent,
-  ROLE_LABEL,
-  type SortKey,
-  sortRows,
-  TIER_RULE,
-  type TierRow,
-  titleCase,
-  withMargin,
-} from "./tier";
+import { Icon } from "./icons";
+import { nextSort, percent, ROLE_LABEL, type Sort, type SortKey, sortRows, type TierRow, titleCase } from "./tier";
 import { type Catalog, RANKS, type RankFilter, ROLES, type Role } from "./types";
 
 interface Props {
@@ -21,25 +12,24 @@ interface Props {
   onOpen: (slug: string) => void;
 }
 
-/** Every champion in every role, ranked by the win rate its games prove. */
+/** Every champion in every role, sortable by any number either way. */
 export function TierList(props: Props) {
   const [role, setRole] = createSignal<Role | null>(null);
   const [query, setQuery] = createSignal("");
-  const [sort, setSort] = createSignal<SortKey>("winLow");
+  const [sort, setSort] = createSignal<Sort>({ key: "tier", direction: "descending" });
   const rows = createMemo(() => sortRows(props.rows, { role: role(), query: query(), sort: sort() }));
 
-  const SortHeader = (h: { key: SortKey; label: string; title?: string }) => (
-    <th class="num" aria-sort={sort() === h.key ? "descending" : "none"}>
-      <button
-        type="button"
-        class={["sort", { active: sort() === h.key }]}
-        title={h.title}
-        onClick={() => setSort(h.key)}
-      >
-        {h.label}
-      </button>
-    </th>
-  );
+  const SortHeader = (h: { key: SortKey; label: string }) => {
+    const active = () => sort().key === h.key;
+    return (
+      <th class="num" aria-sort={active() ? sort().direction : "none"}>
+        <button type="button" class={["sort", { active: active() }]} onClick={() => setSort(nextSort(sort(), h.key))}>
+          <Icon name={active() && sort().direction === "ascending" ? "up" : "down"} size={14} />
+          {h.label}
+        </button>
+      </th>
+    );
+  };
 
   return (
     <article class="tier-list">
@@ -77,7 +67,7 @@ export function TierList(props: Props) {
             <th class="num">#</th>
             <th>Champion</th>
             <th>Role</th>
-            <SortHeader key="winLow" label="Tier" title={TIER_RULE} />
+            <SortHeader key="tier" label="Tier" />
             <SortHeader key="winRate" label="Win rate" />
             <SortHeader key="pickRate" label="Pick" />
             <SortHeader key="banRate" label="Ban" />
@@ -103,18 +93,10 @@ export function TierList(props: Props) {
                 </td>
                 <td class="dim">{ROLE_LABEL[row().role]}</td>
                 <td class="num">
-                  <span
-                    class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}
-                    title={row().tier ? TIER_RULE : "Too few games to place it yet."}
-                  >
-                    {row().tier ?? "–"}
-                  </span>
+                  <span class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}>{row().tier ?? "–"}</span>
                 </td>
-                <td
-                  class={["num", { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier }]}
-                  title={intervalText(row())}
-                >
-                  {withMargin(row())}
+                <td class={["num", { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier }]}>
+                  {percent(row().winRate)}
                 </td>
                 <td class="num">{percent(row().pickRate)}</td>
                 <td class="num">{percent(row().banRate)}</td>
