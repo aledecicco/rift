@@ -363,21 +363,56 @@ fieldset {
   padding: 3px 8px;
 }
 .player-search {
+  position: relative;
   display: flex;
-}
-.player-search select {
-  border-right: 0;
-  background-color: var(--ground);
 }
 .player-search input {
   width: 150px;
   background: var(--ground);
 }
-.player-search button {
+.player-search button[type="submit"] {
   display: grid;
   place-items: center;
   border-left: 0;
   padding: 0 10px;
+}
+.region-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 10px;
+  border-right: 0;
+  background: var(--ground);
+  font: 700 13px var(--display);
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.region-tag[aria-expanded="true"] {
+  background: var(--raise);
+  color: var(--text);
+}
+.region-grid {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(52px, 1fr));
+  gap: 4px;
+  padding: 8px;
+  background: var(--bar);
+  border: 1px solid var(--line);
+}
+.region-grid button {
+  padding: 0 8px;
+  font: 700 13px var(--display);
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.region-grid button[aria-pressed="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
 }
 .sign-in button {
   white-space: nowrap;
