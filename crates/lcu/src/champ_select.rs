@@ -57,6 +57,9 @@ pub struct Player {
     pub banning: Option<ChampionId>,
     /// Teammates only; `None` while the client reports none.
     pub summoner_spells: Option<[u32; 2]>,
+    /// The skin a teammate has chosen for their champion, by Data Dragon skin number. Teammates
+    /// only: the client shows every enemy in their default skin until the game loads.
+    pub skin: Option<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -102,6 +105,9 @@ struct RawMember {
     spell1_id: u32,
     #[serde(default, deserialize_with = "or_default")]
     spell2_id: u32,
+    /// The champion's id times 1000 plus the skin number, as in `103015`.
+    #[serde(default, deserialize_with = "or_default")]
+    selected_skin_id: u32,
 }
 
 #[derive(Deserialize)]
@@ -189,7 +195,13 @@ fn player(member: &RawMember, actions: &[&RawAction], me: i64, ally: bool) -> Pl
         }),
         banning: own().find(|a| a.kind == "ban" && a.is_in_progress).and_then(|a| champion(a.champion_id)),
         summoner_spells: (ally && member.spell1_id != 0).then_some([member.spell1_id, member.spell2_id]),
+        skin: skin(member.selected_skin_id, champion_id).filter(|_| ally),
     }
+}
+
+/// The skin number of a skin id, when the skin is of `champion`.
+fn skin(skin_id: u32, champion: u32) -> Option<u16> {
+    (champion != 0 && skin_id / 1000 == champion).then(|| u16::try_from(skin_id % 1000).ok()).flatten()
 }
 
 fn champion(id: u32) -> Option<ChampionId> {
@@ -273,6 +285,35 @@ mod tests {
         }
         assert!(select.allies.iter().all(|p| p.summoner_spells.is_some_and(|s| s[0] != 0)));
         assert!(select.allies.iter().chain(&select.enemies).all(|p| p.acting.is_none()));
+    }
+
+    #[test]
+    fn teammates_show_their_chosen_skins_and_enemies_none() {
+        let select = parse(&fixture("skins")).unwrap();
+
+        let allies: Vec<_> = select.allies.iter().map(|p| (p.champion.map(|c| c.0), p.skin)).collect();
+        assert_eq!(
+            allies,
+            [
+                (Some(234), Some(18)),
+                (Some(103), Some(0)),
+                (Some(89), Some(0)),
+                (Some(21), Some(18)),
+                (Some(85), Some(4))
+            ]
+        );
+        assert!(select.enemies.iter().all(|p| p.skin.is_none()), "the client hides enemy skins");
+    }
+
+    #[test]
+    fn a_skin_of_another_champion_is_no_skin() {
+        let mut session = fixture("skins");
+        session["myTeam"][0]["selectedSkinId"] = 103_015.into();
+        session["myTeam"][1]["selectedSkinId"] = 0.into();
+
+        let select = parse(&session).unwrap();
+        assert_eq!((select.allies[0].skin, select.allies[1].skin), (None, None));
+        assert!(parse(&fixture("ban-pick")).unwrap().allies.iter().all(|p| p.skin.is_none()));
     }
 
     #[test]

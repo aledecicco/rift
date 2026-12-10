@@ -269,7 +269,14 @@ pub mod tests {
     use super::*;
 
     fn player(champion: &str, position: Role, ally: bool) -> LivePlayer {
-        LivePlayer { riot_id: None, champion: champion.into(), position: Some(position), ally, is_me: false }
+        LivePlayer {
+            riot_id: None,
+            champion: champion.into(),
+            position: Some(position),
+            ally,
+            is_me: false,
+            skin: None,
+        }
     }
 
     fn snapshot(seconds: f64, cs: u32, deaths: Vec<DeathEvent>) -> LiveGame {
