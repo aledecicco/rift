@@ -36,14 +36,14 @@ Two claims carry equal weight, and Rift stands on the combination:
 - Without `RIFT_STATS_URL` / `RIFT_SERVER_URL`, stats, builds and profiles are mock data, labelled "Mock stats" in the header. Features that need the server and cannot work without it (boards, Sign in with Riot, putting a game on the boards, server-backed Insights) are disabled, never explained. The app never mentions the server, environment variables or how it is set up.
 - The overlay is read in a glance during play, over the game, at any resolution.
 - Champion select is time-pressured; imports happen only on a click.
-- Development and UI work happen on Linux; League, champion select and the overlay only run on Windows.
+- Development and UI work happen on Linux; League, champion select and the overlay only run on Windows. The browser preview (`pnpm dev`) answers as the server would, so every screen shows its numbers; `?online=0` shows Rift without it and `?form=steady|tired` sets the session form.
 
 ## Capabilities and Constraints
 
 - Shipped and working without the server:
-  - Home that follows the client: Play with one-click role pickers, Accept and Decline when a match is found (on every page), session form, focus goal, last game, patch changes for your champions; the Now tab follows champion select, loading, in game and after game, and can be left and returned to.
-  - Tier list by role and rank with two-way sorting; champion pages (kit with P/Q/W/E/R tiles, build, runes, skill order, typical pace); imports only during champion select.
-  - Champion select: live picks and bans (who is banning or picking, teammates' hovered bans), ban suggestions for your lane, rune, spell and item-set import (runes overwrite the selected page when every slot is taken), draft help from your pool, team shapes, opponent notes.
+  - Home that follows the client: Play with one-click role pickers that start on the player's main and second role (read from their recorded games, the way their champions are), a Play button that wears the session form (inviting when fresh, hazard-framed when their own record says they do worse now, never blocking), Accept and Decline when a match is found (on every page), focus goal, last game, patch changes for your champions; the Now tab follows champion select, loading, in game and after game, and can be left and returned to.
+  - Tier list by role and rank with two-way sorting, opening on the player's main role; champion pages (kit with P/Q/W/E/R tiles, build, runes, skill order, typical pace); imports only during champion select.
+  - Champion select: live picks and bans (who is banning or picking, teammates' hovered bans), ban suggestions for your lane, the build opening on your assigned lane (else your own role), rune, spell and item-set import (runes overwrite the selected page when every slot is taken), draft help from your pool, team shapes, opponent notes.
   - In game: your build, focus goal and badge runs, the lane (lane win rate, item times), both teams. The overlay: CS/min, pace, ghost, clear splits, focus goal, next skill, skill max order, next item with gold still missing, build path; it fades until Tab is held, then can be dragged, and keeps its position between sessions.
   - After the game: review, the one thing, clips, notes. Your games with badge plates and Your patterns; Insights; Your year; patch notes with earlier patches; player search on your region, profiles with each game's two teams.
 - Built, waiting on the server being deployed: real stats, builds and profiles; global boards; Sign in with Riot; badge rarity.

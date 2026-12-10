@@ -1,9 +1,10 @@
 import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
+import { createSignal } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TierList } from "./TierList";
 import { tierRows } from "./tier";
-import type { Catalog, RankFilter, StatsSnapshot } from "./types";
+import type { Catalog, RankFilter, Role, StatsSnapshot } from "./types";
 
 const catalog: Catalog = {
   version: "16.23.1",
@@ -38,8 +39,17 @@ const snapshot: StatsSnapshot = {
 afterEach(cleanup);
 
 function show(onRank = vi.fn<(rank: RankFilter) => void>(), onOpen = vi.fn<(slug: string) => void>()) {
+  const [role, setRole] = createSignal<Role | null>(null);
   render(() => (
-    <TierList catalog={catalog} rows={tierRows(catalog, snapshot)} rank="ALL" onRank={onRank} onOpen={onOpen} />
+    <TierList
+      catalog={catalog}
+      rows={tierRows(catalog, snapshot)}
+      role={role()}
+      onRole={setRole}
+      rank="ALL"
+      onRank={onRank}
+      onOpen={onOpen}
+    />
   ));
   return { onRank, onOpen, user: userEvent.setup() };
 }

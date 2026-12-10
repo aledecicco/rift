@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { championIcon } from "./api";
-import { ROLE_LABEL } from "./tier";
+import { LaneMark } from "./icons";
 import type { Catalog, ChampionId, ChampSelect, ChampSelectPhase, ChampSelectPlayer, PickState } from "./types";
 
 interface Props {
@@ -71,7 +71,7 @@ export function ChampSelectPanel(props: Props) {
       <For each={teamProps.players}>
         {(player) => (
           <li class={{ me: player.is_me, acting: player.acting !== null }}>
-            <span class="dim position">{player.position ? ROLE_LABEL[player.position] : ""}</span>
+            <LaneMark role={player.position} />
             <Show when={champion(player.champion)} fallback={<span class="slot" />}>
               {(c) => (
                 <button type="button" class="link pick" onClick={() => props.onOpen(c().slug)}>

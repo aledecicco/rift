@@ -75,7 +75,7 @@ export function GoalCard() {
             save(makeGoal(kind(), n()));
           }}
         >
-          <fieldset class="goal-kinds" aria-label="Goal">
+          <fieldset class="segmented goal-kinds" aria-label="Goal">
             <For each={GOAL_KINDS}>
               {(k) => (
                 <button

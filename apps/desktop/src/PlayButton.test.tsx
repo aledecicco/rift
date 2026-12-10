@@ -17,11 +17,10 @@ const evening = (day: number, results: boolean[]) =>
     game({ ended_at: new Date(2026, 0, day, 18).getTime() + (i + 1) * HALF_HOUR, seconds: 1800, won }),
   );
 
-function serve(games: GameRecord[], start: QueuePhase | null) {
+function serve(start: QueuePhase | null) {
   let phase = start;
   const calls: unknown[] = [];
   mockIPC((cmd, args) => {
-    if (cmd === "games") return [...games].reverse();
     if (cmd === "queue_phase") return phase;
     if (cmd === "play") {
       calls.push(args);
@@ -53,9 +52,10 @@ const label = async () => (await button()).textContent?.trim();
 
 describe("PlayButton", () => {
   test("queues with the chosen roles, then stops", async () => {
-    const calls = serve([], "idle");
-    render(() => <PlayButton now={() => new Date(2026, 0, 5, 18).getTime()} pollMs={60_000} />);
+    const calls = serve("idle");
+    render(() => <PlayButton games={[]} now={() => new Date(2026, 0, 5, 18).getTime()} pollMs={60_000} />);
     expect(await screen.findByText("Fresh")).toBeTruthy();
+    await waitFor(async () => expect((await button()).className).toBe("play-button idle fresh"));
 
     const first = within(screen.getByRole("group", { name: "First role" }));
     expect(first.getByRole("button", { name: "Mid" }).getAttribute("aria-pressed")).toBe("true");
@@ -66,6 +66,7 @@ describe("PlayButton", () => {
     expect(first.getByRole("button", { name: "Mid" }).getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(await button());
     await waitFor(async () => expect(await label()).toBe("Stop"));
+    expect((await button()).className, "the form shows only while ready to queue").toBe("play-button searching");
     expect(calls).toEqual([{ roles: ["JUNGLE", "TOP"] }]);
     expect(localStorage.getItem("rift.roles")).toBe('["JUNGLE","TOP"]');
 
@@ -74,9 +75,37 @@ describe("PlayButton", () => {
     expect(calls).toEqual([{ roles: ["JUNGLE", "TOP"] }, "stop"]);
   });
 
+  test("starts on the player's main and second role until they pick their own", async () => {
+    const played = (role: GameRecord["role"], n: number) => Array.from({ length: n }, () => game({ role }));
+    serve("idle");
+    const games = [...played("BOTTOM", 2), ...played("JUNGLE", 3), ...played(null, 4), ...played("MIDDLE", 1)];
+    render(() => <PlayButton games={games} pollMs={60_000} />);
+    const pressed = (slot: string) =>
+      within(screen.getByRole("group", { name: slot }))
+        .getAllByRole("button")
+        .filter((b) => b.getAttribute("aria-pressed") === "true")
+        .map((b) => b.getAttribute("aria-label"));
+    await screen.findByRole("group", { name: "First role" });
+    expect([pressed("First role"), pressed("Second role")]).toEqual([["Jungle"], ["Bot"]]);
+
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Second role" })).getByRole("button", { name: "Support" }),
+    );
+    await waitFor(() => expect(pressed("Second role")).toEqual(["Support"]));
+    cleanup();
+
+    // A choice made once holds over the games; one role played tops up with Mid.
+    render(() => <PlayButton games={played("TOP", 5)} pollMs={60_000} />);
+    expect(pressed("Second role")).toEqual(["Support"]);
+    cleanup();
+    localStorage.clear();
+    render(() => <PlayButton games={played("TOP", 5)} pollMs={60_000} />);
+    expect([pressed("First role"), pressed("Second role")]).toEqual([["Top"], ["Mid"]]);
+  });
+
   test("trades the two roles when the second is picked first", async () => {
-    serve([], "idle");
-    render(() => <PlayButton pollMs={60_000} />);
+    serve("idle");
+    render(() => <PlayButton games={[]} pollMs={60_000} />);
     const second = within(await screen.findByRole("group", { name: "Second role" }));
     fireEvent.click(second.getByRole("button", { name: "Mid" }));
     expect(localStorage.getItem("rift.roles")).toBe('["TOP","MIDDLE"]');
@@ -90,36 +119,40 @@ describe("PlayButton", () => {
       ...Array.from({ length: 10 }, (_, d) => evening(d + 1, [true, false, false, false])).flat(),
       ...evening(20, [true, false, false]),
     ];
-    serve(games, "idle");
-    render(() => <PlayButton now={() => (games.at(-1)?.ended_at ?? 0) + 60_000} pollMs={60_000} />);
+    serve("idle");
+    render(() => (
+      <PlayButton games={[...games].reverse()} now={() => (games.at(-1)?.ended_at ?? 0) + 60_000} pollMs={60_000} />
+    ));
     expect(await screen.findByText("Game 4 · hard spot")).toBeTruthy();
     expect(screen.getByText(/After 2 or more losses in a row you win 0.0%/)).toBeTruthy();
     expect(document.querySelector(".session")?.className).toBe("session tired");
+    await waitFor(async () => expect((await button()).className).toBe("play-button idle tired"));
+    expect(((await button()) as HTMLButtonElement).disabled, "a warning, never a block").toBe(false);
   });
 
   test("waits for the client, and is idle during a game", async () => {
-    serve([], null);
-    render(() => <PlayButton pollMs={60_000} />);
+    serve(null);
+    render(() => <PlayButton games={[]} pollMs={60_000} />);
     expect(await screen.findByText("Open the League client to queue.")).toBeTruthy();
     expect(((await button()) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
 
-    serve([], "playing");
-    render(() => <PlayButton pollMs={60_000} />);
+    serve("playing");
+    render(() => <PlayButton games={[]} pollMs={60_000} />);
     await waitFor(async () => expect(await label()).toBe("In game"));
   });
 
   test("accepts a match found from Rift, or declines it", async () => {
-    const calls = serve([], "ready_check");
-    render(() => <PlayButton pollMs={60_000} />);
+    const calls = serve("ready_check");
+    render(() => <PlayButton games={[]} pollMs={60_000} />);
     await waitFor(async () => expect(await label()).toBe("Accept"));
     fireEvent.click(await button());
     await waitFor(async () => expect(await label()).toBe("Accepted"));
     expect(calls).toEqual(["accept"]);
     cleanup();
 
-    const declined = serve([], "ready_check");
-    render(() => <PlayButton pollMs={60_000} />);
+    const declined = serve("ready_check");
+    render(() => <PlayButton games={[]} pollMs={60_000} />);
     fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
     await waitFor(async () => expect(await label()).toBe("Stop"));
     expect(declined).toEqual(["decline"]);

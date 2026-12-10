@@ -1,10 +1,11 @@
 import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
-import { GameNow } from "./NowViews";
-import { ahriBuild, catalog } from "./testing/fixtures";
+import { DraftNow, GameNow } from "./NowViews";
+import { ahriBuild, catalog, midDraft, snapshot } from "./testing/fixtures";
 import { own } from "./testing/timelines";
-import type { LivePlayer } from "./types";
+import { tierRows } from "./tier";
+import type { LivePlayer, Role } from "./types";
 
 afterEach(() => {
   cleanup();
@@ -74,5 +75,72 @@ describe("GameNow", () => {
       />
     ));
     expect(regions()).toEqual(["Live game"]);
+  });
+});
+
+describe("DraftNow", () => {
+  // Ahri is played mid most this patch, and support too.
+  const both = {
+    ...snapshot,
+    rows: [...snapshot.rows, { champion: 103, role: "UTILITY" as const, games: 900, wins: 470 }],
+  };
+
+  function draft(position: Role | null, mainRoles: Role[]) {
+    const asked: Role[] = [];
+    mockIPC((cmd, args) => {
+      if (cmd === "build") {
+        const role = (args as { role: Role }).role;
+        asked.push(role);
+        return ahriBuild(role);
+      }
+      if (cmd === "my_champions" || cmd === "matchups" || cmd === "games") return [];
+      throw new Error(`unexpected command ${cmd}`);
+    });
+    const select = midDraft();
+    select.allies = select.allies.map((p) => (p.is_me ? { ...p, position } : p));
+    render(() => (
+      <DraftNow
+        select={select}
+        catalog={catalog}
+        snapshot={both}
+        rows={tierRows(catalog, both)}
+        mainRoles={mainRoles}
+        rank="ALL"
+        onOpen={() => {}}
+      />
+    ));
+    return asked;
+  }
+  /** The build's role buttons, in order, and which is open. */
+  const tabs = async () => {
+    await screen.findByRole("button", { name: "Mid" });
+    return screen
+      .getAllByRole("button")
+      .filter((b) => ["Top", "Mid", "Support"].includes(b.textContent ?? ""))
+      .map((b) => [b.textContent, b.className]);
+  };
+
+  test("opens the build on the assigned lane, else on the player's own role the champion is played in", async () => {
+    draft("TOP", ["UTILITY"]);
+    expect(await tabs()).toEqual([
+      ["Top", "active"],
+      ["Support", ""],
+      ["Mid", ""],
+    ]);
+    cleanup();
+
+    const asked = draft(null, ["JUNGLE", "UTILITY"]);
+    expect(await tabs()).toEqual([
+      ["Support", "active"],
+      ["Mid", ""],
+    ]);
+    expect(asked[0]).toBe("UTILITY");
+    cleanup();
+
+    draft(null, []);
+    expect(await tabs()).toEqual([
+      ["Mid", "active"],
+      ["Support", ""],
+    ]);
   });
 });

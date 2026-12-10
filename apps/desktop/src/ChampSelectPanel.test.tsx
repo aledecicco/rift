@@ -11,7 +11,8 @@ const rows = (team: string) =>
     .getAllByRole("listitem")
     .map((li) =>
       [...li.children]
-        .map((cell) => cell.textContent?.trim())
+        // A lane reads by its icon's name.
+        .map((cell) => (cell.querySelector("[role=img]")?.getAttribute("aria-label") ?? cell.textContent)?.trim())
         .filter(Boolean)
         .join(" "),
     );

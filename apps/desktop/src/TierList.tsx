@@ -1,12 +1,15 @@
 import { createMemo, createSignal, For } from "solid-js";
 import { championIcon } from "./api";
-import { Icon } from "./icons";
+import { Icon, LANE_ICON } from "./icons";
 import { nextSort, percent, ROLE_LABEL, type Sort, type SortKey, sortRows, type TierRow, titleCase } from "./tier";
 import { type Catalog, RANKS, type RankFilter, ROLES, type Role } from "./types";
 
 interface Props {
   catalog: Catalog;
   rows: TierRow[];
+  /** The role shown; null for every role. */
+  role: Role | null;
+  onRole: (role: Role | null) => void;
   rank: RankFilter;
   onRank: (rank: RankFilter) => void;
   onOpen: (slug: string) => void;
@@ -14,10 +17,9 @@ interface Props {
 
 /** Every champion in every role, sortable by any number either way. */
 export function TierList(props: Props) {
-  const [role, setRole] = createSignal<Role | null>(null);
   const [query, setQuery] = createSignal("");
   const [sort, setSort] = createSignal<Sort>({ key: "tier", direction: "descending" });
-  const rows = createMemo(() => sortRows(props.rows, { role: role(), query: query(), sort: sort() }));
+  const rows = createMemo(() => sortRows(props.rows, { role: props.role, query: query(), sort: sort() }));
 
   const SortHeader = (h: { key: SortKey; label: string }) => {
     const active = () => sort().key === h.key;
@@ -35,12 +37,17 @@ export function TierList(props: Props) {
     <article class="tier-list">
       <nav class="toolbar" aria-label="Filters">
         <fieldset class="segmented" aria-label="Role">
-          <button type="button" aria-pressed={role() === null ? "true" : "false"} onClick={() => setRole(null)}>
+          <button
+            type="button"
+            aria-pressed={props.role === null ? "true" : "false"}
+            onClick={() => props.onRole(null)}
+          >
             All roles
           </button>
           <For each={ROLES}>
             {(r) => (
-              <button type="button" aria-pressed={role() === r ? "true" : "false"} onClick={() => setRole(r)}>
+              <button type="button" aria-pressed={props.role === r ? "true" : "false"} onClick={() => props.onRole(r)}>
+                <Icon name={LANE_ICON[r]} />
                 {ROLE_LABEL[r]}
               </button>
             )}
@@ -84,7 +91,7 @@ export function TierList(props: Props) {
                   <span class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}>{row().tier ?? "–"}</span>
                 </td>
                 <td>
-                  <div class="plate">
+                  <div class="name-plate">
                     <img
                       src={championIcon(props.catalog.version, row().champion.slug)}
                       alt=""
@@ -95,7 +102,10 @@ export function TierList(props: Props) {
                     <button type="button" class="name" onClick={() => props.onOpen(row().champion.slug)}>
                       {row().champion.name}
                     </button>
-                    <span class="role">{ROLE_LABEL[row().role]}</span>
+                    <span class="role">
+                      <Icon name={LANE_ICON[row().role]} size={14} />
+                      {ROLE_LABEL[row().role]}
+                    </span>
                   </div>
                 </td>
                 <td class={["num", "rate", { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier }]}>

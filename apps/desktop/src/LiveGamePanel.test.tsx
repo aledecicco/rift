@@ -41,6 +41,12 @@ describe("LiveGamePanel", () => {
     expect(team("Your team").getByText("1W 1L recently")).toBeTruthy();
     expect(team("Your team").getByText("Ahri")).toBeTruthy();
     expect(team("Your team").getByText("Bot")).toBeTruthy();
+    expect(
+      team("Your team")
+        .getAllByRole("img")
+        .map((lane) => lane.getAttribute("aria-label")),
+    ).toEqual(["Mid", "Top"]);
+    expect(team("Enemy team").getByRole("img", { name: "Bot" })).toBeTruthy();
     expect(team("Enemy team").getByText("Wukong")).toBeTruthy();
     expect(await team("Enemy team").findByText("No profile")).toBeTruthy();
     expect(lookups, "bots are never looked up").toEqual([

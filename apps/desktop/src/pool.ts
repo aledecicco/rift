@@ -27,14 +27,27 @@ export interface PoolAdvice {
 const magical = (c: ChampionSummary) => c.ratings.magic > c.ratings.attack;
 
 /**
+ * The player's main role and second role, from the roles of their recorded games: the most played
+ * first. Fewer when they played fewer roles.
+ */
+export function mainRoles(newestFirst: GameRecord[]): Role[] {
+  const count = new Map<Role, number>();
+  for (const g of newestFirst) if (g.role) count.set(g.role, (count.get(g.role) ?? 0) + 1);
+  // Counted newest first, so of two roles played as often the one played last stays ahead.
+  return [...count]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([role]) => role);
+}
+
+/**
  * What the player's champion pool lacks in their main role, from their own games and this patch's
  * numbers, and one champion that would fill the gap.
  */
 export function poolDoctor(newestFirst: GameRecord[], catalog: Catalog, snapshot: StatsSnapshot): PoolAdvice | null {
-  const roles = new Map<Role, GameRecord[]>();
-  for (const g of newestFirst) if (g.role) roles.set(g.role, [...(roles.get(g.role) ?? []), g]);
-  const [role, games] = [...roles].sort((a, b) => b[1].length - a[1].length)[0] ?? [];
-  if (!role || !games || games.length < MIN_ROLE_GAMES) return null;
+  const role = mainRoles(newestFirst)[0];
+  const games = newestFirst.filter((g) => g.role === role);
+  if (!role || games.length < MIN_ROLE_GAMES) return null;
 
   const bySlug = new Map(catalog.champions.map((c) => [c.slug, c]));
   const played = new Map<string, GameRecord[]>();

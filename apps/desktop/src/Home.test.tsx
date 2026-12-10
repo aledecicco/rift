@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Home, mainRole, pool } from "./Home";
+import { Home, pool } from "./Home";
 import { catalog, snapshot } from "./testing/fixtures";
 import { game } from "./testing/games";
 import { tierRows } from "./tier";
@@ -63,8 +63,8 @@ function serve(me: Me | null, patch: PatchNotes | Error = notes) {
 
 const unranked: Me = { riot_id: { game_name: "Fennec", tag_line: "EUW" }, level: 31, profile_icon: 7, solo: null };
 
-describe("pool and mainRole", () => {
-  test("rank champions by games and find the most played role", () => {
+describe("pool", () => {
+  test("ranks champions by games", () => {
     const games = [
       game({ champion: "Ahri", won: true }),
       game({ champion: "MonkeyKing", role: "TOP", won: false }),
@@ -75,8 +75,6 @@ describe("pool and mainRole", () => {
       { slug: "MonkeyKing", games: 3, wins: 1 },
       { slug: "Ahri", games: 1, wins: 1 },
     ]);
-    expect(mainRole(games)).toBe("TOP");
-    expect(mainRole([])).toBeNull();
   });
 });
 

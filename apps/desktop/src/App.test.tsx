@@ -254,6 +254,7 @@ describe("App", () => {
     await openChampions(user);
 
     const role = within(screen.getByRole("group", { name: "Role" }));
+    expect(role.getByRole("button", { name: "All roles" }).getAttribute("aria-pressed")).toBe("true");
     await user.click(role.getByRole("button", { name: "Top" }));
     expect(championOrder()).toEqual(["Wukong"]);
     expect(role.getByRole("button", { name: "Top" }).getAttribute("aria-pressed")).toBe("true");
@@ -261,6 +262,27 @@ describe("App", () => {
     await user.click(role.getByRole("button", { name: "All roles" }));
     await user.type(screen.getByPlaceholderText("Search champion"), "ah");
     expect(championOrder()).toEqual(["Ahri"]);
+  });
+
+  test("opens the champions on the player's main role, and keeps their own choice after", async () => {
+    serve({ games: [game({ role: "TOP" }), game({ role: "MIDDLE" }), game({ role: "TOP" })] });
+    const user = userEvent.setup();
+    render(() => <App />);
+    await screen.findByRole("button", { name: "Play" });
+    await openChampions(user);
+    const pressed = () =>
+      within(screen.getByRole("group", { name: "Role" }))
+        .getAllByRole("button")
+        .filter((b) => b.getAttribute("aria-pressed") === "true")
+        .map((b) => b.textContent);
+    await expect.poll(pressed).toEqual(["Top"]);
+    expect(championOrder()).toEqual(["Wukong"]);
+
+    await user.click(screen.getByRole("button", { name: "All roles" }));
+    await user.click(tab("Games"));
+    await openChampions(user);
+    expect(pressed()).toEqual(["All roles"]);
+    expect(championOrder()).toEqual(["Ahri", "Wukong"]);
   });
 
   test("re-sorts when a column header is clicked", async () => {
