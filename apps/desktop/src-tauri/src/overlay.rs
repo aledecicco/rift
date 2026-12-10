@@ -12,6 +12,48 @@ use crate::builds::BuildView;
 use crate::ddragon::Item;
 use crate::history::Death;
 
+/// The overlay's widgets, each a window of its own over the game, so the player puts each where
+/// they look for it. All three hear the same `Overlay` and draw their own lines of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Widget {
+    /// The player's own numbers, and the death recap while they are dead.
+    Pace,
+    /// The jungler's first clear and its camps' respawns, and the lane opponent.
+    Lane,
+    /// The skill to level, the next item and the build path.
+    Build,
+}
+
+impl Widget {
+    /// Top to bottom, as they stack until the player moves them.
+    pub const ALL: [Self; 3] = [Self::Pace, Self::Lane, Self::Build];
+    /// Every widget's width.
+    pub const WIDTH: f64 = 220.0;
+
+    /// Its window's label, by which the page knows which widget to draw.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Pace => "overlay-pace",
+            Self::Lane => "overlay-lane",
+            Self::Build => "overlay-build",
+        }
+    }
+
+    /// Its window's height: room for every line it can show at once, as measured in the preview.
+    #[must_use]
+    pub const fn height(self) -> f64 {
+        match self {
+            // The death recap with its goal, six lines (203px); alive, four lines are 145px.
+            Self::Pace => 206.0,
+            // The first clear's time, the opponent's level and finished item, both respawn lines (163px).
+            Self::Lane => 166.0,
+            // Skill, max, next item, gold, its parts on two rows, and path (225px).
+            Self::Build => 228.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Overlay {
     /// Data Dragon version, for icons.

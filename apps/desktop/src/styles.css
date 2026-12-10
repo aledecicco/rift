@@ -3573,7 +3573,7 @@ tbody tr:hover {
   padding: 2px 0;
 }
 
-/* The in-game overlay: a compact score bug over the game. */
+/* The in-game overlay: compact score bugs over the game, one window a widget. */
 .overlay-window,
 .overlay-window body {
   background: transparent;
@@ -3596,6 +3596,20 @@ tbody tr:hover {
 .overlay.held {
   opacity: 1;
   cursor: move;
+}
+/* A widget with nothing to say is not there. Held, its name stands in, so it can still be placed. */
+.overlay:not(:has(> p, > ol)) {
+  display: none;
+}
+.overlay.held:not(:has(> p, > ol)) {
+  display: grid;
+}
+.overlay.held:not(:has(> p, > ol))::before {
+  content: attr(aria-label);
+  font: 700 12px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
 }
 .overlay p {
   display: flex;

@@ -1229,7 +1229,8 @@ export async function installPreview() {
     }, 3000);
   }
 
-  if (params.get("window") === "overlay") {
+  // `?window=overlay-pace`, `overlay-lane` or `overlay-build`: one widget of the overlay.
+  if (params.get("window")?.startsWith("overlay-")) {
     const item = (id: number, name: string, owned: boolean) => ({ item: { id, name, gold: 0 }, owned });
     const camp = Number(params.get("camp") ?? 6);
     // `?dead=1` shows the player dead: killed by the enemy jungler two levels up, with two enemies on
