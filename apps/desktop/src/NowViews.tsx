@@ -4,6 +4,7 @@ import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
 import { GameBuild } from "./GameBuild";
 import { GameReview } from "./GamesPage";
+import { FocusGoal } from "./GoalCard";
 import { Icon } from "./icons";
 import { LanePlan } from "./LanePlan";
 import { LiveGamePanel } from "./LiveGamePanel";
@@ -92,6 +93,7 @@ export function GameNow(props: {
               <img class="stage-art" src={splash(m().champion)} alt="" />
               <div class="stage-body">
                 <h2 class="stage-title">{name(m().champion)}</h2>
+                <FocusGoal />
               </div>
             </section>
             <div class="game-body">

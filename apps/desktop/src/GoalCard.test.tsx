@@ -3,7 +3,7 @@ import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test } from "vitest";
-import { GoalCard } from "./GoalCard";
+import { FocusGoal, GoalCard } from "./GoalCard";
 import type { Goal, GoalSummary } from "./types";
 
 afterEach(async () => {
@@ -91,5 +91,35 @@ describe("GoalCard", () => {
     await user.click(await screen.findByRole("button", { name: "Set a goal" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("could not save: disk full")).toBeTruthy();
+  });
+});
+
+describe("FocusGoal", () => {
+  test("shows the goal, its streak and recent games, with nothing to change", async () => {
+    const results = [true, false, true, true].map((met) => ({ goal: csAt10, value: met ? 72 : 61, met }));
+    serve({ goal: csAt10, results, streak: 2 });
+    render(() => <FocusGoal />);
+
+    const goal = await screen.findByRole("region", { name: "Focus goal" });
+    expect(within(goal).getByText("Focus goal").parentElement?.textContent).toBe("Focus goal70 CS by 10 minutes");
+    expect(within(goal).getByText("2 in a row")).toBeTruthy();
+    const dots = within(goal)
+      .getAllByRole("listitem")
+      .map((d) => d.textContent);
+    expect(dots).toEqual(["Met", "Missed", "Met", "Met"]);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  test("leaves out the streak before the first met game, and stays away without a goal", async () => {
+    serve({ goal: csAt10, results: [], streak: 0 });
+    render(() => <FocusGoal />);
+    const goal = await screen.findByRole("region", { name: "Focus goal" });
+    expect(goal.textContent).toBe("Focus goal70 CS by 10 minutes");
+    cleanup();
+
+    serve({ goal: null, results: [], streak: 0 });
+    const { container } = render(() => <FocusGoal />);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(container.textContent).toBe("");
   });
 });

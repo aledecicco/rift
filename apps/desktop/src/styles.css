@@ -996,6 +996,21 @@ tbody tr:hover {
 .game-stage .stage-title {
   font-size: 64px;
 }
+.focus-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.focus-goal .streak {
+  font: 700 17px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.focus-goal .result-dot {
+  flex: none;
+  width: 18px;
+}
 .game-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

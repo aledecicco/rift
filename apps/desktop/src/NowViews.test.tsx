@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@solidjs/testing-library";
+import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
 import { GameNow } from "./NowViews";
@@ -25,6 +25,8 @@ function serve() {
       case "matchups":
       case "games":
         return [];
+      case "goals":
+        return { goal: { kind: "deaths", max: 4 }, results: [], streak: 0 };
     }
     throw new Error(`unexpected command ${cmd}`);
   });
@@ -37,11 +39,15 @@ const regions = () =>
     .filter((name) => ["Your game", "Build", "Lane plan", "Live game"].includes(name ?? ""));
 
 describe("GameNow", () => {
-  test("puts the player's champion, their build and their lane above both teams", async () => {
+  test("puts the player's champion and goal, their build and their lane above both teams", async () => {
     serve();
     render(() => <GameNow players={players} catalog={catalog} rank="ALL" region="EUW1" onOpenPlayer={() => {}} />);
 
-    expect(await screen.findByRole("heading", { name: "Ahri" })).toBeTruthy();
+    const stage = within(screen.getByRole("region", { name: "Your game" }));
+    expect(stage.getByRole("heading", { name: "Ahri" })).toBeTruthy();
+    expect((await stage.findByRole("region", { name: "Focus goal" })).textContent).toBe(
+      "Focus goalAt most 4 deaths in the game",
+    );
     expect(await screen.findByText("Mid · 4,000 games")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "vs Wukong" })).toBeTruthy();
     expect(regions()).toEqual(["Your game", "Build", "Lane plan", "Live game"]);

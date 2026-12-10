@@ -350,10 +350,12 @@ export async function installPreview() {
   let records = games(now, phase === "after");
   let goals: GoalSummary = {
     goal: { kind: "cs_at_ten", target: 70 },
-    results: records
-      .slice(0, 10)
-      .reverse()
-      .map((g) => ({ goal: { kind: "cs_at_ten", target: 70 }, value: g.cs[9] ?? 0, met: (g.cs[9] ?? 0) >= 70 })),
+    // Met in the last three games, so the dots agree with the streak.
+    results: [false, true, false, true, true, false, false, true, true, true].map((met, i) => ({
+      goal: { kind: "cs_at_ten", target: 70 },
+      value: met ? 71 + (i % 5) : 58 + i,
+      met,
+    })),
     streak: 3,
   };
   const me: Me = {
