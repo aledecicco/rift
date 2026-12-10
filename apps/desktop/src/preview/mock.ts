@@ -1169,6 +1169,36 @@ export async function installPreview() {
           return matchDetail(String(a.riotId), String(a.matchId), catalog, now);
         case "patch_notes":
           return notes(catalog, typeof a.patch === "string" ? a.patch : catalog.patch);
+        case "patch_calls": {
+          // The stats server sizes calls from earlier patches; here every numeric change gets one.
+          if (!online) return null;
+          const patch = notes(catalog, typeof a.patch === "string" ? a.patch : catalog.patch);
+          const changed = patch.champions.filter((c) => c.changes.some((change) => change.before !== null));
+          return {
+            from: patch.from,
+            to: patch.to,
+            champions: changed.map((c, i) => {
+              const up = c.changes.every((change) => change.verdict !== "nerf");
+              const predicted = (up ? 1 : -1) * (0.4 + noise(c.id) * 1.6);
+              const before = 48 + noise(c.id * 13) * 5;
+              const games = Math.round(400 + noise(c.id * 17) * 3000);
+              return {
+                id: c.id,
+                slug: c.slug,
+                name: c.name,
+                role: MAIN_ROLE[catalog.champions.find((x) => x.id === c.id)?.tags[0] ?? ""] ?? "TOP",
+                before: { games: games * 4, rate: before },
+                direction: up ? "up" : "down",
+                predicted,
+                now: i % 3 === 2 ? null : { games, rate: before + predicted + (noise(c.id * 19) - 0.5) * 1.4 },
+              };
+            }),
+            record: [
+              { patch: patch.from, calls: 14, right: 11 },
+              { patch: patchBefore(patch.from), calls: 9, right: 6 },
+            ],
+          };
+        }
         case "champ_select":
           if (phase !== "draft") return null;
           return params.get("stage") === "bans" ? bans(catalog) : draft(catalog, params.get("stage"));
