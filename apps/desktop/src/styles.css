@@ -1223,35 +1223,34 @@ tbody tr:hover {
   margin: 0 0 8px;
   font-size: 26px;
 }
-.spikes {
-  position: relative;
-  list-style: none;
-  height: 3.6rem;
-  margin: 12px 150px 8px 0;
-  padding: 0;
+.item-times {
+  width: auto;
+  margin: 4px 0 8px;
+  font: 700 17px var(--display);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
 }
-.spikes::before {
-  content: "";
-  position: absolute;
-  inset: 50% 0 auto;
-  border-top: 2px solid var(--line);
+.item-times thead th {
+  position: static;
+  background: none;
+  padding: 4px 20px 4px 0;
 }
-.spike {
-  position: absolute;
-  bottom: 50%;
-  display: flex;
-  align-items: flex-start;
-  height: 1.6rem;
-  padding-left: 4px;
-  border-left: 2px solid var(--blue);
-  font-size: 12px;
-  white-space: nowrap;
+.item-times th[scope="row"] {
+  padding: 6px 28px 6px 0;
+  text-align: left;
+  letter-spacing: 0.04em;
 }
-.spike.them {
-  top: 50%;
-  bottom: auto;
-  align-items: flex-end;
-  border-color: var(--rose);
+.item-times td {
+  padding: 6px 20px 6px 0;
+}
+.item-times tbody tr:hover {
+  background: none;
+}
+.item-times .you th {
+  color: var(--blue-ink);
+}
+.item-times .them th {
+  color: var(--rose);
 }
 .comp-read {
   margin: 0 0 8px;

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@solidjs/testing-library";
+import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
 import { LanePlan } from "./LanePlan";
@@ -22,7 +22,7 @@ const times = (first: number) => [
 ];
 
 describe("LanePlan", () => {
-  test("shows the matchup, whose item lands first, and the player's own record", async () => {
+  test("shows the lane's win rate, both sides' item times, and the player's own record", async () => {
     mockIPC((cmd, args) => {
       const slug = (args as { slug?: string }).slug;
       if (cmd === "benchmark")
@@ -50,12 +50,55 @@ describe("LanePlan", () => {
       throw new Error(`unexpected ${cmd}`);
     });
     render(() => <LanePlan players={players} catalog={catalog} rank="ALL" />);
-    expect(await screen.findByText("Ahri 55.0%")).toBeTruthy();
-    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toContain("You, 1st item · 9:20");
+    const rate = (await screen.findByText("Lane win rate")).parentElement;
+    expect(rate?.textContent).toBe("Lane win rate55.0%");
+    expect(rate?.nextElementSibling?.textContent).toBe("this patch · likely 50.1%–59.8% · 400 games");
+    const rows = within(screen.getByRole("table", { name: "Item times" })).getAllByRole("row");
+    expect(rows.map((r) => r.textContent)).toEqual(["Item times1st2nd", "You9:2015:20", "Wukong10:2016:20"]);
     expect(await screen.findByText("He all-ins at 6.")).toBeTruthy();
     expect(screen.getByRole("region", { name: "Your notes against Wukong" }).textContent).toMatch(
       /^You vs Wukong0W 1L/,
     );
+  });
+
+  test("marks a side's missing times and drops the table when neither side has any", async () => {
+    let opponentTimes = true;
+    mockIPC((cmd, args) => {
+      const slug = (args as { slug?: string }).slug;
+      if (cmd === "benchmark") {
+        if (slug === "Ahri") throw "no benchmark";
+        return opponentTimes
+          ? {
+              champion: 0,
+              role: "MIDDLE",
+              patch: "16.23",
+              rank: "ALL",
+              games: 900,
+              cs: [],
+              gold: [],
+              core_item_times: times(620),
+            }
+          : null;
+      }
+      if (cmd === "matchups") return [];
+      if (cmd === "games") return [];
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(() => <LanePlan players={players} catalog={catalog} rank="ALL" />);
+    const table = await screen.findByRole("table", { name: "Item times" });
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .map((r) => r.textContent),
+    ).toContain("You––");
+    expect(screen.queryByText("Lane win rate")).toBeNull();
+    cleanup();
+
+    opponentTimes = false;
+    render(() => <LanePlan players={players} catalog={catalog} rank="ALL" />);
+    expect(await screen.findByRole("region", { name: "Lane plan" })).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   test("stays out of the way without a lane opponent", () => {
