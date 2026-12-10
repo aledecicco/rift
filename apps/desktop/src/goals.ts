@@ -1,4 +1,4 @@
-import type { Goal, GoalProgress } from "./types";
+import type { Goal, GoalProgress, GoalResult } from "./types";
 
 export type GoalKind = Goal["kind"];
 
@@ -56,3 +56,7 @@ export function progressParts(progress: GoalProgress): { value: string; detail: 
       return { value: `${value} / ${goal.max} deaths`, detail: null };
   }
 }
+
+/** The number a game reached on its goal, as the goal counts it: 74 CS, 7.3 a minute, 2 deaths. */
+export const reached = (result: GoalResult) =>
+  result.goal.kind === "cs_per_minute" ? result.value.toFixed(1) : String(Math.round(result.value));

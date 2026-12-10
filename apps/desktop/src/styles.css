@@ -2375,8 +2375,9 @@ tbody tr:hover {
 .game-detail .game-review > h3 {
   display: none;
 }
-.game-detail .game-review + .lineups {
-  margin-top: 24px;
+/* The goal and badges, both teams, then the review, 20px apart. */
+.game-detail > :not(:first-child) {
+  margin-top: var(--gap);
 }
 .game-review h3 {
   margin-top: 0;
@@ -3080,16 +3081,39 @@ tbody tr:hover {
   font-weight: 400;
   letter-spacing: 0.06em;
 }
-.game-badges {
-  margin: 0 0 14px;
+/* One game's goal and badges: plates at 22px beside the goal's verdict tile, rows aligned. */
+.game-highlights {
+  margin: 0;
 }
-.game-badges .plate-title {
+.game-highlights .plate-title {
   padding: 12px 12px 10px;
   font-size: 22px;
 }
-.game-badges .plate-body {
+.game-highlights .plate-body {
   padding: 8px 12px 10px;
-  background: var(--raise);
+}
+/* The goal's tile lines up with the plates: its number with their titles, the goal with their text. */
+.goal-verdict {
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: 0;
+  padding: 0;
+}
+.goal-head,
+.goal-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 10px;
+}
+.goal-head {
+  justify-content: flex-end;
+}
+.goal-foot {
+  padding-top: 8px;
+}
+.goal-verdict .tile-hero strong {
+  font-size: 40px;
 }
 .patch-notes > section {
   margin-top: 20px;

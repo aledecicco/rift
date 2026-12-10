@@ -499,6 +499,8 @@ export interface GameRecord {
    * show; null for games recorded before Rift read them.
    */
   badges: Badge[] | null;
+  /** How the focus goal went; null without a goal, in a game too short to count, or one recorded before Rift kept it. */
+  goal: GoalResult | null;
 }
 
 /** One side of a recorded game's scoreboard, top to support. */

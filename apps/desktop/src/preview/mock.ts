@@ -112,6 +112,7 @@ function games(now: number, justEnded: boolean): GameRecord[] {
     const jungle = champion === "LeeSin" || champion === "Viego";
     const perMin = 5.2 + noise(i) * 2.6;
     const seconds = 1500 + Math.round(noise(i + 40) * 900);
+    const won = noise(i + 3) > 0.45;
     const deaths = Array.from({ length: Math.round(noise(i + 9) * 7) }, (_, d) => ({
       at: 200 + d * 210 + Math.round(noise(i * d) * 100),
       killer: ["Zed", "Kindred", "Graves", null][d % 4] ?? null,
@@ -127,7 +128,7 @@ function games(now: number, justEnded: boolean): GameRecord[] {
       skin: skin(champion, i),
       role: jungle ? "JUNGLE" : champion === "Jinx" ? "BOTTOM" : "MIDDLE",
       opponent: ["Kindred", "Zed", "Graves", "Syndra", "Caitlyn"][i % 5] ?? null,
-      won: noise(i + 3) > 0.45,
+      won,
       seconds,
       cs: Array.from({ length: Math.floor(seconds / 60) }, (_, m) => Math.round((m + 1) * perMin)),
       deaths,
@@ -136,8 +137,10 @@ function games(now: number, justEnded: boolean): GameRecord[] {
       first_clear: jungle ? [92, 118, 141, 168, 195, 221] : [],
       player: { puuid: "puuid-me", region: "EUW1" },
       teams: null,
-      // What the game itself proved: the newest game kept its Immortal and Penta.
-      badges: i === 0 ? [BADGES.penta, ...(deaths.length === 0 && seconds >= 1200 ? [BADGES.immortal] : [])] : [],
+      // What the game itself proved: the newest game was won after losing an inhibitor.
+      badges: i === 0 && won ? [BADGES.inhibitor] : [],
+      // The newest game met the CS goal, the third in a row, as the goal card says.
+      goal: i === 0 ? { goal: { kind: "cs_at_ten", target: 70 }, value: 75, met: true } : null,
     });
   }
   return out;
@@ -212,8 +215,9 @@ function history(now: number): GameRecord[] {
           first_clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
           player: { puuid: "puuid-me", region: "EUW1" },
           teams: null,
-          // Recorded before Rift read badges from the game.
+          // Recorded before Rift read badges from the game or kept the goal with it.
           badges: null,
+          goal: null,
         };
         start = game.ended_at + 5 * 60_000;
         return game;
@@ -229,6 +233,11 @@ const BADGES = {
   immortal: { id: "immortal", title: "Immortal", description: "Never died in a game of 20 minutes or more" },
   hp: { id: "one-hp", title: "1 HP Club", description: "Lived through a fight on single-digit health" },
   penta: { id: "penta", title: "Penta", description: "A pentakill" },
+  inhibitor: {
+    id: "lost-inhibitor",
+    title: "Lost an Inhibitor, Still Won",
+    description: "Won after losing an inhibitor",
+  },
   main: {
     id: "main-character",
     title: "Main Character",

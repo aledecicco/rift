@@ -3,7 +3,7 @@ import type { Channel } from "@tauri-apps/api/core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Rarity, rarities } from "./badges";
-import { GameReview } from "./GameReview";
+import { GameHighlights, GameReview } from "./GameReview";
 import { catalog } from "./testing/fixtures";
 import { death, game } from "./testing/games";
 import type { Badge, GameRecord, ReplayOpened, ReplayStep } from "./types";
@@ -160,17 +160,11 @@ describe("GameReview", () => {
     expect(shown.querySelector(".clear-splits .third")?.textContent).toBe("Full clear3:12.4");
   });
 
-  test("leads with the badges earned in the game, with how rare each is", async () => {
+  test("leaves the badges to the game's highlights", async () => {
     serve();
-    const penta = { id: "penta", title: "Penta", description: "A pentakill" };
-    review(game(), { badges: [penta] });
-    const here = await screen.findByRole("list", { name: "Badges in this game" });
-    expect(here.textContent).toBe("PentaA pentakill");
-    cleanup();
-
-    review(game(), { badges: [penta], rarity: rarities([{ badge: penta, games: 8, of: 12_000 }]) });
-    const rare = await screen.findByRole("list", { name: "Badges in this game" });
-    expect(rare.querySelector(".rarity")?.textContent).toBe("legendary1 in 1,500 games");
+    review(game({ badges: [penta] }));
+    await screen.findByRole("region", { name: "Game review" });
+    expect(screen.queryByText("Penta")).toBeNull();
   });
 
   test("films the game's highlights from one click and lists each clip", async () => {
@@ -284,5 +278,52 @@ describe("GameReview", () => {
     fireEvent.click(button);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(asked).toEqual([]);
+  });
+});
+
+const penta = { id: "penta", title: "Penta", description: "A pentakill" };
+const highlights = (g: GameRecord, props: { badges?: Badge[]; rarity?: Map<string, Rarity>; streak?: number } = {}) =>
+  render(() => <GameHighlights game={g} badges={props.badges ?? []} rarity={props.rarity} streak={props.streak} />);
+
+describe("GameHighlights", () => {
+  test("shows the badges earned in the game, with how rare each is", () => {
+    highlights(game(), { badges: [penta] });
+    expect(screen.getByRole("list", { name: "Goal and badges" }).textContent).toBe("PentaA pentakill");
+    cleanup();
+
+    highlights(game(), { badges: [penta], rarity: rarities([{ badge: penta, games: 8, of: 12_000 }]) });
+    const rare = screen.getByRole("list", { name: "Goal and badges" });
+    expect(rare.querySelector(".rarity")?.textContent).toBe("legendary1 in 1,500 games");
+  });
+
+  test("leads with how the focus goal went: the number, met or missed, the goal and the run it extends", () => {
+    const met = { goal: { kind: "cs_at_ten", target: 70 }, value: 74, met: true } as const;
+    highlights(game({ goal: met }), { badges: [penta], streak: 4 });
+    const [goal, plate] = within(screen.getByRole("list", { name: "Goal and badges" })).getAllByRole("listitem");
+    expect(goal?.getAttribute("aria-label")).toBe("Focus goal");
+    expect(goal?.textContent).toBe("Focus goal74Met70 CS by 10 minutes4 in a row");
+    expect(goal?.querySelector(".call")?.className).toBe("call better");
+    expect(plate?.textContent).toBe("PentaA pentakill");
+    cleanup();
+
+    const missed = { goal: { kind: "cs_per_minute", target: 7 }, value: 6.44, met: false } as const;
+    highlights(game({ goal: missed }), { streak: 0 });
+    const tile = screen.getByRole("listitem", { name: "Focus goal" });
+    expect(tile.textContent).toBe("Focus goal6.4Missed7 CS per minute");
+    expect(tile.className).toContain("worse");
+    cleanup();
+
+    highlights(game({ goal: { ...met, value: 75 } }), { streak: 1 });
+    expect(screen.getByRole("listitem", { name: "Focus goal" }).textContent, "a run of one is no run").not.toContain(
+      "in a row",
+    );
+  });
+
+  test("shows nothing for a game that earned neither, or holds no badges at all", () => {
+    highlights(game({ badges: [] }));
+    expect(screen.queryByRole("list")).toBeNull();
+    cleanup();
+    highlights(game({ badges: null }));
+    expect(screen.queryByRole("list")).toBeNull();
   });
 });

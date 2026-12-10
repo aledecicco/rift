@@ -1,6 +1,6 @@
 import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
 import { fetchGoals, onGoals, setGoal } from "./api";
-import { describeGoal, GOAL_KINDS, type GoalKind, goalNumber, makeGoal } from "./goals";
+import { describeGoal, GOAL_KINDS, type GoalKind, goalNumber, makeGoal, reached } from "./goals";
 import type { GoalResult, GoalSummary } from "./types";
 
 /** Results shown as dots, newest last. */
@@ -158,5 +158,32 @@ export function FocusGoal() {
         </Show>
       </Loading>
     </Errored>
+  );
+}
+
+/**
+ * How the focus goal went in one game, as a verdict tile: the number the game reached, MET or
+ * MISSED in the side colours, the goal, and the run of goals met that it extends.
+ */
+export function GoalVerdict(props: { result: GoalResult; streak?: number }) {
+  const call = () => (props.result.met ? "better" : "worse");
+  return (
+    <li class={["verdict-tile", "goal-verdict", call()]} aria-label="Focus goal">
+      <span class="goal-head">
+        <span class="tile-label">Focus goal</span>
+        <span class="tile-hero">
+          <strong>{reached(props.result)}</strong>
+          <span class={["call", call()]}>{props.result.met ? "Met" : "Missed"}</span>
+        </span>
+      </span>
+      <span class="goal-foot">
+        <span class="tile-label">{describeGoal(props.result.goal)}</span>
+        <Show when={props.result.met && (props.streak ?? 0) > 1}>
+          <span class="plate-runs">
+            <span class="run">{props.streak} in a row</span>
+          </span>
+        </Show>
+      </span>
+    </li>
   );
 }

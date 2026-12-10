@@ -13,6 +13,7 @@ use rift_types::{Badge, Role};
 use serde::{Deserialize, Serialize};
 
 use crate::clear::{ClearTimer, Respawn, Split, full_clear};
+use crate::goals::GoalResult;
 
 /// Shorter games are remakes and are not kept.
 const SHORTEST_GAME: f64 = 5.0 * 60.0;
@@ -72,6 +73,10 @@ pub struct GameRecord {
     /// order badges show. `None` for games recorded before Rift read them.
     #[serde(default)]
     pub badges: Option<Vec<Badge>>,
+    /// How the focus goal went in the game. `None` without a goal, in a game too short to count,
+    /// or in games recorded before Rift kept it.
+    #[serde(default)]
+    pub goal: Option<GoalResult>,
 }
 
 impl GameRecord {
@@ -102,6 +107,8 @@ pub struct Ended {
     pub game_id: Option<u64>,
     pub patch: Option<String>,
     pub player: Option<Identity>,
+    /// The focus goal's result, when the game counted for it.
+    pub goal: Option<GoalResult>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -210,6 +217,7 @@ impl Tape {
             teams: self.teams,
             kills: self.kills,
             badges: Some(badges::proven(&Feats { won: self.won == Some(true), seconds, ..self.feats })),
+            goal: ended.goal,
         })
     }
 }
@@ -387,7 +395,7 @@ pub mod tests {
         let mut last = snapshot(f64::from(minutes * 60) + 4.0, minutes * cs_per_minute, vec![death(420)]);
         last.won = Some(true);
         tape.update(&last);
-        tape.finish(Ended { at: 1_000, game_id: Some(42), patch: Some("16.23".into()), player: None }).unwrap()
+        tape.finish(Ended { at: 1_000, game_id: Some(42), patch: Some("16.23".into()), ..Ended::default() }).unwrap()
     }
 
     #[test]

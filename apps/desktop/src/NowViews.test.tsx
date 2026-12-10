@@ -1,14 +1,17 @@
 import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
-import { DraftNow, GameNow } from "./NowViews";
+import { AfterNow, DraftNow, GameNow } from "./NowViews";
 import { ahriBuild, catalog, midDraft, snapshot } from "./testing/fixtures";
+import { death, game, scoreboard, scoreboardTeams } from "./testing/games";
 import { own } from "./testing/timelines";
 import { tierRows } from "./tier";
-import type { LivePlayer, Role } from "./types";
+import type { Badge, GameRecord, LivePlayer, Role } from "./types";
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // The review's clips stop listening asynchronously; let them finish before the event mock goes.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   clearMocks();
 });
 
@@ -178,5 +181,82 @@ describe("DraftNow", () => {
       ["Mid", "active"],
       ["Support", ""],
     ]);
+  });
+});
+
+describe("AfterNow", () => {
+  const penta = { id: "penta", title: "Penta", description: "A pentakill" };
+  const met = { goal: { kind: "deaths", max: 3 }, value: 2, met: true } as const;
+
+  function serveAfter() {
+    const asked: string[] = [];
+    mockIPC(
+      (cmd) => {
+        asked.push(cmd);
+        switch (cmd) {
+          case "goals":
+            return { goal: met.goal, results: [met, met, met], streak: 3 };
+          case "recorded_teams":
+            return scoreboardTeams();
+          case "benchmark":
+            return null;
+        }
+        throw new Error(`unexpected command ${cmd}`);
+      },
+      { shouldMockEvents: true },
+    );
+    return asked;
+  }
+
+  const afterGame = (g: GameRecord, badges: Badge[] = []) =>
+    render(() => (
+      <AfterNow
+        game={g}
+        catalog={catalog}
+        online={false}
+        favourites={new Map()}
+        badges={badges}
+        rarity={new Map()}
+        onChange={() => {}}
+        onDone={() => {}}
+      />
+    ));
+  const thirds = () =>
+    [...screen.getByRole("region", { name: "Result" }).querySelectorAll(".third")].map((t) => t.textContent);
+
+  test("leads with the result and the player's line, then the goal and badges, both teams, and the review", async () => {
+    serveAfter();
+    afterGame(game({ teams: scoreboard(), goal: met, badges: [penta], seconds: 1694 }), [penta]);
+
+    expect(screen.getByRole("heading", { name: "Victory" })).toBeTruthy();
+    expect(thirds()).toEqual(["Ahri28:14", "K / D / A5 / 2 / 9", "CS211 · 7.5/min", "Vision21"]);
+    const run = await screen.findByText("3 in a row");
+    expect(run.closest("li")?.getAttribute("aria-label")).toBe("Focus goal");
+    const highlights = screen.getByRole("list", { name: "Goal and badges" });
+    expect(highlights.textContent).toContain("PentaA pentakill");
+    const [ours] = await screen.findAllByRole("table");
+
+    const order = [
+      screen.getByRole("region", { name: "Result" }),
+      highlights,
+      ours as HTMLElement,
+      screen.getByRole("region", { name: "Game review" }),
+    ];
+    order.slice(1).forEach((later, i) => {
+      expect(order[i]?.compareDocumentPosition(later), `${later.tagName} comes after`).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+  });
+
+  test("falls back on the farm and deaths it recorded, and implies nothing it does not know", async () => {
+    const asked = serveAfter();
+    afterGame(game({ deaths: [death(), death({ at: 900 })] }));
+
+    expect(thirds()).toEqual(["Ahri30:34", "CS/min6.9", "Deaths2"]);
+    expect(await screen.findByRole("region", { name: "Game review" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Goal and badges" }), "no goal, no badge data").toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(asked).not.toContain("recorded_teams");
   });
 });

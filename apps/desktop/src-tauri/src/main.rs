@@ -401,13 +401,17 @@ impl Goals {
         tracker.progress(goal)
     }
 
-    /// Records the goal's result for the game that just ended, and starts afresh.
-    fn finish_game(&self) -> std::io::Result<()> {
+    /// Records the goal's result for the game that just ended, and starts afresh. The result, when
+    /// the game counted for the goal.
+    fn finish_game(&self) -> Option<goals::GoalResult> {
         let tracker = std::mem::take(&mut *self.tracker());
         let mut book = self.book();
-        let Some(result) = book.goal.and_then(|goal| tracker.finish(goal)) else { return Ok(()) };
+        let result = book.goal.and_then(|goal| tracker.finish(goal))?;
         book.record(result);
-        book.save(&self.path)
+        if let Err(e) = book.save(&self.path) {
+            eprintln!("could not save the goal's result: {e}");
+        }
+        Some(result)
     }
 
     fn set(&self, goal: Option<goals::Goal>) -> std::io::Result<goals::GoalSummary> {
@@ -593,9 +597,7 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
             o
         })
     } else {
-        if let Err(e) = goals.finish_game() {
-            eprintln!("could not save the goal's result: {e}");
-        }
+        let goal = goals.finish_game();
         let (game_id, player) = match client_rest().await {
             Ok(rest) => (
                 lcu::replay::current_game_id(&rest).await.ok().flatten(),
@@ -604,7 +606,7 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
             Err(_) => (None, None),
         };
         let patch = handle.state::<AppState>().catalog().await.ok().map(|c| c.patch.as_str().to_owned());
-        if let Err(e) = log.finish_game(history::Ended { at: now_millis(), game_id, patch, player }) {
+        if let Err(e) = log.finish_game(history::Ended { at: now_millis(), game_id, patch, player, goal }) {
             eprintln!("could not save the game: {e}");
         }
         if let Some(game_id) = game_id {
@@ -1281,14 +1283,22 @@ mod tests {
         for name in ["early", "mid", "late", "ended"] {
             assert_eq!(log.follow(&read(name)), (None, vec![]), "no first clear on the overlay");
         }
-        log.finish_game(history::Ended { at: 7, game_id: Some(42), patch: Some("16.23".into()), player: None })
-            .unwrap();
+        let met = goals::GoalResult { goal: goals::Goal::Deaths { max: 5 }, value: 5.0, met: true };
+        let ended = history::Ended {
+            at: 7,
+            game_id: Some(42),
+            patch: Some("16.23".into()),
+            goal: Some(met),
+            ..Default::default()
+        };
+        log.finish_game(ended).unwrap();
         log.finish_game(history::Ended { at: 8, ..history::Ended::default() }).unwrap();
 
         let reopened = GameLog::open(path);
         let games = reopened.history().games.clone();
         assert_eq!(games.len(), 1, "one game, kept once");
         assert_eq!((games[0].ended_at, games[0].won, games[0].deaths.len()), (7, Some(true), 5));
+        assert_eq!(games[0].goal, Some(met), "with how the focus goal went");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1441,8 +1451,9 @@ mod tests {
         let progress = app.follow(&ten_minutes).unwrap();
         assert_eq!((progress.value, progress.state), (60.0, goals::State::Met));
         app.follow(&late);
-        app.finish_game().unwrap();
-        app.finish_game().unwrap();
+        let met = app.finish_game().unwrap();
+        assert_eq!((met.goal, met.value, met.met), (goal, 60.0, true));
+        assert_eq!(app.finish_game(), None, "no game since");
 
         let reopened = Goals::open(path);
         let summary = reopened.summary();

@@ -1,18 +1,31 @@
-import { Show } from "solid-js";
-import { championArt } from "./api";
+import { createSignal, Show } from "solid-js";
+import { championArt, fetchGoals } from "./api";
 import { BuildPanel } from "./BuildPanel";
+import type { Rarity } from "./badges";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
 import { GameBuild } from "./GameBuild";
+import { GameHighlights } from "./GameReview";
 import { BadgeRuns, GameReview } from "./GamesPage";
 import { FocusGoal } from "./GoalCard";
 import { Icon } from "./icons";
 import { LanePlan } from "./LanePlan";
 import { LiveGamePanel } from "./LiveGamePanel";
+import { Teams } from "./MatchDetails";
 import { clock } from "./PacePanel";
 import { type Favourites, ownSkin } from "./skins";
 import type { TierRow } from "./tier";
-import type { Catalog, ChampSelect, GameRecord, LivePlayer, RankFilter, Region, Role, StatsSnapshot } from "./types";
+import type {
+  Badge,
+  Catalog,
+  ChampSelect,
+  GameRecord,
+  LivePlayer,
+  RankFilter,
+  Region,
+  Role,
+  StatsSnapshot,
+} from "./types";
 
 /** Champion select: both teams, the player's build ready to import, and picks from their pool. */
 export function DraftNow(props: {
@@ -143,7 +156,10 @@ export function GameNow(props: {
   );
 }
 
-/** Just after a game: the result, the one thing to work on, and each death. */
+/**
+ * Just after a game: the result with the player's own line, how the focus goal went and the badges,
+ * both teams' scoreboard, then the review: the one thing, clips, a note and each death.
+ */
 export function AfterNow(props: {
   game: GameRecord;
   catalog: Catalog;
@@ -151,12 +167,26 @@ export function AfterNow(props: {
   online: boolean;
   /** The player's favourite skin on each champion. */
   favourites: Favourites;
+  /** The game's badges: Riot's once its timeline has them, else the ones the game itself proved. */
+  badges: Badge[];
+  /** How rare each badge is, by id. */
+  rarity: Map<string, Rarity>;
   onChange: () => void;
   onDone: () => void;
+  onOpenPlayer?: (riotId: string) => void;
+  onOpenChampion?: (slug: string) => void;
 }) {
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
-  const cs = () => (props.game.cs.at(-1) ?? 0) / Math.max(1, props.game.seconds / 60);
+  const perMinute = (cs: number) => (cs / Math.max(1, props.game.seconds / 60)).toFixed(1);
   const result = () => (props.game.won === null ? "Game over" : props.game.won ? "Victory" : "Defeat");
+  /** The player's own line on the scoreboard the game showed at its end. */
+  const mine = () => props.game.teams?.flatMap((t) => t.players).find((p) => p.me) ?? null;
+  // The game just recorded is the goal book's latest, so the book's run of goals met ends with it.
+  const [streak, setStreak] = createSignal<number>();
+  fetchGoals().then(
+    (summary) => setStreak(summary.streak),
+    () => {},
+  );
   return (
     <article class="now after-now">
       <section
@@ -179,20 +209,61 @@ export function AfterNow(props: {
               <b>{name(props.game.champion)}</b>
               <span>{clock(props.game.seconds)}</span>
             </span>
-            <span class="third">
-              <b>CS/min</b>
-              <span>{cs().toFixed(1)}</span>
-            </span>
-            <span class="third">
-              <b>Deaths</b>
-              <span>{props.game.deaths.length}</span>
-            </span>
+            <Show
+              when={mine()}
+              fallback={
+                <>
+                  <span class="third">
+                    <b>CS/min</b>
+                    <span>{perMinute(props.game.cs.at(-1) ?? 0)}</span>
+                  </span>
+                  <span class="third">
+                    <b>Deaths</b>
+                    <span>{props.game.deaths.length}</span>
+                  </span>
+                </>
+              }
+            >
+              {(line) => (
+                <>
+                  <span class="third">
+                    <b>K / D / A</b>
+                    <span>
+                      {line().kills} / {line().deaths} / {line().assists}
+                    </span>
+                  </span>
+                  <span class="third">
+                    <b>CS</b>
+                    <span>
+                      {line().cs} · {perMinute(line().cs)}/min
+                    </span>
+                  </span>
+                  <Show when={line().vision}>
+                    {(vision) => (
+                      <span class="third">
+                        <b>Vision</b>
+                        <span>{vision()}</span>
+                      </span>
+                    )}
+                  </Show>
+                </>
+              )}
+            </Show>
           </div>
           <button type="button" class="next-game" onClick={() => props.onDone()}>
             Next game <Icon name="right" />
           </button>
         </div>
       </section>
+      <GameHighlights game={props.game} badges={props.badges} rarity={props.rarity} streak={streak()} />
+      <Show when={props.game.teams}>
+        <Teams
+          source={{ kind: "recorded", endedAt: props.game.ended_at }}
+          catalog={props.catalog}
+          onOpenPlayer={props.onOpenPlayer}
+          onOpenChampion={props.onOpenChampion}
+        />
+      </Show>
       <GameReview game={props.game} name={name} online={props.online} onChange={props.onChange} />
     </article>
   );

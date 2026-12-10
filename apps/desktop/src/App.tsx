@@ -365,8 +365,12 @@ export function App(props: { now?: () => number }) {
                     catalog={catalog()}
                     online={online()}
                     favourites={favourites()}
+                    badges={lines().find((l) => l.endedAt === g().ended_at)?.badges ?? []}
+                    rarity={rarity()}
                     onChange={loadGames}
                     onDone={() => setMovedOnFrom(g().ended_at)}
+                    onOpenPlayer={openPlayer}
+                    onOpenChampion={openChampion}
                   />
                 )}
               </Match>
