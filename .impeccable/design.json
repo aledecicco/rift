@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-10T16:33:56+00:00",
+  "generatedAt": "2026-12-10T20:07:22+00:00",
   "title": "Design System: Rift",
   "extensions": {
     "colorMeta": {
@@ -301,6 +301,11 @@
         "name": "reduced-motion",
         "value": "animations and transitions cut to 0.01ms",
         "purpose": "prefers-reduced-motion: reduce stops every loop the ready-check pulse and the skill glow included."
+      },
+      {
+        "name": "plate-in",
+        "value": "clip-path inset(100% 0 0 0) to inset(0) with a 12px rise, 700ms on the default ease, once",
+        "purpose": "A badge proven during the game wiping up onto the live screen's shelf like a lower third going to air; under reduced motion the plate is simply there."
       }
     ],
     "breakpoints": [
@@ -315,6 +320,10 @@
       {
         "name": "stack-draft",
         "value": "900px"
+      },
+      {
+        "name": "stack-live",
+        "value": "760px"
       }
     ]
   },
@@ -448,6 +457,14 @@
       "css": ".ds-ready { display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: #16171f; border-bottom: 2px solid #4c8dff; color: #f4f4f6; } .ds-ready .tally { width: 9px; height: 9px; border-radius: 50%; background: #ff2d55; animation: ds-t 1.6s ease-in-out infinite; } @keyframes ds-t { 50% { opacity: 0.35; } } .ds-ready strong { font: 700 20px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.04em; } .ds-ready button { min-height: 34px; cursor: pointer; text-transform: uppercase; } .ds-ready .acc { padding: 8px 22px; border: 0; background: #4c8dff; color: #fff; font: 700 17px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.05em; } .ds-ready .dec { padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 700 15px 'Saira Condensed', 'Bahnschrift', sans-serif; } .ds-ready button:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .ds-ready .tally { animation: none; } }"
     },
     {
+      "name": "Live Screen Timeline",
+      "kind": "custom",
+      "refersTo": "timeline-row",
+      "description": "The in-game Now tab as a live screen for a second monitor: the timeline, newest first, rows of Raise tinted 9% blue for the player's side and 9% rose for the enemy's, a Dim time in a fixed 44px column, a 28px mark (champion tile, item icon or drawn objective glyph), 15px Saira caps words, and Paper call chips (Rose outlined on the enemy's rows). Beside it sit the pace tracks (a lower third, the overlay's gap, a Dim EXPECTED after its dash, over a 72px line: yours Ally Blue, the expected dashed Dim), the badge shelf, the items path with when each came, and the deaths.",
+      "html": "<section class=\"ds-feed\"><h3>TIMELINE</h3><ol><li class=\"ours\"><time>19:30</time><i></i><b>KILLED ORNN</b><em>PENTA KILL</em><em>ACE</em></li><li class=\"theirs\"><time>15:40</time><i></i><b>LOST A TOWER</b></li><li><time>14:50</time><i></i><b>BUILT PLATED STEELCAPS</b></li><li class=\"theirs\"><time>14:20</time><i></i><b>KILLED BY ZED</b></li><li class=\"ours\"><time>8:40</time><i></i><b>TOOK CLOUD DRAGON</b></li></ol></section>",
+      "css": ".ds-feed { width: 420px; padding: 16px; background: #16171f; color: #f4f4f6; font-family: 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; } .ds-feed h3 { margin: 0 0 12px; font-size: 18px; letter-spacing: 0.02em; } .ds-feed ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; } .ds-feed li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; background: #1e202b; font-weight: 700; font-size: 15px; letter-spacing: 0.02em; } .ds-feed li.ours { background: color-mix(in srgb, #4c8dff 9%, #1e202b); } .ds-feed li.theirs { background: color-mix(in srgb, #ff6b81 9%, #1e202b); } .ds-feed li.theirs b { color: #ff6b81; } .ds-feed time { width: 44px; text-align: right; color: #9c9eae; } .ds-feed i { width: 28px; height: 28px; background: #0c0d12; } .ds-feed em { padding: 2px 6px; font-style: normal; font-size: 12px; letter-spacing: 0.06em; background: #f4f4f6; color: #0c0d12; }"
+    },
+    {
       "name": "Overlay Line",
       "kind": "custom",
       "refersTo": "overlay",
@@ -541,7 +558,7 @@
       "Do draw icons as authored 24-grid SVGs with a 2px square-capped stroke; lanes are the exception, Riot's own position icons filled in currentColor.",
       "Do keep mock data badged in Mock Amber.",
       "Do disable a feature that cannot work yet at 50% opacity with no explanation.",
-      "Do honour reduced motion: the tally, calling pulse, search stripes, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.",
+      "Do honour reduced motion: the tally, calling pulse, search stripes, the ready-check pulse and loading sweep stop, the skill glow holds still, ability clips hold on their still, and a badge plate comes onto the live screen's shelf without its wipe.",
       "Do show each champion in the skin its player wears, and the player's own champion in the skin they wear most in place of the default."
     ],
     "donts": [

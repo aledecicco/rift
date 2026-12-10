@@ -12,6 +12,7 @@ mod game_cfg;
 mod goals;
 mod history;
 mod hud;
+mod live_view;
 mod overlay;
 mod patch_notes;
 mod profiles;
@@ -1197,6 +1198,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     app.manage(GameLog::open(history::history_path(&data_dir)));
     app.manage(timelines::Store::new(&data_dir));
     app.manage(account::Accounts::open(account::account_path(&data_dir)));
+    app.manage(live_view::Latest::default());
     let kept = tab::Kept::open(tab::placement_path(&data_dir));
     let window = overlay_window(app, browser_args, kept.placement())?;
     let glow = over_game(app, "glow", "Rift skill glow", (66.0, 66.0), browser_args)?;
@@ -1210,6 +1212,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
             games.send_replace(game);
         },
     ));
+    tauri::async_runtime::spawn(live_view::run(app.handle().clone(), snapshots.clone()));
     tauri::async_runtime::spawn(follow_game(app.handle().clone(), window, glow, game_shown, snapshots));
     tauri::async_runtime::spawn(backfill_scoreboards(app.handle().clone()));
     Ok(())
@@ -1260,6 +1263,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             matchups,
             champ_select,
             live_game,
+            live_view::live_view,
             import_runes,
             import_spells,
             import_items,

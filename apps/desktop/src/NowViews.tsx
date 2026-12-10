@@ -11,6 +11,7 @@ import { FocusGoal } from "./GoalCard";
 import { Icon } from "./icons";
 import { LanePlan } from "./LanePlan";
 import { LiveGamePanel } from "./LiveGamePanel";
+import { LiveBoard, LiveThirds } from "./LiveScreen";
 import { Teams } from "./MatchDetails";
 import { clock } from "./PacePanel";
 import { type Favourites, ownSkin } from "./skins";
@@ -21,6 +22,7 @@ import type {
   ChampSelect,
   GameRecord,
   LivePlayer,
+  LiveView,
   RankFilter,
   Region,
   Role,
@@ -101,21 +103,28 @@ export function DraftNow(props: {
 }
 
 /**
- * From the loading screen on: the player's champion, the build to follow and the lane, then both
- * teams with their ranks.
+ * From the loading screen on, a live screen for a second monitor beside the game: the player's
+ * champion with their numbers now, then what changes most first: CS and gold against the usual, the
+ * timeline, the badges, items and deaths so far, then the build, the lane and both teams.
  */
 export function GameNow(props: {
   players: LivePlayer[];
+  /** The game as the live screen shows it, once a game second; null until the game answers. */
+  live: LiveView | null;
   catalog: Catalog;
   rank: RankFilter;
   region: Region;
   /** The player's favourite skin on each champion. */
   favourites: Favourites;
+  /** How rare each badge is, by id. */
+  rarity: Map<string, Rarity>;
   onOpen: (slug: string) => void;
   onOpenPlayer: (riotId: string) => void;
 }) {
   const me = () => props.players.find((p) => p.is_me);
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+  /** The skin a champion of this game wears, as the game shows it. */
+  const skin = (slug: string) => props.players.find((p) => p.champion === slug)?.skin ?? null;
   return (
     <article class="now game-now">
       <Show when={me()}>
@@ -129,17 +138,24 @@ export function GameNow(props: {
               />
               <div class="stage-body">
                 <h2 class="stage-title">{name(m().champion)}</h2>
+                <Show when={props.live}>{(view) => <LiveThirds view={view()} />}</Show>
                 <FocusGoal />
                 <BadgeRuns />
               </div>
             </section>
+            <Show when={props.live}>
+              {(view) => (
+                <LiveBoard
+                  view={view()}
+                  version={props.catalog.version}
+                  rarity={props.rarity}
+                  name={name}
+                  skin={skin}
+                />
+              )}
+            </Show>
             <div class="game-body">
-              <GameBuild
-                slug={m().champion}
-                position={m().position ?? "MIDDLE"}
-                rank={props.rank}
-                version={props.catalog.version}
-              />
+              <GameBuild slug={m().champion} position={m().position ?? "MIDDLE"} rank={props.rank} />
               <LanePlan players={props.players} catalog={props.catalog} rank={props.rank} onOpen={props.onOpen} />
             </div>
           </>

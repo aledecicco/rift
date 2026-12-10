@@ -4,6 +4,8 @@ import type {
   Catalog,
   ChampSelect,
   LivePlayer,
+  LiveTrack,
+  LiveView,
   MatchDetailView,
   PlayerView,
   ProfileView,
@@ -284,6 +286,58 @@ export function capsGame(): MatchDetailView {
         ],
       },
     ],
+  };
+}
+
+const track = (you: number[], usual: number[], standing: LiveTrack["standing"]): LiveTrack => {
+  const at = (i: number, of: number) => (i === of - 1 ? 610 : (i + 1) * 60);
+  return {
+    you: you.map((value, i) => ({ at: at(i, you.length), value })),
+    usual: usual.map((value, i) => ({ at: at(i, you.length), value })),
+    standing,
+  };
+};
+
+/**
+ * Ahri at 10:10 of a game: a kill and a double kill, an assist, a dragon taken and a tower lost, a
+ * finished item, two deaths, a penta, and the path's second item next.
+ */
+export function liveView(overrides: Partial<LiveView> = {}): LiveView {
+  return {
+    at: 610,
+    respawn: null,
+    score: { level: 9, kills: 3, deaths: 2, assists: 1, cs: 72, vision: 11, gold: 4630 },
+    pace: {
+      cs: track([8, 15, 72], [6, 12, 61], "ahead"),
+      gold: track([500, 900, 4630], [500, 880, 4800], "even"),
+    },
+    feed: [
+      { kind: "kill", at: 200, victim: "MonkeyKing", streak: 1, ace: false },
+      { kind: "assist", at: 260, victim: "MonkeyKing" },
+      { kind: "objective", at: 300, objective: "ocean_dragon", ours: true, stolen: true, count: 1 },
+      { kind: "objective", at: 420, objective: "voidgrub", ours: false, stolen: false, count: 3 },
+      { kind: "kill", at: 500, victim: "MonkeyKing", streak: 2, ace: true },
+      { kind: "objective", at: 560, objective: "tower", ours: false, stolen: false, count: 1 },
+    ],
+    built: [{ at: 480, item: { id: 6655, name: "Luden's Echo", gold: 2850 } }],
+    deaths: [
+      { at: 330, killer: "MonkeyKing", killer_level: 8, level: 6, enemies: 2, unspent_gold: 1500 },
+      { at: 540, killer: null, killer_level: null, level: 8, enemies: 0, unspent_gold: 200 },
+    ],
+    badges: [{ id: "penta", title: "Penta", description: "A pentakill" }],
+    path: [
+      { item: { id: 6655, name: "Luden's Echo", gold: 2850 }, owned: true, at: 480 },
+      { item: { id: 3020, name: "Sorcerer's Shoes", gold: 1100 }, owned: false, at: null },
+      { item: { id: 3089, name: "Rabadon's Deathcap", gold: 3600 }, owned: false, at: null },
+    ],
+    next: {
+      gold: 450,
+      parts: [
+        { item: { id: 1001, name: "Boots", gold: 300 }, price: 300, affordable: true },
+        { item: { id: 1052, name: "Amplifying Tome", gold: 400 }, price: null, affordable: false },
+      ],
+    },
+    ...overrides,
   };
 }
 

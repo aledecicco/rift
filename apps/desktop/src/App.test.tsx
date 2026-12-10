@@ -4,9 +4,19 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
-import { ahriBuild, caps, capsGame, loadingScreen, midDraft } from "./testing/fixtures";
+import { ahriBuild, caps, capsGame, liveView, loadingScreen, midDraft } from "./testing/fixtures";
 import { game } from "./testing/games";
-import type { Catalog, ChampSelect, GameRecord, LivePlayer, Me, QueuePhase, RankFilter, StatsResponse } from "./types";
+import type {
+  Catalog,
+  ChampSelect,
+  GameRecord,
+  LivePlayer,
+  LiveView,
+  Me,
+  QueuePhase,
+  RankFilter,
+  StatsResponse,
+} from "./types";
 
 const catalog: Catalog = {
   version: "16.23.1",
@@ -66,6 +76,7 @@ function serve(
     failCatalog?: boolean;
     champSelect?: ChampSelect;
     liveGame?: LivePlayer[];
+    liveView?: LiveView;
     games?: GameRecord[];
     me?: Me | null;
     queue?: QueuePhase | null;
@@ -90,6 +101,8 @@ function serve(
           return null;
         case "champ_select":
           return handlers.champSelect ?? null;
+        case "live_view":
+          return handlers.liveView ?? null;
         case "live_game":
           return handlers.liveGame ?? null;
         case "games":
@@ -456,6 +469,22 @@ describe("App", () => {
     await emit("champ-select", null);
     expect(await screen.findByRole("region", { name: "Live game" })).toBeTruthy();
     expect(tab(/In game/).getAttribute("aria-current")).toBe("page");
+  });
+
+  test("follows the running game on the live screen, a game second at a time, until it ends", async () => {
+    serve({ liveGame: loadingScreen(), liveView: liveView() });
+    render(() => <App />);
+
+    const numbers = await screen.findByRole("region", { name: "Your numbers" });
+    expect(numbers.textContent).toContain("Time10:10");
+    expect(screen.getByRole("region", { name: "Timeline" })).toBeTruthy();
+    await emit("live-view", liveView({ at: 611, respawn: 9 }));
+    await expect.poll(() => screen.getByRole("region", { name: "Your numbers" }).textContent).toContain("Respawn0:09");
+    expect(screen.getByRole("region", { name: "Your numbers" }).textContent).toContain("Time10:11");
+
+    await emit("live-view", null);
+    await expect.poll(() => screen.queryByRole("region", { name: "Timeline" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Live game" }), "the players stay until the game is gone").toBeTruthy();
   });
 
   test("shows the running game's players and opens a player's profile", async () => {

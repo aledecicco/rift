@@ -5,6 +5,8 @@
 // It answers as the Rift server would, so every screen has its numbers; `?online=0` shows Rift
 // without its server. `?form=steady|tired` sets the session the Play button reads. In the draft,
 // `?stage=bans|pick|locked` shows the ban phase, the player still to pick, or their pick locked in.
+// In game, the live screen plays a made-up game from `?at=` seconds (15:00 by default) at `?speed=`
+// game seconds a second (1 by default): `?at=1165` reaches the pentakill, `?at=870` a death.
 
 import type { Channel } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
@@ -13,17 +15,24 @@ import { AFTER_MS } from "../phase";
 import { SESSION_BREAK_MS } from "../tilt";
 import type {
   Badge,
+  Benchmark,
   BuildChoice,
   BuildView,
   Catalog,
   ChampionDetail,
   ChampionSummary,
   ChampSelect,
+  Death,
   GameRecord,
   GoalSummary,
+  Item,
   LivePlayer,
+  LiveTrack,
+  LiveView,
   MatchDetailView,
   Me,
+  Moment,
+  NextItem,
   OwnGame,
   PatchNotes,
   PlayerView,
@@ -31,6 +40,7 @@ import type {
   ReplayStep,
   Role,
   ScoreTeam,
+  Spread,
   StatsSnapshot,
   Teams,
 } from "../types";
@@ -579,6 +589,143 @@ function live(): LivePlayer[] {
   ];
 }
 
+function benchmark(role: Role, rank: string, patch: string): Benchmark {
+  return {
+    champion: 0,
+    role,
+    patch,
+    rank: rank as Benchmark["rank"],
+    games: 3200,
+    cs: Array.from({ length: 30 }, (_, m) => ({ low: (m + 1) * 5.6, mid: (m + 1) * 6.1, high: (m + 1) * 6.5 })),
+    gold: Array.from({ length: 30 }, (_, m) => ({ low: 500 + m * 330, mid: 500 + m * 380, high: 500 + m * 430 })),
+    core_item_times: [
+      { low: 720, mid: 810, high: 930 },
+      { low: 1080, mid: 1200, high: 1380 },
+    ],
+  };
+}
+
+/** The made-up game the preview plays: Lee Sin in the jungle, each moment at its second. */
+const GAME_LENGTH = 30 * 60;
+const SCRIPT: Moment[] = [
+  { kind: "kill", at: 204, victim: "Zed", streak: 1, ace: false },
+  { kind: "assist", at: 290, victim: "Kindred" },
+  { kind: "objective", at: 358, objective: "voidgrub", ours: true, stolen: false, count: 3 },
+  { kind: "objective", at: 520, objective: "cloud_dragon", ours: true, stolen: false, count: 1 },
+  { kind: "kill", at: 605, victim: "Caitlyn", streak: 1, ace: false },
+  { kind: "kill", at: 609, victim: "Lulu", streak: 2, ace: false },
+  { kind: "objective", at: 690, objective: "tower", ours: true, stolen: false, count: 1 },
+  { kind: "objective", at: 782, objective: "herald", ours: false, stolen: false, count: 1 },
+  { kind: "objective", at: 940, objective: "tower", ours: false, stolen: false, count: 1 },
+  { kind: "objective", at: 970, objective: "ocean_dragon", ours: true, stolen: true, count: 1 },
+  { kind: "assist", at: 1065, victim: "Ornn" },
+  { kind: "kill", at: 1160, victim: "Zed", streak: 1, ace: false },
+  { kind: "kill", at: 1162, victim: "Kindred", streak: 2, ace: false },
+  { kind: "kill", at: 1164, victim: "Caitlyn", streak: 3, ace: false },
+  { kind: "kill", at: 1167, victim: "Lulu", streak: 4, ace: false },
+  { kind: "kill", at: 1170, victim: "Ornn", streak: 5, ace: true },
+  { kind: "objective", at: 1230, objective: "baron", ours: true, stolen: false, count: 1 },
+  { kind: "objective", at: 1260, objective: "inhibitor", ours: true, stolen: false, count: 1 },
+  { kind: "objective", at: 1475, objective: "tower", ours: true, stolen: false, count: 1 },
+  { kind: "objective", at: 1560, objective: "elder_dragon", ours: false, stolen: false, count: 1 },
+];
+const DEATHS: Death[] = [
+  { at: 432, killer: "Kindred", killer_level: 7, level: 5, enemies: 2, unspent_gold: 640 },
+  { at: 860, killer: "Zed", killer_level: 11, level: 9, enemies: 1, unspent_gold: 1450 },
+  { at: 1390, killer: null, killer_level: null, level: 14, enemies: 0, unspent_gold: 310 },
+];
+/** Lee Sin's path, as the mock build gives it, with when each item came. */
+const BOUGHT: [Item, number | null][] = [
+  [{ id: 6692, name: "Eclipse", gold: 2900 }, 680],
+  [{ id: 3047, name: "Plated Steelcaps", gold: 1200 }, 890],
+  [{ id: 3071, name: "Black Cleaver", gold: 3000 }, 1300],
+  [{ id: 6333, name: "Death's Dance", gold: 3300 }, null],
+];
+/** Gold still missing for each item while it is next. */
+const GOLD_TO_GO: Record<number, number> = { 3047: 0, 3071: 1050, 6333: 1975 };
+/** Each item's parts while it is next, as the shop would price them then. */
+const NEXT_PARTS: Record<number, NextItem["parts"]> = {
+  3047: [
+    { item: { id: 1029, name: "Cloth Armor", gold: 300 }, price: 300, affordable: true },
+    { item: { id: 1029, name: "Cloth Armor", gold: 300 }, price: 300, affordable: true },
+    { item: { id: 1001, name: "Boots", gold: 300 }, price: null, affordable: false },
+  ],
+  3071: [
+    { item: { id: 3044, name: "Phage", gold: 1100 }, price: 750, affordable: true },
+    { item: { id: 1037, name: "Pickaxe", gold: 875 }, price: 875, affordable: false },
+    { item: { id: 3067, name: "Kindlegem", gold: 800 }, price: null, affordable: false },
+  ],
+  6333: [
+    { item: { id: 1037, name: "Pickaxe", gold: 875 }, price: 875, affordable: true },
+    { item: { id: 3133, name: "Caulfield's Warhammer", gold: 1100 }, price: 1100, affordable: false },
+    { item: { id: 2019, name: "Steel Sigil", gold: 1100 }, price: null, affordable: false },
+  ],
+};
+
+/** The made-up game at `at` seconds, as the live screen gets it. `?at=` starts it elsewhere. */
+function liveView(at: number): LiveView {
+  const t = Math.min(Math.max(0, Math.round(at)), GAME_LENGTH);
+  const feed = SCRIPT.filter((m) => m.at <= t);
+  const deaths = DEATHS.filter((d) => d.at <= t);
+  const kills = feed.filter((m) => m.kind === "kill").length;
+  const assists = feed.filter((m) => m.kind === "assist").length;
+  const level = Math.min(18, 1 + Math.floor(t / 95));
+  const cs = (s: number) => Math.floor((s / 60) * 5.4 + noise(Math.floor(s / 60)) * 3);
+  const gold = (s: number) =>
+    Math.round(500 + s * 6.4) + 300 * SCRIPT.filter((m) => m.kind === "kill" && m.at <= s).length;
+  const minutes = Array.from({ length: Math.floor(t / 60) }, (_, m) => (m + 1) * 60);
+  const marks = t >= 60 ? [...minutes, t] : [];
+  const mark = benchmark("JUNGLE", "ALL", "");
+  const usualAt = (spreads: Spread[], s: number) => {
+    const minute = s / 60;
+    const before = spreads[Math.floor(minute) - 1];
+    const after = spreads[Math.floor(minute)] ?? before;
+    if (!before || !after) return null;
+    const f = minute % 1;
+    const mix = (k: keyof Spread) => before[k] + (after[k] - before[k]) * f;
+    return { low: mix("low"), mid: mix("mid"), high: mix("high") };
+  };
+  const track = (value: (s: number) => number, spreads: Spread[]): LiveTrack => {
+    const usual = usualAt(spreads, t);
+    const now = value(t);
+    return {
+      you: marks.map((s) => ({ at: s, value: value(s) })),
+      usual: marks.flatMap((s) => {
+        const u = usualAt(spreads, s);
+        return u ? [{ at: s, value: Math.round(u.mid) }] : [];
+      }),
+      standing: t < 180 || !usual ? null : now > usual.high ? "ahead" : now < usual.low ? "behind" : "even",
+    };
+  };
+  const dead = deaths.findLast((d) => t < d.at + 10 + d.level * 2);
+  const path = BOUGHT.map(([item, got]) => ({
+    item,
+    owned: got !== null && got <= t,
+    at: got !== null && got <= t ? got : null,
+  }));
+  const next = path.find((s) => !s.owned);
+  return {
+    at: t,
+    respawn: dead ? dead.at + 10 + dead.level * 2 - t : null,
+    score: {
+      level,
+      kills,
+      deaths: deaths.length,
+      assists,
+      cs: cs(t),
+      vision: Math.floor((t / 60) * 0.9),
+      gold: gold(t),
+    },
+    pace: { cs: track(cs, mark.cs), gold: track(gold, mark.gold) },
+    feed,
+    built: path.flatMap((s) => (s.at === null ? [] : [{ at: s.at, item: s.item }])),
+    deaths,
+    badges: t >= 1170 ? [{ id: "penta", title: "Penta", description: "A pentakill" }] : [],
+    path,
+    next: next ? { gold: GOLD_TO_GO[next.item.id] ?? 0, parts: NEXT_PARTS[next.item.id] ?? [] } : null,
+  };
+}
+
 function profile(riotId: string, catalog: Catalog, now: number): ProfileView {
   const [game_name = "Fennec", tag_line = "EUW"] = riotId.split("#");
   return {
@@ -829,6 +976,7 @@ function notes(catalog: Catalog, patch: string): PatchNotes {
 export async function installPreview() {
   const params = new URLSearchParams(location.search);
   let phase = (params.get("phase") ?? "home") as Phase;
+  let gameAt = Number(params.get("at") ?? 900);
   const now = Date.now();
   const { catalog } = await loadCatalog();
   // The Rift server answers, with stats, boards and the games put on them, unless `?online=0`.
@@ -902,23 +1050,7 @@ export async function installPreview() {
         case "build":
           return build(a.role as Role);
         case "benchmark":
-          return {
-            champion: 0,
-            role: a.role,
-            patch: catalog.patch,
-            rank: a.rank,
-            games: 3200,
-            cs: Array.from({ length: 30 }, (_, m) => ({ low: (m + 1) * 5.6, mid: (m + 1) * 6.1, high: (m + 1) * 6.5 })),
-            gold: Array.from({ length: 30 }, (_, m) => ({
-              low: 500 + m * 330,
-              mid: 500 + m * 380,
-              high: 500 + m * 430,
-            })),
-            core_item_times: [
-              { low: 720, mid: 810, high: 930 },
-              { low: 1080, mid: 1200, high: 1380 },
-            ],
-          };
+          return benchmark(a.role as Role, String(a.rank), catalog.patch);
         case "matchups":
           return (a.champions as number[]).map((champion) => ({
             champion,
@@ -943,6 +1075,8 @@ export async function installPreview() {
         case "champ_select":
           if (phase !== "draft") return null;
           return params.get("stage") === "bans" ? bans(catalog) : draft(catalog, params.get("stage"));
+        case "live_view":
+          return phase === "game" ? liveView(gameAt) : null;
         case "live_game":
           return phase === "game" ? live() : null;
         case "games":
@@ -1004,11 +1138,20 @@ export async function installPreview() {
     { shouldMockEvents: true },
   );
 
+  // The made-up game runs on, `?speed=` game seconds each second, while the client is in it.
+  const speed = Number(params.get("speed") ?? 1);
+  setInterval(() => {
+    if (phase !== "game") return;
+    gameAt += speed;
+    void emit("live-view", liveView(gameAt));
+  }, 1000);
+
   const setPhase = async (next: Phase) => {
     phase = next;
     if (next === "after") records = withTeams([...games(Date.now(), true), ...older]);
     await emit("champ-select", next === "draft" ? draft(catalog) : null);
     await emit("live-game", next === "game" ? live() : null);
+    await emit("live-view", next === "game" ? liveView(gameAt) : null);
     if (next === "after") await emit("games", null);
   };
   (window as unknown as { rift: unknown }).rift = { phase: setPhase };
