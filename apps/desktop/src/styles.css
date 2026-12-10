@@ -967,15 +967,6 @@ tbody tr:hover {
 .sort.active .icon {
   opacity: 1;
 }
-.champ {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.champ .link {
-  color: var(--text);
-  font-weight: 600;
-}
 .tier {
   display: inline-grid;
   place-items: center;
@@ -1019,6 +1010,98 @@ tbody tr:hover {
 }
 .toolbar .rank-filter {
   flex-basis: 100%;
+}
+
+/* The tier list: one bar per champion and role, stacked like a standings graphic. */
+.tier-list table {
+  border-collapse: separate;
+  border-spacing: 0 2px;
+}
+.tier-list thead th {
+  z-index: 1;
+  border-bottom: 0;
+  padding: 8px 12px;
+}
+.tier-list td {
+  height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--bar);
+  font: 400 17px var(--display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tier-list tbody tr:hover td:not(.tier-cell) {
+  background: var(--raise);
+}
+.tier-list .place {
+  width: 48px;
+  color: var(--dim);
+  font-size: 15px;
+}
+.tier-list th:nth-child(2) {
+  padding: 8px 0;
+  text-align: center;
+}
+.tier-list .tier-cell {
+  width: 48px;
+  padding: 0;
+}
+.tier-list .tier {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  font-size: 28px;
+}
+.tier-list .plate {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px auto;
+  justify-content: start;
+  column-gap: 12px;
+  align-items: center;
+  font-family: var(--display);
+  text-transform: uppercase;
+  line-height: 1;
+}
+.tier-list .plate img {
+  grid-row: span 2;
+}
+.tier-list .name {
+  align-self: end;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: inherit;
+  text-underline-offset: 3px;
+}
+/* The whole plate opens the champion; the button alone names it. */
+.tier-list .name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.tier-list .name:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.tier-list .role {
+  align-self: start;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.tier-list .rate {
+  font-size: 26px;
+  font-weight: 700;
 }
 .segmented {
   display: flex;

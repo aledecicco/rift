@@ -67,9 +67,8 @@ export function TierList(props: Props) {
         <thead>
           <tr>
             <th class="num">#</th>
-            <th>Champion</th>
-            <th>Role</th>
             <SortHeader key="tier" label="Tier" />
+            <th>Champion</th>
             <SortHeader key="winRate" label="Win rate" />
             <SortHeader key="pickRate" label="Pick" />
             <SortHeader key="banRate" label="Ban" />
@@ -80,24 +79,26 @@ export function TierList(props: Props) {
           <For each={rows()} keyed={(row) => `${row.champion.id}:${row.role}`}>
             {(row, i) => (
               <tr>
-                <td class="num dim">{i() + 1}</td>
-                <td class="champ">
-                  <img
-                    src={championIcon(props.catalog.version, row().champion.slug)}
-                    alt=""
-                    width="28"
-                    height="28"
-                    loading="lazy"
-                  />
-                  <button type="button" class="link" onClick={() => props.onOpen(row().champion.slug)}>
-                    {row().champion.name}
-                  </button>
-                </td>
-                <td class="dim">{ROLE_LABEL[row().role]}</td>
-                <td class="num">
+                <td class="num place">{i() + 1}</td>
+                <td class="tier-cell">
                   <span class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}>{row().tier ?? "–"}</span>
                 </td>
-                <td class={["num", { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier }]}>
+                <td>
+                  <div class="plate">
+                    <img
+                      src={championIcon(props.catalog.version, row().champion.slug)}
+                      alt=""
+                      width="40"
+                      height="40"
+                      loading="lazy"
+                    />
+                    <button type="button" class="name" onClick={() => props.onOpen(row().champion.slug)}>
+                      {row().champion.name}
+                    </button>
+                    <span class="role">{ROLE_LABEL[row().role]}</span>
+                  </div>
+                </td>
+                <td class={["num", "rate", { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier }]}>
                   {percent(row().winRate)}
                 </td>
                 <td class="num">{percent(row().pickRate)}</td>

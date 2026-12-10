@@ -135,7 +135,7 @@ const championOrder = () =>
   screen
     .getAllByRole("row")
     .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[1]?.textContent?.trim());
+    .map((row) => within(row).getByRole("button").textContent?.trim());
 
 async function openChampions(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("button", { name: "Champions" }));

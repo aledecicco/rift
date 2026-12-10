@@ -77,9 +77,11 @@ describe("TierList", () => {
     expect(header("Ban").getAttribute("aria-sort")).toBe("descending");
   });
 
-  test("shows each rate as a plain percentage", () => {
+  test("shows each row's role, tier and rates as plain percentages", () => {
     show();
     const ahri = screen.getAllByRole("row")[1] as HTMLElement;
+    expect(within(ahri).getByText("Mid")).toBeTruthy();
+    expect(within(ahri).getByText("S")).toBeTruthy();
     expect(within(ahri).getByText("54.0%")).toBeTruthy();
     expect(within(ahri).getByText("20.0%")).toBeTruthy();
     expect(screen.queryByText(/±/)).toBeNull();
