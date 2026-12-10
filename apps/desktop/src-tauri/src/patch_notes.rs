@@ -1,6 +1,6 @@
-//! What changed since the previous patch, read off Data Dragon: exact numbers where Data Dragon
-//! has them (cooldowns, costs, ranges, base stats, item gold and stats), and "text changed"
-//! where it only has text.
+//! What changed in a patch since the one before it, read off Data Dragon: exact numbers where
+//! Data Dragon has them (cooldowns, costs, ranges, base stats, item gold and stats), and "text
+//! changed" where it only has text.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -13,6 +13,8 @@ use crate::Error;
 pub struct PatchNotes {
     pub from: Patch,
     pub to: Patch,
+    /// Patches before `to`, newest first, each with notes of its own.
+    pub earlier: Vec<Patch>,
     pub champions: Vec<ChampionNotes>,
     pub items: Vec<ItemNotes>,
 }
@@ -105,6 +107,8 @@ struct RawGold {
     purchasable: bool,
 }
 
+/// Earlier patches listed under a patch's notes.
+const EARLIER: usize = 10;
 /// Item ids above this are mode-specific copies of base items.
 const LAST_BASE_ITEM_ID: u32 = 9_999;
 const SUMMONERS_RIFT: &str = "11";
@@ -148,49 +152,55 @@ const ITEM_STATS: [(&str, &str); 12] = [
     ("FlatHPRegenMod", "Health regen"),
 ];
 
-/// The patch before `current` in Data Dragon's version list, newest first.
-pub fn previous_version<'a>(versions: &'a [String], current: &str) -> Option<&'a str> {
-    let patch = Patch::from_ddragon_version(current)?;
-    versions
-        .iter()
-        .skip_while(|v| v.as_str() != current)
-        .find(|v| Patch::from_ddragon_version(v).is_some_and(|p| p != patch))
-        .map(String::as_str)
+/// Each patch in Data Dragon's version list once, newest first, with its newest version.
+fn patches(versions: &[String]) -> Vec<(Patch, &str)> {
+    let mut all: Vec<(Patch, &str)> = Vec::new();
+    for version in versions {
+        let Some(patch) = Patch::from_ddragon_version(version) else { continue };
+        if all.iter().all(|(seen, _)| *seen != patch) {
+            all.push((patch, version));
+        }
+    }
+    all
 }
 
+/// The notes of `patch` against the patch before it.
+///
 /// # Errors
-/// When Data Dragon cannot be reached, has no earlier patch, or answers something else.
-pub async fn fetch(http: &reqwest::Client, base_url: &str, version: &str) -> Result<PatchNotes, Error> {
+/// When Data Dragon cannot be reached, has neither `patch` nor one before it, or answers something else.
+pub async fn fetch(http: &reqwest::Client, base_url: &str, patch: &Patch) -> Result<PatchNotes, Error> {
     let get = |path: String| async move {
         http.get(format!("{base_url}{path}")).send().await?.error_for_status()?.bytes().await
     };
     let versions: Vec<String> = serde_json::from_slice(&get("/api/versions.json".into()).await?)?;
-    let previous = previous_version(&versions, version).ok_or(Error::Malformed("no earlier patch to compare with"))?;
+    let all = patches(&versions);
+    let at = all.iter().position(|(p, _)| p == patch).ok_or(Error::Malformed("no such patch"))?;
+    let [(_, version), (from, previous), ..] = &all[at..] else {
+        return Err(Error::Malformed("no earlier patch to compare with"));
+    };
+    // An earlier patch is listed only when it has one before it to compare with.
+    let earlier = all[at + 1..].windows(2).take(EARLIER).map(|pair| pair[0].0.clone()).collect();
     let (before, after, items_before, items_after) = tokio::try_join!(
         get(format!("/cdn/{previous}/data/en_US/championFull.json")),
         get(format!("/cdn/{version}/data/en_US/championFull.json")),
         get(format!("/cdn/{previous}/data/en_US/item.json")),
         get(format!("/cdn/{version}/data/en_US/item.json")),
     )?;
-    diff(
-        previous,
-        version,
+    let (champions, items) = diff(
         &serde_json::from_slice(&before)?,
         &serde_json::from_slice(&after)?,
         &serde_json::from_slice(&items_before)?,
         &serde_json::from_slice(&items_after)?,
-    )
+    )?;
+    Ok(PatchNotes { from: from.clone(), to: patch.clone(), earlier, champions, items })
 }
 
 fn diff(
-    from: &str,
-    to: &str,
     before: &ChampionFile,
     after: &ChampionFile,
     items_before: &ItemFile,
     items_after: &ItemFile,
-) -> Result<PatchNotes, Error> {
-    let patch = |v| Patch::from_ddragon_version(v).ok_or(Error::Malformed("unexpected version format"));
+) -> Result<(Vec<ChampionNotes>, Vec<ItemNotes>), Error> {
     let mut champions = Vec::new();
     for (key, now) in &after.data {
         let id = now.key.parse().map_err(|_| Error::Malformed("champion key is not a number"))?;
@@ -226,7 +236,7 @@ fn diff(
     }
     items.sort_by(|a, b| a.name.cmp(&b.name));
 
-    Ok(PatchNotes { from: patch(from)?, to: patch(to)?, champions, items })
+    Ok((champions, items))
 }
 
 fn champion_changes(old: &RawChampion, now: &RawChampion) -> Vec<Change> {
@@ -368,11 +378,16 @@ pub mod tests {
         json!({ "data": data })
     }
 
+    fn patch(version: &str) -> Patch {
+        Patch::from_ddragon_version(version).unwrap()
+    }
+
     fn notes() -> PatchNotes {
         let file = |v: Value| -> ChampionFile { serde_json::from_value(v).unwrap() };
         let store = |v: Value| -> ItemFile { serde_json::from_value(v).unwrap() };
-        diff("16.22.1", "16.23.1", &file(champions(22)), &file(champions(23)), &store(items(22)), &store(items(23)))
-            .unwrap()
+        let (champions, items) =
+            diff(&file(champions(22)), &file(champions(23)), &store(items(22)), &store(items(23))).unwrap();
+        PatchNotes { from: patch("16.22"), to: patch("16.23"), earlier: Vec::new(), champions, items }
     }
 
     fn change(what: &str, before: &str, after: &str, verdict: Verdict) -> Change {
@@ -436,13 +451,11 @@ pub mod tests {
     }
 
     #[test]
-    fn finds_the_previous_patch() {
+    fn lists_each_patch_once_with_its_newest_version() {
         let versions: Vec<String> =
-            ["16.23.1", "16.22.2", "16.22.1", "16.21.1"].into_iter().map(String::from).collect();
-        assert_eq!(previous_version(&versions, "16.23.1"), Some("16.22.2"));
-        assert_eq!(previous_version(&versions, "16.22.1"), Some("16.21.1"));
-        assert_eq!(previous_version(&versions, "16.21.1"), None);
-        assert_eq!(previous_version(&versions, "nonsense"), None);
+            ["16.23.1", "16.22.2", "16.22.1", "nonsense", "16.21.1"].into_iter().map(String::from).collect();
+        let all: Vec<_> = patches(&versions).into_iter().map(|(p, v)| (p.as_str().to_owned(), v)).collect();
+        assert_eq!(all, [("16.23".into(), "16.23.1"), ("16.22".into(), "16.22.2"), ("16.21".into(), "16.21.1")]);
     }
 
     pub async fn serve(server: &MockServer) {
@@ -458,19 +471,39 @@ pub mod tests {
         }
     }
 
+    async fn versions(server: &MockServer, versions: &[String]) {
+        Mock::given(path("/api/versions.json"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(versions))
+            .mount(server)
+            .await;
+    }
+
     #[tokio::test]
     async fn fetches_both_patches() {
         let server = MockServer::start().await;
-        Mock::given(path("/api/versions.json"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(["16.23.1", "16.22.1"]))
-            .mount(&server)
-            .await;
+        versions(&server, &["16.23.1".into(), "16.22.1".into()]).await;
         serve(&server).await;
 
-        let notes = fetch(&reqwest::Client::new(), &server.uri(), "16.23.1").await.unwrap();
+        let notes = fetch(&reqwest::Client::new(), &server.uri(), &patch("16.23")).await.unwrap();
         assert_eq!(notes, self::notes());
 
-        let err = fetch(&reqwest::Client::new(), &server.uri(), "16.22.1").await.unwrap_err();
+        let err = fetch(&reqwest::Client::new(), &server.uri(), &patch("16.22")).await.unwrap_err();
         assert!(err.to_string().contains("no earlier patch"), "{err}");
+        let err = fetch(&reqwest::Client::new(), &server.uri(), &patch("16.30")).await.unwrap_err();
+        assert!(err.to_string().contains("no such patch"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn reads_an_older_patch_and_lists_the_ones_before_it() {
+        let server = MockServer::start().await;
+        let season: Vec<String> = (10..=24).rev().map(|minor| format!("16.{minor}.1")).collect();
+        versions(&server, &season).await;
+        serve(&server).await;
+
+        let notes = fetch(&reqwest::Client::new(), &server.uri(), &patch("16.23")).await.unwrap();
+        assert_eq!((notes.from.as_str(), notes.to.as_str()), ("16.22", "16.23"));
+        assert_eq!(notes.champions, self::notes().champions);
+        let earlier: Vec<_> = notes.earlier.iter().map(Patch::as_str).collect();
+        assert_eq!(earlier, ["16.22", "16.21", "16.20", "16.19", "16.18", "16.17", "16.16", "16.15", "16.14", "16.13"]);
     }
 }
