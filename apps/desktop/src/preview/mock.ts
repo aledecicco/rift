@@ -789,6 +789,8 @@ export async function installPreview() {
             r.json(),
           );
           const c = d.data[slug];
+          // As the app reads Data Dragon text: line breaks kept, other markup dropped.
+          const plain = (markup: string) => markup.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "");
           const detail: ChampionDetail = {
             id: Number(c.key),
             slug,
@@ -797,11 +799,11 @@ export async function installPreview() {
             tags: c.tags,
             blurb: c.blurb,
             resource: c.partype,
-            passive: { name: c.passive.name, description: c.passive.description, image: c.passive.image.full },
+            passive: { name: c.passive.name, description: plain(c.passive.description), image: c.passive.image.full },
             spells: c.spells.map((s: Record<string, unknown>, i: number) => ({
               key: "QWER"[i],
               name: s.name,
-              description: s.description,
+              description: plain(s.description as string),
               cooldown: s.cooldownBurn,
               cost: s.costBurn,
               range: s.rangeBurn,

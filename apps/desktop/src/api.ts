@@ -149,3 +149,13 @@ export type ArtKind = "splash" | "loading" | "tiles";
  */
 export const championArt = (kind: ArtKind, slug: string, skin: number | null = null) =>
   `${DDRAGON}/img/champion/${kind}/${slug}_${skin ?? 0}.jpg`;
+
+const ABILITY_CLIPS = "https://lol.dyn.riotcdn.net/x/videos/champion-abilities";
+/**
+ * Riot's clip of one ability (P, Q, W, E or R), as Riot's own champion pages play it: the video, or its still.
+ * Not every ability has one.
+ */
+export const abilityClip = (champion: ChampionId, slot: string, kind: "webm" | "jpg") => {
+  const key = String(champion).padStart(4, "0");
+  return `${ABILITY_CLIPS}/${key}/ability_${key}_${slot}1.${kind}`;
+};

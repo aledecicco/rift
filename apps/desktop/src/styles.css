@@ -1708,7 +1708,8 @@ tbody tr:hover {
 }
 .kit-panel {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
   gap: 20px;
   margin-top: 4px;
   padding: 16px;
@@ -1716,6 +1717,14 @@ tbody tr:hover {
 }
 .kit {
   scroll-margin: 64px 0 20px;
+}
+/* Riot's clip of the picked ability, a 16:9 replay window; the icon stands in where there is none. */
+.kit-panel .clip {
+  display: block;
+  width: min(400px, 40vw);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--ground);
 }
 .kit-panel h4 {
   display: flex;

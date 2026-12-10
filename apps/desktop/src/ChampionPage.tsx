@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Errored, For, flush, Loading, onCleanup, Show } from "solid-js";
-import { championIcon, fetchChampion, passiveIcon, spellIcon } from "./api";
+import { abilityClip, championIcon, fetchChampion, passiveIcon, spellIcon } from "./api";
 import { BuildPanel } from "./BuildPanel";
 import { Icon } from "./icons";
 import { PacePanel } from "./PacePanel";
@@ -136,6 +136,15 @@ function Kit(props: { champion: ChampionDetail; version: string }) {
   ];
   const [key, setKey] = createSignal<KitKey>("P");
   const shown = () => slots().find((slot) => slot.key === key()) as KitSlot;
+  // The picked ability plays Riot's clip of it on a muted loop; under reduced motion, its still.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const media = () => abilityClip(props.champion.id, key(), still ? "jpg" : "webm");
+  // Not every ability has a clip: one that fails to load shows the ability's icon instead.
+  const [missing, setMissing] = createSignal<string[]>([]);
+  const miss = (e: Event) => {
+    const src = (e.currentTarget as HTMLElement).getAttribute("src") as string;
+    setMissing((all) => [...all, src]);
+  };
   let kit: HTMLElement | undefined;
   const tabs: Partial<Record<KitKey, HTMLButtonElement>> = {};
 
@@ -192,7 +201,28 @@ function Kit(props: { champion: ChampionDetail; version: string }) {
         </For>
       </div>
       <div class="kit-panel" role="tabpanel" id="kit-panel" aria-labelledby={`kit-${key()}`}>
-        <img src={shown().icon} alt="" width="88" height="88" />
+        <Show
+          when={!missing().includes(media())}
+          fallback={<img class="kit-icon" src={shown().icon} alt="" width="88" height="88" />}
+        >
+          <Show
+            when={still}
+            fallback={
+              <video
+                class="clip"
+                src={media()}
+                poster={abilityClip(props.champion.id, key(), "jpg")}
+                autoplay
+                muted
+                loop
+                playsinline
+                onError={miss}
+              />
+            }
+          >
+            <img class="clip" src={media()} alt="" onError={miss} />
+          </Show>
+        </Show>
         <div>
           <h4>
             <span class="letter">{shown().key}</span>

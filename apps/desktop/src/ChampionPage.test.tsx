@@ -1,6 +1,7 @@
-import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
+import { flush } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ChampionPage } from "./ChampionPage";
 import { ahriBuild } from "./testing/fixtures";
@@ -76,6 +77,7 @@ const roles: TierRow[] = [
 afterEach(() => {
   cleanup();
   clearMocks();
+  vi.restoreAllMocks();
 });
 
 /** Each stat in a panel as its label, its value at each rank, and its unit. */
@@ -186,6 +188,68 @@ describe("ChampionPage", () => {
     field.remove();
     await user.keyboard("x");
     expect(shown()).toBe("RSpirit Rush");
+  });
+
+  test("plays Riot's clip of the picked ability on a muted loop, one at a time", async () => {
+    serve(ahri);
+    const user = userEvent.setup();
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
+    await screen.findByRole("tabpanel", { name: /Essence Theft/ });
+
+    const clip = () => kitPanel().querySelector("video") as HTMLVideoElement;
+    const clips = "https://lol.dyn.riotcdn.net/x/videos/champion-abilities/0103";
+    expect(clip().getAttribute("src")).toBe(`${clips}/ability_0103_P1.webm`);
+    expect(clip().getAttribute("poster")).toBe(`${clips}/ability_0103_P1.jpg`);
+    expect([clip().muted, clip().loop, clip().autoplay]).toEqual([true, true, true]);
+
+    await user.click(keys().getByRole("tab", { name: /Charm/ }));
+    expect(clip().getAttribute("src")).toBe(`${clips}/ability_0103_E1.webm`);
+    expect(document.querySelectorAll("video")).toHaveLength(1);
+  });
+
+  test("shows the icon for an ability whose clip does not load", async () => {
+    serve(ahri);
+    const user = userEvent.setup();
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
+    await screen.findByRole("tabpanel", { name: /Essence Theft/ });
+    const icon = () => kitPanel().querySelector("img")?.getAttribute("src");
+
+    fireEvent.error(kitPanel().querySelector("video") as HTMLVideoElement);
+    flush();
+    expect(kitPanel().querySelector("video")).toBeNull();
+    expect(icon()).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png");
+
+    await user.click(keys().getByRole("tab", { name: /Orb of Deception/ }));
+    expect(kitPanel().querySelector("video")).not.toBeNull();
+    await user.click(keys().getByRole("tab", { name: /Essence Theft/ }));
+    expect(icon(), "a missing clip stays missing").toBe(
+      "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png",
+    );
+  });
+
+  test("shows the clip's still under reduced motion, and the icon when there is none", async () => {
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+    serve(ahri);
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
+    await screen.findByRole("tabpanel", { name: /Essence Theft/ });
+
+    expect(window.matchMedia).toHaveBeenCalledWith("(prefers-reduced-motion: reduce)");
+    expect(document.querySelector("video")).toBeNull();
+    const still = kitPanel().querySelector("img") as HTMLImageElement;
+    expect(still.getAttribute("src")).toBe(
+      "https://lol.dyn.riotcdn.net/x/videos/champion-abilities/0103/ability_0103_P1.jpg",
+    );
+    fireEvent.error(still);
+    flush();
+    expect(kitPanel().querySelector("img")?.getAttribute("src")).toBe(
+      "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png",
+    );
   });
 
   test("lists roles by games played, and builds and paces the most played until another is picked", async () => {

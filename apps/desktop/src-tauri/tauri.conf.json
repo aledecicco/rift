@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' https://ddragon.leagueoflegends.com; style-src 'self' 'unsafe-inline'"
+      "csp": "default-src 'self'; img-src 'self' https://ddragon.leagueoflegends.com https://lol.dyn.riotcdn.net; media-src 'self' https://lol.dyn.riotcdn.net; style-src 'self' 'unsafe-inline'"
     }
   },
   "bundle": {
