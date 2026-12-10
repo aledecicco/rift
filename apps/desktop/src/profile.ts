@@ -1,5 +1,5 @@
 import { titleCase } from "./tier";
-import type { MatchView, RankedEntry } from "./types";
+import type { MatchView, RankedEntry, RiotId } from "./types";
 
 const QUEUE_LABEL: Record<number, string> = {
   400: "Normal Draft",
@@ -14,6 +14,9 @@ const QUEUE_LABEL: Record<number, string> = {
 };
 
 export const queueLabel = (id: number) => QUEUE_LABEL[id] ?? "Other";
+
+/** "Caps#EUW". */
+export const riotIdText = (id: RiotId) => `${id.game_name}#${id.tag_line}`;
 
 const DIVISIONS = ["I", "II", "III", "IV"];
 

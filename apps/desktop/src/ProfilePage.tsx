@@ -1,27 +1,39 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchProfile, itemIcon, profileIcon, spellIcon } from "./api";
+import { fetchProfile, profileIcon } from "./api";
+import { YourBadges } from "./BadgePlates";
+import { type Detail, GameRow } from "./GameRow";
+import { type Own, profileLines } from "./gameline";
 import { Icon } from "./icons";
-import { GameDetails } from "./MatchDetails";
-import { ago, duration, kda, queueLabel, rankLabel, winRate } from "./profile";
-import { percent, ROLE_LABEL } from "./tier";
-import type { Catalog, Region } from "./types";
+import { rankLabel, winRate } from "./profile";
+import { percent } from "./tier";
+import type { Catalog, Region, StatsSnapshot } from "./types";
+import { YourChampions } from "./YourChampions";
+import { YourPatterns } from "./YourPatterns";
+import { YourYear } from "./YourYear";
 
 interface Props {
   region: Region;
   riotId: string;
   catalog: Catalog;
+  snapshot: StatsSnapshot;
   onBack: () => void;
-  /** Opens a champion's page. */
-  onOpen: (slug: string) => void;
-  /** Opens another player's profile by Riot ID. */
-  onOpenPlayer?: (riotId: string) => void;
+  /** What opening a game needs; its teams are asked for with this profile's Riot ID. */
+  detail: Omit<Detail, "owner">;
+  /**
+   * The signed-in player's own games, when the profile is theirs: their year, badges, champions and
+   * patterns lead the page, and each game they recorded opens its review.
+   */
+  own?: Own;
+  now?: () => number;
 }
 
 const QUEUE_NAME = { RANKED_SOLO_5x5: "Ranked Solo/Duo", RANKED_FLEX_SR: "Ranked Flex" } as const;
 
 export function ProfilePage(props: Props) {
   const profile = createMemo(() => fetchProfile(props.region, props.riotId));
-  const champion = (id: number) => props.catalog.champions.find((c) => c.id === id);
+  const now = () => (props.now ?? Date.now)();
+  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+  const games = () => profileLines(profile(), props.catalog, props.own);
   /** Remakes count for neither side. */
   const record = () => {
     const counted = profile().matches.filter((m) => !m.remake);
@@ -73,78 +85,42 @@ export function ProfilePage(props: Props) {
             </For>
           </div>
 
+          <Show when={props.own}>
+            {(own) => (
+              <>
+                <YourYear games={own().records} name={name} now={now()} />
+                <YourBadges games={own().timelines} rarity={props.detail.rarity} />
+                <YourChampions
+                  games={own().records}
+                  catalog={props.catalog}
+                  snapshot={props.snapshot}
+                  online={props.detail.online}
+                />
+                <YourPatterns games={own().records} />
+              </>
+            )}
+          </Show>
+
           <h3>
             Last {profile().matches.length} games{" "}
             <span class="dim">
               {record().wins}W {record().losses}L
             </span>
           </h3>
-          <ol class="matches" aria-label="Match history">
-            <For each={profile().matches} fallback={<p class="meta">No recent games</p>}>
-              {(m) => (
-                <li class={{ match: true, win: m.win && !m.remake, loss: !m.win && !m.remake, remake: m.remake }}>
-                  <div class="match-meta">
-                    <strong>{m.remake ? "Remake" : m.win ? "Victory" : "Defeat"}</strong>
-                    <span>{queueLabel(m.queue_id)}</span>
-                    <span class="dim">
-                      {duration(m.duration_seconds)} · {ago(m.started_at)}
-                    </span>
-                  </div>
-                  <Show when={champion(m.champion)} fallback={<span class="slot" />}>
-                    {(c) => (
-                      <button type="button" class="link pick" onClick={() => props.onOpen(c().slug)}>
-                        <img src={championIcon(props.catalog.version, c().slug)} alt="" width="40" height="40" />
-                        <span>
-                          {c().name}
-                          <span class="dim">{m.role ? ` · ${ROLE_LABEL[m.role]}` : ""}</span>
-                        </span>
-                      </button>
-                    )}
-                  </Show>
-                  <div class="spells">
-                    <For each={m.summoner_spells}>
-                      {(s) => (
-                        <img src={spellIcon(props.catalog.version, s.image)} alt={s.name} width="20" height="20" />
-                      )}
-                    </For>
-                  </div>
-                  <div class="score">
-                    <span>
-                      {m.kills} / {m.deaths} / {m.assists}
-                    </span>
-                    <span class="dim">{kda(m)} KDA</span>
-                  </div>
-                  <div class="score">
-                    <span>{m.creep_score} CS</span>
-                    <span class="dim">{(m.creep_score / (m.duration_seconds / 60)).toFixed(1)}/min</span>
-                  </div>
-                  <ul class="items" aria-label="Items">
-                    <For each={m.items}>
-                      {(item) => (
-                        <li title={item.name}>
-                          <img src={itemIcon(props.catalog.version, item.id)} alt={item.name} width="24" height="24" />
-                        </li>
-                      )}
-                    </For>
-                    <Show when={m.trinket}>
-                      {(t) => (
-                        <li class="trinket" title={t().name}>
-                          <img src={itemIcon(props.catalog.version, t().id)} alt={t().name} width="24" height="24" />
-                        </li>
-                      )}
-                    </Show>
-                  </ul>
-                  <GameDetails
-                    region={props.region}
-                    riotId={props.riotId}
-                    matchId={m.id}
+          <Show when={games().length > 0} fallback={<p class="meta">No recent games</p>}>
+            <ol class="game-rows" aria-label="Match history">
+              <For each={games()} keyed={(g) => g.match?.id}>
+                {(g) => (
+                  <GameRow
+                    line={g()}
                     catalog={props.catalog}
-                    onOpenPlayer={props.onOpenPlayer}
+                    now={now()}
+                    detail={{ ...props.detail, owner: props.riotId }}
                   />
-                </li>
-              )}
-            </For>
-          </ol>
+                )}
+              </For>
+            </ol>
+          </Show>
         </Loading>
       </Errored>
     </article>

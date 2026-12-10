@@ -1,11 +1,12 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championArt, championIcon, fetchMe, fetchPatchNotes } from "./api";
+import { championArt, championIcon, fetchPatchNotes } from "./api";
+import { GameRow } from "./GameRow";
 import { GoalCard } from "./GoalCard";
+import type { GameLine } from "./gameline";
 import { Icon, type IconName } from "./icons";
-import { clock } from "./PacePanel";
 import { PlayButton } from "./PlayButton";
 import { mainRoles } from "./pool";
-import { rankLabel, winRate } from "./profile";
+import { ago, rankLabel, riotIdText, winRate } from "./profile";
 import { favouriteSkins, ownSkin } from "./skins";
 import { percent, ROLE_LABEL, type TierRow } from "./tier";
 import type { Catalog, GameRecord, Me, Role, Verdict } from "./types";
@@ -13,13 +14,17 @@ import type { Catalog, GameRecord, Me, Role, Verdict } from "./types";
 /** Champions shown on the home row. */
 const POOL_SIZE = 5;
 /** Games shown in the recent strip. */
-const RECENT = 10;
+const RECENT = 5;
 
 export type Destination = "games" | "insights" | "boards" | "patch-notes" | "champions";
 
 interface Props {
   catalog: Catalog;
+  /** The signed-in player; null without a client, undefined until the client answers. */
+  me: Me | null | undefined;
   games: GameRecord[];
+  /** The same games as every list shows them. */
+  recent: GameLine[];
   rows: TierRow[];
   /** Whether real numbers come in; the boards need them. */
   online: boolean;
@@ -50,24 +55,13 @@ export function pool(games: GameRecord[]): PoolEntry[] {
   return [...by.values()].sort((a, b) => b.games - a.games);
 }
 
-const ago = (ms: number) => {
-  const minutes = Math.round(ms / 60_000);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
-};
-
 /** The player's Riot ID and rank, as lower thirds on the stage; the name opens their profile. */
 function Rank(props: { me: Me | null; onOpenPlayer: (riotId: string) => void }) {
   return (
     <Show when={props.me} fallback={<p class="meta">Open the League client to see your rank.</p>}>
       {(me) => (
         <div class="thirds">
-          <button
-            type="button"
-            class="third me"
-            onClick={() => props.onOpenPlayer(`${me().riot_id.game_name}#${me().riot_id.tag_line}`)}
-          >
+          <button type="button" class="third me" onClick={() => props.onOpenPlayer(riotIdText(me().riot_id))}>
             <b>
               {me().riot_id.game_name}#{me().riot_id.tag_line}
             </b>
@@ -127,7 +121,7 @@ function LastGame(props: { game: GameRecord; catalog: Catalog; now: number; onOp
           </Show>
         </strong>
         <span class="dim">
-          {props.game.deaths.length} deaths · {cs().toFixed(1)} CS/min · {ago(props.now - props.game.ended_at)}
+          {props.game.deaths.length} deaths · {cs().toFixed(1)} CS/min · {ago(props.game.ended_at, props.now)}
         </span>
       </span>
       <Icon name="right" />
@@ -178,7 +172,6 @@ function PatchForYou(props: { catalog: Catalog; mine: string[]; onGo: (to: Desti
 /** The idle home: the next game first, then the player's own champions, games and the patch. */
 export function Home(props: Props) {
   const now = () => (props.now ?? Date.now)();
-  const me = createMemo(() => fetchMe().catch((): Me | null => null));
   const mine = () => pool(props.games).slice(0, POOL_SIZE);
   const role = () => mainRoles(props.games)[0];
   const favourites = createMemo(() => favouriteSkins(props.games));
@@ -198,9 +191,9 @@ export function Home(props: Props) {
           <img class="stage-art" src={championArt("splash", art(), ownSkin(favourites(), art()))} alt="" />
           <div class="stage-body">
             <h1 class="stage-title">Queue up</h1>
-            <Loading fallback={null}>
-              <Rank me={me()} onOpenPlayer={props.onOpenPlayer} />
-            </Loading>
+            <Show when={props.me !== undefined}>
+              <Rank me={props.me ?? null} onOpenPlayer={props.onOpenPlayer} />
+            </Show>
             <PlayButton games={props.games} now={props.now} />
           </div>
         </section>
@@ -247,22 +240,13 @@ export function Home(props: Props) {
             </button>
           </header>
           <Show
-            when={props.games.length > 0}
+            when={props.recent.length > 0}
             fallback={<p class="empty">Play a game with Rift open to see it here.</p>}
           >
-            <ol>
-              <For each={props.games.slice(0, RECENT)}>
+            <ol class="game-rows">
+              <For each={props.recent.slice(0, RECENT)}>
                 {(g) => (
-                  <li class={g.won === null ? "" : g.won ? "win" : "loss"}>
-                    <button type="button" class="recent-row" onClick={() => props.onOpenGame(g.ended_at)}>
-                      <img src={championIcon(props.catalog.version, g.champion)} alt="" width="28" height="28" />
-                      <span class="result">{g.won === null ? "–" : g.won ? "W" : "L"}</span>
-                      <span class="name">{name(g.champion)}</span>
-                      <span class="dim">{g.role ? ROLE_LABEL[g.role] : ""}</span>
-                      <span class="num dim">{clock(g.seconds)}</span>
-                      <span class="num dim">{ago(now() - g.ended_at)}</span>
-                    </button>
-                  </li>
+                  <GameRow line={g} catalog={props.catalog} now={now()} onOpen={() => props.onOpenGame(g.endedAt)} />
                 )}
               </For>
             </ol>
@@ -309,7 +293,11 @@ export function Home(props: Props) {
           <strong>Highlights</strong>
           <span class="dim">Clips from your replays</span>
         </button>
-        <button type="button" onClick={() => props.onGo("games")}>
+        <button
+          type="button"
+          disabled={!props.me}
+          onClick={() => props.me && props.onOpenPlayer(riotIdText(props.me.riot_id))}
+        >
           <Icon name="calendar" size={20} />
           <strong>Your year</strong>
           <span class="dim">The season in your games</span>

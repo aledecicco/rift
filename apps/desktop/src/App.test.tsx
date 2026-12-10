@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
-import { ahriBuild, caps, loadingScreen, midDraft } from "./testing/fixtures";
+import { ahriBuild, caps, capsGame, loadingScreen, midDraft } from "./testing/fixtures";
 import { game } from "./testing/games";
 import type { Catalog, ChampSelect, GameRecord, LivePlayer, Me, QueuePhase, RankFilter, StatsResponse } from "./types";
 
@@ -98,6 +98,8 @@ function serve(
           return handlers.me === undefined ? fennec : handlers.me;
         case "profile":
           return caps();
+        case "match_detail":
+          return capsGame();
         case "goals":
           return { goal: null, results: [], streak: 0 };
         case "patch_notes":
@@ -175,9 +177,28 @@ describe("App", () => {
       expect.stringMatching(/^Ahri2 games50\.0%/),
       expect.stringMatching(/^Wukong1 games100\.0%/),
     ]);
-    const recent = within(screen.getByRole("region", { name: "Recent games" }));
-    expect(recent.getAllByRole("listitem")).toHaveLength(3);
-    expect(recent.getByText("3h ago")).toBeTruthy();
+    const recent = screen.getByRole("region", { name: "Recent games" });
+    expect(recent.querySelectorAll(".game-row")).toHaveLength(3);
+    expect(within(recent).getByText("3 h ago")).toBeTruthy();
+  });
+
+  test("fills the player's games in from their profile once real numbers come in, and opens both teams", async () => {
+    const games = [game({ ended_at: NOW - 3_600_000, game_id: 7_200_000_014 })];
+    serve({ games, stats: (rank) => statsFor(rank, false) });
+    const user = userEvent.setup();
+    render(() => <App now={() => NOW} />);
+
+    await user.click(await screen.findByRole("button", { name: "Games" }));
+    const list = within(await screen.findByRole("list", { name: "Your games" }));
+    expect(await list.findByText("5 / 2 / 9", { selector: ".kda b" })).toBeTruthy();
+    expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "EUW1", riotId: "Fennec#EUW" });
+    expect(list.getByRole("region", { name: "Game review" })).toBeTruthy();
+    expect(await list.findAllByRole("table")).toHaveLength(2);
+    expect(calls.find((c) => c.cmd === "match_detail")?.args).toEqual({
+      region: "EUW1",
+      riotId: "Fennec#EUW",
+      matchId: "EUW1_7200000014",
+    });
   });
 
   test("sets the player's champions in the skin they wear most in place of the default", async () => {
@@ -211,6 +232,7 @@ describe("App", () => {
     await user.click(await screen.findByRole("button", { name: /^Fennec#EUW/ }));
     expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Fennec#EUW" });
+    expect(screen.getByRole("region", { name: "Your champions" }), "their own profile").toBeTruthy();
     expect(
       within(screen.getByRole("form", { name: "Find a player" }))
         .getByRole("button", { name: /^Region/ })
@@ -324,7 +346,7 @@ describe("App", () => {
     render(() => <App />);
     await openChampions(user);
 
-    await user.click(within(screen.getByRole("table")).getByRole("button", { name: "Games" }));
+    await user.click(within(screen.getByRole("table")).getByRole("button", { name: "Pick" }));
     expect(championOrder()).toEqual(["Wukong", "Ahri"]);
   });
 
@@ -390,7 +412,10 @@ describe("App", () => {
     expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Caps#EUW" });
 
-    await user.click(screen.getByRole("button", { name: /Wukong/ }));
+    const history = within(screen.getByRole("list", { name: "Match history" }));
+    await user.click(history.getByRole("button", { name: "Wukong" }));
+    const [, theirs] = await history.findAllByRole("table");
+    await user.click(within(theirs as HTMLElement).getByRole("button", { name: "Wukong" }));
     expect(await screen.findByRole("heading", { name: "Wukong" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();

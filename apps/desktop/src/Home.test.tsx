@@ -2,11 +2,12 @@ import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { ownLines } from "./gameline";
 import { Home, pool } from "./Home";
 import { catalog, snapshot } from "./testing/fixtures";
 import { game } from "./testing/games";
 import { tierRows } from "./tier";
-import type { Me, PatchNotes } from "./types";
+import type { GameRecord, Me, PatchNotes } from "./types";
 
 afterEach(async () => {
   cleanup();
@@ -39,12 +40,10 @@ const notes: PatchNotes = {
   items: [],
 };
 
-function serve(me: Me | null, patch: PatchNotes | Error = notes) {
+function serve(patch: PatchNotes | Error = notes) {
   mockIPC(
     (cmd) => {
       switch (cmd) {
-        case "me":
-          return me;
         case "patch_notes":
           if (patch instanceof Error) throw patch.message;
           return patch;
@@ -62,6 +61,7 @@ function serve(me: Me | null, patch: PatchNotes | Error = notes) {
 }
 
 const unranked: Me = { riot_id: { game_name: "Fennec", tag_line: "EUW" }, level: 31, profile_icon: 7, solo: null };
+const lines = (games: GameRecord[]) => ownLines({ records: games, timelines: [], matches: [] }, catalog);
 
 describe("pool", () => {
   test("ranks champions by games", () => {
@@ -80,7 +80,7 @@ describe("pool", () => {
 
 describe("Home", () => {
   test("shows the patch for the player's champions and links every section", async () => {
-    serve(unranked);
+    serve();
     const onGo = vi.fn();
     const onOpen = vi.fn();
     const onOpenGame = vi.fn();
@@ -93,7 +93,9 @@ describe("Home", () => {
     render(() => (
       <Home
         catalog={catalog}
+        me={unranked}
         games={games}
+        recent={lines(games)}
         rows={tierRows(catalog, snapshot)}
         online
         onOpen={onOpen}
@@ -107,8 +109,9 @@ describe("Home", () => {
     expect(await screen.findByText("Unranked · level 31")).toBeTruthy();
     expect(await screen.findByTitle("Ahri: buff")).toBeTruthy();
     expect(screen.getByTitle("Wukong: nerf")).toBeTruthy();
-    expect(screen.getByText("30m ago")).toBeTruthy();
-    expect(screen.getByText("3d ago")).toBeTruthy();
+    expect(screen.getByText("30 min ago")).toBeTruthy();
+    expect(screen.getByText("3 d ago")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Last game/ }).textContent).toContain("CS/min · 30 min ago");
     expect(screen.getByRole("heading", { name: "Best Mid picks" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Patch 16.23/ }));
@@ -123,7 +126,6 @@ describe("Home", () => {
       "insights",
       "boards",
       "games",
-      "games",
     ]);
 
     await user.click(screen.getByRole("button", { name: /Last game/ }));
@@ -132,7 +134,7 @@ describe("Home", () => {
     expect(onOpenGame.mock.calls).toEqual([[NOW - 30 * 60_000], [NOW - 3 * 24 * 3_600_000]]);
 
     await user.click(screen.getByRole("button", { name: /^Fennec#EUW/ }));
-    expect(onOpenPlayer).toHaveBeenCalledWith("Fennec#EUW");
+    expect(onOpenPlayer.mock.calls, "Your year, then the name").toEqual([["Fennec#EUW"], ["Fennec#EUW"]]);
 
     await user.click(
       within(screen.getByRole("region", { name: "Your champions" })).getAllByRole("button")[1] as HTMLElement,
@@ -144,11 +146,13 @@ describe("Home", () => {
   });
 
   test("says when the player's champions did not change, and does without the patch", async () => {
-    serve(unranked, { ...notes, champions: [] });
+    serve({ ...notes, champions: [] });
     const { unmount } = render(() => (
       <Home
         catalog={catalog}
+        me={undefined}
         games={[game()]}
+        recent={lines([game()])}
         rows={[]}
         online
         onOpen={() => {}}
@@ -159,14 +163,17 @@ describe("Home", () => {
       />
     ));
     expect(await screen.findByText("Your champions are unchanged.")).toBeTruthy();
+    expect(screen.queryByText(/League client/), "nothing until the client answers").toBeNull();
     unmount();
 
-    serve(unranked, new Error("offline"));
+    serve(new Error("offline"));
     const onGo = vi.fn();
     render(() => (
       <Home
         catalog={catalog}
+        me={null}
         games={[]}
+        recent={[]}
         rows={[]}
         online={false}
         onOpen={() => {}}
@@ -175,8 +182,10 @@ describe("Home", () => {
         onGo={onGo}
       />
     ));
-    expect(await screen.findByText("Unranked · level 31")).toBeTruthy();
+    expect(await screen.findByText("Open the League client to see your rank.")).toBeTruthy();
     expect(screen.queryByText(/^Patch/)).toBeNull();
+    const year = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Your year/ });
+    expect((year as HTMLButtonElement).disabled, "no profile to open without the client").toBe(true);
     expect(screen.getByRole("heading", { name: "Best picks" })).toBeTruthy();
     const boards = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Boards/ });
     expect((boards as HTMLButtonElement).disabled).toBe(true);

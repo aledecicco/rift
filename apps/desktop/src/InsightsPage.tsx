@@ -2,7 +2,7 @@ import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js"
 import { championIcon, fetchBuild, fetchTimelines, watchMoment } from "./api";
 import { DEVIATION_TEXT, type Experiment, fromBuild, loadExperiments, report, saveExperiments } from "./experiments";
 import { fingerprint } from "./fingerprint";
-import { OPENED_TEXT } from "./GamesPage";
+import { OPENED_TEXT } from "./GameReview";
 import { habits } from "./habits";
 import { throws } from "./throws";
 import { ROLE_LABEL } from "./tier";

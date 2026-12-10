@@ -1,7 +1,7 @@
 import type { Catalog, ChampionSummary, Role, StatsSnapshot } from "./types";
 
 /** A column the tier list sorts by. `tier` ranks by `winLow`, which is what places a tier. */
-export type SortKey = "tier" | "winRate" | "pickRate" | "banRate" | "games";
+export type SortKey = "tier" | "winRate" | "pickRate" | "banRate";
 
 /** The direction is named as `aria-sort` names it, so a header can carry it as is. */
 export interface Sort {

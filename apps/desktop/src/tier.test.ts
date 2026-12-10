@@ -109,8 +109,8 @@ describe("sortRows", () => {
       ["Wukong", "JUNGLE"],
       ["Wukong", "TOP"],
     ]);
-    expect(by({ key: "games", direction: "descending" }).map((r) => r.games)).toEqual([300, 200, 100]);
-    expect(by({ key: "games", direction: "ascending" }).map((r) => r.games)).toEqual([100, 200, 300]);
+    expect(by({ key: "pickRate", direction: "descending" }).map((r) => r.games)).toEqual([300, 200, 100]);
+    expect(by({ key: "pickRate", direction: "ascending" }).map((r) => r.games)).toEqual([100, 200, 300]);
     expect(by({ key: "banRate", direction: "descending" }).map((r) => r.banRate)).toEqual([0.05, 0, 0]);
   });
 
@@ -142,13 +142,13 @@ describe("sortRows", () => {
 });
 
 test("a new column sorts high to low first, the same column flips", () => {
-  expect(nextSort(TIER_FIRST, "games")).toEqual({ key: "games", direction: "descending" });
-  expect(nextSort({ key: "games", direction: "descending" }, "games")).toEqual({
-    key: "games",
+  expect(nextSort(TIER_FIRST, "pickRate")).toEqual({ key: "pickRate", direction: "descending" });
+  expect(nextSort({ key: "pickRate", direction: "descending" }, "pickRate")).toEqual({
+    key: "pickRate",
     direction: "ascending",
   });
-  expect(nextSort({ key: "games", direction: "ascending" }, "games")).toEqual({
-    key: "games",
+  expect(nextSort({ key: "pickRate", direction: "ascending" }, "pickRate")).toEqual({
+    key: "pickRate",
     direction: "descending",
   });
 });

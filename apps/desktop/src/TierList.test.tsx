@@ -68,19 +68,20 @@ describe("TierList", () => {
     expect(order()).toEqual(["Ahri", "Wukong", "Zed"]);
     expect(header("Tier").getAttribute("aria-sort")).toBe("descending");
     expect(header("Win rate").getAttribute("aria-sort")).toBe("none");
+    expect(screen.queryByRole("columnheader", { name: "Games" }), "pick already says how often").toBeNull();
   });
 
   test("sorts a column high to low on the first click and low to high on the second", async () => {
     const { user } = show();
 
-    await user.click(within(header("Games")).getByRole("button"));
+    await user.click(within(header("Pick")).getByRole("button"));
     expect(order()).toEqual(["Wukong", "Ahri", "Zed"]);
-    expect(header("Games").getAttribute("aria-sort")).toBe("descending");
+    expect(header("Pick").getAttribute("aria-sort")).toBe("descending");
     expect(header("Tier").getAttribute("aria-sort")).toBe("none");
 
-    await user.click(within(header("Games")).getByRole("button"));
+    await user.click(within(header("Pick")).getByRole("button"));
     expect(order()).toEqual(["Zed", "Ahri", "Wukong"]);
-    expect(header("Games").getAttribute("aria-sort")).toBe("ascending");
+    expect(header("Pick").getAttribute("aria-sort")).toBe("ascending");
 
     await user.click(within(header("Ban")).getByRole("button"));
     expect(order()[0]).toBe("Zed");
