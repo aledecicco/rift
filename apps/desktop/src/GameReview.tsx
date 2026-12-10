@@ -113,13 +113,6 @@ export function GameReview(props: {
             )}
           </For>
         </ol>
-        <Show when={props.game.game_id !== null}>
-          <p class="meta">
-            Jumping to the moment needs the game's replay API, which is off by default: add{" "}
-            <code>EnableReplayApi=1</code> under <code>[General]</code> in <code>Config/game.cfg</code> in your League
-            folder.
-          </p>
-        </Show>
       </Show>
     </section>
   );

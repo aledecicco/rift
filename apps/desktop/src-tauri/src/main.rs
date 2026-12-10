@@ -8,6 +8,7 @@ mod client;
 mod clips;
 mod ddragon;
 mod game;
+mod game_cfg;
 mod goals;
 mod history;
 mod hud;
@@ -63,6 +64,10 @@ pub enum Error {
     NoTimeline,
     #[error("no kills in this game to make clips of")]
     NothingToClip,
+    #[error("a game is still running")]
+    InGame,
+    #[error("could not turn on the game's replay API: {0}")]
+    ReplayApi(std::io::Error),
     #[error("Sign in with Riot is not available yet")]
     NoSignIn,
     #[error("the sign-in was not finished in the browser in time")]
@@ -673,10 +678,23 @@ async fn stop_queue() -> Result<(), Error> {
 /// Seconds of play shown before the moment asked for, to see it coming.
 const REPLAY_LEAD: u32 = 15;
 
+/// The client's REST API, once the game's Replay API is on for the replay about to open. League
+/// ships it off and reads it as a game starts, so it is turned on before, and never while a game
+/// runs.
+async fn replay_rest() -> Result<Rest, Error> {
+    let rest = client_rest().await?;
+    if lcu::lobby::phase(&rest).await? == lcu::lobby::Phase::InGame {
+        return Err(Error::InGame);
+    }
+    let config = hud::config_dir(&lcu::client::lockfile_path());
+    game_cfg::enable_replay_api(&config).await.map_err(Error::ReplayApi)?;
+    Ok(rest)
+}
+
 /// Opens the replay of `game_id` and, once it has loaded, jumps to just before `at` seconds.
 #[tauri::command]
 async fn watch_moment(game_id: u64, at: u32) -> Result<lcu::replay::Opened, Error> {
-    let opened = lcu::replay::open(&client_rest().await?, game_id).await?;
+    let opened = lcu::replay::open(&replay_rest().await?, game_id).await?;
     if opened == lcu::replay::Opened::Watching {
         tauri::async_runtime::spawn(seek_when_loaded(at.saturating_sub(REPLAY_LEAD)));
     }
@@ -708,7 +726,7 @@ async fn make_clips(
     if shots.is_empty() {
         return Err(Error::NothingToClip);
     }
-    let opened = lcu::replay::open(&client_rest().await?, game_id).await?;
+    let opened = lcu::replay::open(&replay_rest().await?, game_id).await?;
     if opened == lcu::replay::Opened::Watching {
         let folder = handle.path().video_dir().map_err(|_| Error::Malformed("no Videos folder"))?.join("Rift");
         std::fs::create_dir_all(&folder)?;
