@@ -274,7 +274,7 @@ export function AfterNow(props: {
       <GameHighlights game={props.game} badges={props.badges} rarity={props.rarity} streak={streak()} />
       <Show when={props.game.teams}>
         <Teams
-          source={{ kind: "recorded", endedAt: props.game.ended_at }}
+          sources={[{ kind: "recorded", endedAt: props.game.ended_at }]}
           catalog={props.catalog}
           onOpenPlayer={props.onOpenPlayer}
           onOpenChampion={props.onOpenChampion}

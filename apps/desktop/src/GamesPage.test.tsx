@@ -18,7 +18,7 @@ const NOW = 1_700_000_000_000;
 
 function page(records: GameRecord[], selected?: number) {
   mockIPC(() => null, { shouldMockEvents: true });
-  const lines = ownLines({ records, timelines: [], matches: [] }, catalog);
+  const lines = ownLines({ region: "EUW1", records, timelines: [], matches: [] }, catalog);
   return render(() => (
     <GamesPage
       catalog={catalog}

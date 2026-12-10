@@ -37,6 +37,7 @@ describe("recordLine", () => {
       trinket: null,
       spells: [],
       badges: [],
+      mine: true,
       record: expect.objectContaining({ champion: "Ahri" }),
     });
     expect(recordLine(game({ cs: [] }), null, null, catalog).cs).toBeNull();
@@ -95,6 +96,7 @@ describe("matchLine", () => {
       endedAt: aram.started_at + 1_200_000,
       record: null,
       badges: [],
+      mine: false,
     });
     expect(matchLine({ ...aram, champion: 999 }, "EUW1", catalog).champion).toBeNull();
   });
@@ -102,34 +104,55 @@ describe("matchLine", () => {
 
 describe("ownLines and profileLines", () => {
   const recorded = game({ game_id: 7_200_000_014, ended_at: NOW - 10 });
+  const [ahri, aram] = caps(NOW).matches;
+  if (!ahri || !aram) throw new Error("fixture");
   const own = {
+    region: "EUW1" as const,
     records: [recorded, game({ ended_at: NOW - 99, game_id: null })],
     timelines: [{ ended_at: NOW - 10, timeline: timeline({ badges: [penta] }) }],
-    matches: caps(NOW).matches,
+    // The client's match history and the Rift server both hold the recorded game.
+    matches: [ahri, aram, ahri],
   };
 
-  test("fill each recorded game in from its timeline and the profile", () => {
-    const [first, second] = ownLines(own, catalog);
-    expect(first).toMatchObject({ kills: 5, badges: [penta], record: recorded });
-    expect(second).toMatchObject({ match: null, kills: null, badges: [] });
+  test("list the player's games newest first: each recorded one once, filled in, then each other one Riot holds", () => {
+    const lines = ownLines(own, catalog);
+    expect(lines.map((l) => [l.endedAt, l.match?.id ?? null])).toEqual([
+      [NOW - 10, "EUW1_7200000014"],
+      [NOW - 99, null],
+      [aram.started_at + 1_200_000, "EUW1_7200000007"],
+    ]);
+    expect(lines[0]).toMatchObject({ kills: 5, queue: 420, badges: [penta], record: recorded, mine: true });
+    expect(
+      lines[0]?.items?.map((i) => i.name),
+      "the build from Riot's record",
+    ).toEqual(["Rabadon's Deathcap"]);
+    expect(lines[1]).toMatchObject({ kills: null, badges: [], mine: true });
+    expect(lines[2], "a game Rift did not record").toMatchObject({ champion: "MonkeyKing", record: null, mine: true });
   });
 
-  test("give the player's own profile the games they recorded, then Riot's others, newest first", () => {
-    const profile = caps(NOW);
-    const lines = profileLines(profile, catalog, { ...own, matches: [] });
-    expect(lines.map((l) => l.endedAt)).toEqual([...lines.map((l) => l.endedAt)].sort((a, b) => b - a));
-    expect(lines.filter((l) => l.record).map((l) => l.record)).toEqual(own.records);
-    expect(lines.find((l) => l.record === recorded)).toMatchObject({ badges: [penta], kills: 5 });
-    expect(lines.find((l) => !l.record)).toMatchObject({ match: { id: "EUW1_7200000007" } });
-    expect(lines, "the profile's game Rift recorded shows once").toHaveLength(3);
+  test("show once a recorded game that does not say who played it, on the player's region", () => {
+    const unnamed = game({ game_id: 7_200_000_007, ended_at: NOW - 50, player: null });
+    const lines = ownLines({ ...own, region: "EUW1", records: [unnamed], matches: [aram] }, catalog);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ match: { region: "EUW1", id: "EUW1_7200000007" }, record: unnamed, queue: 450 });
+    expect(matchOf(unnamed), "without a region to stand in").toBeNull();
   });
 
-  test("on a made-up profile, show only the games the player recorded", () => {
-    const lines = profileLines({ ...caps(NOW), mocked: true }, catalog, { ...own, matches: [] });
+  test("list only the recorded games when Riot's record of them cannot be had", () => {
+    const lines = ownLines({ ...own, matches: [] }, catalog);
     expect(lines.map((l) => l.record)).toEqual(own.records);
+    expect(lines[0]).toMatchObject({ queue: null, items: null });
+  });
+
+  test("give the player's own profile the same games as every list of theirs", () => {
+    expect(profileLines({ ...caps(NOW), matches: [] }, catalog, own)).toEqual(ownLines(own, catalog));
   });
 
   test("leave other players' profiles as Riot holds them", () => {
-    expect(profileLines(caps(NOW), catalog).map((l) => l.record)).toEqual([null, null]);
+    const lines = profileLines(caps(NOW), catalog);
+    expect(lines.map((l) => [l.record, l.mine])).toEqual([
+      [null, false],
+      [null, false],
+    ]);
   });
 });

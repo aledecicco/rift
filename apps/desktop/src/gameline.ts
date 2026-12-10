@@ -43,21 +43,34 @@ export interface GameLine {
   trinket: Item | null;
   spells: SummonerSpell[];
   badges: Badge[];
+  /** One of the player's own games, whose teams the client's match history keeps; false for anyone else's. */
+  mine: boolean;
   /** The player's own record of the game, which carries its review; null for a game they did not record. */
   record: GameRecord | null;
 }
 
-/** What Rift knows of the player's own games: their records, and from the Rift server their timelines and profile. */
+/**
+ * What Rift knows of the player's own games: the ones recorded on this computer, Riot's record of
+ * their latest games, and from the Rift server the recorded games' timelines.
+ */
 export interface Own {
+  /** Where the player plays, so where Riot keeps their games. */
+  region: Region;
   records: GameRecord[];
   timelines: OwnGame[];
-  /** The player's profile history; empty without the server. */
+  /**
+   * Riot's record of their latest games, from the client's match history and the Rift server,
+   * the same game possibly from both; empty without either.
+   */
   matches: MatchView[];
 }
 
-/** A recorded game's match-v5 id, `EUW1_7400000001`, when the client said which game it was. */
-export const matchOf = (r: GameRecord): GameLine["match"] =>
-  r.game_id !== null && r.player ? { region: r.player.region, id: `${r.player.region}_${r.game_id}` } : null;
+/**
+ * A recorded game's match-v5 id, `EUW1_7400000001`, when the client said which game it was, on the
+ * region of who played it, else `region`.
+ */
+export const matchOf = (r: GameRecord, region = r.player?.region): GameLine["match"] =>
+  r.game_id !== null && region ? { region, id: `${region}_${r.game_id}` } : null;
 
 const slugOf = (catalog: Catalog, id: number) => catalog.champions.find((c) => c.id === id)?.slug ?? null;
 
@@ -82,42 +95,46 @@ export function matchLine(m: MatchView, region: Region, catalog: Catalog): GameL
     trinket: m.trinket,
     spells: m.summoner_spells,
     badges: [],
+    mine: false,
     record: null,
   };
 }
 
 /**
- * One of the player's recorded games. Riot's numbers from their profile win where the profile has the
- * game; else the game's own scoreboard at its end gives the score, or its timeline the takedowns.
- * The badges are Riot's from the timeline, else the few the game itself proved.
+ * One of the player's recorded games. Riot's numbers win where Riot's record of their games has
+ * it; else the game's own scoreboard at its end gives the score, or its timeline the takedowns.
+ * The badges are Riot's from the timeline, else the few the game itself proved. `region` stands in
+ * for a game recorded without who played it.
  */
 export function recordLine(
   r: GameRecord,
   timeline: PlayerTimeline | null,
   match: MatchView | null,
   catalog: Catalog,
+  region = r.player?.region,
 ): GameLine {
   const count = (kind: "kill" | "assist") => timeline?.events.filter((e) => e.kind === kind).length ?? null;
-  const mine = r.teams?.flatMap((t) => t.players).find((p) => p.me) ?? null;
+  const scored = r.teams?.flatMap((t) => t.players).find((p) => p.me) ?? null;
   const known = {
     skin: r.skin,
-    level: mine?.level ?? timeline?.me.at(-1)?.level ?? null,
+    level: scored?.level ?? timeline?.me.at(-1)?.level ?? null,
     badges: timeline?.badges ?? r.badges ?? [],
+    mine: true,
     record: r,
     endedAt: r.ended_at,
   };
-  if (match && r.player) return { ...matchLine(match, r.player.region, catalog), ...known, champion: r.champion };
+  if (match && region) return { ...matchLine(match, region, catalog), ...known, champion: r.champion };
   return {
-    match: matchOf(r),
+    match: matchOf(r, region),
     champion: r.champion,
     role: r.role,
     won: r.won,
     remake: false,
     queue: null,
-    kills: mine?.kills ?? count("kill"),
-    deaths: mine?.deaths ?? r.deaths.length,
-    assists: mine?.assists ?? count("assist"),
-    cs: mine?.cs ?? r.cs.at(-1) ?? null,
+    kills: scored?.kills ?? count("kill"),
+    deaths: scored?.deaths ?? r.deaths.length,
+    assists: scored?.assists ?? count("assist"),
+    cs: scored?.cs ?? r.cs.at(-1) ?? null,
     seconds: r.seconds,
     items: null,
     trinket: null,
@@ -126,26 +143,27 @@ export function recordLine(
   };
 }
 
-/** The player's recorded games, newest first, each filled in from what the Rift server knows of it. */
+/**
+ * The player's games, newest first, as every list of theirs shows them: each game they recorded,
+ * filled in from its timeline and Riot's record of it, and each other game of theirs Riot holds.
+ * A game shows once.
+ */
 export function ownLines(own: Own, catalog: Catalog): GameLine[] {
   const timelines = new Map(own.timelines.map((g) => [g.ended_at, g.timeline]));
   const matches = new Map(own.matches.map((m) => [m.id, m]));
-  return own.records.map((r) =>
-    recordLine(r, timelines.get(r.ended_at) ?? null, matches.get(matchOf(r)?.id ?? "") ?? null, catalog),
-  );
+  const recorded = own.records.map((r) => {
+    const region = r.player?.region ?? own.region;
+    const match = matches.get(matchOf(r, region)?.id ?? "") ?? null;
+    return recordLine(r, timelines.get(r.ended_at) ?? null, match, catalog, region);
+  });
+  const kept = new Set(recorded.flatMap((l) => (l.match ? [l.match.id] : [])));
+  const others = [...matches.values()]
+    .filter((m) => !kept.has(m.id))
+    .map((m) => ({ ...matchLine(m, own.region, catalog), mine: true }));
+  return [...recorded, ...others].sort((a, b) => b.endedAt - a.endedAt);
 }
 
-/**
- * A profile's history. On the player's own profile it is the same games the Games page lists:
- * every game they recorded, each with its record and review, then the games Riot holds that Rift
- * did not record. A made-up history (no stats server) says nothing about their real games, so it
- * adds none.
- */
+/** A profile's history: the player's own games on their own profile, the same as every list of theirs. */
 export function profileLines(profile: ProfileView, catalog: Catalog, own?: Own): GameLine[] {
-  if (!own) return profile.matches.map((m) => matchLine(m, profile.region, catalog));
-  const matches = profile.mocked ? [] : profile.matches;
-  const yours = ownLines({ ...own, matches }, catalog);
-  const recorded = new Set(yours.flatMap((l) => (l.match ? [l.match.id] : [])));
-  const rest = matches.filter((m) => !recorded.has(m.id)).map((m) => matchLine(m, profile.region, catalog));
-  return [...yours, ...rest].sort((a, b) => b.endedAt - a.endedAt);
+  return own ? ownLines(own, catalog) : profile.matches.map((m) => matchLine(m, profile.region, catalog));
 }

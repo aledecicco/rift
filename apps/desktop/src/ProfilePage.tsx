@@ -21,7 +21,7 @@ interface Props {
   detail: Omit<Detail, "owner">;
   /**
    * The signed-in player's own games, when the profile is theirs: their year, badges, champions and
-   * patterns lead the page, and each game they recorded opens its review.
+   * patterns lead the page, and the history is their games as the Games page lists them.
    */
   own?: Own;
   now?: () => number;

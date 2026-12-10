@@ -61,7 +61,8 @@ function serve(patch: PatchNotes | Error = notes) {
 }
 
 const unranked: Me = { riot_id: { game_name: "Fennec", tag_line: "EUW" }, level: 31, profile_icon: 7, solo: null };
-const lines = (games: GameRecord[]) => ownLines({ records: games, timelines: [], matches: [] }, catalog);
+const lines = (games: GameRecord[]) =>
+  ownLines({ region: "EUW1", records: games, timelines: [], matches: [] }, catalog);
 
 describe("pool", () => {
   test("ranks champions by games", () => {

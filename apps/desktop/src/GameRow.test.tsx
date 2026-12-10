@@ -7,6 +7,7 @@ import { type GameLine, matchLine, recordLine } from "./gameline";
 import { caps, capsGame, catalog } from "./testing/fixtures";
 import { death, game, scoreboard, scoreboardTeams } from "./testing/games";
 import { minute, timeline } from "./testing/timelines";
+import type { Teams } from "./types";
 
 afterEach(async () => {
   cleanup();
@@ -19,8 +20,11 @@ const HOUR = 3_600_000;
 const [ahri, aram] = caps(NOW).matches;
 if (!ahri || !aram) throw new Error("fixture");
 
-/** Answers the teams of a game, from Riot's record or the player's own, and counts the asks. */
-function serve() {
+/**
+ * Answers the teams of a game, from Riot's record, the player's own or the client's match history
+ * (`history`: none by default; a string fails), and counts the asks.
+ */
+function serve(history: Teams | null | string = null) {
   const asked: unknown[] = [];
   mockIPC(
     (cmd, args) => {
@@ -31,6 +35,11 @@ function serve() {
       if (cmd === "recorded_teams") {
         asked.push(args);
         return scoreboardTeams();
+      }
+      if (cmd === "history_teams") {
+        asked.push(args);
+        if (typeof history === "string") throw history;
+        return history;
       }
       if (cmd === "benchmark") return null;
       throw new Error(`unexpected ${cmd}`);
@@ -153,12 +162,36 @@ describe("GameRow", () => {
     expect(panel.hidden).toBe(false);
     expect(within(panel).getByRole("region", { name: "Game review" })).toBeTruthy();
     expect(await within(panel).findAllByRole("table")).toHaveLength(2);
-    expect(asked).toEqual([{ region: "EUW1", riotId: "Caps#EUW", matchId: "EUW1_7200000014" }]);
+    expect(asked, "the client's match history first, which lacks it, then Riot's record").toEqual([
+      { matchId: "EUW1_7200000014" },
+      { region: "EUW1", riotId: "Caps#EUW", matchId: "EUW1_7200000014" },
+    ]);
 
     await user.click(name);
     expect(panel.hidden).toBe(true);
     await user.click(name);
-    expect(asked, "asked once").toHaveLength(1);
+    expect(asked, "asked once").toHaveLength(2);
+  });
+
+  test("opens one of the player's games on the client's match history, without the stats server", async () => {
+    const asked = serve(capsGame().teams);
+    row({ ...matchLine(aram, "EUW1", catalog), mine: true }, { open: true });
+    const panel = document.querySelector(".game-detail") as HTMLElement;
+    const [ours] = await within(panel).findAllByRole("table");
+    expect(within(ours as HTMLElement).getByText("Caps"), "their line marked").toBeTruthy();
+    expect(asked).toEqual([{ matchId: "EUW1_7200000007" }]);
+    expect(within(panel).queryByRole("region", { name: "Game review" }), "a game they did not record").toBeNull();
+  });
+
+  test("turns to Riot's record when the client cannot say, and shows why when that fails too", async () => {
+    serve("the League client is not running");
+    row({ ...matchLine(aram, "EUW1", catalog), mine: true }, { detail: detail({ online: true }), open: true });
+    expect(await within(document.querySelector(".game-detail") as HTMLElement).findAllByRole("table")).toHaveLength(2);
+    cleanup();
+
+    serve("the League client is not running");
+    row({ ...matchLine(aram, "EUW1", catalog), mine: true }, { open: true });
+    expect(await screen.findByText(/Could not load this game\. the League client is not running/)).toBeTruthy();
   });
 
   test("opens a recorded game on the scoreboard it kept, the same without the stats server", async () => {
@@ -212,13 +245,15 @@ describe("GameRow", () => {
     );
   });
 
-  test("leaves Riot's record of the player's own game to the stats server", () => {
+  test("leaves Riot's record of the player's own game to the stats server", async () => {
     const asked = serve();
     row(recordLine(game({ game_id: 7_200_000_014 }), null, ahri, catalog), { open: true });
     const panel = document.querySelector(".game-detail") as HTMLElement;
     expect(within(panel).getByRole("region", { name: "Game review" })).toBeTruthy();
+    await vi.waitFor(() => expect(asked, "only the client's match history").toEqual([{ matchId: "EUW1_7200000014" }]));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(within(panel).queryByRole("table")).toBeNull();
-    expect(asked).toEqual([]);
+    expect(within(panel).queryByText(/Riot has no record/), "nothing said when only the client was asked").toBeNull();
   });
 
   test("starts open when asked, and leaves the teams out without a Riot ID to ask with", async () => {

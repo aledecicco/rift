@@ -18,6 +18,7 @@ import type {
   LiveView,
   MatchDetailView,
   Matchups,
+  MatchView,
   Me,
   Overlay,
   PatchNotes,
@@ -95,6 +96,10 @@ export const onLiveGame = (callback: (players: LivePlayer[] | null) => void) =>
 
 /** The player's games recorded on this computer, newest first. */
 export const fetchGames = () => invoke<GameRecord[]>("games");
+/** The signed-in player's latest games from the client's match history, newest first; null without a client. */
+export const fetchMatchHistory = () => invoke<MatchView[] | null>("match_history");
+/** Both teams of one of the player's games from the client's match history; null when it cannot say. */
+export const fetchHistoryTeams = (matchId: string) => invoke<Teams | null>("history_teams", { matchId });
 /** Both teams of one of the player's recorded games, as the game showed them; null for a game recorded without them. */
 export const fetchRecordedTeams = (endedAt: number) => invoke<Teams | null>("recorded_teams", { endedAt });
 /** Calls back when a game ends and has been recorded. Resolves to the function that stops listening. */

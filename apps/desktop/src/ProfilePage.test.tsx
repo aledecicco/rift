@@ -19,7 +19,7 @@ type Answer<T> = T | string | Promise<T>;
 
 /** Answers the profile and the game commands; a string answer is an error. */
 function serve(profile: Answer<ProfileView>, game: Answer<MatchDetailView | null> = capsGame()) {
-  const calls = { profiles: [] as unknown[], games: [] as unknown[] };
+  const calls = { profiles: [] as unknown[], games: [] as unknown[], history: [] as unknown[] };
   const answer = <T,>(value: Answer<T>) => {
     if (typeof value === "string") throw value;
     return value;
@@ -33,6 +33,10 @@ function serve(profile: Answer<ProfileView>, game: Answer<MatchDetailView | null
       if (cmd === "match_detail") {
         calls.games.push(args);
         return answer(game);
+      }
+      if (cmd === "history_teams") {
+        calls.history.push(args);
+        return capsGame().teams;
       }
       throw new Error(`unexpected ${cmd}`);
     },
@@ -244,7 +248,7 @@ describe("ProfilePage", () => {
   });
 
   test("on the player's own profile, leads with their year, badges and champions, and opens their review", async () => {
-    serve(caps());
+    const calls = serve({ ...caps(), matches: [] });
     const penta = { id: "penta", title: "Penta", description: "A pentakill" };
     const recorded = game({ game_id: 7_200_000_014, ended_at: Date.now() - 1_800_000 });
     // Enough games this year for a look back.
@@ -252,22 +256,30 @@ describe("ProfilePage", () => {
       game({ game_id: i, ended_at: recorded.ended_at - (i + 1) * 60_000 }),
     );
     const records = [recorded, ...older];
-    page({ own: { records, timelines: [own(recorded.ended_at, { badges: [penta] })], matches: [] } });
+    const timelines = [own(recorded.ended_at, { badges: [penta] })];
+    page({ own: { region: "EUW1", records, timelines, matches: caps().matches } });
 
     expect(await screen.findByRole("region", { name: "Your year" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Your badges" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Your champions" })).toBeTruthy();
-    // Their recorded games, then the profile's game Rift did not record, newest first.
+    // Their recorded games, then their game Rift did not record, newest first, as on the Games page.
     const rows = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
     expect(rows).toHaveLength(records.length + 1);
     const mine = rows[0];
-    const theirs = rows.find((r) => r.querySelector(".name")?.textContent === "Wukong");
+    const unrecorded = rows.find((r) => r.querySelector(".name")?.textContent === "Wukong") as HTMLElement;
     expect(within(mine as HTMLElement).getByText("Penta")).toBeTruthy();
 
     await openFirstGame();
     expect(within(mine as HTMLElement).getByRole("region", { name: "Game review" })).toBeTruthy();
-    await userEvent.setup().click(within(theirs as HTMLElement).getByRole("button", { name: "Wukong" }));
-    expect(within(theirs as HTMLElement).queryByRole("region", { name: "Game review" }), "not recorded").toBeNull();
+    await userEvent.setup().click(within(unrecorded).getByRole("button", { name: "Wukong" }));
+    expect(within(unrecorded).queryByRole("region", { name: "Game review" }), "not recorded").toBeNull();
+    expect(await within(unrecorded).findAllByRole("table"), "both teams, from the client's match history").toHaveLength(
+      2,
+    );
+    expect(calls.history, "the recorded game had no scoreboard of its own").toEqual([
+      { matchId: "EUW1_7200000014" },
+      { matchId: "EUW1_7200000007" },
+    ]);
   });
 
   test("keeps the player's own sections off someone else's profile", async () => {

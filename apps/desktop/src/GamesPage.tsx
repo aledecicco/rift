@@ -18,7 +18,7 @@ interface Props {
   now?: () => number;
 }
 
-/** The player's own games, recorded on this computer, each opening its review and both teams. */
+/** The player's games, each opening both teams, and its review when Rift recorded it. */
 export function GamesPage(props: Props) {
   let chosen: HTMLElement | undefined;
   onSettled(() => {
