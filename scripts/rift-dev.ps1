@@ -26,7 +26,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 # The platform the League client is signed in to, such as LA2, from the client's own API. The
-# client's port and password are on its command line; it presents Riot's self-signed certificate.
+# client's port and password are on its command line. curl.exe (built into Windows) talks to it:
+# Windows PowerShell's own web client cannot negotiate the client's TLS.
 function Get-ClientRegion {
     $client = Get-CimInstance Win32_Process -Filter "Name = 'LeagueClientUx.exe'" -ErrorAction SilentlyContinue |
         Select-Object -First 1
@@ -34,20 +35,18 @@ function Get-ClientRegion {
     $port = [regex]::Match($client.CommandLine, '--app-port=(\d+)').Groups[1].Value
     $token = [regex]::Match($client.CommandLine, '--remoting-auth-token=([^\s"]+)').Groups[1].Value
     if (-not $port -or -not $token) { return $null }
-    $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("riot:$token"))
-    $previous = [System.Net.ServicePointManager]::ServerCertificateValidationCallback
-    try {
-        [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
-        $answer = Invoke-RestMethod "https://127.0.0.1:$port/lol-platform-config/v1/namespaces/LoginDataPacket/platformId" `
-            -Headers @{ Authorization = "Basic $auth" } -TimeoutSec 3
-        if ($answer -is [string] -and $answer) { return $answer.ToUpperInvariant() }
-        return $null
-    } catch {
-        return $null
-    } finally {
-        [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $previous
+    foreach ($ask in @(
+            @{ Path = '/riotclient/region-locale'; Field = 'region' },
+            @{ Path = '/lol-chat/v1/me'; Field = 'platformId' })) {
+        try {
+            $body = curl.exe -sk --max-time 3 -u "riot:$token" "https://127.0.0.1:$port$($ask.Path)"
+            $value = ($body | ConvertFrom-Json).($ask.Field)
+            if ($value -is [string] -and $value) { return $value.ToUpperInvariant() }
+        } catch {
+            continue
+        }
     }
+    return $null
 }
 
 if (-not $Region) {
