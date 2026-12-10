@@ -1,12 +1,14 @@
 //! The Tab key, which holds the scoreboard open in game. While a game runs and Tab is down, the
-//! overlay comes forward: fully opaque, and under the mouse so the player can drag it. Where they
-//! leave it is kept for the next game.
+//! overlay's widgets come forward: fully opaque, and under the mouse so the player can drag each.
+//! Where they leave each is kept for the next game.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
+
+use crate::overlay::Widget;
 
 /// How often the key is read: quick enough to follow a short look at the scoreboard.
 pub const POLL: Duration = Duration::from_millis(30);
@@ -50,14 +52,14 @@ pub fn tab_down() -> bool {
     false
 }
 
-/// The overlay's top-left corner where the player left it, in physical pixels.
+/// A widget's top-left corner where the player left it, in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Placement {
     pub x: i32,
     pub y: i32,
 }
 
-/// Where the overlay was left, on disk. Writes only when the place changed, since Tab is let go
+/// Where one widget was left, on disk. Writes only when the place changed, since Tab is let go
 /// many times a game.
 #[derive(Debug)]
 pub struct Kept {
@@ -93,8 +95,14 @@ impl Kept {
     }
 }
 
-pub fn placement_path(data_dir: &Path) -> PathBuf {
-    data_dir.join("overlay.json")
+/// The file that keeps `widget`'s place. The player's numbers keep the file of the overlay that
+/// was one window, so they open where it was left.
+pub fn placement_path(data_dir: &Path, widget: Widget) -> PathBuf {
+    data_dir.join(match widget {
+        Widget::Pace => "overlay.json",
+        Widget::Lane => "overlay-lane.json",
+        Widget::Build => "overlay-build.json",
+    })
 }
 
 #[cfg(test)]
@@ -166,7 +174,9 @@ mod tests {
     #[test]
     fn keeps_where_the_overlay_was_left_and_writes_only_a_new_place() {
         let dir = std::env::temp_dir().join(format!("rift-overlay-{}", std::process::id()));
-        let path = placement_path(&dir);
+        let path = placement_path(&dir, Widget::Pace);
+        assert_ne!(path, placement_path(&dir, Widget::Lane), "each widget keeps its own place");
+        assert_ne!(placement_path(&dir, Widget::Lane), placement_path(&dir, Widget::Build));
         let _ = std::fs::remove_file(&path);
         assert_eq!(Kept::open(path.clone()).placement(), None);
 

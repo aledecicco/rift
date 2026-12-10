@@ -36,7 +36,7 @@ No ads, no Overwolf, and no game memory reads.
 
 Rift is built to stay within the [Riot Games developer policies](https://developer.riotgames.com/policies/general):
 
-- It never reads game memory and never injects into the game. The overlay is a separate window.
+- It never reads game memory and never injects into the game. The overlay is separate windows over the game.
 - It reads only what the League client and the game expose locally, plus Riot's public APIs through the Rift backend. The Riot API key never ships inside the app, and CI fails if one does.
 - It never identifies players the game hides, such as allies in ranked champion select.
 

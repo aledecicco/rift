@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-lib
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { Overlay } from "./Overlay";
+import { Overlay, WIDGETS, type Widget } from "./Overlay";
 import type { Death, Overlay as OverlayData } from "./types";
 
 beforeEach(() => mockIPC(() => null, { shouldMockEvents: true }));
@@ -45,14 +45,59 @@ const update = async (overlay: OverlayData | null) => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
+/** The overlay's three windows on one page, in their order down the screen. */
+const show = () =>
+  render(() => (
+    <>
+      <Overlay widget="pace" />
+      <Overlay widget="lane" />
+      <Overlay widget="build" />
+    </>
+  ));
+const widget = (name: Widget) => screen.getByRole("region", { name: WIDGETS[name] });
+const linesOf = (name: Widget) => [...widget(name).children].map((line) => line.textContent);
+
 describe("Overlay", () => {
   test("is empty until a game runs", () => {
-    render(() => <Overlay />);
-    expect(screen.queryByRole("region", { name: "Overlay" })).toBeNull();
+    show();
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+
+  test("is three widgets: the player's numbers, the lane and jungle, and the build", async () => {
+    show();
+    await update({
+      ...midGame(),
+      pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
+      vision: { score: 9, usual: null },
+      clear: { camp: 6, at: 203.4, best: null },
+      respawns: [{ at: 253, buff: false }],
+      opponent: { champion: "Kindred", level: 10, finished: { id: 6672, name: "Kraken Slayer", gold: 3000 } },
+    });
+
+    expect(linesOf("pace")).toEqual(["CS/min 7.5", "CS 50 8 expected 58", "Vision 9"]);
+    expect(linesOf("lane")).toEqual([
+      "First clear 3:23.4",
+      "Level 9 1 Kindred 10",
+      "Kindred Kraken Slayer",
+      "Next camp in 0:40",
+    ]);
+    expect(linesOf("build").slice(0, 4)).toEqual([
+      "Level up Q",
+      "Max Q › E › W",
+      "Next item Sorcerer's Shoes",
+      "Gold 338 to go",
+    ]);
+    expect(within(widget("build")).getByRole("list", { name: "Build path" })).toBeTruthy();
+  });
+
+  test("a widget with nothing to say is left empty, for its name to stand in while Tab is held", async () => {
+    show();
+    await update(midGame());
+    expect(linesOf("lane")).toEqual([]);
   });
 
   test("shows CS per minute, the skill to level and the build path with the next item marked", async () => {
-    render(() => <Overlay />);
+    show();
     await update(midGame());
 
     expect(screen.getByText("7.5")).toBeTruthy();
@@ -68,7 +113,7 @@ describe("Overlay", () => {
   });
 
   test("names the skill for the next level when no point is waiting, and hides it once the order ends", async () => {
-    render(() => <Overlay />);
+    show();
     await update({ ...midGame(), next_skill: { ability: "W", now: false } });
     expect(screen.getByText("Next level")).toBeTruthy();
 
@@ -78,7 +123,7 @@ describe("Overlay", () => {
   });
 
   test("shows the order the build maxes skills in while points are left to spend", async () => {
-    render(() => <Overlay />);
+    show();
     await update(midGame());
     expect(document.querySelector(".max")?.textContent).toBe("Max Q › E › W");
 
@@ -87,7 +132,7 @@ describe("Overlay", () => {
   });
 
   test("counts the gold still missing for the next item", async () => {
-    render(() => <Overlay />);
+    show();
     await update(midGame());
     expect(document.querySelector(".next-item")?.textContent).toBe("Next item Sorcerer's Shoes");
     expect(document.querySelector(".next-item img")?.getAttribute("src")).toContain("3020");
@@ -106,7 +151,7 @@ describe("Overlay", () => {
   });
 
   test("lists the next item's parts in order, those in reach outlined and those held faint", async () => {
-    render(() => <Overlay />);
+    show();
     const part = (id: number, name: string, price: number | null, affordable: boolean) => ({
       item: { id, name, gold: 0 },
       price,
@@ -132,7 +177,7 @@ describe("Overlay", () => {
   });
 
   test("tracks the focus goal with its pace, and shows nothing without one", async () => {
-    render(() => <Overlay />);
+    show();
     await update(midGame());
     expect(document.querySelector(".goal")).toBeNull();
 
@@ -149,7 +194,7 @@ describe("Overlay", () => {
   });
 
   test("puts CS against the expected, the gap coloured with an arrow only outside the usual", async () => {
-    render(() => <Overlay />);
+    show();
     await update(midGame());
     expect(document.querySelector(".pace")).toBeNull();
 
@@ -175,7 +220,7 @@ describe("Overlay", () => {
   });
 
   test("counts the first clear's camps out of six against the fastest, then shows its time", async () => {
-    render(() => <Overlay />);
+    show();
     await update({ ...midGame(), clear: { camp: 3, at: 141.06, best: 142.3 } });
     const clear = () => document.querySelector(".clear");
     expect(clear()?.textContent).toBe("First clear Camp 3/6 1.2 s");
@@ -196,7 +241,7 @@ describe("Overlay", () => {
   });
 
   test("counts down to the next cleared camp and the next buff, and says how many follow", async () => {
-    render(() => <Overlay />);
+    show();
     const lines = () => [...document.querySelectorAll(".respawns")].map((p) => p.textContent);
     await update(midGame());
     expect(lines()).toEqual([]);
@@ -211,7 +256,7 @@ describe("Overlay", () => {
   });
 
   test("stays faint and still until Tab holds it forward, then drags with the mouse", async () => {
-    mockWindows("overlay");
+    mockWindows("overlay-build");
     const calls: string[] = [];
     mockIPC(
       (cmd) => {
@@ -220,9 +265,9 @@ describe("Overlay", () => {
       },
       { shouldMockEvents: true },
     );
-    render(() => <Overlay />);
+    show();
     await update(midGame());
-    const overlay = screen.getByRole("region", { name: "Overlay" });
+    const overlay = widget("build");
     const held = async (down: boolean) => {
       await emit("overlay-held", down);
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -245,7 +290,7 @@ describe("Overlay", () => {
   });
 
   test("puts the vision score against the player's own usual once there is one", async () => {
-    render(() => <Overlay />);
+    show();
     const vision = () => document.querySelector(".vision");
     await update(midGame());
     expect(vision()).toBeNull();
@@ -263,7 +308,7 @@ describe("Overlay", () => {
   });
 
   test("shows the lane opponent's level only while it is above the player's", async () => {
-    render(() => <Overlay />);
+    show();
     const rival = () => document.querySelector(".rival");
     await update({ ...midGame(), opponent: { champion: "Kindred", level: 9, finished: null } });
     expect(rival()).toBeNull();
@@ -275,7 +320,7 @@ describe("Overlay", () => {
   });
 
   test("names a legendary the lane opponent just finished under their name, with its icon", async () => {
-    render(() => <Overlay />);
+    show();
     const finished = { id: 6672, name: "Kraken Slayer", gold: 3000 };
     await update({ ...midGame(), opponent: { champion: "Kindred", level: 8, finished } });
 
@@ -295,7 +340,7 @@ describe("Overlay", () => {
   const lines = () => [...document.querySelectorAll(".overlay > p")].map((p) => p.textContent);
 
   test("while dead, a recap of the death stands in for the lines about farming", async () => {
-    render(() => <Overlay />);
+    show();
     const finished = { id: 6672, name: "Kraken Slayer", gold: 3000 };
     await update({
       ...midGame(),
@@ -325,7 +370,7 @@ describe("Overlay", () => {
   });
 
   test("the recap says only what the death shows, and keeps a focus goal only about deaths", async () => {
-    render(() => <Overlay />);
+    show();
     const recap = () => lines().slice(0, -4);
     const cs = { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" } as const;
 
@@ -347,9 +392,9 @@ describe("Overlay", () => {
   });
 
   test("clears when the game ends", async () => {
-    render(() => <Overlay />);
+    show();
     await update(midGame());
     await update(null);
-    expect(screen.queryByRole("region", { name: "Overlay" })).toBeNull();
+    expect(screen.queryByRole("region")).toBeNull();
   });
 });

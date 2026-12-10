@@ -1086,45 +1086,68 @@ fn over_game(
     Ok(window)
 }
 
-/// The in-game overlay, over the game. It opens where the player left it while a monitor still
-/// shows that corner, else at the top right of the main monitor.
-fn overlay_window(
-    app: &tauri::App,
-    browser_args: &str,
-    kept: Option<tab::Placement>,
-) -> tauri::Result<tauri::WebviewWindow> {
-    // Tall enough for every line at once, measured in the preview at 477px: CS per minute, goal, CS,
-    // vision, clear, the lane opponent's level and finished item, both respawn lines, skill, max,
-    // next item, its parts on two rows, and path. The death recap, in place of the first five, is
-    // shorter by 7px.
-    let window = over_game(app, "overlay", "Rift overlay", (220.0, 480.0), browser_args)?;
-    let on_screen =
-        |p: &tab::Placement| matches!(window.monitor_from_point(f64::from(p.x), f64::from(p.y)), Ok(Some(_)));
-    if let Some(p) = kept.filter(on_screen) {
-        window.set_position(tauri::PhysicalPosition::new(p.x, p.y))?;
-    } else if let Some(monitor) = window.primary_monitor()? {
-        let right = f64::from(monitor.size().width) / monitor.scale_factor();
-        window.set_position(tauri::LogicalPosition::new(right - 240.0, 120.0))?;
-    }
-    Ok(window)
+/// Logical pixels as physical ones on a monitor of `scale`.
+#[expect(clippy::cast_possible_truncation, reason = "a length on a screen")]
+fn physical(logical: f64, scale: f64) -> i32 {
+    (logical * scale).round() as i32
 }
 
-/// While a game runs and Tab is down, the overlay takes the mouse so the player can drag it, and
-/// the overlay window hears `overlay-held`. Letting go keeps where it was left.
+/// The overlay's widgets, each a window over the game with where the player left it. A widget
+/// opens where it was left while a monitor still shows that corner. One never moved opens under
+/// the widget before it, the first at the top right of the main monitor: until the player drags
+/// them apart, they stand as one column.
+fn overlay_windows(
+    app: &tauri::App,
+    browser_args: &str,
+    data_dir: &std::path::Path,
+) -> tauri::Result<Vec<(tauri::WebviewWindow, tab::Kept)>> {
+    /// Between two widgets of the column.
+    const GAP: f64 = 8.0;
+    let mut below = None;
+    overlay::Widget::ALL
+        .into_iter()
+        .map(|widget| {
+            let size = (overlay::Widget::WIDTH, widget.height());
+            let window = over_game(app, widget.label(), "Rift overlay", size, browser_args)?;
+            let kept = tab::Kept::open(tab::placement_path(data_dir, widget));
+            let on_screen =
+                |p: &tab::Placement| matches!(window.monitor_from_point(f64::from(p.x), f64::from(p.y)), Ok(Some(_)));
+            let at = match (kept.placement().filter(on_screen), below, window.primary_monitor()?) {
+                (Some(p), ..) => Some((p.x, p.y)),
+                (None, Some(below), _) => Some(below),
+                (None, None, Some(monitor)) => {
+                    let (corner, scale) = (monitor.position(), monitor.scale_factor());
+                    let right = corner.x.saturating_add_unsigned(monitor.size().width);
+                    Some((right - physical(overlay::Widget::WIDTH + 20.0, scale), corner.y + physical(120.0, scale)))
+                }
+                (None, None, None) => None,
+            };
+            if let Some((x, y)) = at {
+                window.set_position(tauri::PhysicalPosition::new(x, y))?;
+                below = Some((x, y + physical(widget.height() + GAP, window.scale_factor()?)));
+            }
+            Ok((window, kept))
+        })
+        .collect()
+}
+
+/// While a game runs and Tab is down, the overlay's widgets take the mouse so the player can drag
+/// each, and their windows hear `overlay-held`. Letting go keeps where each was left.
 fn hold_overlay_on_tab(
     handle: tauri::AppHandle,
-    window: tauri::WebviewWindow,
-    mut kept: tab::Kept,
+    mut widgets: Vec<(tauri::WebviewWindow, tab::Kept)>,
     game: tokio::sync::watch::Receiver<bool>,
 ) {
     tauri::async_runtime::spawn(tab::watch(game, tab::POLL, tab::tab_down, move |held| {
-        let _ = window.set_ignore_cursor_events(!held);
-        let _ = handle.emit_to("overlay", "overlay-held", held);
-        if !held
-            && let Ok(at) = window.outer_position()
-            && let Err(e) = kept.keep(tab::Placement { x: at.x, y: at.y })
-        {
-            eprintln!("could not keep the overlay's place: {e}");
+        for (window, kept) in &mut widgets {
+            let _ = window.set_ignore_cursor_events(!held);
+            let _ = handle.emit_to(window.label(), "overlay-held", held);
+            if !held
+                && let Ok(at) = window.outer_position()
+                && let Err(e) = kept.keep(tab::Placement { x: at.x, y: at.y })
+            {
+                eprintln!("could not keep the place of {}: {e}", window.label());
+            }
         }
     }));
 }
@@ -1222,11 +1245,11 @@ async fn place_glow(window: &tauri::WebviewWindow, champion: &str, skill: Option
     };
 }
 
-/// Follows each snapshot of the running game: its players for the main window, the overlay, the
-/// skill glow, and the game's record once it ends.
+/// Follows each snapshot of the running game: its players for the main window, the overlay's
+/// widgets, the skill glow, and the game's record once it ends.
 async fn follow_game(
     handle: tauri::AppHandle,
-    window: tauri::WebviewWindow,
+    widgets: Vec<tauri::WebviewWindow>,
     glow: tauri::WebviewWindow,
     game_shown: tokio::sync::watch::Sender<bool>,
     mut snapshots: tokio::sync::watch::Receiver<Option<LiveGame>>,
@@ -1249,9 +1272,11 @@ async fn follow_game(
         let shown = overlay_for(&handle, game).await;
         place_glow(&glow, &champion, shown.as_ref().and_then(|o| o.next_skill)).await;
         let showing = shown.is_some();
-        let _ = if showing { window.show() } else { window.hide() };
         game_shown.send_if_modified(|was| std::mem::replace(was, showing) != showing);
-        let _ = handle.emit_to("overlay", "overlay", shown);
+        for window in &widgets {
+            let _ = if showing { window.show() } else { window.hide() };
+            let _ = handle.emit_to(window.label(), "overlay", &shown);
+        }
     }
 }
 
@@ -1269,11 +1294,11 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     app.manage(timelines::Store::new(&data_dir));
     app.manage(account::Accounts::open(account::account_path(&data_dir)));
     app.manage(live_view::Latest::default());
-    let kept = tab::Kept::open(tab::placement_path(&data_dir));
-    let window = overlay_window(app, browser_args, kept.placement())?;
+    let widgets = overlay_windows(app, browser_args, &data_dir)?;
+    let windows = widgets.iter().map(|(window, _)| window.clone()).collect();
     let glow = over_game(app, "glow", "Rift skill glow", (66.0, 66.0), browser_args)?;
     let (game_shown, shown_rx) = tokio::sync::watch::channel(false);
-    hold_overlay_on_tab(app.handle().clone(), window.clone(), kept, shown_rx);
+    hold_overlay_on_tab(app.handle().clone(), widgets, shown_rx);
     let (games, snapshots) = tokio::sync::watch::channel(None);
     tauri::async_runtime::spawn(game::watch(
         lcu::live::ALL_GAME_DATA_URL.to_owned(),
@@ -1285,7 +1310,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
         },
     ));
     tauri::async_runtime::spawn(live_view::run(app.handle().clone(), snapshots.clone()));
-    tauri::async_runtime::spawn(follow_game(app.handle().clone(), window, glow, game_shown, snapshots));
+    tauri::async_runtime::spawn(follow_game(app.handle().clone(), windows, glow, game_shown, snapshots));
     tauri::async_runtime::spawn(backfill_scoreboards(app.handle().clone()));
     Ok(())
 }
@@ -1999,7 +2024,7 @@ mod tests {
             use tauri::test::{mock_builder, mock_context, noop_assets};
             use tauri::{RunEvent, WindowEvent};
             let app = mock_builder().build(mock_context(noop_assets())).unwrap();
-            for label in ["main", "overlay", "glow"] {
+            for label in ["main", "overlay-pace", "glow"] {
                 let window = tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::default());
                 window.visible(label == "main").build().unwrap();
             }
@@ -2009,7 +2034,7 @@ mod tests {
                 let heard = match &event {
                     // A window closed before the app runs goes without a word.
                     RunEvent::Ready => {
-                        close(app, "overlay");
+                        close(app, "overlay-pace");
                         None
                     }
                     RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { .. }, .. } => {
@@ -2020,7 +2045,7 @@ mod tests {
                 };
                 quit_with_main(app, event);
                 let Some(heard) = heard else { return };
-                if heard == "overlay" {
+                if heard == "overlay-pace" {
                     close(app, "main");
                 }
                 seen.push(heard);
@@ -2031,6 +2056,6 @@ mod tests {
         });
 
         let heard = heard.recv_timeout(Duration::from_secs(30)).expect("the app kept running");
-        assert_eq!(heard, ["overlay", "main", "exit"]);
+        assert_eq!(heard, ["overlay-pace", "main", "exit"]);
     }
 }
