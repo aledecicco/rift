@@ -345,8 +345,8 @@ function badgeBoards() {
 }
 
 /**
- * How often ranked players earn each of the server's badges, made up for the preview with
- * `?online=1`: one in this many games, across every tier.
+ * How often ranked players earn each of the server's badges, made up for the preview while it
+ * answers as the server would (not with `?online=0`): one in this many games, across every tier.
  */
 function badgeRarity() {
   const of = 48_000;
