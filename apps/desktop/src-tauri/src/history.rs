@@ -1,11 +1,13 @@
 //! The player's own games, recorded on this computer from the Live Client Data API as they are
-//! played: CS at each minute, each death and what surrounded it, and the result. Nothing here
-//! leaves the computer. Ghost, the race against the player's best game, reads from it.
+//! played: CS at each minute, each death and what surrounded it, the result, and both teams'
+//! scoreboard at the end. Nothing here leaves the computer. Ghost, the race against the player's
+//! best game, reads from it.
 
 use std::path::{Path, PathBuf};
 
 use lcu::identity::Identity;
 use lcu::live::LiveGame;
+use lcu::scoreboard::Teams;
 use rift_types::Role;
 use serde::{Deserialize, Serialize};
 
@@ -58,6 +60,11 @@ pub struct GameRecord {
     /// Who played it, to ask Riot for the game. `None` when the client could not say.
     #[serde(default)]
     pub player: Option<Identity>,
+    /// Both teams as the game showed them at its end, blue side first: the client's end-of-game
+    /// stats once they come, the live game's last scoreboard until then. `None` for games recorded
+    /// before Rift kept them.
+    #[serde(default)]
+    pub teams: Option<Teams>,
 }
 
 /// What is known about a game only once it has ended.
@@ -97,6 +104,7 @@ pub struct Tape {
     deaths: Vec<Death>,
     won: Option<bool>,
     clear: ClearTimer,
+    teams: Option<Teams>,
 }
 
 impl Tape {
@@ -136,6 +144,7 @@ impl Tape {
         self.clear.update(game);
         self.seconds = game.game_time;
         self.won = game.won.or(self.won);
+        self.teams = Some(game.teams.clone());
     }
 
     /// The game as kept, or `None` for a remake or a tape that saw no game.
@@ -161,6 +170,7 @@ impl Tape {
             patch: ended.patch,
             clear: self.clear.camps(),
             player: ended.player,
+            teams: self.teams,
         })
     }
 }
@@ -212,6 +222,14 @@ impl History {
         let Some(game) = self.games.iter_mut().find(|g| g.ended_at == ended_at) else { return false };
         let note = note.trim();
         game.note = (!note.is_empty()).then(|| note.chars().take(NOTE_LENGTH).collect());
+        true
+    }
+
+    /// Keeps `teams` on the latest game with the client's id `game_id`, in place of any it had.
+    /// `false` when no such game is kept.
+    pub fn keep_teams(&mut self, game_id: u64, teams: Teams) -> bool {
+        let Some(game) = self.games.iter_mut().rev().find(|g| g.game_id == Some(game_id)) else { return false };
+        game.teams = Some(teams);
         true
     }
 
@@ -273,8 +291,28 @@ pub fn history_path(data_dir: &Path) -> PathBuf {
 #[cfg(test)]
 pub mod tests {
     use lcu::live::{DeathEvent, LivePlayer};
+    use lcu::scoreboard::Line;
 
     use super::*;
+
+    pub fn line(champion: &str, kills: u16) -> Line {
+        Line {
+            riot_id: None,
+            champion: champion.into(),
+            role: Some(Role::Middle),
+            level: 11,
+            kills,
+            deaths: 2,
+            assists: 6,
+            cs: 140,
+            gold: None,
+            damage: None,
+            items: [3157, 0, 0, 0, 0, 0, 3340],
+            spells: None,
+            skin: None,
+            me: false,
+        }
+    }
 
     fn player(champion: &str, position: Role, ally: bool) -> LivePlayer {
         LivePlayer {
@@ -358,6 +396,36 @@ pub mod tests {
         tape.update(&game);
 
         assert_eq!(tape.finish(Ended { at: 1, ..Ended::default() }).unwrap().skin, Some(14));
+    }
+
+    #[test]
+    fn a_tape_keeps_the_last_scoreboard_the_game_showed() {
+        let mut tape = Tape::default();
+        let mut game = snapshot(400.0, 40, vec![]);
+        game.teams[0].players.push(line("Ahri", 3));
+        tape.update(&game);
+        game.game_time = 900.0;
+        game.teams[0].players[0].kills = 5;
+        game.teams[0].won = Some(true);
+        tape.update(&game);
+
+        let teams = tape.finish(Ended { at: 1, ..Ended::default() }).unwrap().teams.unwrap();
+        assert_eq!((teams[0].won, teams[0].players[0].kills), (Some(true), 5));
+    }
+
+    #[test]
+    fn the_end_of_game_scoreboard_replaces_the_live_one_on_its_game() {
+        let mut history = History::default();
+        history.record(played(20, 7));
+        history.record(GameRecord { ended_at: 2_000, game_id: Some(43), ..played(20, 7) });
+        let mut teams: Teams = Default::default();
+        teams[1].players.push(Line { gold: Some(9_000), ..line("Zed", 4) });
+
+        assert!(history.keep_teams(42, teams.clone()));
+        assert!(history.keep_teams(42, teams.clone()), "again, to the same end");
+        assert!(!history.keep_teams(7, teams.clone()), "a game not kept");
+        assert_eq!(history.games[0].teams, Some(teams));
+        assert_eq!(history.games[1].teams, Some(Teams::default()), "the other game keeps its own");
     }
 
     #[test]

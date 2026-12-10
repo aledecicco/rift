@@ -1,13 +1,14 @@
 //! Summoner profiles: ranks and recent matches for a Riot ID. They come from the Rift server,
 //! which holds the Riot API key, and from a deterministic mock until that server exists.
 
+use lcu::scoreboard::{Line, Teams};
 use rift_types::{
     ChampionId, MatchDetail, MatchSummary, PlayerDetail, Profile, RankedEntry, RankedQueue, Region, RiotId, Role,
     TeamDetail, Tier,
 };
 use serde::Serialize;
 
-use crate::ddragon::{GameData, Item, SummonerSpell};
+use crate::ddragon::{Catalog, GameData, Item, SummonerSpell};
 use crate::stats::splitmix64;
 
 /// A profile with its item and spell ids resolved for display.
@@ -54,28 +55,34 @@ pub struct MatchDetailView {
     pub teams: [TeamView; 2],
 }
 
+/// One side of a game for display, whether from Riot's record of it or the player's own.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TeamView {
-    pub win: bool,
+    /// `None` when the game's end was not seen.
+    pub win: Option<bool>,
     pub players: Vec<PlayerView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlayerView {
-    /// The player whose profile the match was opened from.
+    /// The player whose game it is.
     pub owner: bool,
     /// `None` for bots.
     pub riot_id: Option<RiotId>,
+    /// `ChampionId(0)` for a champion this patch does not have.
     pub champion: ChampionId,
+    /// The skin worn, by Data Dragon skin number; `None` for the default, as in Riot's records.
+    pub skin: Option<u16>,
     pub role: Option<Role>,
     pub champion_level: u8,
     pub kills: u16,
     pub deaths: u16,
     pub assists: u16,
     pub creep_score: u32,
-    pub gold: u32,
-    /// Damage dealt to champions.
-    pub damage: u32,
+    /// `None` when the game did not show it.
+    pub gold: Option<u32>,
+    /// Damage dealt to champions; `None` when the game did not show it.
+    pub damage: Option<u32>,
     /// The six slots in order, empty slots left out.
     pub items: Vec<Item>,
     pub trinket: Option<Item>,
@@ -143,14 +150,15 @@ pub fn resolve_detail(detail: MatchDetail, owner: &RiotId, data: &GameData) -> M
             summoner_spells: resolve_spells(p.summoner_spells, data),
             riot_id: p.riot_id,
             champion: p.champion,
+            skin: None,
             role: p.role,
             champion_level: p.champion_level,
             kills: p.kills,
             deaths: p.deaths,
             assists: p.assists,
             creep_score: p.creep_score,
-            gold: p.gold,
-            damage: p.damage,
+            gold: Some(p.gold),
+            damage: Some(p.damage),
         }
     };
     MatchDetailView {
@@ -158,8 +166,37 @@ pub fn resolve_detail(detail: MatchDetail, owner: &RiotId, data: &GameData) -> M
         queue_id: detail.queue_id,
         started_at: detail.started_at,
         duration_seconds: detail.duration_seconds,
-        teams: detail.teams.map(|t| TeamView { win: t.win, players: t.players.into_iter().map(player).collect() }),
+        teams: detail
+            .teams
+            .map(|t| TeamView { win: Some(t.win), players: t.players.into_iter().map(player).collect() }),
     }
+}
+
+/// Both teams of one of the player's recorded games for display, as the game showed them, the
+/// player's own line marked.
+#[must_use]
+pub fn resolve_teams(teams: Teams, catalog: &Catalog, data: &GameData) -> [TeamView; 2] {
+    let player = |l: Line| {
+        let (items, trinket) = resolve_items(&l.items, data);
+        PlayerView {
+            owner: l.me,
+            riot_id: l.riot_id,
+            champion: catalog.champions.iter().find(|c| c.slug == l.champion).map_or(ChampionId(0), |c| c.id),
+            skin: l.skin,
+            role: l.role,
+            champion_level: l.level,
+            kills: l.kills,
+            deaths: l.deaths,
+            assists: l.assists,
+            creep_score: l.cs,
+            gold: l.gold,
+            damage: l.damage,
+            items,
+            trinket,
+            summoner_spells: l.spells.map_or_default(|s| resolve_spells(s, data)),
+        }
+    };
+    teams.map(|t| TeamView { win: t.won, players: t.players.into_iter().map(player).collect() })
 }
 
 const MOCK_MATCHES: u64 = 20;
@@ -534,5 +571,40 @@ mod tests {
         assert_eq!(line.items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Rabadon's Deathcap"]);
         assert_eq!(line.trinket.as_ref().map(|i| i.name.as_str()), Some("Stealth Ward"));
         assert_eq!(line.summoner_spells.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Flash"]);
+        assert!(line.gold.is_some() && line.damage.is_some() && line.skin.is_none(), "Riot's record has no skins");
+        assert_eq!(view.teams.map(|t| t.win.is_some()), [true, true]);
+    }
+
+    #[tokio::test]
+    async fn a_recorded_scoreboard_resolves_into_the_same_teams_leaving_out_what_the_game_did_not_show() {
+        use lcu::scoreboard::Team;
+
+        let data = ddragon::tests::game_data().await;
+        let server = ddragon::tests::fake_ddragon().await;
+        let catalog = ddragon::fetch_catalog(&reqwest::Client::new(), &server.uri()).await.unwrap();
+        let live = Line { me: true, skin: Some(14), ..crate::history::tests::line("Ahri", 5) };
+        let end = Line {
+            gold: Some(9_000),
+            damage: Some(14_000),
+            spells: Some([FLASH, 999]),
+            items: [3089, 0, 999_999, 0, 0, 0, STEALTH_WARD],
+            ..crate::history::tests::line("Nobody", 1)
+        };
+        let teams = [Team { won: Some(true), players: vec![live] }, Team { won: None, players: vec![end] }];
+
+        let [ours, theirs] = resolve_teams(teams, &catalog, &data);
+
+        assert_eq!((ours.win, theirs.win), (Some(true), None));
+        let ahri = &ours.players[0];
+        assert_eq!((ahri.owner, ahri.champion, ahri.skin, ahri.champion_level), (true, ChampionId(103), Some(14), 11));
+        assert_eq!((ahri.kills, ahri.deaths, ahri.assists, ahri.creep_score), (5, 2, 6, 140));
+        assert_eq!((ahri.gold, ahri.damage), (None, None), "the live game shows no one's");
+        assert_eq!(ahri.summoner_spells.len(), 0, "nor anyone's spells");
+        let other = &theirs.players[0];
+        assert_eq!((other.owner, other.champion), (false, ChampionId(0)), "a champion this patch lacks");
+        assert_eq!((other.gold, other.damage), (Some(9_000), Some(14_000)));
+        assert_eq!(other.items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Rabadon's Deathcap"]);
+        assert_eq!(other.trinket.as_ref().map(|i| i.name.as_str()), Some("Stealth Ward"));
+        assert_eq!(other.summoner_spells.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Flash"]);
     }
 }
