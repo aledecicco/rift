@@ -36,8 +36,9 @@ describe("Rift", () => {
 
     // Headings render in capitals, and WebDriver reads the rendered text.
     await expect($(".profile-header h2")).toHaveText("Caps #EUW", { ignoreCase: true });
-    await expect($$(".matches > li")).toBeElementsArrayOfSize(20);
-    await expect($(".matches > li:first-child .spells + .score")).toHaveText(/^\d+ \/ \d+ \/ \d+/);
+    const history = '[aria-label="Match history"] > li';
+    await expect($$(history)).toBeElementsArrayOfSize(20);
+    await expect($(`${history}:first-child .kda b`)).toHaveText(/^\d+ \/ \d+ \/ \d+/);
 
     await $("button.back").click();
     await expect($("main table")).toBeDisplayed();
