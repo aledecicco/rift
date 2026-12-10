@@ -7,6 +7,7 @@ mod clear;
 mod client;
 mod clips;
 mod ddragon;
+mod diag;
 mod game;
 mod game_cfg;
 mod goals;
@@ -710,6 +711,16 @@ fn account(accounts: tauri::State<'_, account::Accounts>) -> Option<rift_types::
     accounts.account()
 }
 
+/// Opens the folder that holds Rift's diagnostic log.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes the app handle by value")]
+fn open_log_folder(app: tauri::AppHandle) -> Result<(), Error> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = app.path().app_log_dir().map_err(std::io::Error::other)?;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>)?;
+    Ok(())
+}
+
 /// How often the app asks whether the player finished signing in, and for how long.
 const SIGN_IN_POLL: std::time::Duration = std::time::Duration::from_secs(2);
 const SIGN_IN_WAIT: std::time::Duration = std::time::Duration::from_mins(10);
@@ -1202,6 +1213,9 @@ async fn follow_game(
 /// Opens the app's stores and the windows over the game, and starts following the client and
 /// the game.
 fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::error::Error>> {
+    if let Err(e) = diag::init(&app.path().app_log_dir()?) {
+        eprintln!("could not start the log: {e}");
+    }
     follow_champ_select(app.handle().clone());
 
     let data_dir = app.path().app_data_dir()?;
@@ -1302,7 +1316,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             my_champions,
             me,
             check_update,
-            install_update
+            install_update,
+            open_log_folder
         ])
         .build(context)?
         .run(quit_with_main);

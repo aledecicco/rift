@@ -470,10 +470,18 @@ main > article {
   background: var(--bar);
 }
 footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
   padding: 10px 24px;
   color: #6c6e7d;
   font-size: 11px;
   border-top: 1px solid var(--line);
+}
+footer p {
+  flex: 1 1 0;
+  margin: 0;
 }
 .update {
   display: flex;

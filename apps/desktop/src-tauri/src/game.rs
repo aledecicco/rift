@@ -4,9 +4,11 @@
 use std::time::Duration;
 
 use lcu::import::Rest;
-use lcu::live::{self, LiveGame};
+use lcu::live::{self, LiveGame, ParseError, Snapshot};
 use lcu::lobby::{self, Phase};
 use tokio::time::Instant;
+
+use crate::diag::{self, Throttle};
 
 /// How long a game may go without answering before it counts as over, when the client cannot be
 /// asked: longer than a lag spike or an alt-tab.
@@ -50,50 +52,129 @@ pub async fn watch<C: Future<Output = Option<Rest>>>(
     mut on_change: impl FnMut(Option<LiveGame>),
 ) {
     // The game presents Riot's self-signed certificate, on 127.0.0.1 only.
-    let Ok(http) = reqwest::Client::builder().danger_accept_invalid_certs(true).timeout(interval).build() else {
-        return;
+    let http = match reqwest::Client::builder().danger_accept_invalid_certs(true).timeout(interval).build() {
+        Ok(http) => http,
+        Err(e) => {
+            tracing::error!("live client: cannot ask the game: {e}");
+            return;
+        }
     };
+    let mut throttle = Throttle::new(diag::EVERY);
     let mut followed: Option<Followed> = None;
     loop {
-        let game = poll(&http, &url).await;
+        let game = match poll(&http, &url).await {
+            Ok(Snapshot { game, skipped }) => {
+                for part in skipped {
+                    throttle.warn(&format!("live client: left out {part}"));
+                }
+                Some(game)
+            }
+            Err(failure) => {
+                throttle.warn(&failure.to_string());
+                None
+            }
+        };
         let wait =
             if game.as_ref().is_some_and(crate::clear::needs_precision) { crate::clear::FAST_POLL } else { interval };
         match (game, &mut followed) {
             (Some(game), Some(followed)) => on_change(Some(followed.answer(game))),
             // A game already over starts nothing: Rift has reported its end, or opened on its end screen.
-            (Some(game), None) if game.won.is_none() => on_change(Some(followed.insert(Followed::new()).answer(game))),
-            (None, Some(gone)) if has_ended(gone, &client, interval, silence).await => {
-                followed = None;
-                on_change(None);
+            (Some(game), None) if game.won.is_none() => {
+                tracing::info!("game: following a game {:.0}s in", game.game_time);
+                on_change(Some(followed.insert(Followed::new()).answer(game)));
             }
-            _ => {}
+            (Some(_), None) => throttle.warn("game: a game already over answers; not following it"),
+            (None, Some(gone)) => {
+                if let Some(end) = has_ended(gone, &client, interval, silence).await {
+                    tracing::info!("game: ended, as {end}");
+                    followed = None;
+                    on_change(None);
+                }
+            }
+            (None, None) => {}
         }
         tokio::time::sleep(wait).await;
     }
 }
 
-/// Whether `game`, which has just failed to answer, has ended: it had said it was over, the client
-/// says it no longer runs, or the client cannot be asked within `wait` and the game has not
-/// answered for `silence`.
+/// What says a followed game has ended.
+#[derive(Debug, thiserror::Error)]
+enum End {
+    #[error("the game said it was over")]
+    Said,
+    #[error("the client's gameflow is {0:?}")]
+    Client(Phase),
+    #[error("it has not answered for a while and the client cannot be asked")]
+    Silent,
+}
+
+/// Whether `game`, which has just failed to answer, has ended, and what says so: it had said it was
+/// over, the client says it no longer runs, or the client cannot be asked within `wait` and the
+/// game has not answered for `silence`.
 async fn has_ended<C: Future<Output = Option<Rest>>>(
     game: &Followed,
     client: impl Fn() -> C,
     wait: Duration,
     silence: Duration,
-) -> bool {
+) -> Option<End> {
     if game.over {
-        return true;
+        return Some(End::Said);
     }
     let phase = tokio::time::timeout(wait, async { lobby::phase(&client().await?).await.ok() }).await.ok().flatten();
     match phase {
-        Some(phase) => phase != Phase::InGame,
-        None => game.answered.elapsed() >= silence,
+        Some(Phase::InGame) => None,
+        Some(phase) => Some(End::Client(phase)),
+        None => (game.answered.elapsed() >= silence).then_some(End::Silent),
     }
 }
 
-async fn poll(http: &reqwest::Client, url: &str) -> Option<LiveGame> {
-    let data = http.get(url).send().await.ok()?.error_for_status().ok()?.json().await.ok()?;
-    live::parse(&data)
+/// Why the game gave no snapshot. Never holds the payload or a player's name.
+#[derive(Debug, PartialEq, thiserror::Error)]
+enum Failure {
+    #[error("live client: connection refused")]
+    Refused,
+    #[error("live client: timed out")]
+    TimedOut,
+    #[error("live client: could not connect: {0}")]
+    Connect(String),
+    #[error("live client: HTTP {0}")]
+    Status(u16),
+    #[error("live client: unreadable answer: {0}")]
+    Body(String),
+    #[error("live client: unreadable snapshot: {0}")]
+    Snapshot(ParseError),
+}
+
+impl From<reqwest::Error> for Failure {
+    fn from(error: reqwest::Error) -> Self {
+        if error.is_timeout() {
+            return Self::TimedOut;
+        }
+        let mut cause: &dyn std::error::Error = &error;
+        while let Some(source) = cause.source() {
+            if source
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused)
+            {
+                return Self::Refused;
+            }
+            cause = source;
+        }
+        if error.is_decode() || error.is_body() {
+            Self::Body(cause.to_string())
+        } else {
+            Self::Connect(cause.to_string())
+        }
+    }
+}
+
+async fn poll(http: &reqwest::Client, url: &str) -> Result<Snapshot, Failure> {
+    let response = http.get(url).send().await?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(Failure::Status(status.as_u16()));
+    }
+    live::read(&response.json().await?).map_err(Failure::Snapshot)
 }
 
 #[cfg(test)]
@@ -242,6 +323,31 @@ mod tests {
     #[tokio::test]
     async fn says_nothing_when_no_game_runs() {
         assert_eq!(reported(&game(vec![]).await, 4, None, BRIEF, |g| g.level).await, []);
+    }
+
+    #[tokio::test]
+    async fn says_why_the_game_gave_no_snapshot() {
+        let http = reqwest::Client::builder().timeout(EVERY).build().unwrap();
+        let failure = async |responses| poll(&http, &game(responses).await.uri()).await.unwrap_err();
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        let mut broken = fixture("early");
+        broken["allPlayers"][3]["team"] = 100.into();
+        let plain = game(vec![]).await;
+
+        // Windows retries a connection to a closed port for about two seconds before it reports
+        // the refusal, so that case gets a client that waits longer than a poll does.
+        let patient = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().unwrap();
+        assert_eq!(poll(&patient, &format!("http://{closed}")).await.unwrap_err(), Failure::Refused);
+        assert_eq!(failure(vec![answer(&fixture("early")).set_delay(SLOW)]).await, Failure::TimedOut);
+        assert_eq!(failure(vec![silent()]).await, Failure::Status(404));
+        let unreadable = failure(vec![ResponseTemplate::new(200).set_body_string("{")]).await;
+        assert!(matches!(unreadable, Failure::Body(_)), "{unreadable}");
+        assert_eq!(
+            failure(vec![answer(&broken)]).await.to_string(),
+            "live client: unreadable snapshot: allPlayers[3].team: invalid type: integer `100`, expected a string"
+        );
+        let tls = poll(&http, &plain.uri().replace("http:", "https:")).await.unwrap_err();
+        assert!(matches!(tls, Failure::Connect(_)), "{tls}");
     }
 
     #[tokio::test]

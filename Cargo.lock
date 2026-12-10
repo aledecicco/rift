@@ -2209,6 +2209,7 @@ dependencies = [
  "rift-types",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "thiserror 2.0.21",
  "tokio",
  "tokio-tungstenite",
@@ -3263,6 +3264,8 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-tungstenite",
+ "tracing",
+ "tracing-subscriber",
  "winsafe",
  "wiremock",
 ]

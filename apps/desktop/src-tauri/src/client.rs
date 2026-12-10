@@ -10,13 +10,22 @@ use lcu::client::{self, Socket};
 use lcu::wamp;
 use tokio_tungstenite::tungstenite::Message;
 
-/// Runs for the life of the app, reporting each change of champion select.
+use crate::diag::{self, Throttle};
+
+/// Runs for the life of the app, reporting each change of champion select, and logging each time
+/// it connects to the client or loses it.
 pub async fn watch(lockfile: PathBuf, retry: Duration, mut on_change: impl FnMut(Option<ChampSelect>)) {
+    let mut throttle = Throttle::new(diag::EVERY);
     loop {
-        if let Ok(lock) = client::wait_for_lockfile(&lockfile, retry).await
-            && let Ok(mut socket) = client::connect(&client::socket_url(&lock), &lock.basic_auth()).await
-        {
-            follow(&mut socket, &mut on_change).await;
+        if let Ok(lock) = client::wait_for_lockfile(&lockfile, retry).await {
+            match client::connect(&client::socket_url(&lock), &lock.basic_auth()).await {
+                Ok(mut socket) => {
+                    tracing::info!("client: connected");
+                    follow(&mut socket, &mut on_change).await;
+                    tracing::info!("client: disconnected");
+                }
+                Err(e) => throttle.warn(&format!("client: could not connect: {e}")),
+            }
         }
         // A lockfile can outlive the client for a moment, so wait before trying again.
         tokio::time::sleep(retry).await;

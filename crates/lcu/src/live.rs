@@ -3,7 +3,8 @@
 
 use rift_types::badges::{ASSISTS_IN_A_ROW, Feats};
 use rift_types::{Ability, RiotId, Role};
-use serde::{Deserialize, Serialize};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::scoreboard::{self, Line, Team, Teams, role};
@@ -196,20 +197,24 @@ impl Own {
     }
 }
 
+/// A snapshot as the game sends it. Only what following the game needs is required: the game time,
+/// the local player's Riot ID, and each player's Riot ID, champion and team. Any other field of an
+/// unexpected shape reads as missing, so a change in a field Rift can do without never stops the
+/// overlay.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Raw {
     game_data: RawGameData,
     active_player: RawActivePlayer,
     all_players: Vec<RawPlayer>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     events: RawEvents,
 }
 
 #[derive(Deserialize, Default)]
 struct RawEvents {
     /// Read one at a time, so an event of an unexpected shape is skipped, not the whole snapshot.
-    #[serde(rename = "Events", default)]
+    #[serde(rename = "Events", default, deserialize_with = "lenient")]
     events: Vec<Value>,
 }
 
@@ -267,6 +272,9 @@ enum RawEvent {
         #[serde(rename = "Result")]
         result: String,
     },
+    /// Every event not read here, such as `GameStart` or `MinionsSpawning`.
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Deserialize)]
@@ -296,13 +304,15 @@ struct RawGameData {
 #[serde(rename_all = "camelCase")]
 struct RawActivePlayer {
     riot_id: String,
+    #[serde(default, deserialize_with = "lenient")]
     level: u8,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     current_gold: f64,
+    #[serde(default, deserialize_with = "lenient")]
     abilities: RawAbilities,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(rename_all = "PascalCase")]
 struct RawAbilities {
     q: RawAbility,
@@ -311,9 +321,10 @@ struct RawAbilities {
     r: RawAbility,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct RawAbility {
+    #[serde(default, deserialize_with = "lenient")]
     ability_level: u8,
 }
 
@@ -321,39 +332,44 @@ struct RawAbility {
 #[serde(rename_all = "camelCase")]
 struct RawPlayer {
     riot_id: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     is_bot: bool,
     raw_champion_name: String,
     /// The Riot ID's game name, as kill events name the player.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     riot_id_game_name: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     summoner_name: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     level: u8,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     position: String,
-    #[serde(rename = "skinID", default)]
+    #[serde(rename = "skinID", default, deserialize_with = "lenient")]
     skin_id: Option<u16>,
     /// Names the skin's champion, as in `game_character_skin_displayname_Viego_18`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     raw_skin_name: Option<String>,
     team: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     is_dead: bool,
     /// Seconds until a dead player is back, counting down; 0 while alive.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     respawn_timer: f64,
+    #[serde(default, deserialize_with = "lenient")]
     scores: RawScores,
+    /// Read one at a time, so an item of an unexpected shape is left out, not every item.
+    #[serde(default, deserialize_with = "each")]
     items: Vec<RawItem>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     summoner_spells: RawSpells,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct RawSpells {
+    #[serde(default, deserialize_with = "lenient")]
     summoner_spell_one: Option<RawSpell>,
+    #[serde(default, deserialize_with = "lenient")]
     summoner_spell_two: Option<RawSpell>,
 }
 
@@ -364,18 +380,19 @@ struct RawSpell {
     raw_display_name: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct RawScores {
+    #[serde(default, deserialize_with = "lenient")]
     creep_score: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     kills: u16,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     deaths: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     assists: u16,
     /// The vision score, which the game keeps with decimals.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     ward_score: Option<f64>,
 }
 
@@ -397,45 +414,128 @@ struct RawItem {
     #[serde(rename = "itemID")]
     item_id: u32,
     /// 0 to 5, then 6 for the trinket.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient")]
     slot: Option<usize>,
 }
 
 const CHAMPION_PREFIX: &str = "game_character_displayname_";
 const SKIN_PREFIX: &str = "game_character_skin_displayname_";
 
-/// Reads an `allgamedata` payload. `None` for anything else, such as the error the API returns
-/// while a game loads, or a spectated game with no local player.
-#[must_use]
-pub fn parse(data: &Value) -> Option<LiveGame> {
-    let raw = Raw::deserialize(data).ok()?;
+/// Why a snapshot, or a part of one, could not be read: where in the payload, and what was wrong
+/// there, as in ``allPlayers[3]: missing field `team` ``. Never holds a player's name: of the
+/// payload's strings, it holds only a champion's raw name that Rift could not read.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{path}: {message}")]
+pub struct ParseError {
+    pub path: String,
+    pub message: String,
+}
+
+impl ParseError {
+    /// Serde's error at its path under `within`.
+    fn serde(error: &serde_path_to_error::Error<serde_json::Error>, within: &str) -> Self {
+        let path = error.path().to_string();
+        let path = match (within, path.as_str()) {
+            ("", ".") => "snapshot".to_owned(),
+            (_, ".") => within.to_owned(),
+            ("", _) => path,
+            _ => format!("{within}.{path}"),
+        };
+        Self { path, message: scrub(&error.inner().to_string()) }
+    }
+
+    fn at(path: String, message: &str) -> Self {
+        Self { path, message: message.to_owned() }
+    }
+}
+
+/// A snapshot, and the parts of it left out because they could not be read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Snapshot {
+    pub game: LiveGame,
+    /// Other players whose champion the game names in a way Rift cannot read, and kill feed events
+    /// of an unexpected shape, which the overlay goes on without.
+    pub skipped: Vec<ParseError>,
+}
+
+/// Reads an `allgamedata` payload.
+///
+/// # Errors
+/// For anything else, such as the error the API returns while a game loads, or a spectated game
+/// with no local player; or a snapshot without what following the game needs.
+pub fn parse(data: &Value) -> Result<LiveGame, ParseError> {
+    read(data).map(|snapshot| snapshot.game)
+}
+
+/// Reads an `allgamedata` payload as `parse` does, and says what it left out.
+///
+/// # Errors
+/// As `parse`.
+pub fn read(data: &Value) -> Result<Snapshot, ParseError> {
+    let raw: Raw = serde_path_to_error::deserialize(data).map_err(|e| ParseError::serde(&e, ""))?;
     let mine = raw.active_player.riot_id;
-    let me = raw.all_players.iter().find(|p| p.riot_id == mine)?;
-    let mut players = raw
+    let (at, me) = raw
         .all_players
         .iter()
-        .map(|p| {
-            Some(LivePlayer {
+        .enumerate()
+        .find(|(_, p)| p.riot_id == mine)
+        .ok_or_else(|| ParseError::at("activePlayer.riotId".into(), "not among allPlayers"))?;
+    let champion_of = |i: usize, p: &RawPlayer| {
+        champion(p).ok_or_else(|| {
+            let raw = &p.raw_champion_name;
+            // A champion's raw name is no player's; anything else in its place is left out.
+            let shown =
+                if raw.len() <= 64 && raw.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') { raw } else { "…" };
+            ParseError::at(format!("allPlayers[{i}].rawChampionName"), &format!("names no champion: {shown}"))
+        })
+    };
+    // The overlay is the player's own champion's, so without it there is nothing to show.
+    let my_champion = champion_of(at, me)?;
+    let mut skipped = Vec::new();
+    let mut players: Vec<LivePlayer> = raw
+        .all_players
+        .iter()
+        .enumerate()
+        .filter_map(|(i, p)| match champion_of(i, p) {
+            Ok(champion) => Some(LivePlayer {
                 riot_id: if p.is_bot { None } else { RiotId::parse(&p.riot_id) },
-                champion: champion(p)?,
+                champion,
                 position: role(&p.position),
                 ally: p.team == me.team,
                 is_me: p.riot_id == mine,
                 skin: skin(p),
-            })
+            }),
+            Err(error) => {
+                skipped.push(error);
+                None
+            }
         })
-        .collect::<Option<Vec<_>>>()?;
+        .collect();
     // The API lists players in no fixed order, so each team goes top to support.
     players.sort_by_key(|p| (!p.ally, p.position.map_or(Role::ALL.len(), |r| r as usize)));
-    let events: Vec<RawEvent> = raw.events.events.iter().filter_map(|e| RawEvent::deserialize(e).ok()).collect();
+    let mut events = Vec::new();
+    for (i, event) in raw.events.events.iter().enumerate() {
+        match serde_path_to_error::deserialize(event) {
+            Ok(RawEvent::Other) => {}
+            Ok(read) => events.push(read),
+            Err(e) => {
+                let mut error = ParseError::serde(&e, &format!("events.Events[{i}]"));
+                // Any other name reads as `Other`, so a failed event's name is one Rift reads.
+                if let Some(name) = event.get("EventName").and_then(Value::as_str) {
+                    error.message = format!("{name}: {}", error.message);
+                }
+                skipped.push(error);
+            }
+        }
+    }
     let won = events.iter().find_map(|e| match e {
         RawEvent::GameEnd { result } => Some(result == "Win"),
         _ => None,
     });
     let abilities = raw.active_player.abilities;
-    Some(LiveGame {
+    let game = LiveGame {
         game_time: raw.game_data.game_time,
-        champion: champion(me)?,
+        champion: my_champion,
         position: role(&me.position),
         level: raw.active_player.level,
         ranks: [abilities.q, abilities.w, abilities.e, abilities.r].map(|a| a.ability_level),
@@ -462,7 +562,49 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
             scoreboard::by_role(&mut players);
             Team { won: won.map(|won| won == (side == me.team)), players }
         }),
-    })
+    };
+    Ok(Snapshot { game, skipped })
+}
+
+/// Reads a field Rift can do without: one missing, or of an unexpected shape, reads as its default.
+fn lenient<'de, D: Deserializer<'de>, T: DeserializeOwned + Default>(field: D) -> Result<T, D::Error> {
+    Ok(T::deserialize(Value::deserialize(field)?).unwrap_or_default())
+}
+
+/// Reads a list one entry at a time, leaving out any entry of an unexpected shape.
+fn each<'de, D: Deserializer<'de>, T: DeserializeOwned>(field: D) -> Result<Vec<T>, D::Error> {
+    let entries: Vec<Value> = lenient(field)?;
+    Ok(entries.into_iter().filter_map(|entry| T::deserialize(entry).ok()).collect())
+}
+
+/// Serde's message with every quoted value from the payload left out but numbers and booleans, as
+/// a string may be a player's name: `invalid type: string "…", expected u8`. A missing field's name
+/// stays, as it is one Rift reads.
+fn scrub(message: &str) -> String {
+    let mut out = String::with_capacity(message.len());
+    let mut rest = message;
+    while let Some(open) = rest.find(['"', '`']) {
+        let quote = &rest[open..=open];
+        out.push_str(&rest[..=open]);
+        let quoted = &rest[open + 1..];
+        let mut escaped = false;
+        let close = quoted.char_indices().find_map(|(i, c)| {
+            let closes = !escaped && quote.starts_with(c);
+            escaped = !escaped && quote == "\"" && c == '\\';
+            closes.then_some(i)
+        });
+        let inner = &quoted[..close.unwrap_or(quoted.len())];
+        let kept = quote == "`"
+            && (inner.parse::<f64>().is_ok()
+                || inner == "true"
+                || inner == "false"
+                || out.ends_with("missing field `"));
+        out.push_str(if kept { inner } else { "…" });
+        out.push_str(quote);
+        rest = close.map_or("", |close| &quoted[close + 1..]);
+    }
+    out.push_str(rest);
+    out
 }
 
 /// A player's line on the live scoreboard, which shows no one's gold, damage or wards.
@@ -1207,10 +1349,111 @@ mod tests {
     }
 
     #[test]
-    fn not_a_game_is_none() {
-        assert_eq!(parse(&serde_json::json!({ "errorCode": "RESOURCE_NOT_FOUND", "httpStatus": 404 })), None);
+    fn not_a_game_says_why() {
+        let loading = json!({ "errorCode": "RESOURCE_NOT_FOUND", "httpStatus": 404 });
+        assert_eq!(parse(&loading).unwrap_err().to_string(), "snapshot: missing field `gameData`");
         let mut spectating = fixture("mid");
         spectating["activePlayer"]["riotId"] = "someone else".into();
-        assert_eq!(parse(&spectating), None);
+        assert_eq!(parse(&spectating).unwrap_err().to_string(), "activePlayer.riotId: not among allPlayers");
+    }
+
+    #[test]
+    fn a_snapshot_without_what_following_the_game_needs_says_where() {
+        type Break = fn(&mut Value);
+        let cases: [(Break, &str); 4] = [
+            (|d| d["gameData"] = json!({}), "gameData: missing field `gameTime`"),
+            (
+                |d| {
+                    d["allPlayers"][3].as_object_mut().unwrap().remove("team");
+                },
+                "allPlayers[3]: missing field `team`",
+            ),
+            (
+                |d| d["allPlayers"][3]["team"] = 100.into(),
+                "allPlayers[3].team: invalid type: integer `100`, expected a string",
+            ),
+            (
+                |d| d["allPlayers"][6]["rawChampionName"] = "Viego".into(),
+                "allPlayers[6].rawChampionName: names no champion: Viego",
+            ),
+        ];
+        for (break_it, why) in cases {
+            let mut data = fixture("mid");
+            break_it(&mut data);
+
+            assert_eq!(read(&data).unwrap_err().to_string(), why);
+        }
+    }
+
+    #[test]
+    fn an_error_never_holds_a_string_from_the_snapshot() {
+        for name in ["Myself#RIFT", "Quo\"ted#RIFT", "Tick`ed#RIFT"] {
+            let mut data = fixture("mid");
+            data["gameData"]["gameTime"] = name.into();
+
+            let error = parse(&data).unwrap_err().to_string();
+
+            assert_eq!(error, "gameData.gameTime: invalid type: string \"…\", expected f64", "{name}");
+        }
+        assert_eq!(
+            scrub("unknown variant `Myself#RIFT`, expected one of `Win`; missing field `team`; integer `-3`, \"cut"),
+            "unknown variant `…`, expected one of `…`; missing field `team`; integer `-3`, \"…\"",
+            "a field Rift reads and a number stay"
+        );
+    }
+
+    #[test]
+    fn another_player_whose_champion_has_no_name_rift_reads_is_left_out_not_the_snapshot() {
+        let mut data = fixture("mid");
+        data["allPlayers"][0]["rawChampionName"] = "Character_Zed".into();
+        data["allPlayers"][3]["rawChampionName"] = "Player3#RIFT".into();
+
+        let snapshot = read(&data).unwrap();
+
+        assert_eq!(
+            snapshot.skipped.iter().map(ToString::to_string).take(2).collect::<Vec<_>>(),
+            [
+                "allPlayers[0].rawChampionName: names no champion: Character_Zed",
+                "allPlayers[3].rawChampionName: names no champion: …",
+            ],
+            "the raw name, unless it may be something else than a champion's"
+        );
+        let expected = parse(&fixture("mid")).unwrap();
+        let others = |game: &LiveGame| game.players.iter().filter(|p| p.riot_id.is_some()).count();
+        assert_eq!(others(&snapshot.game), others(&expected) - 2);
+        assert_eq!(snapshot.game.champion, expected.champion);
+        assert_eq!(snapshot.game.teams.iter().map(|t| t.players.len()).sum::<usize>(), 8);
+    }
+
+    #[test]
+    fn an_odd_event_or_optional_field_is_left_out_not_the_snapshot() {
+        let clean = fixture("mid");
+        let mut data = clean.clone();
+        let events = data["events"]["Events"].as_array_mut().unwrap();
+        let odd = events.len();
+        events.extend([
+            json!({ "EventName": "ChampionKill", "EventTime": "Myself#RIFT", "KillerName": "Player0", "VictimName": "Myself" }),
+            json!({ "EventName": "SomethingNew", "Anything": [1, 2] }),
+            json!({ "EventID": 9 }),
+        ]);
+        let other = &mut data["allPlayers"][0];
+        other["level"] = Value::Null;
+        other["scores"]["wardScore"] = "Myself#RIFT".into();
+        other["items"] = json!([{ "itemID": "Myself#RIFT" }, { "itemID": 3340 }]);
+        other["summonerSpells"] = json!("none");
+
+        let snapshot = read(&data).unwrap();
+
+        let mut skipped = read(&clean).unwrap().skipped;
+        skipped.extend([
+            ParseError::at(format!("events.Events[{odd}]"), "ChampionKill: invalid type: string \"…\", expected f64"),
+            ParseError::at(format!("events.Events[{}]", odd + 2), "missing field `EventName`"),
+        ]);
+        assert_eq!(snapshot.skipped, skipped, "an event of a name Rift does not read is no error");
+        let expected = parse(&clean).unwrap();
+        assert_eq!(snapshot.game.feed, expected.feed, "every other event reads as before");
+        assert_eq!(snapshot.game.players, expected.players);
+        let line = snapshot.game.teams[0].players.iter().find(|l| l.riot_id == RiotId::parse("Player0#RIFT")).unwrap();
+        assert_eq!((line.level, line.vision, line.items[0]), (0, None, 3340), "each odd field reads as missing");
     }
 }

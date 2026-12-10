@@ -24,6 +24,10 @@ tokio = { workspace = true, features = ["sync", "macros", "time", "fs"] }
 tauri = { version = "2.13.0", features = [] }
 tauri-plugin-updater = "2.14.1"
 tauri-plugin-opener = "2.7.3"
+# The diagnostic log: `tracing` and its plain-text formatter only. The log caps its own size, as
+# `tracing-appender` rotates by time, not size.
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt"] }
 
 # Reads the Tab key for the overlay. A safe wrapper, as the workspace forbids `unsafe`.
 [target.'cfg(windows)'.dependencies]
