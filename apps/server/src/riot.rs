@@ -19,8 +19,13 @@ pub enum Error {
     Http(#[from] reqwest::Error),
     #[error("Riot API answered {0}")]
     Status(u16),
-    #[error("Riot API refused the key. Development keys expire after 24 hours; set a fresh RIOT_API_KEY")]
+    /// 401: Riot does not know the key.
+    #[error("Riot API refused the key (401). Development keys expire after 24 hours; set a fresh RIOT_API_KEY")]
     BadKey,
+    /// 403: Riot knows the key but will not serve this request, as for an expired key, a retired
+    /// endpoint or one the key may not use. Carries the endpoint without its ids or names.
+    #[error("Riot API forbade {0} (403): the key expired or cannot use this endpoint")]
+    Forbidden(String),
     #[error("Riot API rate limit; retry in {0} s")]
     RateLimited(u64),
 }
@@ -61,6 +66,12 @@ impl Cluster {
             other => other,
         }
     }
+}
+
+/// The endpoint a request went to, without the ids or names in it: `americas/riot/account/v1/accounts/by-riot-id`.
+fn endpoint(host: Host, segments: &[&str]) -> String {
+    let route: Vec<&str> = segments.iter().take(5).copied().collect();
+    format!("{}/{}", host.name(), route.join("/"))
 }
 
 /// Which host a request goes to.
@@ -143,7 +154,8 @@ impl Riot {
                     tokio::time::sleep(wait).await;
                 }
                 200..=299 => return Ok(Some(response.json().await?)),
-                401 | 403 => return Err(Error::BadKey),
+                401 => return Err(Error::BadKey),
+                403 => return Err(Error::Forbidden(endpoint(host, segments))),
                 status => return Err(Error::Status(status)),
             }
         }
@@ -217,6 +229,10 @@ mod tests {
         Mock::given(path("/kr/missing")).respond_with(ResponseTemplate::new(404)).mount(&server).await;
         Mock::given(path("/kr/broken")).respond_with(ResponseTemplate::new(503)).mount(&server).await;
         Mock::given(path("/kr/expired")).respond_with(ResponseTemplate::new(401)).mount(&server).await;
+        Mock::given(path("/kr/lol/summoner/v4/summoners/by-puuid/someone"))
+            .respond_with(ResponseTemplate::new(403))
+            .mount(&server)
+            .await;
 
         let riot = riot(&server);
         let host = Host::Platform(Region::Kr);
@@ -226,6 +242,15 @@ mod tests {
         assert!(!err.to_string().contains(KEY));
         let err = riot.get::<Value>(host, &["expired"], &[]).await.unwrap_err();
         assert!(matches!(err, Error::BadKey));
+        assert!(!err.to_string().contains(KEY));
+        let err = riot
+            .get::<Value>(host, &["lol", "summoner", "v4", "summoners", "by-puuid", "someone"], &[])
+            .await
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Riot API forbade kr/lol/summoner/v4/summoners/by-puuid (403): the key expired or cannot use this endpoint"
+        );
         assert!(!err.to_string().contains(KEY));
     }
 
