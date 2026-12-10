@@ -867,7 +867,8 @@ footer {
   height: 100%;
   object-fit: cover;
   object-position: 50% 15%;
-  z-index: -1;
+  /* Below the card's fade (::before), which comes first in the card and would otherwise sit under the art. */
+  z-index: -2;
   transition: transform 300ms var(--ease);
 }
 .pool-card:hover img {
