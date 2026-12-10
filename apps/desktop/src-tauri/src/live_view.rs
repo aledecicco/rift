@@ -108,9 +108,6 @@ const ASK_AGAIN: u32 = 30;
 /// What the live screen keeps across the snapshots of one game.
 #[derive(Debug, Default)]
 pub struct Screen {
-    /// The player's champion as the first snapshot names it. While Viego possesses a champion the
-    /// game names that champion and shows its items in his slots.
-    champion: String,
     /// Each item in the player's slots, with when it first showed: `None` for those held when the
     /// screen began, as when Rift opens mid-game.
     held: Vec<(u32, Option<u32>)>,
@@ -136,25 +133,20 @@ fn finished(item: &Item) -> bool {
 }
 
 impl Screen {
-    /// Follows one snapshot. `store` prices the items, by the shop's full price.
+    /// Follows one snapshot, as the player's own through a possession. `store` prices the items, by
+    /// the shop's full price.
     pub fn update(&mut self, game: &LiveGame, store: &BTreeMap<u32, Item>) {
-        let first = self.champion.is_empty();
-        if first {
-            self.champion.clone_from(&game.champion);
-        }
-        if game.champion == self.champion {
-            let at = (!first).then(|| whole(game.game_time));
-            let mut before = std::mem::take(&mut self.held);
-            self.held = game
-                .items
-                .iter()
-                .filter(|&&id| id != 0)
-                .map(|&id| match before.iter().position(|&(held, _)| held == id) {
-                    Some(kept) => before.swap_remove(kept),
-                    None => (id, at),
-                })
-                .collect();
-        }
+        let at = self.worth.is_some().then(|| whole(game.game_time));
+        let mut before = std::mem::take(&mut self.held);
+        self.held = game
+            .items
+            .iter()
+            .filter(|&&id| id != 0)
+            .map(|&id| match before.iter().position(|&(held, _)| held == id) {
+                Some(kept) => before.swap_remove(kept),
+                None => (id, at),
+            })
+            .collect();
         let items: u32 = self.held.iter().filter_map(|(id, _)| store.get(id)).map(|item| item.gold).sum();
         let worth = game.current_gold + items;
         self.earned += self.worth.map_or(worth, |before| worth.saturating_sub(before));
@@ -341,9 +333,9 @@ pub async fn follow(
             screen.update(&game, &data.items);
             let at = whole(game.game_time);
             if let Some(role) = game.position
-                && !plan.as_ref().is_some_and(|p| p.answers(&screen.champion, role, at))
+                && !plan.as_ref().is_some_and(|p| p.answers(&game.champion, role, at))
             {
-                plan = Some(Plan::ask(state, &screen.champion, role, at).await);
+                plan = Some(Plan::ask(state, &game.champion, role, at).await);
             }
             Some(screen.view(&game, &data.items, plan.as_ref()))
         } else {
@@ -441,10 +433,11 @@ mod tests {
     async fn a_possession_lends_items_that_are_not_the_players() {
         let store = store().await;
         let possessed = LiveGame { champion: "Brand".into(), ..at(130.0, 420, &[KRAKEN]) };
-        let screen = follow_all(
-            &[at(0.0, 0, &[]), at(120.0, 400, &[LONG_SWORD]), possessed, at(140.0, 440, &[LONG_SWORD])],
-            &store,
-        );
+        // As the game watcher reports them.
+        let mut own = lcu::live::Own::default();
+        let games = [at(0.0, 0, &[]), at(120.0, 400, &[LONG_SWORD]), possessed, at(140.0, 440, &[LONG_SWORD])]
+            .map(|game| own.follow(game));
+        let screen = follow_all(&games, &store);
         assert_eq!(screen.held, [(LONG_SWORD, Some(120))]);
         assert_eq!(screen.earned, 400 + 350 + 40, "the possessed champion's Kraken Slayer is not earned");
     }

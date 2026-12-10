@@ -207,7 +207,7 @@ impl Tape {
                 .find(|p| !p.ally && p.position.is_some() && p.position == game.position)
                 .map(|p| p.champion.clone());
         }
-        // Read on any snapshot that says, since a possession hides it for a while.
+        // Read on any snapshot that says, since the loading screen names none.
         self.skin = self.skin.or_else(|| game.players.iter().find(|p| p.is_me)?.skin);
         // A missed second of polling leaves the same CS on each minute it skipped.
         #[expect(clippy::cast_precision_loss, reason = "minute counts are tiny")]
