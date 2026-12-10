@@ -108,7 +108,7 @@ struct RawMember {
 #[serde(rename_all = "camelCase")]
 struct RawAction {
     actor_cell_id: i64,
-    #[serde(default, deserialize_with = "or_default")]
+    #[serde(default, deserialize_with = "champion_or_none")]
     champion_id: u32,
     #[serde(default, deserialize_with = "or_default")]
     completed: bool,
@@ -123,6 +123,11 @@ struct RawAction {
 /// Reads `null` as the type's default.
 fn or_default<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(d: D) -> Result<T, D::Error> {
     Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+
+/// Reads a champion id, with `null` and the `-1` of a skipped ban as no champion.
+fn champion_or_none<'de, D: Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    Ok(Option::<i64>::deserialize(d)?.and_then(|id| u32::try_from(id).ok()).unwrap_or_default())
 }
 
 /// Reads a champion select session payload.
@@ -317,6 +322,16 @@ mod tests {
 
         let select = parse(&session).unwrap();
         assert_eq!(select.allies[1].position, None);
+    }
+
+    /// A player who lets the ban timer run out bans champion -1.
+    #[test]
+    fn a_skipped_ban_is_no_ban_and_keeps_the_session() {
+        let mut session = fixture("ban-pick");
+        session["actions"][0][0]["championId"] = (-1).into();
+
+        let select = parse(&session).unwrap();
+        assert_eq!((select.ally_bans.len(), select.enemy_bans.len()), (5, 4));
     }
 
     #[test]
