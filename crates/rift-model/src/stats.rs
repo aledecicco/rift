@@ -1,0 +1,187 @@
+//! A fighter's numbers: a champion's base stats at a level, plus what each item's stat block says.
+
+use std::ops::Add;
+
+use serde::Deserialize;
+
+/// The numbers damage and survival are worked out from. Penetration given in percent is kept as
+/// the share that is ignored, 0 to 1.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Stats {
+    pub health: f64,
+    pub armor: f64,
+    pub magic_resist: f64,
+    pub attack_damage: f64,
+    pub ability_power: f64,
+    /// Flat armor penetration.
+    pub lethality: f64,
+    pub armor_pen: f64,
+    pub magic_pen_flat: f64,
+    pub magic_pen: f64,
+}
+
+impl Add for Stats {
+    type Output = Self;
+
+    /// Flat numbers add up. Percent penetration from two sources multiplies, as in the game: 35%
+    /// and 30% ignore 54.5%, not 65%.
+    fn add(self, other: Self) -> Self {
+        let both = |a: f64, b: f64| 1.0 - (1.0 - a) * (1.0 - b);
+        Self {
+            health: self.health + other.health,
+            armor: self.armor + other.armor,
+            magic_resist: self.magic_resist + other.magic_resist,
+            attack_damage: self.attack_damage + other.attack_damage,
+            ability_power: self.ability_power + other.ability_power,
+            lethality: self.lethality + other.lethality,
+            armor_pen: both(self.armor_pen, other.armor_pen),
+            magic_pen_flat: self.magic_pen_flat + other.magic_pen_flat,
+            magic_pen: both(self.magic_pen, other.magic_pen),
+        }
+    }
+}
+
+impl std::iter::Sum for Stats {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Self::default(), Add::add)
+    }
+}
+
+/// A champion's stats at level 1 and what each level adds, as Data Dragon's `stats` names them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
+pub struct Base {
+    pub hp: f64,
+    #[serde(rename = "hpperlevel")]
+    pub hp_per_level: f64,
+    pub armor: f64,
+    #[serde(rename = "armorperlevel")]
+    pub armor_per_level: f64,
+    #[serde(rename = "spellblock")]
+    pub magic_resist: f64,
+    #[serde(rename = "spellblockperlevel")]
+    pub magic_resist_per_level: f64,
+    #[serde(rename = "attackdamage")]
+    pub attack_damage: f64,
+    #[serde(rename = "attackdamageperlevel")]
+    pub attack_damage_per_level: f64,
+}
+
+/// How many levels' worth of a per-level stat a champion has at `level`. The game gives less than
+/// a full share at early levels and more at late ones: 0.72 of one at level 2, 17 at level 18.
+#[must_use]
+pub fn growth(level: u8) -> f64 {
+    let gained = f64::from(level.clamp(1, 18) - 1);
+    gained * (0.7025 + 0.0175 * gained)
+}
+
+impl Base {
+    /// The champion's own stats at `level`, before items.
+    #[must_use]
+    pub fn at(&self, level: u8) -> Stats {
+        let g = growth(level);
+        Stats {
+            health: self.hp + self.hp_per_level * g,
+            armor: self.armor + self.armor_per_level * g,
+            magic_resist: self.magic_resist + self.magic_resist_per_level * g,
+            attack_damage: self.attack_damage + self.attack_damage_per_level * g,
+            ..Stats::default()
+        }
+    }
+}
+
+/// What an item adds, read from the `<stats>` block of its Data Dragon description, one stat a
+/// line: `<attention>40%</attention> Magic Penetration`. Lines for stats the model does not use
+/// are passed over; an item without the block adds nothing.
+#[must_use]
+pub fn item_stats(description: &str) -> Stats {
+    let mut stats = Stats::default();
+    let Some(block) = description.split_once("<stats>").and_then(|(_, rest)| rest.split_once("</stats>")) else {
+        return stats;
+    };
+    for line in block.0.split("<br>") {
+        let text = plain(line);
+        let Some((number, name)) = text.trim().split_once(' ') else { continue };
+        let percent = number.ends_with('%');
+        let Ok(value) = number.trim_end_matches('%').parse::<f64>() else { continue };
+        match (name.trim(), percent) {
+            ("Health", false) => stats.health += value,
+            ("Armor", false) => stats.armor += value,
+            ("Magic Resist", false) => stats.magic_resist += value,
+            ("Attack Damage", false) => stats.attack_damage += value,
+            ("Ability Power", false) => stats.ability_power += value,
+            ("Lethality", false) => stats.lethality += value,
+            ("Armor Penetration", true) => stats.armor_pen = value / 100.0,
+            ("Magic Penetration", false) => stats.magic_pen_flat += value,
+            ("Magic Penetration", true) => stats.magic_pen = value / 100.0,
+            _ => {}
+        }
+    }
+    stats
+}
+
+/// `text` without its tags.
+fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_tag = false;
+    for c in text.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ahri on patch 16.23, from Data Dragon.
+    pub fn ahri() -> Base {
+        serde_json::from_value(serde_json::json!({
+            "hp": 590, "hpperlevel": 104, "mp": 418, "armor": 21, "armorperlevel": 4.2,
+            "spellblock": 30, "spellblockperlevel": 1.3, "attackdamage": 53, "attackdamageperlevel": 3,
+            "attackspeed": 0.668
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_champion_grows_as_the_game_grows_it() {
+        assert_eq!((growth(1), growth(18)), (0.0, 17.0));
+        assert!((growth(2) - 0.72).abs() < 1e-9);
+        let (one, top) = (ahri().at(1), ahri().at(18));
+        assert_eq!((one.health, one.armor, one.magic_resist, one.attack_damage), (590.0, 21.0, 30.0, 53.0));
+        assert!((top.health - 2_358.0).abs() < 1e-9, "590 + 104 × 17");
+        assert!((top.armor - 92.4).abs() < 1e-9);
+        assert!((top.magic_resist - 52.1).abs() < 1e-9);
+    }
+
+    #[test]
+    fn items_add_what_their_stat_block_says() {
+        let void_staff = item_stats(
+            "<mainText><stats><attention>95</attention> Ability Power<br><attention>40%</attention> Magic Penetration</stats><br><br></mainText>",
+        );
+        assert_eq!(void_staff, Stats { ability_power: 95.0, magic_pen: 0.4, ..Stats::default() });
+        let serylda = item_stats(
+            "<mainText><stats><attention>45</attention> Attack Damage<br><attention>35%</attention> Armor Penetration<br><attention>15</attention> Ability Haste</stats></mainText>",
+        );
+        assert_eq!(serylda, Stats { attack_damage: 45.0, armor_pen: 0.35, ..Stats::default() });
+        let shoes = item_stats(
+            "<mainText><stats><attention>12</attention> Magic Penetration<br><attention>45</attention> Move Speed</stats></mainText>",
+        );
+        assert_eq!(shoes, Stats { magic_pen_flat: 12.0, ..Stats::default() });
+        assert_eq!(item_stats("<mainText>Restores health.</mainText>"), Stats::default());
+    }
+
+    #[test]
+    fn flat_stats_add_and_percent_penetration_multiplies() {
+        let a = Stats { armor: 40.0, armor_pen: 0.35, lethality: 10.0, ..Stats::default() };
+        let b = Stats { armor: 25.0, armor_pen: 0.30, lethality: 8.0, ..Stats::default() };
+        let sum: Stats = [a, b].into_iter().sum();
+        assert_eq!((sum.armor, sum.lethality), (65.0, 18.0));
+        assert!((sum.armor_pen - 0.545).abs() < 1e-9);
+    }
+}
