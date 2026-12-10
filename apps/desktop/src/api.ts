@@ -21,6 +21,7 @@ import type {
   MatchView,
   Me,
   Overlay,
+  PatchCalls,
   PatchNotes,
   ProfileView,
   QueuePhase,
@@ -61,6 +62,8 @@ export const fetchMatchDetail = (region: Region, riotId: string, matchId: string
 
 /** What changed in `patch`, the current one when absent, since the patch before it. */
 export const fetchPatchNotes = (patch?: string) => invoke<PatchNotes>("patch_notes", { patch: patch ?? null });
+/** Rift's calls for `patch`, the current one when absent; null without the stats server. */
+export const fetchPatchCalls = (patch?: string) => invoke<PatchCalls | null>("patch_calls", { patch: patch ?? null });
 /** Records against lane opponents for each champion, in one role. */
 export const fetchMatchups = (champions: ChampionId[], role: Role, rank: RankFilter) =>
   invoke<Matchups[]>("matchups", { champions, role, rank });

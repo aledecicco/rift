@@ -1,6 +1,7 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchGames, fetchMyChampions, fetchPatchNotes, itemIcon } from "./api";
 import { Icon } from "./icons";
+import { PatchCalls } from "./PatchCalls";
 import { type Effect, patchEffect, type Side, told } from "./patcheffect";
 import { percent } from "./tier";
 import type { Catalog, ChampionId, ChampionNotes, Change, PatchNotes } from "./types";
@@ -177,6 +178,8 @@ export function PatchNotesPage(props: Props) {
               </ul>
             </section>
           </Show>
+
+          <PatchCalls catalog={props.catalog} onOpen={props.onOpen} />
 
           <Notes notes={notes()} mine={mine()} catalog={props.catalog} onOpen={props.onOpen} />
 

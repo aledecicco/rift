@@ -590,6 +590,36 @@ export interface PatchNotes {
   items: ItemNotes[];
 }
 
+/** A champion's win rate in its most played role on one patch, in points, with the games behind it. */
+export interface PatchRate {
+  games: number;
+  rate: number;
+}
+
+/** One champion a patch changed in its numbers, with Rift's call for it. */
+export interface PatchCall {
+  id: ChampionId;
+  slug: string;
+  name: string;
+  role: Role;
+  /** On the patch before. */
+  before: PatchRate;
+  /** Which way the patch's numbers point; null when they point both ways. */
+  direction: "up" | "down" | null;
+  /** The called change in points of win rate; null until earlier patches give calls a size. */
+  predicted: number | null;
+  /** On the patch itself, once it has the games. */
+  now: PatchRate | null;
+}
+
+/** Rift's calls for a patch, and how earlier patches' calls went, newest first. */
+export interface PatchCalls {
+  from: string;
+  to: string;
+  champions: PatchCall[];
+  record: { patch: string; calls: number; right: number }[];
+}
+
 export interface Matchup {
   opponent: ChampionId;
   games: number;

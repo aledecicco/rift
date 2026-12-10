@@ -16,6 +16,7 @@ mod history;
 mod hud;
 mod live_view;
 mod overlay;
+mod patch_calls;
 mod patch_notes;
 mod profiles;
 mod replays;
@@ -364,6 +365,55 @@ impl AppState {
     async fn badge_rarity(&self) -> Result<&[rift_types::BadgeRarity], Error> {
         let patch = &self.catalog().await?.patch;
         Ok(self.badge_rarity.get_or_try_init(|| self.stats.badge_rarity(&self.http, patch)).await?)
+    }
+
+    /// Rift's calls for `patch`, the catalog's when `None`: which way each changed champion's win
+    /// rate goes, sized by how the changes of up to `patch_calls::HISTORY` earlier patches moved
+    /// win rates, beside the win rate the patch's own games show. `None` without the stats
+    /// server, whose made-up numbers would teach nothing.
+    async fn patch_calls(&self, patch: Option<Patch>) -> Result<Option<patch_calls::PatchCalls>, Error> {
+        if self.stats.is_mock() {
+            return Ok(None);
+        }
+        let notes = self.patch_notes(patch).await?;
+        let ids: Vec<ChampionId> = self.catalog().await?.champions.iter().map(|c| c.id).collect();
+        let snapshot = |patch: Patch| {
+            let ids = &ids;
+            async move { self.stats.snapshot(&self.http, &patch, RankFilter::All, ids).await }
+        };
+        // Each earlier patch with its notes and the win rates on both sides of it.
+        let mut learned = Vec::new();
+        for earlier in notes.earlier.iter().take(patch_calls::HISTORY) {
+            let Ok(old) = self.patch_notes(Some(earlier.clone())).await else { break };
+            let (Ok(before), Ok(now)) = (snapshot(old.from.clone()).await, snapshot(old.to.clone()).await) else {
+                break;
+            };
+            learned.push((old, before, now));
+        }
+        let samples = |skip: Option<usize>| -> Vec<(patch_calls::Features, f64)> {
+            learned
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| Some(*i) != skip)
+                .flat_map(|(_, (old, before, now))| {
+                    patch_calls::samples(old, &patch_calls::calls(old, before, now, None))
+                })
+                .collect()
+        };
+        // An earlier patch is judged by calls sized from the other patches, never from its own outcome.
+        let record = learned
+            .iter()
+            .enumerate()
+            .map(|(i, (old, before, now))| {
+                let weights = patch_calls::fit(&samples(Some(i)));
+                patch_calls::record(&old.to, &patch_calls::calls(old, before, now, weights.as_ref()))
+            })
+            .filter(|record| record.calls > 0)
+            .collect();
+        let weights = patch_calls::fit(&samples(None));
+        let (before, now) = (snapshot(notes.from.clone()).await?, snapshot(notes.to.clone()).await?);
+        let champions = patch_calls::calls(&notes, &before, &now, weights.as_ref());
+        Ok(Some(patch_calls::PatchCalls { from: notes.from, to: notes.to, champions, record }))
     }
 
     async fn stats(&self, rank: RankFilter) -> Result<StatsResponse, Error> {
@@ -931,6 +981,15 @@ fn set_goal(goals: tauri::State<'_, Goals>, goal: Option<goals::Goal>) -> Result
     Ok(goals.set(goal)?)
 }
 
+/// Rift's calls for `patch`, the current one when absent; null without the stats server.
+#[tauri::command]
+async fn patch_calls(
+    state: tauri::State<'_, AppState>,
+    patch: Option<Patch>,
+) -> Result<Option<patch_calls::PatchCalls>, Error> {
+    state.patch_calls(patch).await
+}
+
 /// What changed in `patch`, the current one when absent, since the patch before it.
 #[tauri::command]
 async fn patch_notes(
@@ -1385,6 +1444,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             history_teams,
             goals,
             set_goal,
+            patch_calls,
             patch_notes,
             my_champions,
             me,
@@ -1692,6 +1752,14 @@ mod tests {
         assert!(older.to_string().contains("no earlier patch"), "{older}");
         let fetches = server.received_requests().await.unwrap();
         assert_eq!(fetches.iter().filter(|r| r.url.path().ends_with("championFull.json")).count(), 2, "once per patch");
+    }
+
+    #[tokio::test]
+    async fn patch_calls_need_the_stats_server() {
+        let server = ddragon::tests::fake_ddragon().await;
+        patch_notes::tests::serve(&server).await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+        assert_eq!(state.patch_calls(None).await.unwrap(), None);
     }
 
     #[tokio::test]
