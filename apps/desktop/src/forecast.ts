@@ -140,8 +140,8 @@ export function headline(f: Forecast): string {
   if (!turn) {
     const gap = (p: Phase) => Math.abs(p.yours - p.theirs);
     const widest = f.phases.reduce((a, b) => (gap(b) > gap(a) ? b : a));
-    const where = leans.length === f.phases.length ? "at every game length" : "where the two differ";
-    return `${five(first, true)} win more ${where}, most in ${gamesOf(widest)}.`;
+    const where = leans.length === f.phases.length ? " at every game length" : "";
+    return `${five(first, true)} win more${where}, most in ${gamesOf(widest)}.`;
   }
   const start = `${five(other(turn.to), true)} win more of the games that end before ${turn.minute}:00. Past it, ${five(turn.to)} do.`;
   const again = f.turns[1];

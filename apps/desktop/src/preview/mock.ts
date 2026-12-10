@@ -579,7 +579,8 @@ function draft(catalog: Catalog, stage: string | null = null): ChampSelect {
     enemies: [
       p(5, { champion: c("Kindred"), pick: "locked" }),
       p(6, { champion: c("Zed"), pick: "locked" }),
-      p(7, {}),
+      // A third enemy once the player has locked in, so the clock has both teams to read.
+      p(7, stage === "locked" ? { champion: c("Ornn"), pick: "locked" } : {}),
       p(8, {}),
       p(9, {}),
     ],
