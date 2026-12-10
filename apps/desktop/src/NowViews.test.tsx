@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
 import { AfterNow, DraftNow, GameNow } from "./NowViews";
-import { ahriBuild, catalog, midDraft, snapshot } from "./testing/fixtures";
+import { ahriBuild, catalog, liveView, midDraft, snapshot } from "./testing/fixtures";
 import { death, game, scoreboard, scoreboardTeams } from "./testing/games";
 import { own } from "./testing/timelines";
 import { tierRows } from "./tier";
@@ -53,10 +53,12 @@ describe("GameNow", () => {
     render(() => (
       <GameNow
         players={players}
+        live={null}
         catalog={catalog}
         rank="ALL"
         region="EUW1"
         favourites={new Map()}
+        rarity={new Map()}
         onOpen={() => {}}
         onOpenPlayer={() => {}}
       />
@@ -73,15 +75,47 @@ describe("GameNow", () => {
     expect(regions()).toEqual(["Your game", "Build", "Lane plan", "Live game"]);
   });
 
+  test("becomes a live screen: the numbers on the stage, then what changes most first, then the build, lane and teams", async () => {
+    serve();
+    render(() => (
+      <GameNow
+        players={players}
+        live={liveView()}
+        catalog={catalog}
+        rank="ALL"
+        region="EUW1"
+        favourites={new Map()}
+        rarity={new Map()}
+        onOpen={() => {}}
+        onOpenPlayer={() => {}}
+      />
+    ));
+
+    const stage = within(screen.getByRole("region", { name: "Your game" }));
+    expect(stage.getByRole("region", { name: "Your numbers" }).textContent).toContain("K / D / A3 / 2 / 1");
+    expect(await screen.findByText("Mid · 4,000 games")).toBeTruthy();
+    const order = screen
+      .getAllByRole("region")
+      .map((r) => r.getAttribute("aria-label"))
+      .filter((name) =>
+        ["Pace", "Timeline", "Items", "Deaths", "Build", "Lane plan", "Live game"].includes(name ?? ""),
+      );
+    expect(order).toEqual(["Pace", "Timeline", "Items", "Deaths", "Build", "Lane plan", "Live game"]);
+    const wukong = screen.getByRole("region", { name: "Timeline" }).querySelector(".mark img");
+    expect(wukong?.getAttribute("src")).toContain("tiles/MonkeyKing_0.jpg");
+  });
+
   test("shows only the teams when the player is not among them", () => {
     serve();
     render(() => (
       <GameNow
         players={players.slice(1)}
+        live={null}
         catalog={catalog}
         rank="ALL"
         region="EUW1"
         favourites={new Map()}
+        rarity={new Map()}
         onOpen={() => {}}
         onOpenPlayer={() => {}}
       />
@@ -99,10 +133,12 @@ describe("GameNow", () => {
             { ...(players[0] as LivePlayer), skin },
             { ...(players[1] as LivePlayer), skin: 5 },
           ]}
+          live={null}
           catalog={catalog}
           rank="ALL"
           region="EUW1"
           favourites={new Map([["Ahri", 7]])}
+          rarity={new Map()}
           onOpen={() => {}}
           onOpenPlayer={() => {}}
         />

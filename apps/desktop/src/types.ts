@@ -434,6 +434,78 @@ export interface LivePlayer {
   skin: number | null;
 }
 
+/** What the kill feed says was taken: an epic monster, a tower or an inhibitor. */
+export type Objective =
+  | "tower"
+  | "inhibitor"
+  | "voidgrub"
+  | "herald"
+  | "baron"
+  | "cloud_dragon"
+  | "infernal_dragon"
+  | "ocean_dragon"
+  | "mountain_dragon"
+  | "hextech_dragon"
+  | "chemtech_dragon"
+  | "elder_dragon"
+  /** A dragon of an element Rift does not know by name. */
+  | "dragon";
+
+/** A line of the kill feed from the player's side; champions by Data Dragon id. Their deaths come apart. */
+export type Moment =
+  /** `streak` is the multikill it made, 2 to 5, or 1; `ace` when it killed the last enemy standing. */
+  | { kind: "kill"; at: number; victim: string; streak: number; ace: boolean }
+  | { kind: "assist"; at: number; victim: string }
+  /** `ours` when the player's team took it; `count` is how many voidgrubs one team took together, else 1. */
+  | { kind: "objective"; at: number; objective: Objective; ours: boolean; stolen: boolean; count: number };
+
+/** One of the player's numbers at a moment of the game, in whole seconds. */
+export interface LivePoint {
+  at: number;
+  value: number;
+}
+
+/** One of the player's numbers over the running game. */
+export interface LiveTrack {
+  /** At the end of each minute so far, then now. */
+  you: LivePoint[];
+  /** The middle of players on the champion and role at the same moments, as far as the benchmark goes. */
+  usual: LivePoint[];
+  /** Where the player stands now against the middle half of players, from 3:00. */
+  standing: Pace["standing"] | null;
+}
+
+/** The running game as the live screen shows it, sent once a game second. */
+export interface LiveView {
+  /** Whole seconds since the game started. */
+  at: number;
+  /** Seconds until the player is back, while they are dead. */
+  respawn: number | null;
+  score: {
+    level: number;
+    kills: number;
+    deaths: number;
+    assists: number;
+    cs: number;
+    vision: number;
+    /** Gold earned so far. */
+    gold: number;
+  };
+  pace: { cs: LiveTrack; gold: LiveTrack };
+  /** Oldest first. */
+  feed: Moment[];
+  /** Each finished item the player holds that they got while Rift watched, oldest first. */
+  built: { at: number; item: Item }[];
+  /** Each death so far, oldest first. */
+  deaths: Death[];
+  /** The badges the game has proven for good so far. */
+  badges: Badge[];
+  /** The build path the overlay follows; `at` is when the player got the item, null when unknown or not owned. */
+  path: { item: Item; owned: boolean; at: number | null }[];
+  /** The path's next item, as the shop prices it for the player. */
+  next: NextItem | null;
+}
+
 export type Verdict = "buff" | "nerf" | "changed";
 
 export interface Change {

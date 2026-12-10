@@ -16,6 +16,7 @@ import {
   fetchChampSelect,
   fetchGames,
   fetchLiveGame,
+  fetchLiveView,
   fetchMe,
   fetchProfile,
   fetchStats,
@@ -23,6 +24,7 @@ import {
   onChampSelect,
   onGames,
   onLiveGame,
+  onLiveView,
   queuePhase,
 } from "./api";
 import { BoardsPage } from "./BoardsPage";
@@ -48,6 +50,7 @@ import type {
   ChampSelect,
   GameRecord,
   LivePlayer,
+  LiveView,
   MatchView,
   Me,
   OwnGame,
@@ -116,6 +119,8 @@ export function App(props: { now?: () => number }) {
   };
   const stopSelect = follow(onChampSelect, fetchChampSelect, setChampSelect);
   const stopLive = follow(onLiveGame, fetchLiveGame, setLiveGame);
+  const [liveView, setLiveView] = createSignal<LiveView | null>(null);
+  const stopView = follow(onLiveView, fetchLiveView, setLiveView);
   // Read without suspending: the phase and the home screen work before (and without) the player's games.
   const [games, setGames] = createSignal<GameRecord[]>([]);
   // Their timelines come from the Rift server, for the badges, levels and takedowns of each game.
@@ -138,7 +143,7 @@ export function App(props: { now?: () => number }) {
   const tick = setInterval(() => setClock((props.now ?? Date.now)()), TICK_MS);
   onCleanup(() => {
     clearInterval(tick);
-    for (const stop of [stopSelect, stopLive, stopGames]) void stop.then((unlisten) => unlisten());
+    for (const stop of [stopSelect, stopLive, stopView, stopGames]) void stop.then((unlisten) => unlisten());
   });
 
   const catalog = createMemo(() => fetchCatalog());
@@ -342,10 +347,12 @@ export function App(props: { now?: () => number }) {
                 {(players) => (
                   <GameNow
                     players={players()}
+                    live={liveView()}
                     catalog={catalog()}
                     rank={rank()}
                     region={ownRegion()}
                     favourites={favourites()}
+                    rarity={rarity()}
                     onOpen={openChampion}
                     onOpenPlayer={openPlayer}
                   />

@@ -1286,23 +1286,316 @@ tbody tr:hover {
 .build-rows dd {
   margin: 0;
 }
-.core-items {
+/* The live screen, for a second monitor beside the game: the pace across the top, then the timeline
+   down one side and the badges, items and deaths down the other; one column when narrow. */
+.live-thirds .respawn b {
+  background: var(--rose);
+}
+.live-thirds .respawn > span {
+  color: var(--rose);
+}
+.live-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "pace pace"
+    "timeline side";
+  gap: var(--gap);
+  align-items: start;
+}
+.live-pace {
+  grid-area: pace;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px;
+}
+.live-timeline {
+  grid-area: timeline;
+}
+.live-side {
+  grid-area: side;
+  display: grid;
+  gap: var(--gap);
+}
+.live-timeline,
+.live-items,
+.live-deaths {
+  padding: 16px;
+  background: var(--bar);
+}
+.live-board h3 {
+  margin: 0 0 12px;
+}
+.live-deaths .count {
+  margin-left: 6px;
+  color: var(--dim);
+}
+.pace-track {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--bar);
+}
+.pace-now {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.pace-now .expected {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+/* The expected line's own dash, so the label names the line. */
+.pace-now .expected::before {
+  content: "";
+  width: 14px;
+  border-top: 2px dashed var(--dim);
+}
+.pace-now .gap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: 700 17px var(--display);
+  text-transform: uppercase;
+}
+.pace-now .gap.ahead {
+  color: var(--blue-ink);
+}
+.pace-now .gap.behind {
+  color: var(--rose);
+}
+.pace-lines {
+  display: block;
+  width: 100%;
+  height: 72px;
+  border-bottom: 1px solid var(--line);
+}
+.pace-lines polyline {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.pace-lines .you {
+  stroke: var(--blue);
+}
+.pace-lines .usual {
+  stroke: var(--dim);
+  stroke-dasharray: 4 4;
+}
+.feed {
+  display: grid;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.core-items li {
+.feed li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  background: var(--raise);
+  font: 700 15px / 1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.feed li.ours {
+  background: color-mix(in srgb, var(--blue) 9%, var(--raise));
+}
+.feed li.theirs {
+  background: color-mix(in srgb, var(--rose) 9%, var(--raise));
+}
+.feed .time {
+  flex: none;
+  width: 44px;
+  color: var(--dim);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.feed .mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--ground);
+}
+.feed .ours .mark {
+  color: var(--blue-ink);
+}
+.feed .theirs .mark {
+  color: var(--rose);
+}
+.feed .mark img {
+  display: block;
+  color: transparent;
+  font-size: 0;
+}
+.feed .what {
+  min-width: 0;
+}
+.feed .theirs .what {
+  color: var(--rose);
+}
+.feed .call {
+  flex: none;
+  padding: 2px 6px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  background: var(--text);
+  color: var(--ground);
+}
+.feed .theirs .call {
+  background: none;
+  outline: 1px solid var(--rose);
+  outline-offset: -1px;
+  color: var(--rose);
+}
+.live-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.live-path li {
+  position: relative;
   display: grid;
   justify-items: center;
   align-content: start;
   gap: 6px;
   width: 84px;
+  padding: 10px 4px 8px;
+  background: var(--raise);
   font: 700 12px / 1.1 var(--display);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   text-align: center;
+}
+.live-path img {
+  background: var(--bar);
+  color: transparent;
+  font-size: 0;
+}
+.live-path li.next {
+  outline: 1px solid var(--text);
+  outline-offset: -1px;
+}
+/* The items after the next one wait faint, as on the overlay's path. */
+.live-path li.later img,
+.live-path li.later .name {
+  opacity: 0.35;
+}
+.live-path .step {
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  padding: 1px 4px;
+  background: var(--ground);
+  font-size: 11px;
+}
+.live-path .when {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.live-path li:not(.owned) .when {
+  color: var(--dim);
+}
+.live-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.live-next > .dim {
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.live-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.live-parts li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 15px var(--display);
+  text-transform: uppercase;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.live-parts img {
+  border: 2px solid transparent;
+  background: var(--raise);
+  color: transparent;
+  font-size: 0;
+}
+.live-parts li.affordable {
+  color: var(--text);
+}
+.live-parts li.affordable img {
+  border-color: var(--text);
+}
+.live-parts li.held {
+  opacity: 0.35;
+}
+/* A badge proven in the game wipes up onto the shelf like a lower third going to air, once. */
+.live-badges .plate {
+  animation: plate-in 700ms var(--ease) both;
+}
+@keyframes plate-in {
+  from {
+    clip-path: inset(100% 0 0 0);
+    translate: 0 12px;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    translate: 0 0;
+  }
+}
+@media (max-width: 760px) {
+  .live-board,
+  .live-pace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-board {
+    grid-template-areas: none;
+  }
+  .live-pace,
+  .live-timeline {
+    grid-area: auto;
+  }
+  /* One column: the badges and items before the timeline, the deaths after it. */
+  .live-side {
+    display: contents;
+  }
+  .live-badges {
+    order: 1;
+  }
+  .live-items {
+    order: 2;
+  }
+  .live-timeline {
+    order: 3;
+  }
+  .live-deaths {
+    order: 4;
+  }
 }
 .rune-row {
   display: flex;

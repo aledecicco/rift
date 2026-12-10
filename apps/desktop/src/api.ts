@@ -15,6 +15,7 @@ import type {
   Goal,
   GoalSummary,
   LivePlayer,
+  LiveView,
   MatchDetailView,
   Matchups,
   Me,
@@ -80,6 +81,12 @@ export const onOverlay = (callback: (overlay: Overlay | null) => void) =>
 /** Calls back with `true` while Tab holds the overlay forward in game, and `false` when let go. */
 export const onOverlayHeld = (callback: (held: boolean) => void) =>
   listen<boolean>("overlay-held", (event) => callback(event.payload));
+
+/** The running game as the live screen shows it; null outside a game. */
+export const fetchLiveView = () => invoke<LiveView | null>("live_view");
+/** Calls back with the live screen once a game second, and with `null` once the game ends. */
+export const onLiveView = (callback: (view: LiveView | null) => void) =>
+  listen<LiveView | null>("live-view", (event) => callback(event.payload));
 
 export const fetchLiveGame = () => invoke<LivePlayer[] | null>("live_game");
 /** Calls back when the players of the running game change, and with `null` once it ends. */
