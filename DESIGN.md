@@ -309,10 +309,10 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 
 ### Secondary
 - **Ally Blue** (`ally-blue`): fills for your side and good outcomes: a win result chip, an S tier, a buff verdict, a BETTER call, a running-streak chip on a badge plate, a met goal pip, a taken skill rank, the ready-check Play (its tone stepping a shade deeper and back) and Accept, the ready-check bar's bottom rule, the update banner, sparkline strokes.
-- **Ally Blue Ink** (`ally-blue-ink`): the same meaning as text on dark: win rates above even, a better verdict's hero number, your CS when ahead of pace, links, your team's lane icons, a FRESH form, a VICTORY title.
+- **Ally Blue Ink** (`ally-blue-ink`): the same meaning as text on dark: win rates above even, a better verdict's hero number, the overlay's gaps when ahead (CS above the usual, a clear faster than the fastest), links, your team's lane icons, a FRESH form, a VICTORY title.
 
 ### Tertiary
-- **Enemy Rose** (`enemy-rose`): the enemy side, losses, nerfs, D and C tiers, a WORSE call and its hero number, behind-pace goals and CS, warnings, errors, a DEFEAT title, a tired session form and the hazard tape around a tired Play button, the enemy's lane icons. Rose fills carry Ground text; Blue fills carry white.
+- **Enemy Rose** (`enemy-rose`): the enemy side, losses, nerfs, D and C tiers, a WORSE call and its hero number, behind-pace goals and the overlay's gaps when behind, warnings, errors, a DEFEAT title, a tired session form and the hazard tape around a tired Play button, the enemy's lane icons. Rose fills carry Ground text; Blue fills carry white.
 
 ### Neutral
 - **Broadcast Ground** (`ground`): the page, table header backing, the search field and region tag, the detail well under an opened game row, the inked text on light label blocks.
@@ -320,7 +320,7 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 - **Raise** (`raise`): controls, toolbar buttons, slots, chips, kit stat values and suggestion rows sitting on a bar; a row's hover.
 - **Raise Hover** (`raise-hover`) and **Line Hover** (`line-hover`): the default control's hover fill and border.
 - **Line** (`line`): 1px rules between rows and around controls, and the shared edges inside a toolbar; the Rare rarity block and the Common rarity outline.
-- **Paper** (`text`): primary text, the label half of a lower third, a badge plate's title, the Legendary rarity block and the Epic outline, the active tab underline, every selected segment, kit key or portrait, the focus ring.
+- **Paper** (`text`): primary text, the label half of a lower third, a badge plate's title, the Legendary rarity block and the Epic outline, the active tab underline, every selected segment, kit key or portrait, the overlay's next item on the path and the parts the gold in hand covers, the focus ring.
 - **Dim** (`dim`): inactive tabs and segments, labels, table headers, meta lines, a badge plate's description, the badges still to earn.
 - **Mock Amber** (`mock-amber`): the MOCK STATS badge only, so placeholder data is never mistaken for real numbers.
 
@@ -470,7 +470,18 @@ A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a che
 The score bug is the only navigation. Tabs scroll horizontally when they overflow, with no scrollbar, and narrow their padding to 10px below 1180px.
 
 ### Overlay
-A compact score bug over the game: an 86% Ground panel under a 3px red top rule, 12px Saira caps row labels at a fixed 72px, a 22px CS figure, the next skill key in red, and the build path as 28px squares where owned items fade to 35% and the next one gets a Paper outline. It sits at 55% opacity and lets the mouse through until Tab is held; then it comes to full opacity, shows a move cursor and can be dragged.
+A compact score bug over the game: an 86% Ground panel under a 3px red top rule, 220px wide, built from one line shape. Each line is a 12px Saira caps label in Dim at a fixed 72px, a 15px Saira caps hero (22px for CS/MIN), then at most a gap and a 12px Saira caps detail in Dim. A gap to a mark is an arrow and a number: Ally Blue Ink with an up arrow when ahead, Rose with a down arrow when behind, signed and uncoloured when even, "Even" when level. The lines, top to bottom:
+
+- CS/MIN 5.8.
+- The focus goal, its state as the label in the side colours: BEHIND 68 / 70 CS BY 10:00.
+- CS 50, a Rose down arrow and 8, EXPECTED 58: the player's CS against the middle of players on the champion and role at this second; the arrow and colour come only outside the middle half.
+- FIRST CLEAR CAMP 4/6, a blue up arrow and 1.6 s, while the jungler's first clear runs, against the same camp of their fastest full clear; then FIRST CLEAR 3:23.4 with its gap for 20 seconds after the sixth camp; then nothing.
+- CAMPS UP 4:13 · 4:40 · 5:04 and BUFFS UP 6:31 · 8:10 once the first clear is over, each time gone once it has passed.
+- The next skill key in red, and the skill max order.
+- NEXT ITEM 1,050 GOLD TO GO, then the item's recipe parts as 20px icons with their price, missing ones cheapest first, then held ones at 35%; every part the gold in hand covers takes a Paper outline and Paper price.
+- The build path as 28px squares where owned items fade to 35% and the next one gets a Paper outline.
+
+It sits at 55% opacity and lets the mouse through until Tab is held; then it comes to full opacity, shows a move cursor and can be dragged.
 
 The skill glow is the overlay's second window, on the game's own HUD: while a skill point waits, a square 2px On-Air Red ring sits on the frame of League's Q, W, E or R button for the skill to level, with a soft red edge inside and out. It breathes from 55% to 25% opacity over 2s, and holds still at 55% under reduced motion. It never takes the mouse or the focus, carries no letter (League's button already shows its key), and is gone the moment the point is spent. It appears for every player with nothing to set up, placed from the game's window and League's own resolution, window mode and HUD scale settings; in exclusive fullscreen it does not appear, and nothing says so.
 
