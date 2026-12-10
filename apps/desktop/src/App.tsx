@@ -330,6 +330,7 @@ export function App(props: { now?: () => number }) {
                     catalog={catalog()}
                     onBack={goBack}
                     onOpen={openChampion}
+                    onOpenPlayer={openPlayer}
                   />
                 )}
               </Match>

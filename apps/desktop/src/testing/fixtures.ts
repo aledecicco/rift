@@ -1,4 +1,14 @@
-import type { BuildView, Catalog, ChampSelect, LivePlayer, ProfileView, Role, StatsSnapshot } from "../types";
+import type {
+  BuildView,
+  Catalog,
+  ChampSelect,
+  LivePlayer,
+  MatchDetailView,
+  PlayerView,
+  ProfileView,
+  Role,
+  StatsSnapshot,
+} from "../types";
 
 const rune = (id: number, name: string) => ({ id, name, icon: `perk-images/${id}.png`, summary: `${name} summary` });
 
@@ -162,6 +172,79 @@ export function caps(now = Date.now()): ProfileView {
         items: [],
         trinket: null,
         summoner_spells: [flash],
+      },
+    ],
+  };
+}
+
+/**
+ * Both teams of Caps's first game: Caps won on Ahri from the red side, against Someone on Wukong
+ * and a bot on a champion the catalog lacks.
+ */
+export function capsGame(): MatchDetailView {
+  const flash = { id: 4, name: "Flash", image: "SummonerFlash.png" };
+  const line = (overrides: Partial<PlayerView>): PlayerView => ({
+    owner: false,
+    riot_id: null,
+    champion: 999,
+    role: null,
+    champion_level: 9,
+    kills: 0,
+    deaths: 3,
+    assists: 1,
+    creep_score: 40,
+    gold: 4_530,
+    damage: 2_150,
+    items: [],
+    trinket: null,
+    summoner_spells: [flash],
+    ...overrides,
+  });
+  return {
+    id: "EUW1_7200000014",
+    queue_id: 420,
+    started_at: Date.now() - 3_600_000,
+    duration_seconds: 1694,
+    teams: [
+      {
+        win: false,
+        players: [
+          line({
+            riot_id: { game_name: "Someone", tag_line: "EUW" },
+            champion: 62,
+            role: "TOP",
+            champion_level: 15,
+            kills: 1,
+            deaths: 5,
+            assists: 2,
+            creep_score: 154,
+            gold: 9_870,
+            damage: 14_210,
+            summoner_spells: [flash, { id: 12, name: "Teleport", image: "SummonerTeleport.png" }],
+          }),
+          line({}),
+        ],
+      },
+      {
+        win: true,
+        players: [
+          line({
+            owner: true,
+            riot_id: { game_name: "Caps", tag_line: "EUW" },
+            champion: 103,
+            role: "MIDDLE",
+            champion_level: 16,
+            kills: 5,
+            deaths: 2,
+            assists: 9,
+            creep_score: 211,
+            gold: 12_000,
+            damage: 23_874,
+            items: [{ id: 3089, name: "Rabadon's Deathcap", gold: 3500 }],
+            trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
+            summoner_spells: [flash, { id: 14, name: "Ignite", image: "SummonerDot.png" }],
+          }),
+        ],
       },
     ],
   };

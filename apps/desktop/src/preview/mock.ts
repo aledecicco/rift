@@ -14,9 +14,11 @@ import type {
   GameRecord,
   GoalSummary,
   LivePlayer,
+  MatchDetailView,
   Me,
   OwnGame,
   PatchNotes,
+  PlayerView,
   ProfileView,
   Role,
   StatsSnapshot,
@@ -323,6 +325,98 @@ function profile(riotId: string, catalog: Catalog, now: number): ProfileView {
   };
 }
 
+const DETAIL_ITEMS = [
+  { id: 6692, name: "Eclipse", gold: 2900 },
+  { id: 3071, name: "Black Cleaver", gold: 3000 },
+  { id: 6333, name: "Death's Dance", gold: 3300 },
+  { id: 3089, name: "Rabadon's Deathcap", gold: 3500 },
+  { id: 6655, name: "Luden's Echo", gold: 2850 },
+  { id: 3031, name: "Infinity Edge", gold: 3450 },
+  { id: 3157, name: "Zhonya's Hourglass", gold: 3250 },
+  { id: 3047, name: "Plated Steelcaps", gold: 1200 },
+];
+const ROLE_SPELL: Record<Role, { id: number; name: string; image: string }> = {
+  TOP: { id: 12, name: "Teleport", image: "SummonerTeleport.png" },
+  JUNGLE: { id: 11, name: "Smite", image: "SummonerSmite.png" },
+  MIDDLE: { id: 14, name: "Ignite", image: "SummonerDot.png" },
+  BOTTOM: { id: 7, name: "Heal", image: "SummonerHeal.png" },
+  UTILITY: { id: 3, name: "Exhaust", image: "SummonerExhaust.png" },
+};
+/** Made-up names for the other nine players of a game. */
+const DETAIL_NAMES = [
+  "Bramble",
+  "Saltmarsh",
+  "Larkspur",
+  "Thornfield",
+  "Ashgrove",
+  "Quillon",
+  "Marrowby",
+  "Fennick",
+  "Driftwood",
+];
+
+/** Both teams of one of the preview profile's games: the profile's own line and nine made-up players. */
+function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: number): MatchDetailView | null {
+  const owner = profile(riotId, catalog, now);
+  const n = owner.matches.findIndex((m) => m.id === matchId);
+  const m = owner.matches[n];
+  if (!m) return null;
+  const minutes = m.duration_seconds / 60;
+  const ours = n % 2;
+  let made = 0;
+  const player = (role: Role): PlayerView => {
+    const k = made++;
+    const seed = n * 10 + k;
+    const kills = Math.round(noise(seed) * 11);
+    const items = Array.from({ length: 2 + Math.round(noise(seed + 1) * 4) }, (_, i) => i).flatMap(
+      (i) => DETAIL_ITEMS[(seed + i * 3) % DETAIL_ITEMS.length] ?? [],
+    );
+    return {
+      owner: false,
+      riot_id: { game_name: DETAIL_NAMES[k] ?? "Bramble", tag_line: "EUW" },
+      champion: catalog.champions[(n * 13 + k * 17) % catalog.champions.length]?.id ?? 0,
+      role,
+      champion_level: Math.min(18, Math.round(7 + minutes / 5 + noise(seed + 2) * 3)),
+      kills,
+      deaths: Math.round(noise(seed + 3) * 9),
+      assists: Math.round(noise(seed + 4) * 15),
+      creep_score: Math.round(minutes * ((role === "UTILITY" ? 1 : role === "JUNGLE" ? 5 : 6) + noise(seed + 6) * 2)),
+      gold: Math.round(minutes * 390 + kills * 300),
+      damage: Math.round(minutes * (500 + noise(seed + 5) * 700)),
+      items,
+      trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
+      summoner_spells: [{ id: 4, name: "Flash", image: "SummonerFlash.png" }, ROLE_SPELL[role]],
+    };
+  };
+  const team = (side: number) => ({
+    win: side === ours ? m.win : !m.win,
+    players: ROLES.map((role) =>
+      side === ours && role === m.role
+        ? {
+            ...player(role),
+            owner: true,
+            riot_id: owner.riot_id,
+            champion: m.champion,
+            kills: m.kills,
+            deaths: m.deaths,
+            assists: m.assists,
+            creep_score: m.creep_score,
+            items: m.items,
+            trinket: m.trinket,
+            summoner_spells: m.summoner_spells,
+          }
+        : player(role),
+    ),
+  });
+  return {
+    id: m.id,
+    queue_id: m.queue_id,
+    started_at: m.started_at,
+    duration_seconds: m.duration_seconds,
+    teams: [team(0), team(1)],
+  };
+}
+
 function notes(catalog: Catalog): PatchNotes {
   const c = (slug: string) => catalog.champions.find((x) => x.slug === slug);
   const entry = (slug: string, changes: PatchNotes["champions"][number]["changes"]) => {
@@ -448,6 +542,8 @@ export async function installPreview() {
           return me;
         case "profile":
           return profile(String(a.riotId), catalog, now);
+        case "match_detail":
+          return matchDetail(String(a.riotId), String(a.matchId), catalog, now);
         case "patch_notes":
           return notes(catalog);
         case "champ_select":

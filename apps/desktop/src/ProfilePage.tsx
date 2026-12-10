@@ -1,6 +1,7 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchProfile, itemIcon, profileIcon, spellIcon } from "./api";
 import { Icon } from "./icons";
+import { GameDetails } from "./MatchDetails";
 import { ago, duration, kda, queueLabel, rankLabel, winRate } from "./profile";
 import { percent, ROLE_LABEL } from "./tier";
 import type { Catalog, Region } from "./types";
@@ -12,6 +13,8 @@ interface Props {
   onBack: () => void;
   /** Opens a champion's page. */
   onOpen: (slug: string) => void;
+  /** Opens another player's profile by Riot ID. */
+  onOpenPlayer?: (riotId: string) => void;
 }
 
 const QUEUE_NAME = { RANKED_SOLO_5x5: "Ranked Solo/Duo", RANKED_FLEX_SR: "Ranked Flex" } as const;
@@ -131,6 +134,13 @@ export function ProfilePage(props: Props) {
                       )}
                     </Show>
                   </ul>
+                  <GameDetails
+                    region={props.region}
+                    riotId={props.riotId}
+                    matchId={m.id}
+                    catalog={props.catalog}
+                    onOpenPlayer={props.onOpenPlayer}
+                  />
                 </li>
               )}
             </For>
