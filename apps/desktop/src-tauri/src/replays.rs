@@ -235,7 +235,7 @@ mod tests {
         let (_lcu, rest) = client("EndOfGame").await;
         let api = game(592.0).await;
         let replays = replays(&api, "film");
-        let shot = |from: f64| Shot { from, to: from + 2.0, x: 7000, y: 7400 };
+        let shot = |from: f64| Shot { from, to: from + 2.0, focus: lcu::director::Focus::Player("Myself".into()) };
         let steps = Mutex::new(Vec::new());
 
         let (folder, shots) = (Path::new("C:/Videos/Rift"), [shot(600.0), shot(900.0)]);
@@ -273,7 +273,7 @@ mod tests {
         let rest = Rest::new(server.uri(), "Basic x".into()).unwrap();
         let api = game(0.0).await;
         let replays = replays(&api, "gone");
-        let shots = [Shot { from: 600.0, to: 600.0, x: 0, y: 0 }];
+        let shots = [Shot { from: 600.0, to: 600.0, focus: lcu::director::Focus::Spot { x: 0, y: 0 } }];
 
         assert_eq!(replays.watch(&rest, 42, 390, |_| {}).await.unwrap(), Opened::Unavailable);
         assert_eq!(replays.film(&rest, 42, &shots, Path::new("x"), |_| {}).await.unwrap(), Opened::Unavailable);

@@ -65,6 +65,8 @@ pub enum Error {
     NoTimeline,
     #[error("no kills in this game to make clips of")]
     NothingToClip,
+    #[error("this game was recorded before Rift kept its kills")]
+    NoKills,
     #[error("a game is still running")]
     InGame,
     #[error("could not turn on the game's replay API: {0}")]
@@ -696,16 +698,25 @@ async fn watch_moment(
 }
 
 /// Opens the game's replay and films its highlights, one video file each, in the player's Videos
-/// folder under `Rift`, telling the window each step on the way.
+/// folder under `Rift`, telling the window each step on the way. They come from Riot's record of
+/// the game when Rift has it, else from the kills the game announced as it ran.
 #[tauri::command]
 async fn make_clips(
     handle: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    log: tauri::State<'_, GameLog>,
     store: tauri::State<'_, timelines::Store>,
     game_id: u64,
     on_step: tauri::ipc::Channel<replays::Step>,
 ) -> Result<lcu::replay::Opened, Error> {
-    let timeline = store.get(game_id).ok_or(Error::NoTimeline)?;
-    let shots: Vec<_> = clips::highlights(&timeline).into_iter().map(|h| h.shot).collect();
+    let kills = log.history().games.iter().rev().find(|g| g.game_id == Some(game_id)).and_then(|g| g.kills.clone());
+    let found = match (store.get(game_id), kills) {
+        (Some(timeline), _) => clips::highlights(&timeline),
+        (None, Some(kills)) => clips::announced_highlights(&kills),
+        (None, None) if state.profiles.is_mock() => return Err(Error::NoKills),
+        (None, None) => return Err(Error::NoTimeline),
+    };
+    let shots: Vec<_> = found.into_iter().map(|h| h.shot).collect();
     if shots.is_empty() {
         return Err(Error::NothingToClip);
     }
