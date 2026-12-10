@@ -613,9 +613,9 @@ footer {
   flex-direction: column;
   gap: 4px;
 }
-.roles-pick .segmented > button {
-  padding: 0 10px;
-  font-size: 13px;
+.roles-pick .segmented > * {
+  width: 34px;
+  padding: 0;
 }
 .roles-pick .segmented > [aria-pressed="false"]:not(:hover),
 .role-order {
@@ -1135,8 +1135,11 @@ tbody tr:hover {
   text-decoration: underline;
 }
 .tier-list .role {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   align-self: start;
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1434,10 +1437,9 @@ tbody tr:hover {
   background: color-mix(in srgb, var(--live) 14%, transparent);
 }
 .position {
-  width: 52px;
-  font: 700 13px var(--display);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  display: grid;
+  place-items: center;
+  width: 24px;
 }
 .pick {
   display: flex;

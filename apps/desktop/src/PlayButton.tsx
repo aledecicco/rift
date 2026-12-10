@@ -1,6 +1,6 @@
 import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
 import { acceptMatch, declineMatch, fetchGames, play, queuePhase, stopQueue } from "./api";
-import { Icon } from "./icons";
+import { Icon, LANE_ICON } from "./icons";
 import { ROLE_LABEL } from "./tier";
 import { type Form, line, sessionForm } from "./tilt";
 import { type QueuePhase, ROLES, type Role } from "./types";
@@ -125,10 +125,12 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
                       {(r) => (
                         <button
                           type="button"
+                          aria-label={ROLE_LABEL[r]}
+                          title={ROLE_LABEL[r]}
                           aria-pressed={roles()[i] === r ? "true" : "false"}
                           onClick={() => pick(i, r)}
                         >
-                          {ROLE_LABEL[r]}
+                          <Icon name={LANE_ICON[r]} size={18} />
                         </button>
                       )}
                     </For>

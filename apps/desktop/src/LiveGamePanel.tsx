@@ -1,8 +1,8 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchProfile } from "./api";
+import { LaneMark } from "./icons";
 import { REGION_LABEL } from "./PlayerSearch";
 import { rankLabel } from "./profile";
-import { ROLE_LABEL } from "./tier";
 import type { Catalog, LivePlayer, Region } from "./types";
 
 interface Props {
@@ -48,7 +48,7 @@ export function LiveGamePanel(props: Props) {
       <For each={teamProps.players}>
         {(player) => (
           <li class={{ me: player.is_me }}>
-            <span class="dim position">{player.position ? ROLE_LABEL[player.position] : ""}</span>
+            <LaneMark role={player.position} />
             <button type="button" class="link pick" onClick={() => props.onOpen(player.champion)}>
               <img src={championIcon(props.catalog.version, player.champion)} alt="" width="32" height="32" />
               {name(player.champion)}
