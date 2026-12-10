@@ -22,7 +22,9 @@ describe("Rift", () => {
     await expect($("h2=Ahri")).toBeDisplayed();
     await expect($$('[aria-label="Abilities"] [role="tab"]')).toBeElementsArrayOfSize(5);
     // The main build is the selected tab on open: its win rate and games, in capitals on screen.
-    await expect($('[aria-label="Builds"] [role="tab"][aria-selected="true"]')).toHaveText(/\d+\.\d%[\s\S]*[\d,]+ games/i);
+    await expect($('[aria-label="Builds"] [role="tab"][aria-selected="true"]')).toHaveText(
+      /\d+\.\d%[\s\S]*[\d,]+ games/i,
+    );
     await expect($$('[aria-label="Core items"] li')).toBeElementsArrayOfSize(4);
     await expect($$(".skills td.taken")).toBeElementsArrayOfSize(18);
     await expect($(".max-order")).toHaveText(/^[QWE] › [QWE] › [QWE]$/);
