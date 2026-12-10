@@ -1,7 +1,7 @@
 //! The player's own games, recorded on this computer from the Live Client Data API as they are
-//! played: CS at each minute, each death and what surrounded it, the result, and both teams'
-//! scoreboard at the end. Nothing here leaves the computer. The overlay races the jungle clear
-//! against the fastest one kept here.
+//! played: CS and vision score at each minute, each death and what surrounded it, the result, and
+//! both teams' scoreboard at the end. Nothing here leaves the computer. The overlay races the
+//! jungle clear against the fastest one kept here, and puts the vision score against the usual here.
 
 use std::path::{Path, PathBuf};
 
@@ -9,7 +9,7 @@ use lcu::identity::Identity;
 use lcu::live::{Kills, LiveGame};
 use lcu::scoreboard::Teams;
 use rift_types::badges::{self, Feats};
-use rift_types::{Badge, Role};
+use rift_types::{Badge, Role, Spread};
 use serde::{Deserialize, Serialize};
 
 use crate::clear::{ClearTimer, Respawn, Split, full_clear};
@@ -23,6 +23,10 @@ const MINUTES: usize = 60;
 const KEPT: usize = 500;
 /// Characters kept of a note: a line, not an essay.
 const NOTE_LENGTH: usize = 280;
+/// The player's usual vision score comes from their latest games in the role.
+const USUAL_GAMES: usize = 10;
+/// Games in the role that must reach a moment before their vision score there is the player's usual.
+const USUAL_FROM: usize = 5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameRecord {
@@ -45,6 +49,10 @@ pub struct GameRecord {
     pub seconds: u32,
     /// CS by the end of each minute, from minute 1.
     pub cs: Vec<u32>,
+    /// Vision score by the end of each minute, from minute 1. Empty for games recorded before Rift
+    /// kept it.
+    #[serde(default)]
+    pub vision: Vec<u32>,
     pub deaths: Vec<Death>,
     /// The player's own line about the game, for the next time they meet this opponent.
     #[serde(default)]
@@ -135,7 +143,11 @@ pub struct Tape {
     opponent: Option<String>,
     seconds: f64,
     cs: Vec<u32>,
+    vision: Vec<u32>,
     deaths: Vec<Death>,
+    /// Each item the lane opponent has held, with when it first showed on the scoreboard: `None`
+    /// for those they held when the tape began, as when Rift opens mid-game.
+    opponent_items: Vec<(u32, Option<f64>)>,
     won: Option<bool>,
     clear: ClearTimer,
     teams: Option<Teams>,
@@ -156,8 +168,21 @@ impl Tape {
         self.clear.respawns(self.seconds)
     }
 
+    /// Each death so far, oldest first.
+    #[must_use]
+    pub fn deaths(&self) -> &[Death] {
+        &self.deaths
+    }
+
+    /// The items the lane opponent got from `since` seconds into the game on, the latest first.
+    #[must_use]
+    pub fn opponent_items_since(&self, since: f64) -> Vec<u32> {
+        self.opponent_items.iter().rev().filter(|(_, at)| at.is_some_and(|at| at >= since)).map(|&(id, _)| id).collect()
+    }
+
     pub fn update(&mut self, game: &LiveGame) {
-        if self.champion.is_empty() {
+        let first = self.champion.is_empty();
+        if first {
             self.champion.clone_from(&game.champion);
             self.role = game.position;
             self.opponent = game
@@ -172,6 +197,12 @@ impl Tape {
         #[expect(clippy::cast_precision_loss, reason = "minute counts are tiny")]
         while self.cs.len() < MINUTES && game.game_time >= (self.cs.len() + 1) as f64 * 60.0 {
             self.cs.push(game.creep_score);
+            self.vision.push(game.vision_score);
+        }
+        for &item in game.lane_opponent().map_or(&[][..], |o| &o.items) {
+            if item != 0 && !self.opponent_items.iter().any(|&(held, _)| held == item) {
+                self.opponent_items.push((item, (!first).then_some(game.game_time)));
+            }
         }
         for death in game.my_deaths.iter().skip(self.deaths.len()) {
             self.deaths.push(Death {
@@ -209,6 +240,7 @@ impl Tape {
             won: self.won,
             seconds,
             cs: self.cs,
+            vision: self.vision,
             deaths: self.deaths,
             note: None,
             patch: ended.patch,
@@ -298,6 +330,33 @@ impl History {
         true
     }
 
+    /// The player's usual vision score `at` seconds into a game in `role`, from their latest games
+    /// there that lasted that long. `None` until enough of them have.
+    #[must_use]
+    pub fn usual_vision(&self, role: Role, at: f64) -> Option<Spread> {
+        let minute = at.max(0.0) / 60.0;
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a game's minute count")]
+        let whole = minute.floor() as usize;
+        // Minute 0 is no vision at all; between two minute marks the score is taken as climbing evenly.
+        let mark =
+            |g: &GameRecord, m: usize| if m == 0 { Some(0.0) } else { g.vision.get(m - 1).map(|&v| f64::from(v)) };
+        let mut values: Vec<f64> = self
+            .games
+            .iter()
+            .rev()
+            .filter(|g| g.role == Some(role))
+            .filter_map(|g| {
+                let (before, after) = (mark(g, whole)?, mark(g, whole + 1)?);
+                Some(before + (after - before) * minute.fract())
+            })
+            .take(USUAL_GAMES)
+            .collect();
+        if values.len() < USUAL_FROM {
+            return None;
+        }
+        Spread::of(&mut values)
+    }
+
     /// The player's fastest full clear on the champion.
     #[must_use]
     pub fn fastest_clear(&self, champion: &str) -> Option<&GameRecord> {
@@ -321,7 +380,7 @@ pub fn history_path(data_dir: &Path) -> PathBuf {
 #[cfg(test)]
 pub mod tests {
     use lcu::live::{DeathEvent, LivePlayer};
-    use lcu::scoreboard::Line;
+    use lcu::scoreboard::{Line, Team};
 
     use super::*;
 
@@ -390,7 +449,8 @@ pub mod tests {
         for half in 0..=minutes * 2 {
             let seconds = f64::from(half) * 30.0;
             let deaths = if half >= 14 { vec![death(420)] } else { vec![] };
-            tape.update(&snapshot(seconds, half * cs_per_minute / 2, deaths));
+            // A point of vision a minute.
+            tape.update(&LiveGame { vision_score: half / 2, ..snapshot(seconds, half * cs_per_minute / 2, deaths) });
         }
         let mut last = snapshot(f64::from(minutes * 60) + 4.0, minutes * cs_per_minute, vec![death(420)]);
         last.won = Some(true);
@@ -403,6 +463,7 @@ pub mod tests {
         let game = played(20, 7);
         assert_eq!(game.cs.len(), 20);
         assert_eq!((game.cs[0], game.cs[9], game.cs[19]), (7, 70, 140));
+        assert_eq!((game.vision.len(), game.vision[0], game.vision[19]), (20, 1, 20), "vision by minute too");
         assert_eq!(
             game.deaths,
             [Death {
@@ -419,6 +480,68 @@ pub mod tests {
             ("Ahri", Some(Role::Middle), Some("Syndra"))
         );
         assert_eq!((game.won, game.seconds), (Some(true), 1204));
+    }
+
+    #[test]
+    fn a_tape_notes_when_the_lane_opponent_gets_each_item_but_not_those_held_when_it_began() {
+        let at = |seconds: f64, items: [u32; 7]| LiveGame {
+            teams: [
+                Team { won: None, players: vec![Line { me: true, ..line("Ahri", 0) }] },
+                Team {
+                    won: None,
+                    players: vec![
+                        Line { role: Some(Role::Top), ..line("Zed", 0) },
+                        Line { items, ..line("Syndra", 0) },
+                    ],
+                },
+            ],
+            ..snapshot(seconds, 0, vec![])
+        };
+        let mut tape = Tape::default();
+        // Rift opened mid-game, with Zhonya's Hourglass and the ward already held.
+        tape.update(&at(600.0, [3157, 0, 0, 0, 0, 0, 3340]));
+        tape.update(&at(601.0, [3157, 1058, 0, 0, 0, 0, 3340]));
+        tape.update(&at(700.0, [3157, 0, 0, 0, 4645, 0, 3340]));
+        tape.update(&at(701.0, [3157, 0, 0, 0, 4645, 0, 3340]));
+
+        assert_eq!(tape.opponent_items_since(0.0), [4645, 1058], "the latest first");
+        assert_eq!(tape.opponent_items_since(650.0), [4645]);
+        assert_eq!(tape.opponent_items_since(700.5), [] as [u32; 0]);
+    }
+
+    #[test]
+    fn the_usual_vision_score_comes_from_enough_of_the_latest_games_in_the_role() {
+        let game = |role, per_minute: u32| GameRecord {
+            role: Some(role),
+            vision: (1..=20).map(|minute| minute * per_minute).collect(),
+            ..played(20, 7)
+        };
+        let mut history = History::default();
+        for per_minute in [1, 2, 3, 4] {
+            history.record(game(Role::Middle, per_minute));
+        }
+        history.record(game(Role::Utility, 9));
+        history.record(GameRecord { vision: vec![], ..game(Role::Middle, 9) });
+        assert_eq!(history.usual_vision(Role::Middle, 600.0), None, "four games that say are not enough");
+
+        history.record(game(Role::Middle, 5));
+        assert_eq!(history.usual_vision(Role::Middle, 600.0), Some(Spread { low: 20.0, mid: 30.0, high: 40.0 }));
+        let between = history.usual_vision(Role::Middle, 570.0).unwrap();
+        assert!((between.mid - 28.5).abs() < 1e-9, "half way to minute 10: {}", between.mid);
+        assert_eq!(history.usual_vision(Role::Middle, 1200.0), None, "no game reached 21:00");
+
+        for _ in 0..10 {
+            history.record(game(Role::Middle, 6));
+        }
+        assert_eq!(history.usual_vision(Role::Middle, 600.0).map(|s| s.mid), Some(60.0), "the latest ten");
+
+        let mut older = serde_json::to_value(game(Role::Middle, 1)).unwrap();
+        older.as_object_mut().unwrap().remove("vision");
+        assert_eq!(
+            serde_json::from_value::<GameRecord>(older).unwrap().vision,
+            [] as [u32; 0],
+            "kept before vision was"
+        );
     }
 
     #[test]

@@ -3,7 +3,7 @@ import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Overlay } from "./Overlay";
-import type { Overlay as OverlayData } from "./types";
+import type { Death, Overlay as OverlayData } from "./types";
 
 beforeEach(() => mockIPC(() => null, { shouldMockEvents: true }));
 afterEach(async () => {
@@ -32,6 +32,10 @@ function midGame(): OverlayData {
     pace: null,
     clear: null,
     respawns: [],
+    level: 9,
+    vision: null,
+    opponent: null,
+    dead: null,
   };
 }
 
@@ -234,6 +238,107 @@ describe("Overlay", () => {
     expect(overlay.classList.contains("held")).toBe(false);
     fireEvent.mouseDown(overlay);
     expect(calls.filter((c) => c === "plugin:window|start_dragging")).toHaveLength(1);
+  });
+
+  test("puts the vision score against the player's own usual once there is one", async () => {
+    render(() => <Overlay />);
+    const vision = () => document.querySelector(".vision");
+    await update(midGame());
+    expect(vision()).toBeNull();
+
+    await update({ ...midGame(), vision: { score: 9, usual: null } });
+    expect(vision()?.textContent).toBe("Vision 9");
+
+    const typical = { low: 8, mid: 11.4, high: 14 };
+    await update({ ...midGame(), vision: { score: 6, usual: { typical, standing: "behind" } } });
+    expect(vision()?.textContent).toBe("Vision 6 5 usual 11");
+    expect(vision()?.querySelector(".gap")?.className).toBe("gap behind");
+
+    await update({ ...midGame(), vision: { score: 15, usual: { typical, standing: "ahead" } } });
+    expect(vision()?.querySelector(".gap")?.className).toBe("gap ahead");
+  });
+
+  test("shows the lane opponent's level only while it is above the player's", async () => {
+    render(() => <Overlay />);
+    const rival = () => document.querySelector(".rival");
+    await update({ ...midGame(), opponent: { champion: "Kindred", level: 9, finished: null } });
+    expect(rival()).toBeNull();
+
+    await update({ ...midGame(), opponent: { champion: "Kindred", level: 10, finished: null } });
+    expect(rival()?.textContent).toBe("Level 9 1 Kindred 10");
+    expect(rival()?.querySelector(".gap")?.className).toBe("gap behind");
+    expect(document.querySelector(".finished")).toBeNull();
+  });
+
+  test("names a legendary the lane opponent just finished under their name, with its icon", async () => {
+    render(() => <Overlay />);
+    const finished = { id: 6672, name: "Kraken Slayer", gold: 3000 };
+    await update({ ...midGame(), opponent: { champion: "Kindred", level: 8, finished } });
+
+    const line = document.querySelector(".finished");
+    expect(line?.textContent).toBe("Kindred Kraken Slayer");
+    expect(line?.querySelector("img")?.getAttribute("src")).toBe(
+      "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/6672.png",
+    );
+    expect(document.querySelector(".rival")).toBeNull();
+  });
+
+  const killed = (death: Partial<Death>, killer: string | null = "Kindred"): OverlayData["dead"] => ({
+    respawn: 23.7,
+    death: { at: 754, killer: "Kindred", killer_level: 8, level: 6, enemies: 2, unspent_gold: 1450, ...death },
+    killer,
+  });
+  const lines = () => [...document.querySelectorAll(".overlay > p")].map((p) => p.textContent);
+
+  test("while dead, a recap of the death stands in for the lines about farming", async () => {
+    render(() => <Overlay />);
+    const finished = { id: 6672, name: "Kraken Slayer", gold: 3000 };
+    await update({
+      ...midGame(),
+      level: 6,
+      goal: { goal: { kind: "deaths", max: 4 }, value: 3, pace: null, state: "on_track" },
+      pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
+      vision: { score: 9, usual: null },
+      clear: { camp: 6, at: 203.4, best: null },
+      opponent: { champion: "Kindred", level: 8, finished },
+      dead: killed({}),
+    });
+
+    expect(lines()).toEqual([
+      "Respawn 0:24",
+      "Killed by Kindred",
+      "Enemies 2",
+      "Level 6 2 killer 8",
+      "Unspent 1,450 gold",
+      "On track 3 / 4 deaths",
+      "Kindred Kraken Slayer",
+      "Level up Q",
+      "Max Q › E › W",
+      "Next item 338 gold to go",
+    ]);
+    expect(document.querySelector(".levels .gap")?.className).toBe("gap behind");
+  });
+
+  test("the recap says only what the death shows, and keeps a focus goal only about deaths", async () => {
+    render(() => <Overlay />);
+    const recap = () => lines().slice(0, -3);
+    const cs = { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" } as const;
+
+    await update({ ...midGame(), goal: cs, dead: { respawn: 0.38, death: null, killer: null } });
+    expect(recap()).toEqual(["Respawn 0:01"]);
+
+    // A duel at even levels with the gold spent.
+    await update({ ...midGame(), dead: killed({ enemies: 1, killer_level: 7, unspent_gold: 200 }) });
+    expect(recap()).toEqual(["Respawn 0:24", "Killed by Kindred", "Enemies 1"]);
+
+    await update({
+      ...midGame(),
+      dead: killed({ killer: null, killer_level: null, enemies: 0, unspent_gold: 0 }, null),
+    });
+    expect(recap()).toEqual(["Respawn 0:24", "Killed by Turret or monster"]);
+
+    await update({ ...midGame(), dead: null });
+    expect(lines()[0]).toBe("CS/min 7.5");
   });
 
   test("clears when the game ends", async () => {

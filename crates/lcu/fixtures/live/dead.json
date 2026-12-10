@@ -1,0 +1,646 @@
+{
+  "activePlayer": {
+    "abilities": {
+      "Q": {
+        "abilityLevel": 4
+      },
+      "W": {
+        "abilityLevel": 1
+      },
+      "E": {
+        "abilityLevel": 2
+      },
+      "R": {
+        "abilityLevel": 1
+      }
+    },
+    "currentGold": 758.5897216796875,
+    "level": 8,
+    "riotId": "Myself#RIFT"
+  },
+  "allPlayers": [
+    {
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "itemID": 1054,
+          "slot": 0
+        },
+        {
+          "itemID": 3111,
+          "slot": 1
+        },
+        {
+          "itemID": 3077,
+          "slot": 2
+        },
+        {
+          "itemID": 1036,
+          "slot": 3
+        },
+        {
+          "itemID": 3340,
+          "slot": 6
+        }
+      ],
+      "level": 8,
+      "position": "TOP",
+      "rawChampionName": "game_character_displayname_Darius",
+      "respawnTimer": 0.0,
+      "riotId": "Player1#RIFT",
+      "riotIdGameName": "Player1",
+      "scores": {
+        "assists": 0,
+        "creepScore": 70,
+        "deaths": 3,
+        "kills": 1,
+        "wardScore": 5.355836391448975
+      },
+      "team": "ORDER"
+    },
+    {
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "itemID": 1101,
+          "slot": 0
+        },
+        {
+          "itemID": 6698,
+          "slot": 1
+        },
+        {
+          "itemID": 1036,
+          "slot": 2
+        },
+        {
+          "itemID": 2422,
+          "slot": 3
+        },
+        {
+          "itemID": 2022,
+          "slot": 4
+        },
+        {
+          "itemID": 3364,
+          "slot": 6
+        }
+      ],
+      "level": 8,
+      "position": "JUNGLE",
+      "rawChampionName": "game_character_displayname_JarvanIV",
+      "respawnTimer": 0.0,
+      "riotId": "Player2#RIFT",
+      "riotIdGameName": "Player2",
+      "scores": {
+        "assists": 2,
+        "creepScore": 30,
+        "deaths": 3,
+        "kills": 3,
+        "wardScore": 6.859158039093018
+      },
+      "team": "ORDER"
+    },
+    {
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "itemID": 3070,
+          "slot": 0
+        },
+        {
+          "itemID": 3116,
+          "slot": 1
+        },
+        {
+          "itemID": 1052,
+          "slot": 2
+        },
+        {
+          "itemID": 3340,
+          "slot": 6
+        }
+      ],
+      "level": 8,
+      "position": "MIDDLE",
+      "rawChampionName": "game_character_displayname_Brand",
+      "respawnTimer": 0.0,
+      "riotId": "Player3#RIFT",
+      "riotIdGameName": "Player3",
+      "scores": {
+        "assists": 2,
+        "creepScore": 60,
+        "deaths": 6,
+        "kills": 1,
+        "wardScore": 5.518385410308838
+      },
+      "team": "ORDER"
+    },
+    {
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "itemID": 1086,
+          "slot": 0
+        },
+        {
+          "itemID": 3124,
+          "slot": 1
+        },
+        {
+          "itemID": 3006,
+          "slot": 2
+        },
+        {
+          "itemID": 3340,
+          "slot": 6
+        }
+      ],
+      "level": 8,
+      "position": "BOTTOM",
+      "rawChampionName": "game_character_displayname_KogMaw",
+      "respawnTimer": 0.0,
+      "riotId": "Player4#RIFT",
+      "riotIdGameName": "Player4",
+      "scores": {
+        "assists": 1,
+        "creepScore": 70,
+        "deaths": 2,
+        "kills": 4,
+        "wardScore": 8.387295722961426
+      },
+      "team": "ORDER"
+    },
+    {
+      "isBot": false,
+      "isDead": true,
+      "items": [
+        {
+          "itemID": 3866,
+          "slot": 0
+        },
+        {
+          "itemID": 3144,
+          "slot": 1
+        },
+        {
+          "itemID": 3113,
+          "slot": 2
+        },
+        {
+          "itemID": 1037,
+          "slot": 3
+        },
+        {
+          "itemID": 3364,
+          "slot": 6
+        }
+      ],
+      "level": 7,
+      "position": "UTILITY",
+      "rawChampionName": "game_character_displayname_Teemo",
+      "respawnTimer": 9.547037124633787,
+      "riotId": "Player5#RIFT",
+      "riotIdGameName": "Player5",
+      "scores": {
+        "assists": 5,
+        "creepScore": 10,
+        "deaths": 3,
+        "kills": 1,
+        "wardScore": 22.68267822265625
+      },
+      "team": "ORDER"
+    },
+    {
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "itemID": 1083,
+          "slot": 0
+        },
+        {
+          "itemID": 3020,
+          "slot": 1
+        },
+        {
+          "itemID": 4646,
+          "slot": 2
+        },
+        {
+          "itemID": 3340,
+          "slot": 6
+        }
+      ],
+      "level": 11,
+      "position": "TOP",
+      "rawChampionName": "game_character_displayname_Kennen",
+      "respawnTimer": 0.0,
+      "riotId": "Player6#RIFT",
+      "riotIdGameName": "Player6",
+      "scores": {
+        "assists": 1,
+        "creepScore": 100,
+        "deaths": 1,
+        "kills": 4,
+        "wardScore": 4.736372947692871
+      },
+      "team": "CHAOS"
+    },
+    {
+      "isBot": false,
+      "isDead": true,
+      "items": [
+        {
+          "itemID": 1101,
+          "slot": 0
+        },
+        {
+          "itemID": 6676,
+          "slot": 1
+        },
+        {
+          "itemID": 1001,
+          "slot": 2
+        },
+        {
+          "itemID": 3051,
+          "slot": 3
+        },
+        {
+          "itemID": 1036,
+          "slot": 4
+        },
+        {
+          "itemID": 2055,
+          "slot": 5
+        },
+        {
+          "itemID": 3364,
+          "slot": 6
+        }
+      ],
+      "level": 8,
+      "position": "JUNGLE",
+      "rawChampionName": "game_character_displayname_Viego",
+      "respawnTimer": 23.728952407836918,
+      "riotId": "Myself#RIFT",
+      "riotIdGameName": "Myself",
+      "scores": {
+        "assists": 2,
+        "creepScore": 80,
+        "deaths": 2,
+        "kills": 6,
+        "wardScore": 10.307897567749023
+      },
+      "team": "CHAOS"
+    },
+    {
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "itemID": 1056,
+          "slot": 0
+        },
+        {
+          "itemID": 3175,
+          "slot": 2
+        },
+        {
+          "itemID": 6655,
+          "slot": 3
+        },
+        {
+          "itemID": 3340,
+          "slot": 6
+        }
+      ],
+      "level": 9,
+      "position": "MIDDLE",
+      "rawChampionName": "game_character_displayname_Ahri",
+      "respawnTimer": 0.0,
+      "riotId": "Player7#RIFT",
+      "riotIdGameName": "Player7",
+      "scores": {
+        "assists": 4,
+        "creepScore": 70,
+        "deaths": 2,
+        "kills": 4,
+        "wardScore": 12.468623161315918
+      },
+      "team": "CHAOS"
+    },
+    {
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "itemID": 1055,
+          "slot": 0
+        },
+        {
+          "itemID": 6676,
+          "slot": 1
+        },
+        {
+          "itemID": 2422,
+          "slot": 5
+        },
+        {
+          "itemID": 3340,
+          "slot": 6
+        }
+      ],
+      "level": 7,
+      "position": "BOTTOM",
+      "rawChampionName": "game_character_displayname_MissFortune",
+      "respawnTimer": 0.0,
+      "riotId": "Player8#RIFT",
+      "riotIdGameName": "Player8",
+      "scores": {
+        "assists": 1,
+        "creepScore": 60,
+        "deaths": 3,
+        "kills": 2,
+        "wardScore": 7.972646713256836
+      },
+      "team": "CHAOS"
+    },
+    {
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "itemID": 3866,
+          "slot": 2
+        },
+        {
+          "itemID": 3190,
+          "slot": 3
+        },
+        {
+          "itemID": 1001,
+          "slot": 5
+        },
+        {
+          "itemID": 3364,
+          "slot": 6
+        }
+      ],
+      "level": 7,
+      "position": "UTILITY",
+      "rawChampionName": "game_character_displayname_Leona",
+      "respawnTimer": 0.0,
+      "riotId": "Player9#RIFT",
+      "riotIdGameName": "Player9",
+      "scores": {
+        "assists": 4,
+        "creepScore": 20,
+        "deaths": 2,
+        "kills": 1,
+        "wardScore": 18.24440574645996
+      },
+      "team": "CHAOS"
+    }
+  ],
+  "events": {
+    "Events": [
+      {
+        "Assisters": [
+          "Player3",
+          "Player5"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 80.8031997680664,
+        "KillerName": "Player4",
+        "VictimName": "Player8"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 134.871826171875,
+        "KillerName": "Player7",
+        "VictimName": "Player3"
+      },
+      {
+        "Assisters": [
+          "Player9"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 177.79917907714844,
+        "KillerName": "Player8",
+        "VictimName": "Player5"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 202.7473602294922,
+        "KillerName": "Player1",
+        "VictimName": "Player6"
+      },
+      {
+        "Assisters": [
+          "Myself"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 221.56622314453128,
+        "KillerName": "Player7",
+        "VictimName": "Player3"
+      },
+      {
+        "Assisters": [
+          "Player5"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 298.5742492675781,
+        "KillerName": "Player2",
+        "VictimName": "Player9"
+      },
+      {
+        "Assisters": [
+          "Player7"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 322.002197265625,
+        "KillerName": "Myself",
+        "VictimName": "Player3"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 378.4266052246094,
+        "KillerName": "Player7",
+        "VictimName": "Player3"
+      },
+      {
+        "Assisters": [
+          "Player4"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 419.05084228515625,
+        "KillerName": "Player2",
+        "VictimName": "Player8"
+      },
+      {
+        "Assisters": [
+          "Player9"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 423.1153564453125,
+        "KillerName": "Myself",
+        "VictimName": "Player5"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 424.3907470703125,
+        "KillerName": "Player6",
+        "VictimName": "Player1"
+      },
+      {
+        "Assisters": [
+          "Myself",
+          "Player8"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 429.6293640136719,
+        "KillerName": "Player9",
+        "VictimName": "Player2"
+      },
+      {
+        "Assisters": [
+          "Player9"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 435.7030029296875,
+        "KillerName": "Myself",
+        "VictimName": "Player4"
+      },
+      {
+        "Assisters": [
+          "Player2",
+          "Player5"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 436.1417236328125,
+        "KillerName": "Player4",
+        "VictimName": "Player9"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 453.4755554199219,
+        "KillerName": "Player3",
+        "VictimName": "Myself"
+      },
+      {
+        "Assisters": [
+          "Player7"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 471.1103515625,
+        "KillerName": "Player8",
+        "VictimName": "Player3"
+      },
+      {
+        "Assisters": [
+          "Player5"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 497.74273681640625,
+        "KillerName": "Player4",
+        "VictimName": "Player7"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 498.6871948242188,
+        "KillerName": "Player7",
+        "VictimName": "Player4"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 520.3425903320312,
+        "KillerName": "Player6",
+        "VictimName": "Player1"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 563.9983520507812,
+        "KillerName": "Player6",
+        "VictimName": "Player2"
+      },
+      {
+        "Assisters": [
+          "Player7"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 654.909423828125,
+        "KillerName": "Myself",
+        "VictimName": "Player3"
+      },
+      {
+        "Assisters": [
+          "Player6",
+          "Player7"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 658.9840087890625,
+        "KillerName": "Myself",
+        "VictimName": "Player2"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 681.2550659179688,
+        "KillerName": "Player6",
+        "VictimName": "Player1"
+      },
+      {
+        "Assisters": [],
+        "EventName": "ChampionKill",
+        "EventTime": 716.0892944335938,
+        "KillerName": "Player5",
+        "VictimName": "Player8"
+      },
+      {
+        "Assisters": [
+          "Player3"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 720.7352294921875,
+        "KillerName": "Player2",
+        "VictimName": "Player7"
+      },
+      {
+        "Assisters": [
+          "Player9"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 744.3565673828125,
+        "KillerName": "Myself",
+        "VictimName": "Player5"
+      },
+      {
+        "Assisters": [
+          "Player2",
+          "Player5"
+        ],
+        "EventName": "ChampionKill",
+        "EventTime": 753.5384521484375,
+        "KillerName": "Player4",
+        "VictimName": "Myself"
+      }
+    ]
+  },
+  "gameData": {
+    "gameTime": 754.8095092773438
+  }
+}

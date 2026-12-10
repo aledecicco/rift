@@ -1,5 +1,6 @@
 //! What the in-game overlay shows: the build chosen before the game, checked against the player's
-//! levels and items. It repeats the build's own plan and adds nothing the game does not show.
+//! levels and items, the player's own numbers, and the lane opponent as the Tab scoreboard shows
+//! them. It repeats the build's own plan and adds nothing the game does not show.
 
 use std::collections::BTreeMap;
 
@@ -9,6 +10,7 @@ use serde::Serialize;
 
 use crate::builds::BuildView;
 use crate::ddragon::Item;
+use crate::history::Death;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Overlay {
@@ -32,6 +34,125 @@ pub struct Overlay {
     pub clear: Option<crate::clear::Split>,
     /// When the jungle clear's camps come back, soonest first, filled in by the caller.
     pub respawns: Vec<crate::clear::Respawn>,
+    /// The player's level, for the lane opponent's.
+    pub level: u8,
+    /// The player's vision score, filled in by the caller.
+    pub vision: Option<Vision>,
+    /// The enemy in the player's role, filled in by the caller.
+    pub opponent: Option<Opponent>,
+    /// While the player is dead, filled in by the caller.
+    pub dead: Option<Dead>,
+}
+
+/// What the game's record says about the moment, for the overlay to fill itself in with.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Seen {
+    pub clear: Option<crate::clear::Split>,
+    pub respawns: Vec<crate::clear::Respawn>,
+    /// Each death so far, as the after-game review keeps them.
+    pub deaths: Vec<Death>,
+    /// The items the lane opponent got in the last `FINISHED_FOR` seconds, the latest first.
+    pub opponent_got: Vec<u32>,
+    /// The player's own vision score by this moment in their games in the role, once enough say.
+    pub usual_vision: Option<Spread>,
+}
+
+impl Overlay {
+    /// The overlay with what the game's record has seen of the moment. `name` names a champion by
+    /// its Data Dragon id.
+    #[must_use]
+    pub fn seen(self, game: &LiveGame, seen: Seen, store: &BTreeMap<u32, Item>, name: impl Fn(&str) -> String) -> Self {
+        Self {
+            clear: seen.clear,
+            respawns: seen.respawns,
+            vision: vision(game, seen.usual_vision),
+            opponent: opponent(game, &seen.opponent_got, store, &name),
+            dead: dead(game, &seen.deaths, &name),
+            ..self
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Vision {
+    pub score: u32,
+    /// The player's own usual by this moment, `None` until enough of their games say.
+    pub usual: Option<Usual>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Usual {
+    pub typical: Spread,
+    pub standing: Standing,
+}
+
+/// The enemy in the player's role, as the Tab scoreboard shows them.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Opponent {
+    /// Their champion's name.
+    pub champion: String,
+    pub level: u8,
+    /// The legendary item they finished in the last `FINISHED_FOR` seconds, the latest.
+    pub finished: Option<Item>,
+}
+
+/// The player waiting to respawn, and the death they are waiting out.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Dead {
+    /// Seconds until the player is back.
+    pub respawn: f64,
+    /// The death as the after-game review keeps it. `None` until the game announces it.
+    pub death: Option<Death>,
+    /// The killer's champion name. `None` for a turret, minion or monster.
+    pub killer: Option<String>,
+}
+
+/// Seconds the overlay names a legendary item the lane opponent finished, as long as it keeps a
+/// full clear's time.
+pub const FINISHED_FOR: f64 = crate::clear::RESULT_FOR;
+/// Gold from which an item that builds into nothing is a legendary. Data Dragon marks no rarity.
+/// Every legendary costs 2,200 or more (support items are the cheapest), and no other finished
+/// item more than 1,500 (Mejai's Soulstealer). Recipe depth would not do: Infinity Edge and
+/// Rabadon's Deathcap are built from basic items only, and the tier-3 boots are as deep as any
+/// legendary.
+const LEGENDARY_GOLD: u32 = 2_000;
+
+fn legendary(item: &Item) -> bool {
+    item.finished && item.gold >= LEGENDARY_GOLD
+}
+
+/// The lane opponent, with the latest item of `got` that is a legendary they still hold.
+fn opponent(
+    game: &LiveGame,
+    got: &[u32],
+    store: &BTreeMap<u32, Item>,
+    name: impl Fn(&str) -> String,
+) -> Option<Opponent> {
+    let line = game.lane_opponent()?;
+    let finished = got
+        .iter()
+        .filter(|id| line.items.contains(id))
+        .filter_map(|id| store.get(id))
+        .find(|item| legendary(item))
+        .cloned();
+    Some(Opponent { champion: name(&line.champion), level: line.level, finished })
+}
+
+/// While the player is dead: the countdown, and the latest of `deaths` once the game has announced
+/// the one they are waiting out.
+fn dead(game: &LiveGame, deaths: &[Death], name: impl Fn(&str) -> String) -> Option<Dead> {
+    let respawn = game.respawn?;
+    let death = deaths.last().filter(|_| deaths.len() == game.deaths as usize).cloned();
+    let killer = death.as_ref().and_then(|d| d.killer.as_deref()).map(name);
+    Some(Dead { respawn, death, killer })
+}
+
+/// From when lanes settle, the player's vision score against `usual`, their own by this moment.
+fn vision(game: &LiveGame, usual: Option<Spread>) -> Option<Vision> {
+    (game.game_time >= SETTLED_MINUTE * 60.0).then(|| Vision {
+        score: game.vision_score,
+        usual: usual.map(|typical| Usual { typical, standing: Standing::of(f64::from(game.vision_score), typical) }),
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -52,8 +173,21 @@ pub enum Standing {
     Behind,
 }
 
-/// Pace is quiet until lanes settle, and stops where the benchmark's data does.
-const PACE_FROM_MINUTE: f64 = 3.0;
+impl Standing {
+    /// Where `value` stands against the middle half of `typical`.
+    fn of(value: f64, typical: Spread) -> Self {
+        if value > typical.high {
+            Self::Ahead
+        } else if value < typical.low {
+            Self::Behind
+        } else {
+            Self::Even
+        }
+    }
+}
+
+/// Pace and vision are quiet until lanes settle; pace stops where the benchmark's data does.
+const SETTLED_MINUTE: f64 = 3.0;
 
 /// The benchmark at `time` seconds, between its minute marks. Minute 0 is no CS at all.
 fn typical_at(spreads: &[Spread], time: f64) -> Option<Spread> {
@@ -74,19 +208,11 @@ fn typical_at(spreads: &[Spread], time: f64) -> Option<Spread> {
 
 #[must_use]
 pub fn pace(game: &LiveGame, benchmark: &Benchmark) -> Option<Pace> {
-    if game.game_time < PACE_FROM_MINUTE * 60.0 {
+    if game.game_time < SETTLED_MINUTE * 60.0 {
         return None;
     }
     let typical = typical_at(&benchmark.cs, game.game_time)?;
-    let cs = f64::from(game.creep_score);
-    let standing = if cs > typical.high {
-        Standing::Ahead
-    } else if cs < typical.low {
-        Standing::Behind
-    } else {
-        Standing::Even
-    };
-    Some(Pace { cs: game.creep_score, typical, standing })
+    Some(Pace { cs: game.creep_score, typical, standing: Standing::of(f64::from(game.creep_score), typical) })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -149,6 +275,10 @@ pub fn derive(
         clear: None,
         respawns: Vec::new(),
         pace: benchmark.and_then(|b| pace(game, b)),
+        level: game.level,
+        vision: None,
+        opponent: None,
+        dead: None,
     }
 }
 
@@ -370,5 +500,93 @@ mod tests {
                 assert!(overlay.next_skill.is_some(), "{name}");
             }
         }
+    }
+
+    fn live(name: &str) -> LiveGame {
+        let path = format!("{}/../../../crates/lcu/fixtures/live/{name}.json", env!("CARGO_MANIFEST_DIR"));
+        lcu::live::parse(&serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()).unwrap()
+    }
+
+    /// Names a champion the way Data Dragon does, for the few the fixtures hold.
+    fn name(slug: &str) -> String {
+        match slug {
+            "KogMaw" => "Kog'Maw".into(),
+            "JarvanIV" => "Jarvan IV".into(),
+            other => other.into(),
+        }
+    }
+
+    /// The recorded game a second after the player's second death, as the overlay fills it in.
+    async fn recorded_death(seen: impl FnOnce(&crate::history::Tape) -> Seen) -> Overlay {
+        let build = build().await;
+        let store = ddragon::tests::game_data().await.items;
+        let game = live("dead");
+        let mut tape = crate::history::Tape::default();
+        tape.update(&game);
+        derive(&game, "16.23.1", "Viego", &build, &store, None).seen(&game, seen(&tape), &store, name)
+    }
+
+    #[tokio::test]
+    async fn while_dead_the_overlay_counts_down_to_the_respawn_and_explains_the_death_as_the_review_does() {
+        let overlay = recorded_death(|tape| Seen { deaths: tape.deaths().to_vec(), ..Seen::default() }).await;
+        let dead = overlay.dead.unwrap();
+        assert!((dead.respawn - 23.73).abs() < 0.01, "{}", dead.respawn);
+        let death = dead.death.unwrap();
+        assert_eq!(
+            (death.at, death.killer.as_deref(), death.killer_level, death.level, death.enemies),
+            (753, Some("KogMaw"), Some(8), 8, 3),
+            "Kog'Maw, with Jarvan IV and Teemo"
+        );
+        assert_eq!(dead.killer.as_deref(), Some("Kog'Maw"));
+
+        let unannounced = recorded_death(|tape| Seen { deaths: tape.deaths()[..1].to_vec(), ..Seen::default() }).await;
+        assert_eq!(unannounced.dead.map(|d| (d.death, d.killer)), Some((None, None)), "the countdown alone");
+
+        let alive = LiveGame { respawn: None, ..live("dead") };
+        assert_eq!(super::dead(&alive, &[], name), None);
+    }
+
+    #[tokio::test]
+    async fn names_the_lane_opponent_and_a_legendary_item_they_just_finished() {
+        let opponent = |got: Vec<u32>| async move {
+            recorded_death(|_| Seen { opponent_got: got, ..Seen::default() }).await.opponent.unwrap()
+        };
+        let quiet = opponent(vec![]).await;
+        assert_eq!((quiet.champion.as_str(), quiet.level, quiet.finished), ("Jarvan IV", 8, None));
+        // Profane Hydra, then a Long Sword: the latest legendary is named.
+        assert_eq!(opponent(vec![1036, 6698]).await.finished.map(|i| i.name), Some("Profane Hydra".into()));
+        assert_eq!(opponent(vec![1036]).await.finished, None, "a component is no legendary");
+        assert_eq!(opponent(vec![3031]).await.finished, None, "no longer on the scoreboard");
+    }
+
+    #[tokio::test]
+    async fn a_legendary_is_any_finished_item_of_2000_gold_or_more() {
+        let store = ddragon::tests::game_data().await.items;
+        let legendaries = |ids: &[u32]| ids.iter().map(|id| legendary(&store[id])).collect::<Vec<_>>();
+        // Infinity Edge and Rabadon's Deathcap are built from basic items alone; Zeke's Convergence
+        // is a support's legendary.
+        assert_eq!(legendaries(&[3031, 3089, 3050, 6698]), [true; 4]);
+        // Swiftmarch is tier-3 boots, Mejai's a stacking item, Phage a component, Doran's a start.
+        assert_eq!(legendaries(&[3170, 3041, 3044, 1056]), [false; 4]);
+    }
+
+    #[tokio::test]
+    async fn vision_waits_for_lanes_and_stands_against_the_players_own_usual() {
+        let usual = Spread { low: 8.0, mid: 10.0, high: 12.0 };
+        let vision = |minutes: f64, score: u32, usual: Option<Spread>| {
+            let game = LiveGame { game_time: minutes * 60.0, vision_score: score, ..game(6, [3, 1, 1, 1], &[]) };
+            super::vision(&game, usual)
+        };
+        assert_eq!(vision(2.9, 1, Some(usual)), None);
+        assert_eq!(vision(12.0, 9, None), Some(Vision { score: 9, usual: None }), "the number alone");
+        let standing = |score| vision(12.0, score, Some(usual)).and_then(|v| v.usual).map(|u| u.standing);
+        assert_eq!(
+            [standing(13), standing(10), standing(7)],
+            [Some(Standing::Ahead), Some(Standing::Even), Some(Standing::Behind)]
+        );
+
+        let overlay = recorded_death(|_| Seen { usual_vision: Some(usual), ..Seen::default() }).await;
+        assert_eq!(overlay.vision.map(|v| v.score), Some(10));
+        assert_eq!(overlay.level, 8);
     }
 }

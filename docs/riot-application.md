@@ -13,7 +13,7 @@ Rift is a free, open-source League of Legends companion app for Windows (AGPL-3.
 - **Champion pages:** abilities and descriptions from Data Dragon, plus the most common runes, spells, skill order and items, with win, pick and ban rates per role and rank.
 - **Champ select:** shows the picks and bans the client already shows. The player can import a build's runes, spells and item set with one click. Nothing is imported without a click.
 - **Loading screen:** rank and recent results for players whose names the loading screen shows. Hidden players are never looked up.
-- **In-game overlay:** a separate always-on-top window that does not inject into the game. It shows the pre-game build path with finished items checked off, the next item's recipe parts with their price and which of them the player's gold covers, the skill order chart with the current level highlighted, and the player's own CS per minute and CS against the usual for the champion and role.
+- **In-game overlay:** a separate always-on-top window that does not inject into the game. It shows the pre-game build path with finished items checked off, the next item's recipe parts with their price and which of them the player's gold covers, the skill order chart with the current level highlighted, the player's own CS per minute, CS against the usual for the champion and role, and vision score against their own usual from their recorded games. It repeats two things the Tab scoreboard shows of the lane opponent: their level while it is above the player's, and a legendary item they just finished, for 20 seconds. While the player is dead, it shows the respawn countdown and what surrounded the death, from the kill feed and the scoreboard: the killer's champion, how many enemies took part, the killer's level against the player's, and the gold the player carried unspent.
 - **Profiles:** rank and recent match history, looked up by Riot ID.
 - **Play button:** joins the queue through the client's own lobby endpoints, the same as the client's button. Around it, the player's own record in their current situation (a losing streak, a long session, late at night) is read as session form: fresh, steady or tired. It reports only what the player's past games show. It never predicts the next game.
 - **Your games and Insights:** the player's own games, read minute by minute from match-v5 timelines. They show what early numbers go with the player's wins, recurring mistakes, where leads slipped, and build experiments the player runs on themselves. Each links to the moment in the client's replay.
@@ -49,13 +49,13 @@ Responses are cached: matches for good, profiles for 2 minutes. The server keeps
 - No Arena or Augment stats.
 - No lookups of players hidden in champ select.
 - Custom games are never served.
-- The overlay shows only static, pre-game data plus the player's own visible stats. No live "buy this now" prompts, and no enemy gold estimate until Riot says it is allowed.
+- The overlay shows only static, pre-game data, the player's own visible stats, and the lane opponent's level and finished items as the Tab scoreboard shows them. No live "buy this now" prompts, and no enemy gold estimate until Riot says it is allowed.
 - Imports happen only on a click, and every build shows alternatives.
 - Replays open only on the player's click, through the client's own replay endpoints. Rift turns on the Replay API in `game.cfg` at that click, only while no game runs, and changes nothing else in the file.
 - The Riot legal notice is shown in the app.
 - The Play button shows no win prediction, for the next game or for the match. It describes only the player's own past games in the same situation.
-- No in-game warnings about enemy power spikes. Before the game, the lane plan lists when each side's items usually come; in game, nothing about the enemy changes.
-- The Live Client Data API is read four times a second, only while the player jungles and only before 6:00, and only the player's own gold, deaths, kills and assists are used.
+- In game, the overlay says nothing about the enemy that the Tab scoreboard does not show, and attaches no advice to it: the lane opponent's level while it is above the player's, and the name and icon of a legendary item they finished, for 20 seconds. No other enemy, no timers, cooldowns, gold or positions.
+- The Live Client Data API is read once a second, and four times a second only while the player jungles before 6:00, for the clear timer, which uses only the player's own gold, deaths, kills and assists.
 - The boards show a player's name only while that player is signed in with Riot Sign On. Everyone else shows as their champion and number.
 - Only ranked games go on the boards, and remakes never do.
 
@@ -70,6 +70,7 @@ Responses are cached: matches for good, profiles for 2 minutes. The server keeps
 7. May highlight clips be filmed through the Replay API's sequence and recording endpoints and saved to the player's disk? And may Rift set `EnableReplayApi=1` in `game.cfg` when the player clicks to watch or film a replay, as Riot's docs describe?
 8. We would like a Riot Sign On client, with the `openid` scope and a redirect to our server's `/v1/auth/callback`, so that players can put their names on the boards. Sign-in is built and waits on the client. What does the RSO application need?
 9. Are global boards per role of match-v5 challenge values and timeline event times acceptable? They show names only for players who signed in with Riot Sign On and put their own games on.
+10. May the overlay repeat what the Tab scoreboard shows of the lane opponent: their level while it is above the player's, and a legendary item they just finished, named with its icon for 20 seconds? It adds no advice, timer or prediction.
 
 ## Rate limits requested
 

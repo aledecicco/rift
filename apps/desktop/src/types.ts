@@ -187,6 +187,27 @@ export interface Overlay {
   clear: ClearSplit | null;
   /** When the first clear's camps come back, soonest first, once that clear is over. */
   respawns: Respawn[];
+  /** The player's level, against the lane opponent's. */
+  level: number;
+  /** From 3:00, the player's vision score, against their own usual by now once enough of their games say. */
+  vision: { score: number; usual: { typical: Spread; standing: Pace["standing"] } | null } | null;
+  /** The enemy in the player's role, as the Tab scoreboard shows them. */
+  opponent: {
+    /** Their champion's name. */
+    champion: string;
+    level: number;
+    /** The legendary item they finished in the last 20 seconds, the latest. */
+    finished: Item | null;
+  } | null;
+  /** While the player is dead. */
+  dead: {
+    /** Seconds until the player is back. */
+    respawn: number;
+    /** The death as the after-game review keeps it; null until the game announces it. */
+    death: Death | null;
+    /** The killer's champion name; null for a turret, minion or monster. */
+    killer: string | null;
+  } | null;
 }
 
 /** The build's next item, as the shop prices it for the player. */
