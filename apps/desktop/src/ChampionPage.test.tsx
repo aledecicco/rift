@@ -78,6 +78,18 @@ afterEach(() => {
   clearMocks();
 });
 
+/** Each stat in a panel as its label, its value at each rank, and its unit. */
+const stats = (panel: HTMLElement) =>
+  within(panel)
+    .queryAllByRole("definition")
+    .map((dd) => [
+      dd.previousElementSibling?.textContent,
+      within(dd)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+      dd.lastElementChild?.tagName === "OL" ? null : dd.lastElementChild?.textContent,
+    ]);
+
 function serve(response: ChampionDetail | string) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
@@ -92,8 +104,9 @@ function serve(response: ChampionDetail | string) {
 }
 
 describe("ChampionPage", () => {
-  test("shows the kit with costs in the champion's resource", async () => {
+  test("shows the kit as keys, the passive first, each spell's values per rank", async () => {
     const asked = serve(ahri);
+    const user = userEvent.setup();
     render(() => (
       <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
     ));
@@ -101,13 +114,61 @@ describe("ChampionPage", () => {
     expect(await screen.findByRole("heading", { name: "Ahri" })).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "champion", slug: "Ahri" });
     expect(screen.getByText("the Nine-Tailed Fox · Mage, Assassin")).toBeTruthy();
-    expect(screen.getByText("Cooldown 7s · Cost 55/65/75 Mana · Range 970")).toBeTruthy();
-    expect(screen.getByText("Cooldown 130s")).toBeTruthy();
-    expect(screen.getByText(/Heals\.\s+More on takedowns\./)).toBeTruthy();
 
-    const icons = [...document.querySelectorAll(".abilities img")].map((img) => img.getAttribute("src"));
-    expect(icons[0]).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png");
-    expect(icons[1]).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/AhriQ.png");
+    const keys = screen.getAllByRole("tab");
+    expect(keys.map((key) => key.textContent)).toEqual([
+      "PEssence Theft",
+      "QOrb of Deception",
+      "WFox-Fire",
+      "ECharm",
+      "RSpirit Rush",
+    ]);
+    expect(keys.map((key) => key.querySelector("img")?.getAttribute("src")).slice(0, 2)).toEqual([
+      "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png",
+      "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/AhriQ.png",
+    ]);
+    const passive = screen.getByRole("tabpanel", { name: /Essence Theft/ });
+    expect(within(passive).getByText(/Heals\.\s+More on takedowns\./)).toBeTruthy();
+    expect(stats(passive)).toEqual([]);
+
+    await user.click(screen.getByRole("tab", { name: /Orb of Deception/ }));
+    expect(stats(screen.getByRole("tabpanel", { name: /Orb of Deception/ }))).toEqual([
+      ["Cooldown", ["7"], "Sec"],
+      ["Cost", ["55", "65", "75"], "Mana"],
+      ["Range", ["970"], null],
+    ]);
+    expect(stats(screen.getByRole("tabpanel"))).toHaveLength(3);
+  });
+
+  test("picks an ability by its letter or the arrow keys, but not while typing", async () => {
+    serve(ahri);
+    const user = userEvent.setup();
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
+    await screen.findByRole("tabpanel", { name: /Essence Theft/ });
+    const shown = () => screen.getByRole("tab", { selected: true }).textContent;
+
+    await user.keyboard("r");
+    expect(stats(screen.getByRole("tabpanel", { name: /Spirit Rush/ }))).toEqual([["Cooldown", ["130"], "Sec"]]);
+
+    await user.click(screen.getByRole("tab", { name: /Fox-Fire/ }));
+    await user.keyboard("{ArrowRight}");
+    expect(shown()).toBe("ECharm");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: /Charm/ }));
+    await user.click(screen.getByRole("tab", { name: /Essence Theft/ }));
+    await user.keyboard("{ArrowLeft}{Enter}");
+    expect(shown()).toBe("RSpirit Rush");
+
+    await user.keyboard("{Control>}q{/Control}");
+    expect(shown()).toBe("RSpirit Rush");
+    const field = document.createElement("input");
+    document.body.append(field);
+    await user.type(field, "qwe");
+    expect(shown()).toBe("RSpirit Rush");
+    field.remove();
+    await user.keyboard("x");
+    expect(shown()).toBe("RSpirit Rush");
   });
 
   test("lists roles by games played and builds the most played", async () => {
