@@ -1,7 +1,7 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
 import { fetchGoals, onGoals, setGoal } from "./api";
 import { describeGoal, GOAL_KINDS, type GoalKind, goalNumber, makeGoal } from "./goals";
-import type { GoalSummary } from "./types";
+import type { GoalResult, GoalSummary } from "./types";
 
 /** Results shown as dots, newest last. */
 const RECENT = 10;
@@ -36,7 +36,6 @@ export function GoalCard() {
       },
       (e) => setError(String(e)),
     );
-  const recent = () => (summary()?.results ?? []).slice(-RECENT);
 
   return (
     <section class="goal-card" aria-label="Focus goal">
@@ -62,20 +61,7 @@ export function GoalCard() {
                 </p>
               )}
             </Show>
-            <Show when={recent().length > 0}>
-              <ol class="results" aria-label="Recent games">
-                <For each={recent()}>
-                  {(result) => (
-                    <li
-                      class={["result-dot", result.met ? "met" : "missed"]}
-                      title={`${describeGoal(result.goal)}: ${result.value}`}
-                    >
-                      {result.met ? "Met" : "Missed"}
-                    </li>
-                  )}
-                </For>
-              </ol>
-            </Show>
+            <GoalResults results={summary()?.results ?? []} />
             <button type="button" onClick={edit}>
               {summary()?.goal ? "Change" : "Set a goal"}
             </button>
@@ -122,5 +108,51 @@ export function GoalCard() {
       </Show>
       <Show when={error()}>{(message) => <p class="error">{message()}</p>}</Show>
     </section>
+  );
+}
+
+/** The goal's latest results as dots, met or missed, newest last. */
+function GoalResults(props: { results: GoalResult[] }) {
+  const recent = () => props.results.slice(-RECENT);
+  return (
+    <Show when={recent().length > 0}>
+      <ol class="results" aria-label="Recent games">
+        <For each={recent()}>
+          {(result) => (
+            <li
+              class={["result-dot", result.met ? "met" : "missed"]}
+              title={`${describeGoal(result.goal)}: ${result.value}`}
+            >
+              {result.met ? "Met" : "Missed"}
+            </li>
+          )}
+        </For>
+      </ol>
+    </Show>
+  );
+}
+
+/** The focus goal as a lower third with its streak and latest results, for a running game. Read-only. */
+export function FocusGoal() {
+  const summary = createMemo(() => fetchGoals());
+  return (
+    <Errored fallback={null}>
+      <Loading fallback={null}>
+        <Show when={summary().goal}>
+          {(goal) => (
+            <section class="focus-goal" aria-label="Focus goal">
+              <span class="third">
+                <b>Focus goal</b>
+                <span>{describeGoal(goal())}</span>
+              </span>
+              <Show when={summary().streak > 0}>
+                <span class="streak">{summary().streak} in a row</span>
+              </Show>
+              <GoalResults results={summary().results} />
+            </section>
+          )}
+        </Show>
+      </Loading>
+    </Errored>
   );
 }

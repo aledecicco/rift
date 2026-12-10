@@ -146,8 +146,18 @@ function timelines(catalog: Catalog, records: GameRecord[]): OwnGame[] {
         })),
         gold_lead: g.cs.map((_, m) => Math.round(Math.sin(m / 4 + n) * 1800 + (g.won ? m * 120 : -m * 120))),
         events: g.deaths.map((d) => ({ kind: "death" as const, at: d.at * 1000, x: 0, y: 0, killer: null })),
-        badges:
-          n % 7 === 0 ? [{ id: "solo-kill", title: "Solo kill", description: "Killed the lane opponent alone." }] : [],
+        // A run of four Ninja Recalls and two Plant Yeets up to the latest game.
+        badges: [
+          ...(n % 7 === 0
+            ? [{ id: "matrix", title: "Matrix", description: "Dodged 10 skillshots at the last moment" }]
+            : []),
+          ...(n >= records.length - 4
+            ? [{ id: "ninja-recall", title: "Ninja Recall", description: "Recalled unseen five times" }]
+            : []),
+          ...(n >= records.length - 2
+            ? [{ id: "plant-yeet", title: "Plant Yeet", description: "Used a Blast Cone to jump away from an enemy" }]
+            : []),
+        ],
       },
     }));
 }
@@ -350,10 +360,12 @@ export async function installPreview() {
   let records = games(now, phase === "after");
   let goals: GoalSummary = {
     goal: { kind: "cs_at_ten", target: 70 },
-    results: records
-      .slice(0, 10)
-      .reverse()
-      .map((g) => ({ goal: { kind: "cs_at_ten", target: 70 }, value: g.cs[9] ?? 0, met: (g.cs[9] ?? 0) >= 70 })),
+    // Met in the last three games, so the dots agree with the streak.
+    results: [false, true, false, true, true, false, false, true, true, true].map((met, i) => ({
+      goal: { kind: "cs_at_ten", target: 70 },
+      value: met ? 71 + (i % 5) : 58 + i,
+      met,
+    })),
     streak: 3,
   };
   const me: Me = {
@@ -425,7 +437,7 @@ export async function installPreview() {
             role: a.role,
             patch: catalog.patch,
             rank: a.rank,
-            opponents: catalog.champions.slice(0, 40).map((o) => {
+            opponents: catalog.champions.map((o) => {
               const n = Math.round(80 + noise(o.id + champion) * 600);
               return { opponent: o.id, games: n, wins: Math.round(n * (0.44 + noise(o.id * champion) * 0.12)) };
             }),

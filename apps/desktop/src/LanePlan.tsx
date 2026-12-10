@@ -1,18 +1,19 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchBenchmark, fetchMatchups } from "./api";
-import { lane, spikes } from "./lane";
+import { lane } from "./lane";
 import { OpponentNotes } from "./OpponentNotes";
 import { clock } from "./PacePanel";
 import { percent, winInterval } from "./tier";
-import type { Catalog, LivePlayer, RankFilter } from "./types";
+import type { Benchmark, Catalog, LivePlayer, RankFilter } from "./types";
 
-/** Minutes the spike timeline spans. */
-const SPAN = 20 * 60;
+/** Typical seconds into the game of the first and second core item, where known. */
+const firstTwo = (b: Benchmark | null) => [b?.core_item_times[0]?.mid, b?.core_item_times[1]?.mid];
+const time = (seconds: number | undefined) => (seconds === undefined ? "–" : clock(seconds));
 
 /**
  * The plan for the player's lane, shown from the loading screen: the matchup this patch, when each
- * side usually completes its items, and the player's own record and notes against the opponent.
- * Before the game starts, from public numbers and the player's own games.
+ * side usually completes its first two items, and the player's own record and notes against the
+ * opponent. Before the game starts, from public numbers and the player's own games.
  */
 export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank: RankFilter }) {
   const pair = () => lane(props.players);
@@ -31,13 +32,16 @@ export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank:
           const all = await fetchMatchups([id], role(), props.rank).catch(() => []);
           return all[0]?.opponents.find((o) => o.opponent === opponent) ?? null;
         });
-        const timeline = () => spikes(mine(), theirs());
+        const times = () => [
+          { side: "you", who: "You", at: firstTwo(mine()) },
+          { side: "them", who: name(p().opponent.champion), at: firstTwo(theirs()) },
+        ];
         return (
           <section class="lane-plan" aria-label="Lane plan">
             <h3>
-              <img src={championIcon(props.catalog.version, p().me.champion)} alt="" width="28" height="28" />
-              {name(p().me.champion)} <span class="dim">against</span> {name(p().opponent.champion)}
+              <span class="dim">vs</span>
               <img src={championIcon(props.catalog.version, p().opponent.champion)} alt="" width="28" height="28" />
+              {name(p().opponent.champion)}
             </h3>
             <Errored fallback={null}>
               <Loading fallback={<p class="meta">Reading the matchup…</p>}>
@@ -45,34 +49,37 @@ export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank:
                   {(m) => (
                     <p class="thirds">
                       <span class="third">
-                        <b>This patch</b>
-                        <span>
-                          {name(p().me.champion)} {percent(m().wins / m().games)}
-                        </span>
+                        <b>Lane win rate</b>
+                        <span>{percent(m().wins / m().games)}</span>
                       </span>
                       <span class="dim">
-                        likely {winInterval(m().wins, m().games).map(percent).join("–")} · {m().games} games
+                        this patch · likely {winInterval(m().wins, m().games).map(percent).join("–")} · {m().games}{" "}
+                        games
                       </span>
                     </p>
                   )}
                 </Show>
-                <Show when={timeline().length > 0}>
-                  <ol class="spikes" aria-label="Item timeline">
-                    <For each={timeline()}>
-                      {(s) => (
-                        <li
-                          class={["spike", s.who]}
-                          style={{ left: `${Math.min(100, (s.at / SPAN) * 100)}%` }}
-                          title={`${s.who === "you" ? "You" : name(p().opponent.champion)}: item ${s.item} at ${clock(s.at)}`}
-                        >
-                          <span>
-                            {s.who === "you" ? "You" : name(p().opponent.champion)}, {s.item === 1 ? "1st" : "2nd"} item
-                            · {clock(s.at)}
-                          </span>
-                        </li>
-                      )}
-                    </For>
-                  </ol>
+                <Show when={times().some((row) => row.at.some((t) => t !== undefined))}>
+                  <table class="item-times" aria-label="Item times">
+                    <thead>
+                      <tr>
+                        <th scope="col">Item times</th>
+                        <th scope="col">1st</th>
+                        <th scope="col">2nd</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <For each={times()}>
+                        {(row) => (
+                          <tr class={row.side}>
+                            <th scope="row">{row.who}</th>
+                            <td>{time(row.at[0])}</td>
+                            <td>{time(row.at[1])}</td>
+                          </tr>
+                        )}
+                      </For>
+                    </tbody>
+                  </table>
                 </Show>
               </Loading>
             </Errored>
