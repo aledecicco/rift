@@ -265,6 +265,10 @@ components:
   overlay:
     backgroundColor: "{colors.ground}"
     padding: "8px 10px"
+  skill-glow:
+    backgroundColor: "{colors.on-air-red}"
+    rounded: "{rounded.square}"
+    width: "2px"
   chip-mock:
     backgroundColor: "{colors.mock-amber}"
     textColor: "{colors.ground}"
@@ -301,7 +305,7 @@ The world rejects the category default it replaced: a navy sidebar app with gold
 A near-black broadcast ground, three stepped bar tones, one on-air red and a blue/rose pair for sides and outcomes.
 
 ### Primary
-- **On-Air Red** (`on-air-red`): the tally light. The RIFT brand block, the Play button (and the light band that crosses it while the session is fresh, Hot Red mixed with white), the Next game button, the Now tab's tally dot and its calling pulse, the ready-check tally, the player-acting slot in champ select, the first import action (shown only during champion select), the overlay's top rule and next-skill key, the loading sweep, and the one thing after a game. Hover deepens to **Hot Red** (`on-air-red-hot`), and the searching Play button stripes between the two.
+- **On-Air Red** (`on-air-red`): the tally light. The RIFT brand block, the Play button (and the light band that crosses it while the session is fresh, Hot Red mixed with white), the Next game button, the Now tab's tally dot and its calling pulse, the ready-check tally, the player-acting slot in champ select, the first import action (shown only during champion select), the overlay's top rule and next-skill key, the skill glow's ring on League's own button, the loading sweep, and the one thing after a game. Hover deepens to **Hot Red** (`on-air-red-hot`), and the searching Play button stripes between the two.
 
 ### Secondary
 - **Ally Blue** (`ally-blue`): fills for your side and good outcomes: a win result chip, an S tier, a buff verdict, a BETTER call, a running-streak chip on a badge plate, a met goal pip, a taken skill rank, the ready-check Play (its tone stepping a shade deeper and back) and Accept, the ready-check bar's bottom rule, the update banner, sparkline strokes.
@@ -358,14 +362,14 @@ Responsive steps: at 1180px the home split narrows to 1.7:1, the lower columns s
 
 ## Elevation & Depth
 
-Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: splash art sits under a ground-coloured scrim that runs from solid on the left to 15% on the right, and portrait cards fade to ground at the bottom. Side tints (7 to 9% blue or rose mixed into Bar) mark teams and match results. The overlay floats as an 86% ground panel over the game. Popovers sit 4px below their trigger with no shadow; the region grid is a toolbar grid whose Line frame is its edge.
+Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: splash art sits under a ground-coloured scrim that runs from solid on the left to 15% on the right, and portrait cards fade to ground at the bottom. Side tints (7 to 9% blue or rose mixed into Bar) mark teams and match results. The overlay floats as an 86% ground panel over the game. The skill glow is the one glow, and it lifts nothing of Rift's: a soft red edge around League's own ability button, marking the key to press now. Popovers sit 4px below their trigger with no shadow; the region grid is a toolbar grid whose Line frame is its edge.
 
 ### Named Rules
-**The Flat Bar Rule.** A surface is lifted by stepping its tone, never by a shadow or a glow.
+**The Flat Bar Rule.** A surface is lifted by stepping its tone, never by a shadow or a glow. The skill glow is not a surface: it marks a button in the game.
 
 ## Shapes
 
-Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor. The five lane icons follow the same hand: Top, Mid and Bot are the map with their corner or diagonal solid and the rest at 40%, Jungle a claw, Support a winged helm. Riot's position icons are never loaded.
+Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the skill glow is a square 2px red ring on the frame of League's square ability button; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor. The five lane icons follow the same hand: Top, Mid and Bot are the map with their corner or diagonal solid and the rest at 40%, Jungle a claw, Support a winged helm. Riot's position icons are never loaded.
 
 ## Components
 
@@ -457,6 +461,8 @@ The score bug is the only navigation. Tabs scroll horizontally when they overflo
 ### Overlay
 A compact score bug over the game: an 86% Ground panel under a 3px red top rule, 12px Saira caps row labels at a fixed 72px, a 22px CS figure, the next skill key in red, and the build path as 28px squares where owned items fade to 35% and the next one gets a Paper outline. It sits at 55% opacity and lets the mouse through until Tab is held; then it comes to full opacity, shows a move cursor and can be dragged.
 
+The skill glow is the overlay's second window, on the game's own HUD: while a skill point waits, a square 2px On-Air Red ring sits on the frame of League's Q, W, E or R button for the skill to level, with a soft red edge inside and out. It breathes from 55% to 25% opacity over 2s, and holds still at 55% under reduced motion. It never takes the mouse or the focus, carries no letter (League's button already shows its key), and is gone the moment the point is spent. It appears for every player with nothing to set up, placed from the game's window and League's own resolution, window mode and HUD scale settings; in exclusive fullscreen it does not appear, and nothing says so.
+
 ### Interface Language
 The words are part of the graphics. Labels and numbers over sentences. No statistics vocabulary: no ranges, intervals, "likely", sample sizes or "not enough games"; a number is shown or it is not. Never name the stats server, configuration or environment variables, and never mention that player names are hidden. A feature that cannot work yet is disabled, not explained.
 
@@ -476,7 +482,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Do** draw icons as authored 24-grid SVGs with a 2px square-capped stroke.
 - **Do** keep mock data badged in Mock Amber.
 - **Do** disable a feature that cannot work yet at 50% opacity with no explanation.
-- **Do** honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, and ability clips hold on their still.
+- **Do** honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.
 - **Do** show each champion in the skin its player wears, and the player's own champion in the skin they wear most in place of the default.
 
 ### Don't:

@@ -283,6 +283,11 @@
         "purpose": "The in-game overlay stays faint over the game until the player holds Tab, then it can be dragged."
       },
       {
+        "name": "skill-glow",
+        "value": "opacity 0.55 to 0.25, 2s ease-in-out infinite",
+        "purpose": "The skill glow's red ring on League's ability button while a skill point waits; it holds at 0.55 under reduced motion."
+      },
+      {
         "name": "sort-arrow",
         "value": "opacity 0 at rest, 0.5 on hover, 1 when active, 150ms",
         "purpose": "Sort header arrows in the standings."
@@ -295,7 +300,7 @@
       {
         "name": "reduced-motion",
         "value": "animations and transitions cut to 0.01ms",
-        "purpose": "prefers-reduced-motion: reduce stops every loop, the fresh Play band and the ready-check pulse included."
+        "purpose": "prefers-reduced-motion: reduce stops every loop, the fresh Play band, the ready-check pulse and the skill glow included."
       }
     ],
     "breakpoints": [
@@ -435,6 +440,14 @@
       "css": ".ds-ready { display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: #16171f; border-bottom: 2px solid #4c8dff; color: #f4f4f6; } .ds-ready .tally { width: 9px; height: 9px; border-radius: 50%; background: #ff2d55; animation: ds-t 1.6s ease-in-out infinite; } @keyframes ds-t { 50% { opacity: 0.35; } } .ds-ready strong { font: 700 20px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.04em; } .ds-ready button { min-height: 34px; cursor: pointer; text-transform: uppercase; } .ds-ready .acc { padding: 8px 22px; border: 0; background: #4c8dff; color: #fff; font: 700 17px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.05em; } .ds-ready .dec { padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 700 15px 'Saira Condensed', 'Bahnschrift', sans-serif; } .ds-ready button:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .ds-ready .tally { animation: none; } }"
     },
     {
+      "name": "Skill Glow",
+      "kind": "indicator",
+      "refersTo": "skill-glow",
+      "description": "A second overlay window on League's own HUD: while a skill point waits, a square 2px On-Air Red ring with a soft red edge sits on the frame of the Q, W, E or R button for the skill to level. It breathes between 55% and 25% opacity, holds still under reduced motion, never takes the mouse or focus, and does not appear in exclusive fullscreen. Its window is the button plus a quarter of it on each side, so the ring sits a sixth of the way in.",
+      "html": "<div class=\"ds-skill-glow\"><div class=\"ds-skill-glow-ring\" aria-hidden=\"true\"></div></div>",
+      "css": ".ds-skill-glow { position: relative; width: 96px; height: 96px; background: #0c0d12; } .ds-skill-glow-ring { position: absolute; inset: 16px; border: 2px solid #ff2d55; box-shadow: 0 0 10px 2px rgb(255 45 85 / 0.7), inset 0 0 8px rgb(255 45 85 / 0.5); opacity: 0.55; animation: ds-skill-glow 2s ease-in-out infinite; } @keyframes ds-skill-glow { 50% { opacity: 0.25; } } @media (prefers-reduced-motion: reduce) { .ds-skill-glow-ring { animation: none; } }"
+    },
+    {
       "name": "Mock Badge",
       "kind": "chip",
       "refersTo": "chip-mock",
@@ -486,7 +499,7 @@
       },
       {
         "name": "The Flat Bar Rule",
-        "body": "A surface is lifted by stepping its tone, never by a shadow or a glow.",
+        "body": "A surface is lifted by stepping its tone, never by a shadow or a glow. The skill glow is not a surface: it marks a button in the game.",
         "section": "elevation"
       }
     ],
@@ -504,7 +517,7 @@
       "Do draw icons as authored 24-grid SVGs with a 2px square-capped stroke.",
       "Do keep mock data badged in Mock Amber.",
       "Do disable a feature that cannot work yet at 50% opacity with no explanation.",
-      "Do honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, and ability clips hold on their still.",
+      "Do honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.",
       "Do show each champion in the skin its player wears, and the player's own champion in the skin they wear most in place of the default."
     ],
     "donts": [
