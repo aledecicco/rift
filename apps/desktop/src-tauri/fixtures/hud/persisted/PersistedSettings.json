@@ -1,0 +1,26 @@
+{
+    "description": "",
+    "files": [
+        {
+            "name": "Game.cfg",
+            "sections": [
+                {
+                    "name": "FloatingText",
+                    "settings": [{ "name": "Dodge_Enabled", "value": "1" }]
+                },
+                {
+                    "name": "General",
+                    "settings": [{ "name": "RelativeTeamColors", "value": "1" }]
+                },
+                {
+                    "name": "HUD",
+                    "settings": [
+                        { "name": "ChatScale", "value": "100" },
+                        { "name": "GlobalScale", "value": "0.3000" },
+                        { "name": "ShowTimestamps", "value": "0" }
+                    ]
+                }
+            ]
+        }
+    ]
+}

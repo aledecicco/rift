@@ -10,6 +10,7 @@ mod ddragon;
 mod game;
 mod goals;
 mod history;
+mod hud;
 mod overlay;
 mod patch_notes;
 mod profiles;
@@ -836,18 +837,18 @@ fn live_game(live: tauri::State<'_, LiveGamePlayers>) -> Option<Vec<LivePlayer>>
     live.0.lock().ok().and_then(|current| current.clone())
 }
 
-/// The in-game overlay: a small, transparent window over the game that the mouse passes through
-/// and that never takes focus from it. Hidden until a game runs. It opens where the player left
-/// it while a monitor still shows that corner, else at the top right of the main monitor.
-fn overlay_window(
+/// A small, transparent window over the game that the mouse passes through and that never takes
+/// focus from it, hidden until shown.
+fn over_game(
     app: &tauri::App,
+    label: &str,
+    title: &str,
+    (width, height): (f64, f64),
     browser_args: &str,
-    kept: Option<tab::Placement>,
 ) -> tauri::Result<tauri::WebviewWindow> {
-    let window = tauri::WebviewWindowBuilder::new(app, "overlay", tauri::WebviewUrl::default())
-        .title("Rift overlay")
-        // Tall enough for every line at once: goal, pace, ghost, clear, skill, max, gold and path.
-        .inner_size(220.0, 290.0)
+    let window = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::default())
+        .title(title)
+        .inner_size(width, height)
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -861,6 +862,18 @@ fn overlay_window(
         .additional_browser_args(browser_args)
         .build()?;
     window.set_ignore_cursor_events(true)?;
+    Ok(window)
+}
+
+/// The in-game overlay, over the game. It opens where the player left it while a monitor still
+/// shows that corner, else at the top right of the main monitor.
+fn overlay_window(
+    app: &tauri::App,
+    browser_args: &str,
+    kept: Option<tab::Placement>,
+) -> tauri::Result<tauri::WebviewWindow> {
+    // Tall enough for every line at once: goal, pace, ghost, clear, skill, max, gold and path.
+    let window = over_game(app, "overlay", "Rift overlay", (220.0, 290.0), browser_args)?;
     let on_screen =
         |p: &tab::Placement| matches!(window.monitor_from_point(f64::from(p.x), f64::from(p.y)), Ok(Some(_)));
     if let Some(p) = kept.filter(on_screen) {
@@ -968,11 +981,29 @@ fn follow_champ_select(handle: tauri::AppHandle) {
     });
 }
 
-/// Follows each snapshot of the running game: its players for the main window, the overlay, and
-/// the game's record once it ends.
+/// Puts the skill glow around the button of the skill a point is waiting for, or hides it.
+async fn place_glow(window: &tauri::WebviewWindow, champion: &str, skill: Option<overlay::NextSkill>) {
+    let config = hud::config_dir(&lcu::client::lockfile_path());
+    let monitor = || {
+        let monitor = window.primary_monitor().ok().flatten()?;
+        let (at, size) = (monitor.position(), monitor.size());
+        Some(hud::Rect { x: at.x, y: at.y, width: size.width, height: size.height })
+    };
+    let _ = match hud::glow(skill, champion, &config, hud::client_rect, monitor).await {
+        Some(at) => window
+            .set_position(tauri::PhysicalPosition::new(at.x, at.y))
+            .and_then(|()| window.set_size(tauri::PhysicalSize::new(at.width, at.height)))
+            .and_then(|()| window.show()),
+        None => window.hide(),
+    };
+}
+
+/// Follows each snapshot of the running game: its players for the main window, the overlay, the
+/// skill glow, and the game's record once it ends.
 async fn follow_game(
     handle: tauri::AppHandle,
     window: tauri::WebviewWindow,
+    glow: tauri::WebviewWindow,
     game_shown: tokio::sync::watch::Sender<bool>,
     mut snapshots: tokio::sync::watch::Receiver<Option<LiveGame>>,
 ) {
@@ -990,12 +1021,41 @@ async fn follow_game(
         if changed {
             let _ = handle.emit_to("main", "live-game", players);
         }
+        let champion = game.as_ref().map_or_default(|g| g.champion.clone());
         let shown = overlay_for(&handle, game).await;
+        place_glow(&glow, &champion, shown.as_ref().and_then(|o| o.next_skill)).await;
         let showing = shown.is_some();
         let _ = if showing { window.show() } else { window.hide() };
         game_shown.send_if_modified(|was| std::mem::replace(was, showing) != showing);
         let _ = handle.emit_to("overlay", "overlay", shown);
     }
+}
+
+/// Opens the app's stores and the windows over the game, and starts following the client and
+/// the game.
+fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::error::Error>> {
+    follow_champ_select(app.handle().clone());
+
+    let data_dir = app.path().app_data_dir()?;
+    app.manage(Goals::open(goals::book_path(&data_dir)));
+    app.manage(GameLog::open(history::history_path(&data_dir)));
+    app.manage(timelines::Store::new(&data_dir));
+    app.manage(account::Accounts::open(account::account_path(&data_dir)));
+    let kept = tab::Kept::open(tab::placement_path(&data_dir));
+    let window = overlay_window(app, browser_args, kept.placement())?;
+    let glow = over_game(app, "glow", "Rift skill glow", (66.0, 66.0), browser_args)?;
+    let (game_shown, shown_rx) = tokio::sync::watch::channel(false);
+    hold_overlay_on_tab(app.handle().clone(), window.clone(), kept, shown_rx);
+    let (games, snapshots) = tokio::sync::watch::channel(None);
+    tauri::async_runtime::spawn(game::watch(
+        lcu::live::ALL_GAME_DATA_URL.to_owned(),
+        Duration::from_secs(1),
+        move |game| {
+            games.send_replace(game);
+        },
+    ));
+    tauri::async_runtime::spawn(follow_game(app.handle().clone(), window, glow, game_shown, snapshots));
+    Ok(())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -1016,29 +1076,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .manage(updater::PendingUpdate::default())
         .manage(LiveClient::default())
         .manage(LiveGamePlayers::default())
-        .setup(move |app| {
-            follow_champ_select(app.handle().clone());
-
-            let data_dir = app.path().app_data_dir()?;
-            app.manage(Goals::open(goals::book_path(&data_dir)));
-            app.manage(GameLog::open(history::history_path(&data_dir)));
-            app.manage(timelines::Store::new(&data_dir));
-            app.manage(account::Accounts::open(account::account_path(&data_dir)));
-            let kept = tab::Kept::open(tab::placement_path(&data_dir));
-            let window = overlay_window(app, &args, kept.placement())?;
-            let (game_shown, shown_rx) = tokio::sync::watch::channel(false);
-            hold_overlay_on_tab(app.handle().clone(), window.clone(), kept, shown_rx);
-            let (games, snapshots) = tokio::sync::watch::channel(None);
-            tauri::async_runtime::spawn(game::watch(
-                lcu::live::ALL_GAME_DATA_URL.to_owned(),
-                Duration::from_secs(1),
-                move |game| {
-                    games.send_replace(game);
-                },
-            ));
-            tauri::async_runtime::spawn(follow_game(app.handle().clone(), window, game_shown, snapshots));
-            Ok(())
-        })
+        .setup(move |app| setup(app, &args))
         .invoke_handler(tauri::generate_handler![
             games,
             make_clips,

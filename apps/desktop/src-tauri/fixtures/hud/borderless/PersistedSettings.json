@@ -1,0 +1,30 @@
+{
+    "description": "",
+    "files": [
+        {
+            "name": "Game.cfg",
+            "sections": [
+                {
+                    "name": "General",
+                    "settings": [
+                        { "name": "AutoAcquireTarget", "value": "1" },
+                        { "name": "GameMouseSpeed", "value": "10" }
+                    ]
+                },
+                {
+                    "name": "HUD",
+                    "settings": [
+                        { "name": "GlobalScale", "value": "0.9000" },
+                        { "name": "MinimapScale", "value": "1.2000" }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Input.ini",
+            "sections": [
+                { "name": "GameEvents", "settings": [{ "name": "evtCastSpell1", "value": "[q]" }] }
+            ]
+        }
+    ]
+}
