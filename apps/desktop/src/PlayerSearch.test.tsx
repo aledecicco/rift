@@ -23,6 +23,14 @@ describe("PlayerSearch", () => {
     expect(onFind).toHaveBeenCalledWith("NA1", "Caps#EUW");
   });
 
+  test("gives a name typed alone the region's default tag", async () => {
+    const onFind = vi.fn();
+    const user = userEvent.setup();
+    render(() => <PlayerSearch region="LA2" onFind={onFind} />);
+    await user.type(screen.getByRole("searchbox", { name: "Riot ID" }), "OyeTranqilo{Enter}");
+    expect(onFind).toHaveBeenCalledWith("LA2", "OyeTranqilo#LAS");
+  });
+
   test("shows every region at once and keeps the one picked", async () => {
     const onFind = vi.fn();
     const user = userEvent.setup();

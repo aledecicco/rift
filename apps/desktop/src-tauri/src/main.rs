@@ -885,9 +885,20 @@ async fn patch_notes(
 
 /// The signed-in player's Riot ID, level, icon and Solo/Duo rank. `None` without a client or before sign-in.
 #[tauri::command]
-async fn me() -> Result<Option<lcu::card::Card>, Error> {
+async fn me() -> Result<Option<MeView>, Error> {
     let Ok(rest) = client_rest().await else { return Ok(None) };
-    Ok(lcu::card::card(&rest).await?)
+    let Some(card) = lcu::card::card(&rest).await? else { return Ok(None) };
+    // The platform the client is signed in to; `None` only if the client does not say.
+    let region = lcu::identity::me(&rest).await.ok().flatten().map(|me| me.region);
+    Ok(Some(MeView { card, region }))
+}
+
+/// The signed-in player's card, with the platform they play on.
+#[derive(Debug, serde::Serialize)]
+struct MeView {
+    #[serde(flatten)]
+    card: lcu::card::Card,
+    region: Option<Region>,
 }
 
 /// The champions the signed-in player plays lately, most recent first. Empty without a client.

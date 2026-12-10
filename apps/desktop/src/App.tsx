@@ -157,8 +157,8 @@ export function App(props: { now?: () => number }) {
       ),
     { loadingValue: false },
   );
-  /** The region the player plays on, as the client recorded it with their games. */
-  const ownRegion = (): Region => games().find((g) => g.player)?.player?.region ?? "EUW1";
+  /** The region the player plays on: the client's own word, else what it recorded with their games. */
+  const ownRegion = (): Region => me()?.region ?? games().find((g) => g.player)?.player?.region ?? "EUW1";
   /** The player's main and second role, as their games show them. */
   const roles = createMemo(() => mainRoles(games()));
   /** The Champions list's role: the player's main role until they choose one (null is every role). */
@@ -446,22 +446,27 @@ export function App(props: { now?: () => number }) {
               </Match>
               <Match when={player()}>
                 {(p) => (
-                  <ProfilePage
-                    region={p().region}
-                    riotId={p().riotId}
-                    catalog={catalog()}
-                    snapshot={stats().snapshot}
-                    onBack={goBack}
-                    detail={{
-                      online: online(),
-                      rarity: rarity(),
-                      onChange: loadGames,
-                      onOpenPlayer: (id) => go({ kind: "player", region: p().region, riotId: id }),
-                      onOpenChampion: openChampion,
-                    }}
-                    own={isMe(p().region, p().riotId) ? own() : undefined}
-                    now={props.now}
-                  />
+                  /* Keyed: each player opens fresh, on its loading state, not on the last player's page. */
+                  <Show when={p()} keyed>
+                    {(v) => (
+                      <ProfilePage
+                        region={v.region}
+                        riotId={v.riotId}
+                        catalog={catalog()}
+                        snapshot={stats().snapshot}
+                        onBack={goBack}
+                        detail={{
+                          online: online(),
+                          rarity: rarity(),
+                          onChange: loadGames,
+                          onOpenPlayer: (id) => go({ kind: "player", region: v.region, riotId: id }),
+                          onOpenChampion: openChampion,
+                        }}
+                        own={isMe(v.region, v.riotId) ? own() : undefined}
+                        now={props.now}
+                      />
+                    )}
+                  </Show>
                 )}
               </Match>
             </Switch>
