@@ -1947,6 +1947,9 @@ tbody tr:hover {
 .overlay .cs {
   font: 700 22px var(--display);
 }
+.overlay .max {
+  font: 700 14px var(--display);
+}
 .overlay kbd {
   display: inline-block;
   min-width: 22px;

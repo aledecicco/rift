@@ -1,5 +1,6 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { itemIcon, onOverlay } from "./api";
+import { maxOrder } from "./BuildPanel";
 import { gap, preciseClock } from "./clear";
 import { progressText, STATE_LABEL } from "./goals";
 import type { Overlay as OverlayData } from "./types";
@@ -60,10 +61,27 @@ export function Overlay() {
           </Show>
           <Show when={o().next_skill}>
             {(skill) => (
-              <p class={{ skill: true, now: skill().now }}>
-                <span class="dim">{skill().now ? "Level up" : "Next level"}</span> <kbd>{skill().ability}</kbd>
-              </p>
+              <>
+                <p class={{ skill: true, now: skill().now }}>
+                  <span class="dim">{skill().now ? "Level up" : "Next level"}</span> <kbd>{skill().ability}</kbd>
+                </p>
+                <p class="max">
+                  <span class="dim">Max</span> {maxOrder(o().skill_order).join(" › ")}
+                </p>
+              </>
             )}
+          </Show>
+          <Show when={o().next_item_gold != null}>
+            <p class="gold">
+              <span class="dim">Next item</span>{" "}
+              {o().next_item_gold ? (
+                <>
+                  {o().next_item_gold?.toLocaleString("en-US")} <span class="dim">gold to go</span>
+                </>
+              ) : (
+                "gold in hand"
+              )}
+            </p>
           </Show>
           <ol class="path" aria-label="Build path">
             <For each={o().items}>
