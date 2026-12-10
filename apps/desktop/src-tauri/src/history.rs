@@ -11,7 +11,7 @@ use lcu::scoreboard::Teams;
 use rift_types::Role;
 use serde::{Deserialize, Serialize};
 
-use crate::clear::{ClearTimer, Split, full_clear};
+use crate::clear::{ClearTimer, Respawn, Split, full_clear};
 
 /// Shorter games are remakes and are not kept.
 const SHORTEST_GAME: f64 = 5.0 * 60.0;
@@ -110,6 +110,12 @@ impl Tape {
     #[must_use]
     pub fn clear_on_overlay(&self) -> Vec<f64> {
         self.clear.on_overlay(self.seconds)
+    }
+
+    /// When the first clear's camps come back after the latest snapshot, as `ClearTimer::respawns` says.
+    #[must_use]
+    pub fn respawns(&self) -> Vec<Respawn> {
+        self.clear.respawns(self.seconds)
     }
 
     pub fn update(&mut self, game: &LiveGame) {

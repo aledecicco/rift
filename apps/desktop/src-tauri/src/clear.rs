@@ -33,6 +33,14 @@ const CAMP_GAP: f64 = 8.0;
 pub const FULL_CLEAR: usize = 6;
 /// Seconds the overlay keeps a full clear's time once it is done.
 pub const RESULT_FOR: f64 = 20.0;
+/// Riot's respawn times, from the League of Legends Wiki's pages for Blue Sentinel, Red
+/// Brambleback, Gromp, the Murk Wolf camp and the Krug camp (patch history through V26.01): a buff
+/// comes back five minutes after it dies, every other camp two minutes fifteen.
+const BUFF_RESPAWN: f64 = 300.0;
+const CAMP_RESPAWN: f64 = 135.0;
+/// A buff is one monster worth 90 gold, the same pages say. No other camp gives more at once:
+/// Gromp gives 80, and all three wolves dying together 85.
+const BUFF_GOLD: f64 = 88.0;
 
 /// Whether the game needs reading fast: the player jungles and a clear can still be running.
 #[must_use]
@@ -62,12 +70,38 @@ impl Reading {
     }
 }
 
+/// One camp of the clear.
+#[derive(Debug, Clone, Copy)]
+struct Camp {
+    /// When its last monster died.
+    at: f64,
+    kills: u32,
+    /// Gold beyond passive income.
+    gold: f64,
+}
+
+impl Camp {
+    fn respawn(&self) -> Respawn {
+        let buff = self.kills == 1 && self.gold >= BUFF_GOLD;
+        Respawn { at: (self.at + if buff { BUFF_RESPAWN } else { CAMP_RESPAWN }).round(), buff }
+    }
+}
+
+/// When a camp the player cleared comes back.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Respawn {
+    /// Game time, in whole seconds.
+    pub at: f64,
+    /// Blue or red buff; any other camp otherwise.
+    pub buff: bool,
+}
+
 /// Each camp of the player's first clear, by game time, from the readings of one game.
 #[derive(Debug, Clone, Default)]
 pub struct ClearTimer {
     last: Option<Reading>,
     /// At most `FULL_CLEAR`.
-    camps: Vec<f64>,
+    camps: Vec<Camp>,
     /// No more camps count: the sixth is done, or the clear ended before it.
     over: bool,
 }
@@ -81,7 +115,7 @@ impl ClearTimer {
         let Some(then) = self.last.replace(now) else { return };
         let started = !self.camps.is_empty();
         let fought = now.deaths > then.deaths || now.takedowns > then.takedowns;
-        let last_camp_done = self.camps.len() == FULL_CLEAR && now.at - self.camps[FULL_CLEAR - 1] >= CAMP_GAP;
+        let last_camp_done = self.camps.len() == FULL_CLEAR && now.at - self.camps[FULL_CLEAR - 1].at >= CAMP_GAP;
         if now.at >= CLEAR_WINDOW || last_camp_done || started && (fought || now.gold < then.gold) {
             self.over = true;
             return;
@@ -94,8 +128,10 @@ impl ClearTimer {
         // before a seventh could start.
         let at = f64::midpoint(then.at, now.at);
         match self.camps.last_mut() {
-            Some(last) if at - *last < CAMP_GAP => *last = at,
-            _ => self.camps.push(at),
+            Some(last) if at - last.at < CAMP_GAP => {
+                *last = Camp { at, kills: last.kills + 1, gold: last.gold + gained }
+            }
+            _ => self.camps.push(Camp { at, kills: 1, gold: gained }),
         }
     }
 
@@ -103,7 +139,20 @@ impl ClearTimer {
     /// one still running or ended early.
     #[must_use]
     pub fn camps(&self) -> Vec<f64> {
-        self.camps.iter().map(|t| (t * 10.0).round() / 10.0).collect()
+        self.camps.iter().map(|c| (c.at * 10.0).round() / 10.0).collect()
+    }
+
+    /// When the first clear's camps come back after game time `now`, soonest first, once the clear
+    /// is over. Only the first clear's camps: later on, gold from a camp cannot be told from gold
+    /// from minions, plates or wards.
+    #[must_use]
+    pub fn respawns(&self, now: f64) -> Vec<Respawn> {
+        if !self.over {
+            return Vec::new();
+        }
+        let mut respawns: Vec<Respawn> = self.camps.iter().map(Camp::respawn).filter(|r| r.at > now).collect();
+        respawns.sort_by(|a, b| a.at.total_cmp(&b.at));
+        respawns
     }
 
     /// The camps the overlay races at game time `now`: those so far while the clear runs, and the
@@ -112,7 +161,7 @@ impl ClearTimer {
     #[must_use]
     pub fn on_overlay(&self, now: f64) -> Vec<f64> {
         let shown = match self.camps.get(FULL_CLEAR - 1) {
-            Some(done) => now < done + RESULT_FOR,
+            Some(done) => now < done.at + RESULT_FOR,
             None => !self.over,
         };
         if shown { self.camps() } else { Vec::new() }
@@ -311,6 +360,33 @@ mod tests {
         assert_eq!(shown.iter().map(|&(_, camps)| camps).collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6, 0]);
         let gone = shown[7].0 - timer.camps()[5];
         assert!((RESULT_FOR..RESULT_FOR + 1.1).contains(&gone), "gone {gone} s after the sixth camp");
+    }
+
+    #[test]
+    fn the_recorded_clear_comes_back_camp_by_camp_and_buffs_last() {
+        let timer = replay(&recorded("red-start"));
+        let respawns = timer.respawns(240.0);
+        let kinds: Vec<bool> = respawns.iter().map(|r| r.buff).collect();
+        assert_eq!(kinds, [false, false, false, false, true, true], "{respawns:?}");
+        // Red at 1:30.8 and blue at 3:10.2, five minutes on.
+        assert_eq!((respawns[4].at, respawns[5].at), (391.0, 490.0));
+        assert_eq!(timer.respawns(360.0).len(), 2, "the small camps are back by 6:00");
+        assert_eq!(timer.respawns(500.0), []);
+    }
+
+    #[test]
+    fn a_buff_is_one_ninety_gold_kill_and_respawns_show_once_the_clear_is_over() {
+        let mut games = readings(90.0, 140.0, &[(95.0, 90), (115.0, 85)]);
+        let running = replay(&games);
+        assert_eq!(running.respawns(120.0), [], "the clear still runs");
+
+        games.iter_mut().filter(|g| g.game_time >= 130.0).for_each(|g| g.current_gold -= 400);
+        let over = replay(&games);
+        assert_eq!(
+            over.respawns(120.0),
+            [Respawn { at: 250.0, buff: false }, Respawn { at: 395.0, buff: true }],
+            "all three wolves at once are not a buff"
+        );
     }
 
     #[test]

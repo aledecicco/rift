@@ -31,6 +31,7 @@ function midGame(): OverlayData {
     goal: null,
     pace: null,
     clear: null,
+    respawns: [],
   };
 }
 
@@ -157,6 +158,21 @@ describe("Overlay", () => {
 
     await update({ ...midGame(), clear: null });
     expect(clear()).toBeNull();
+  });
+
+  test("says when the cleared camps come back, small camps and buffs on lines of their own", async () => {
+    render(() => <Overlay />);
+    const lines = () => [...document.querySelectorAll(".respawns")].map((p) => p.textContent);
+    await update(midGame());
+    expect(lines()).toEqual([]);
+
+    const camp = (at: number) => ({ at, buff: false });
+    const buff = (at: number) => ({ at, buff: true });
+    await update({ ...midGame(), respawns: [camp(253), camp(280), camp(304), camp(338), buff(391), buff(490)] });
+    expect(lines()).toEqual(["Camps up 4:13 · 4:40 · 5:04", "Buffs up 6:31 · 8:10"]);
+
+    await update({ ...midGame(), respawns: [buff(391), buff(490)] });
+    expect(lines()).toEqual(["Buffs up 6:31 · 8:10"]);
   });
 
   test("stays faint and still until Tab holds it forward, then drags with the mouse", async () => {

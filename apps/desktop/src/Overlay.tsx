@@ -6,6 +6,7 @@ import { maxOrder } from "./BuildPanel";
 import { FULL_CLEAR, preciseClock } from "./clear";
 import { progressParts, STATE_LABEL } from "./goals";
 import { Icon } from "./icons";
+import { clock } from "./PacePanel";
 import type { Overlay as OverlayData } from "./types";
 
 /**
@@ -86,6 +87,22 @@ export function Overlay() {
               </Line>
             )}
           </Show>
+          <For each={RESPAWN_LINES}>
+            {(line) => {
+              const times = () =>
+                o()
+                  .respawns.filter((r) => r.buff === line.buff)
+                  .slice(0, RESPAWNS_SHOWN)
+                  .map((r) => clock(r.at));
+              return (
+                <Show when={times().length > 0}>
+                  <Line class="respawns" label={line.label} title="When the camps of your first clear come back">
+                    <b>{times().join(" · ")}</b>
+                  </Line>
+                </Show>
+              );
+            }}
+          </For>
           <Show when={o().next_skill}>
             {(skill) => (
               <>
@@ -123,6 +140,14 @@ export function Overlay() {
     </Show>
   );
 }
+
+/** Respawns shown on each line. */
+const RESPAWNS_SHOWN = 3;
+/** Small camps and buffs come back on lines of their own: a buff takes five minutes, the rest 2:15. */
+const RESPAWN_LINES = [
+  { label: "Camps up", buff: false },
+  { label: "Buffs up", buff: true },
+] as const;
 
 /**
  * One line of the overlay, read in a glance: a label in the fixed first column, then a hero in Saira

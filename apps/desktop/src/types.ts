@@ -185,6 +185,16 @@ export interface Overlay {
   goal: GoalProgress | null;
   pace: Pace | null;
   clear: ClearSplit | null;
+  /** When the first clear's camps come back, soonest first, once that clear is over. */
+  respawns: Respawn[];
+}
+
+/** When a camp the player cleared comes back. */
+export interface Respawn {
+  /** Game time in whole seconds. */
+  at: number;
+  /** Blue or red buff; any other camp otherwise. */
+  buff: boolean;
 }
 
 /**

@@ -415,14 +415,15 @@ impl GameLog {
         self.history.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Records the moment and answers where the first clear stands against the fastest one.
-    fn follow(&self, game: &LiveGame) -> Option<clear::Split> {
-        let camps = {
+    /// Records the moment and answers where the first clear stands against the fastest one, and
+    /// when its camps come back.
+    fn follow(&self, game: &LiveGame) -> (Option<clear::Split>, Vec<clear::Respawn>) {
+        let (camps, respawns) = {
             let mut tape = self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             tape.update(game);
-            tape.clear_on_overlay()
+            (tape.clear_on_overlay(), tape.respawns())
         };
-        self.history().split(&game.champion, &camps)
+        (self.history().split(&game.champion, &camps), respawns)
     }
 
     /// Keeps the game that just ended, and starts a fresh tape.
@@ -479,10 +480,11 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
     let goals = handle.state::<Goals>();
     let log = handle.state::<GameLog>();
     if let Some(game) = game {
-        let clear = log.follow(&game);
+        let (clear, respawns) = log.follow(&game);
         handle.state::<AppState>().overlay(&game).await.ok().flatten().map(|mut o| {
             o.goal = goals.follow(&game);
             o.clear = clear;
+            o.respawns = respawns;
             o
         })
     } else {
@@ -1201,7 +1203,7 @@ mod tests {
 
         let log = GameLog::open(path.clone());
         for name in ["early", "mid", "late", "ended"] {
-            assert_eq!(log.follow(&read(name)), None, "no first clear on the overlay");
+            assert_eq!(log.follow(&read(name)), (None, vec![]), "no first clear on the overlay");
         }
         log.finish_game(history::Ended { at: 7, game_id: Some(42), patch: Some("16.23".into()), player: None })
             .unwrap();

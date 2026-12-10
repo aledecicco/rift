@@ -980,6 +980,7 @@ export async function installPreview() {
 
   if (params.get("window") === "overlay") {
     const item = (id: number, name: string, owned: boolean) => ({ item: { id, name, gold: 0 }, owned });
+    const camp = Number(params.get("camp") ?? 6);
     setTimeout(
       () =>
         void emit("overlay", {
@@ -998,7 +999,21 @@ export async function installPreview() {
           next_item_gold: 1150,
           goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" },
           pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
-          clear: { camp: 4, at: 170.5, best: 168.9 },
+          // `?camp=1` to `?camp=5` shows the first clear running; by default it is done, at 3:23.4,
+          // and its camps' respawns show, as they do from eight seconds after the sixth camp.
+          ...(camp < 6
+            ? { clear: { camp, at: [91, 118, 145, 169.4, 190.7][camp - 1] ?? 0, best: 168.9 }, respawns: [] }
+            : {
+                clear: { camp: 6, at: 203.4, best: 205.1 },
+                respawns: [
+                  { at: 253, buff: false },
+                  { at: 280, buff: false },
+                  { at: 304, buff: false },
+                  { at: 338, buff: false },
+                  { at: 391, buff: true },
+                  { at: 490, buff: true },
+                ],
+              }),
         }),
       300,
     );

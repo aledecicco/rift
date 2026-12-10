@@ -31,6 +31,8 @@ pub struct Overlay {
     pub pace: Option<Pace>,
     /// The jungle clear against the player's fastest, filled in by the caller.
     pub clear: Option<crate::clear::Split>,
+    /// When the jungle clear's camps come back, soonest first, filled in by the caller.
+    pub respawns: Vec<crate::clear::Respawn>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -130,6 +132,7 @@ pub fn derive(
             .map(|price| price.saturating_sub(game.current_gold)),
         goal: None,
         clear: None,
+        respawns: Vec::new(),
         pace: benchmark.and_then(|b| pace(game, b)),
     }
 }
