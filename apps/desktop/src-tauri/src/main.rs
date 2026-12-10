@@ -1218,6 +1218,19 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     Ok(())
 }
 
+/// Closing the main window quits Rift. The windows over the game stay open, hidden, between games,
+/// and Tauri quits only once the last window is gone, so they close with it.
+fn quit_with_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event: tauri::RunEvent) {
+    if let tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { .. }, .. } = event
+        && label == "main"
+    {
+        for window in app.webview_windows().into_values() {
+            // Only fails for a window already gone.
+            let _ = window.destroy();
+        }
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let http = reqwest::Client::builder().user_agent(concat!("Rift/", env!("CARGO_PKG_VERSION"))).build()?;
     let mut state = AppState::new(http, ddragon::BASE_URL.to_owned(), StatsSource::from_env());
@@ -1278,7 +1291,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             check_update,
             install_update
         ])
-        .run(context)?;
+        .build(context)?
+        .run(quit_with_main);
     Ok(())
 }
 
@@ -1815,5 +1829,50 @@ mod tests {
     fn errors_reach_the_ui_as_messages() {
         let json = serde_json::to_string(&Error::Malformed("versions.json is empty")).unwrap();
         assert_eq!(json, "\"unexpected data: versions.json is empty\"");
+    }
+
+    /// Closes the overlay, then the main window, in an app with the windows over the game hidden,
+    /// and hears each close and the app's exit, in order.
+    #[test]
+    fn closing_the_main_window_quits_and_closing_the_overlay_does_not() {
+        let (done, heard) = std::sync::mpsc::channel();
+        // The app runs until it exits, which a broken quit never does.
+        std::thread::spawn(move || {
+            use tauri::test::{mock_builder, mock_context, noop_assets};
+            use tauri::{RunEvent, WindowEvent};
+            let app = mock_builder().build(mock_context(noop_assets())).unwrap();
+            for label in ["main", "overlay", "glow"] {
+                let window = tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::default());
+                window.visible(label == "main").build().unwrap();
+            }
+            let close = |app: &tauri::AppHandle<_>, label| app.get_webview_window(label).unwrap().close().unwrap();
+            let mut seen = Vec::new();
+            let _ = app.run_return(move |app, event| {
+                let heard = match &event {
+                    // A window closed before the app runs goes without a word.
+                    RunEvent::Ready => {
+                        close(app, "overlay");
+                        None
+                    }
+                    RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { .. }, .. } => {
+                        Some(label.clone())
+                    }
+                    RunEvent::ExitRequested { .. } => Some("exit".to_owned()),
+                    _ => None,
+                };
+                quit_with_main(app, event);
+                let Some(heard) = heard else { return };
+                if heard == "overlay" {
+                    close(app, "main");
+                }
+                seen.push(heard);
+                if seen.last().is_some_and(|h| h == "exit") {
+                    let _ = done.send(seen.clone());
+                }
+            });
+        });
+
+        let heard = heard.recv_timeout(Duration::from_secs(30)).expect("the app kept running");
+        assert_eq!(heard, ["overlay", "main", "exit"]);
     }
 }
