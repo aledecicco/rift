@@ -5,6 +5,8 @@ The key never reaches the desktop app, as Riot requires.
 
 ## Run it locally
 
+`scripts/rift-dev.sh` does all of the steps below in one command. It asks for the key without showing it, starts the server with the crawler, and runs the desktop app against it. On Windows, `rift-dev.ps1` in CI's `rift-server-windows` artifact does the same for the installed Rift. To run the steps yourself:
+
 1. Sign in at [developer.riotgames.com](https://developer.riotgames.com) and copy your development key. Keep it out of the repo and out of chat.
 2. Start the server with the key in its environment:
 
