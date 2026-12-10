@@ -87,6 +87,21 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_slow_or_failed_poll_mid_game_does_not_end_it() {
+        let server = game(vec![
+            ResponseTemplate::new(200).set_body_json(fixture("early")),
+            ResponseTemplate::new(200).set_body_json(fixture("early")).set_delay(Duration::from_millis(50)),
+            ResponseTemplate::new(404),
+            ResponseTemplate::new(200).set_body_json(fixture("mid")),
+        ])
+        .await;
+
+        let seen = reported(&server, 6, |g| g.level).await;
+
+        assert_eq!(seen, [Some(1), Some(7)], "the game goes on through a poll that times out and one that fails");
+    }
+
+    #[tokio::test]
     async fn says_nothing_when_no_game_runs() {
         assert_eq!(reported(&game(vec![]).await, 4, |g| g.level).await, []);
     }
