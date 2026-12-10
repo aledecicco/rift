@@ -1,9 +1,10 @@
-import { createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { championArt, fetchGoals } from "./api";
 import { BuildPanel } from "./BuildPanel";
 import type { Rarity } from "./badges";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
+import { followSelection, type Selection } from "./draft";
 import { GameBuild } from "./GameBuild";
 import { GameHighlights } from "./GameReview";
 import { BadgeRuns, GameReview } from "./GamesPage";
@@ -43,7 +44,10 @@ export function DraftNow(props: {
   onOpen: (slug: string) => void;
 }) {
   const me = () => props.select.allies.find((p) => p.is_me);
-  const mine = () => props.catalog.champions.find((c) => c.id === (me()?.champion ?? null));
+  /** The champion a ban just took from the player, until they select another. */
+  const lost = createMemo<Selection>((before) => followSelection(before, props.select));
+  const banned = () => props.catalog.champions.find((c) => c.id === lost().banned);
+  const mine = () => (banned() ? undefined : props.catalog.champions.find((c) => c.id === (me()?.champion ?? null)));
   /**
    * The build's roles in order: the lane the client assigned, then the player's own roles the
    * champion is played in, then its other roles.
@@ -58,6 +62,17 @@ export function DraftNow(props: {
     <article class="now draft-now">
       <ChampSelectPanel select={props.select} catalog={props.catalog} onOpen={props.onOpen} />
       <div class="draft-center">
+        <Show when={banned()}>
+          {(c) => (
+            <section class="my-pick struck" aria-label="Your pick was banned">
+              <img class="stage-art" src={championArt("splash", c().slug)} alt="" />
+              <h2>{c().name}</h2>
+              <span class="struck-tag" role="status">
+                Banned
+              </span>
+            </section>
+          )}
+        </Show>
         <Show
           when={mine()}
           fallback={

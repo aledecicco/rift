@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { likelyOpponent, mainRole, myRole, suggest, unavailable } from "./draft";
+import { banSuggestions, followSelection, likelyOpponent, mainRole, myRole, suggest, unavailable } from "./draft";
 import type { ChampSelect, ChampSelectPlayer, Matchups, StatsSnapshot } from "./types";
 
 const player = (cell_id: number, overrides: Partial<ChampSelectPlayer> = {}): ChampSelectPlayer => ({
@@ -104,5 +104,90 @@ describe("draft help", () => {
       rows: [1, 2, 3, 4].map((champion) => ({ champion, role: "MIDDLE", games: 1000, wins: 500 })),
     };
     expect(suggest(select({ enemies: [] }), [4, 3, 2, 1], even, new Map()).map((p) => p.champion)).toEqual([4, 3, 2]);
+  });
+
+  // A patch a few thousand games old: nothing has the games for a win rate yet.
+  const thin: StatsSnapshot = {
+    patch: "16.23",
+    rank: "ALL",
+    total_matches: 2_000,
+    bans: [
+      [238, 600],
+      [157, 500],
+      [61, 90],
+      [134, 0],
+    ],
+    rows: [
+      { champion: 103, role: "MIDDLE", games: 60, wins: 33 },
+      { champion: 61, role: "MIDDLE", games: 40, wins: 30 },
+      { champion: 134, role: "MIDDLE", games: 30, wins: 15 },
+      { champion: 238, role: "MIDDLE", games: 80, wins: 40 },
+      { champion: 157, role: "MIDDLE", games: 20, wins: 10 },
+      { champion: 157, role: "TOP", games: 45, wins: 22 },
+      { champion: 99, role: "MIDDLE", games: 4, wins: 3 },
+      { champion: 99, role: "UTILITY", games: 70, wins: 35 },
+    ],
+  };
+
+  test("still suggests the pool on a thin patch, without a win rate, by where each champion is played", () => {
+    const open = select({ enemies: [] });
+    const picks = suggest(open, [99, 134, 157, 103, 1], thin, new Map());
+    expect(
+      picks.map((p) => [p.champion, p.estimate]),
+      "mid is the main role of Syndra and Ahri; not of Lux or Yasuo; champion 1 is unknown",
+    ).toEqual([
+      [134, null],
+      [103, null],
+    ]);
+    const mine = suggest(open, [99, 134, 157, 103, 1], thin, new Map(), new Set([99, 1]));
+    expect(
+      mine.map((p) => p.champion),
+      "the player's own games in the role count too",
+    ).toEqual([99, 134, 103]);
+    const mixed = { ...thin, rows: [...thin.rows, { champion: 1, role: "MIDDLE" as const, games: 400, wins: 180 }] };
+    expect(
+      suggest(open, [134, 1], mixed, new Map()).map((p) => p.champion),
+      "a pick with a win rate comes first",
+    ).toEqual([1, 134]);
+  });
+
+  test("suggests the lane's proven bans, then its most banned champions when too few are proven", () => {
+    const banning = select({ enemies: [] });
+    expect(banSuggestions(banning, snapshot), "best proven win rate first").toEqual([134, 103, 238]);
+    expect(banSuggestions(banning, thin), "Yasuo is a top laner here, Syndra is never banned").toEqual([238, 61]);
+    const hovered = select({
+      enemies: [],
+      allies: [player(0, { banning: 238 }), player(1, { position: "MIDDLE", is_me: true })],
+    });
+    expect(banSuggestions(hovered, thin), "a teammate already hovers Zed").toEqual([61]);
+    const one = { ...thin, rows: [...thin.rows, { champion: 1, role: "MIDDLE" as const, games: 300, wins: 170 }] };
+    expect(banSuggestions(banning, one), "the proven one leads").toEqual([1, 238, 61]);
+  });
+
+  test("notices a ban landing on the champion the player had selected, until they select another", () => {
+    const me = (overrides: Partial<ChampSelectPlayer>) => [
+      player(1, { position: "MIDDLE", is_me: true, ...overrides }),
+    ];
+    let seen = followSelection(undefined, select({ allies: me({ champion: 103, pick: "intent" }) }));
+    expect(seen).toEqual({ selected: 103, banned: null });
+    seen = followSelection(seen, select({ allies: me({ champion: 103, pick: "intent" }), ally_bans: [61] }));
+    expect(seen, "another ban changes nothing").toEqual({ selected: 103, banned: null });
+    seen = followSelection(seen, select({ allies: me({ champion: 103, pick: "intent" }), enemy_bans: [103] }));
+    expect(seen, "the client may keep showing the banned champion").toEqual({ selected: null, banned: 103 });
+    seen = followSelection(seen, select({ allies: me({}), enemy_bans: [103] }));
+    expect(seen).toEqual({ selected: null, banned: 103 });
+    seen = followSelection(seen, select({ allies: me({ champion: 61, pick: "hovering" }), enemy_bans: [103] }));
+    expect(seen, "a new selection ends it").toEqual({ selected: 61, banned: null });
+
+    const joined = followSelection(
+      undefined,
+      select({ allies: me({ champion: 103, pick: "hovering" }), enemy_bans: [103] }),
+    );
+    expect(joined, "a ban from before Rift was watching is no news").toEqual({ selected: null, banned: null });
+    const locked = followSelection(
+      { selected: 103, banned: null },
+      select({ allies: me({ champion: 103, pick: "locked" }) }),
+    );
+    expect(locked, "a locked pick cannot be banned").toEqual({ selected: null, banned: null });
   });
 });

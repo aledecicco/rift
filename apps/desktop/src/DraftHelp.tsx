@@ -1,10 +1,10 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchMatchups, fetchMyChampions } from "./api";
+import { championIcon, fetchGames, fetchMatchups, fetchMyChampions } from "./api";
 import { champions, type Damage, damageOf, readComp } from "./comp";
-import { banSuggestions, likelyOpponent, myRole, type Suggestion, suggest } from "./draft";
+import { banSuggestions, likelyOpponent, MIN_ROLE_GAMES, myRole, type Suggestion, suggest } from "./draft";
 import { OpponentNotes } from "./OpponentNotes";
 import { percent, ROLE_LABEL } from "./tier";
-import type { Catalog, ChampionId, ChampSelect, RankFilter, Role, StatsSnapshot } from "./types";
+import type { Catalog, ChampionId, ChampSelect, GameRecord, RankFilter, Role, StatsSnapshot } from "./types";
 
 interface Props {
   select: ChampSelect;
@@ -43,7 +43,8 @@ export function DraftHelp(props: Props) {
   const bans = () => (banning() ? banSuggestions(props.select, props.snapshot) : []);
   const rate = (id: ChampionId) => {
     const row = props.snapshot.rows.find((r) => r.champion === id && r.role === role());
-    return row ? percent(row.wins / row.games) : "";
+    // A ban that is there for how often the lane bans it has no win rate worth showing.
+    return row && row.games >= MIN_ROLE_GAMES ? percent(row.wins / row.games) : "";
   };
 
   return (
@@ -109,12 +110,23 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
   const table = createMemo(() =>
     pool().length > 0 ? fetchMatchups(pool(), props.role, props.rank).catch(() => []) : Promise.resolve([]),
   );
-  const picks = () => suggest(props.select, pool(), props.snapshot, new Map(table().map((m) => [m.champion, m])));
+  const games = createMemo(() => fetchGames().catch((): GameRecord[] => []));
+  /** The champions the player has played in this role, in their recorded games. */
+  const played = () =>
+    new Set(
+      games()
+        .filter((g) => g.role === props.role)
+        .flatMap((g) => props.catalog.champions.find((c) => c.slug === g.champion)?.id ?? []),
+    );
+  const picks = () =>
+    suggest(props.select, pool(), props.snapshot, new Map(table().map((m) => [m.champion, m])), played());
   const champion = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id);
-  const why = (s: Suggestion) =>
-    s.matchup
+  const why = (s: Suggestion): { label: string; rate: number | null } => {
+    if (s.estimate === null) return { label: "No win rate yet this patch", rate: null };
+    return s.matchup
       ? { label: `Win rate vs ${champion(s.matchup.opponent)?.name ?? "them"}`, rate: s.matchup.wins / s.matchup.games }
       : { label: `Win rate as ${ROLE_LABEL[props.role]}`, rate: s.wins / s.games };
+  };
 
   return (
     <section class="draft-help picks" aria-label="Picks for you">
@@ -127,7 +139,9 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
           <Show when={pool().length > 0} fallback={<p class="meta">No champions of yours to pick from yet.</p>}>
             <Show
               when={picks().length > 0}
-              fallback={<p class="meta">None of your recent champions is free for this role.</p>}
+              fallback={
+                <p class="meta">None of your recent champions fits {ROLE_LABEL[props.role]} and is still free.</p>
+              }
             >
               <ol class="suggestions">
                 <For each={picks()}>
@@ -145,7 +159,7 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
                               <span class="tag">Balances your damage</span>
                             </Show>
                           </span>
-                          <b class="rate">{percent(why(s).rate)}</b>
+                          <Show when={why(s).rate}>{(rate) => <b class="rate">{percent(rate())}</b>}</Show>
                         </li>
                       )}
                     </Show>
