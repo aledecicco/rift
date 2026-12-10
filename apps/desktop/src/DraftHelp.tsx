@@ -3,7 +3,7 @@ import { championIcon, fetchMatchups, fetchMyChampions } from "./api";
 import { champions, damageOf, readComp } from "./comp";
 import { banSuggestions, likelyOpponent, myRole, type Suggestion, suggest } from "./draft";
 import { OpponentNotes } from "./OpponentNotes";
-import { percent, ROLE_LABEL, winInterval } from "./tier";
+import { percent, ROLE_LABEL } from "./tier";
 import type { Catalog, ChampionId, ChampSelect, RankFilter, StatsSnapshot } from "./types";
 
 interface Props {
@@ -50,12 +50,11 @@ export function DraftHelp(props: Props) {
   const picks = () => suggest(props.select, pool(), props.snapshot, new Map(table().map((m) => [m.champion, m])));
   const reason = (s: Suggestion) => {
     if (s.matchup) {
-      const [low, high] = winInterval(s.matchup.wins, s.matchup.games);
       const vs = champion(s.matchup.opponent)?.name ?? "them";
-      return `${percent(s.matchup.wins / s.matchup.games)} into ${vs} over ${s.matchup.games.toLocaleString("en-US")} games (likely ${percent(low)}–${percent(high)})`;
+      return `${percent(s.matchup.wins / s.matchup.games)} vs ${vs} · ${s.matchup.games.toLocaleString("en-US")} games`;
     }
     const r = role();
-    return `${percent(s.wins / s.games)} ${r ? `as ${ROLE_LABEL[r]}` : ""} this patch over ${s.games.toLocaleString("en-US")} games`;
+    return `${percent(s.wins / s.games)}${r ? ` as ${ROLE_LABEL[r]}` : ""} · ${s.games.toLocaleString("en-US")} games`;
   };
 
   return (
@@ -64,7 +63,7 @@ export function DraftHelp(props: Props) {
         <section class="draft-help" aria-label="Picks from your champions">
           <h3>
             From your champions · {ROLE_LABEL[r()]}
-            <Show when={opponent()}>{(o) => <span class="dim"> · likely against {o().name}</span>}</Show>
+            <Show when={opponent()}>{(o) => <span class="dim"> · vs {o().name}</span>}</Show>
           </h3>
           <Show when={opponent()}>
             {(o) => (
@@ -86,9 +85,11 @@ export function DraftHelp(props: Props) {
                     <Show when={champion(id)}>
                       {(c) => (
                         <li>
-                          <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
-                          <span class="name">{c().name}</span>
-                          <span class="dim">{rate(id)}</span>
+                          <button type="button" onClick={() => props.onOpen(c().slug)}>
+                            <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
+                            <span class="name">{c().name}</span>
+                            <span class="dim">{rate(id)}</span>
+                          </button>
                         </li>
                       )}
                     </Show>
@@ -104,12 +105,7 @@ export function DraftHelp(props: Props) {
           </Show>
           <Errored fallback={<p class="meta">Rift could not read your champions from the client.</p>}>
             <Loading fallback={<p class="meta">Reading your champions…</p>}>
-              <Show
-                when={pool().length > 0}
-                fallback={
-                  <p class="meta">Rift suggests from the champions you play once it can read them from the client.</p>
-                }
-              >
+              <Show when={pool().length > 0} fallback={<p class="meta">No champions of yours to pick from yet.</p>}>
                 <Show
                   when={picks().length > 0}
                   fallback={<p class="meta">None of your recent champions is free for this role.</p>}
@@ -120,8 +116,13 @@ export function DraftHelp(props: Props) {
                         <Show when={champion(s.champion)}>
                           {(c) => (
                             <li>
-                              <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
-                              <button type="button" class="link" onClick={() => props.onOpen(c().slug)}>
+                              <button type="button" class="link pick" onClick={() => props.onOpen(c().slug)}>
+                                <img
+                                  src={championIcon(props.catalog.version, c().slug)}
+                                  alt=""
+                                  width="32"
+                                  height="32"
+                                />
                                 {c().name}
                               </button>
                               <span class="dim">{reason(s)}</span>

@@ -3,7 +3,7 @@ import { championIcon, fetchBenchmark, fetchMatchups } from "./api";
 import { lane } from "./lane";
 import { OpponentNotes } from "./OpponentNotes";
 import { clock } from "./PacePanel";
-import { percent, winInterval } from "./tier";
+import { percent } from "./tier";
 import type { Benchmark, Catalog, LivePlayer, RankFilter } from "./types";
 
 /** Typical seconds into the game of the first and second core item, where known. */
@@ -15,7 +15,12 @@ const time = (seconds: number | undefined) => (seconds === undefined ? "–" : c
  * side usually completes its first two items, and the player's own record and notes against the
  * opponent. Before the game starts, from public numbers and the player's own games.
  */
-export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank: RankFilter }) {
+export function LanePlan(props: {
+  players: LivePlayer[];
+  catalog: Catalog;
+  rank: RankFilter;
+  onOpen: (slug: string) => void;
+}) {
   const pair = () => lane(props.players);
   return (
     <Show when={pair()}>
@@ -40,8 +45,10 @@ export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank:
           <section class="lane-plan" aria-label="Lane plan">
             <h3>
               <span class="dim">vs</span>
-              <img src={championIcon(props.catalog.version, p().opponent.champion)} alt="" width="28" height="28" />
-              {name(p().opponent.champion)}
+              <button type="button" class="link pick" onClick={() => props.onOpen(p().opponent.champion)}>
+                <img src={championIcon(props.catalog.version, p().opponent.champion)} alt="" width="28" height="28" />
+                {name(p().opponent.champion)}
+              </button>
             </h3>
             <Errored fallback={null}>
               <Loading fallback={<p class="meta">Reading the matchup…</p>}>
@@ -52,10 +59,7 @@ export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank:
                         <b>Lane win rate</b>
                         <span>{percent(m().wins / m().games)}</span>
                       </span>
-                      <span class="dim">
-                        this patch · likely {winInterval(m().wins, m().games).map(percent).join("–")} · {m().games}{" "}
-                        games
-                      </span>
+                      <span class="dim">this patch · {m().games.toLocaleString("en-US")} games</span>
                     </p>
                   )}
                 </Show>

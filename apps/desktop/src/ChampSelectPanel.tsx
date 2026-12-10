@@ -48,7 +48,11 @@ export function ChampSelectPanel(props: Props) {
             title={`${champion(ban.id)?.name ?? "?"}${ban.hovered ? " (hovered)" : ""}`}
           >
             <Show when={champion(ban.id)} fallback={<span class="dim">?</span>}>
-              {(c) => <img src={championIcon(props.catalog.version, c().slug)} alt={c().name} width="24" height="24" />}
+              {(c) => (
+                <button type="button" class="link" onClick={() => props.onOpen(c().slug)}>
+                  <img src={championIcon(props.catalog.version, c().slug)} alt={c().name} width="24" height="24" />
+                </button>
+              )}
             </Show>
           </li>
         )}

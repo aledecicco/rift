@@ -85,6 +85,8 @@ describe("Home", () => {
     serve(unranked);
     const onGo = vi.fn();
     const onOpen = vi.fn();
+    const onOpenGame = vi.fn();
+    const onOpenPlayer = vi.fn();
     const user = userEvent.setup();
     const games = [
       game({ ended_at: NOW - 30 * 60_000, champion: "Ahri", won: null, seconds: 1200 }),
@@ -95,7 +97,10 @@ describe("Home", () => {
         catalog={catalog}
         games={games}
         rows={tierRows(catalog, snapshot)}
+        online
         onOpen={onOpen}
+        onOpenGame={onOpenGame}
+        onOpenPlayer={onOpenPlayer}
         onGo={onGo}
         now={() => NOW}
       />
@@ -109,14 +114,12 @@ describe("Home", () => {
     expect(screen.getByRole("heading", { name: "Best Mid picks" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Patch 16.23/ }));
-    await user.click(screen.getByRole("button", { name: /Last game/ }));
     await user.click(screen.getByRole("button", { name: "All games" }));
     await user.click(screen.getByRole("button", { name: "Tier list" }));
     const more = within(screen.getByRole("navigation", { name: "More" }));
     for (const b of more.getAllByRole("button")) await user.click(b);
     expect(onGo.mock.calls.map((c) => c[0])).toEqual([
       "patch-notes",
-      "games",
       "games",
       "champions",
       "insights",
@@ -125,11 +128,19 @@ describe("Home", () => {
       "games",
     ]);
 
+    await user.click(screen.getByRole("button", { name: /Last game/ }));
+    const recent = within(screen.getByRole("region", { name: "Recent games" }));
+    await user.click(recent.getByRole("button", { name: /Wukong/ }));
+    expect(onOpenGame.mock.calls).toEqual([[NOW - 30 * 60_000], [NOW - 3 * 24 * 3_600_000]]);
+
+    await user.click(screen.getByRole("button", { name: /^Fennec#EUW/ }));
+    expect(onOpenPlayer).toHaveBeenCalledWith("Fennec#EUW");
+
     await user.click(
       within(screen.getByRole("region", { name: "Your champions" })).getAllByRole("button")[1] as HTMLElement,
     );
     await user.click(
-      within(screen.getByRole("region", { name: "Top champions" })).getByRole("button", { name: "Ahri" }),
+      within(screen.getByRole("region", { name: "Top champions" })).getByRole("button", { name: /Ahri/ }),
     );
     expect(onOpen.mock.calls).toEqual([["MonkeyKing"], ["Ahri"]]);
   });
@@ -137,15 +148,42 @@ describe("Home", () => {
   test("says when the player's champions did not change, and does without the patch", async () => {
     serve(unranked, { ...notes, champions: [] });
     const { unmount } = render(() => (
-      <Home catalog={catalog} games={[game()]} rows={[]} onOpen={() => {}} onGo={() => {}} now={() => NOW} />
+      <Home
+        catalog={catalog}
+        games={[game()]}
+        rows={[]}
+        online
+        onOpen={() => {}}
+        onOpenGame={() => {}}
+        onOpenPlayer={() => {}}
+        onGo={() => {}}
+        now={() => NOW}
+      />
     ));
     expect(await screen.findByText("Your champions are unchanged.")).toBeTruthy();
     unmount();
 
     serve(unranked, new Error("offline"));
-    render(() => <Home catalog={catalog} games={[]} rows={[]} onOpen={() => {}} onGo={() => {}} />);
+    const onGo = vi.fn();
+    render(() => (
+      <Home
+        catalog={catalog}
+        games={[]}
+        rows={[]}
+        online={false}
+        onOpen={() => {}}
+        onOpenGame={() => {}}
+        onOpenPlayer={() => {}}
+        onGo={onGo}
+      />
+    ));
     expect(await screen.findByText("Unranked · level 31")).toBeTruthy();
     expect(screen.queryByText(/^Patch/)).toBeNull();
     expect(screen.getByRole("heading", { name: "Best picks" })).toBeTruthy();
+    const boards = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Boards/ });
+    expect((boards as HTMLButtonElement).disabled).toBe(true);
+    expect(boards.textContent).toContain("Not open yet");
+    await userEvent.setup().click(boards);
+    expect(onGo).not.toHaveBeenCalled();
   });
 });

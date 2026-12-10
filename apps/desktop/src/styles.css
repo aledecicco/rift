@@ -840,30 +840,53 @@ footer {
   padding: 0;
   list-style: none;
 }
-.recent li {
+.recent li,
+.peek li {
+  border-top: 1px solid var(--line);
+}
+.recent-row,
+.peek-row {
   display: grid;
-  grid-template-columns: 28px 22px 1fr 64px 52px 64px;
   align-items: center;
   gap: 10px;
-  padding: 5px 0;
-  border-top: 1px solid var(--line);
+  width: 100%;
+  min-height: 0;
+  padding: 5px 6px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.recent-row {
+  grid-template-columns: 28px 22px 1fr 64px 52px 64px;
+}
+.peek-row {
+  grid-template-columns: 24px 28px 1fr auto;
+}
+.recent-row .name,
+.peek-row .name {
+  font-weight: 600;
 }
 .recent li.win,
 .recent li.loss {
   color: inherit;
 }
-.peek .link {
-  color: var(--text);
-  text-align: left;
-  font-weight: 600;
+button.third {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
-.peek li {
-  display: grid;
-  grid-template-columns: 24px 28px 1fr auto;
+button.third > span {
+  display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 0;
-  border-top: 1px solid var(--line);
+  gap: 6px;
+  transition: background 150ms var(--ease);
+}
+button.third:hover:not(:disabled) {
+  background: none;
+}
+button.third:hover:not(:disabled) > span {
+  background: var(--raise);
 }
 .features {
   display: grid;
@@ -1216,11 +1239,13 @@ tbody tr:hover {
   padding: 0;
   list-style: none;
 }
-.ban-picks li {
+.ban-picks button {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 0;
   padding: 4px 10px 4px 4px;
+  border: 0;
   background: var(--raise);
   font-variant-numeric: tabular-nums;
 }
@@ -1360,6 +1385,11 @@ tbody tr:hover {
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
+}
+.lane-plan h3 .pick {
+  font-weight: 700;
+  text-transform: inherit;
+  letter-spacing: inherit;
 }
 .item-times {
   width: auto;

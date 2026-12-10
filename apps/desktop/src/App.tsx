@@ -26,9 +26,9 @@ import { ChampionPage } from "./ChampionPage";
 import { GamesPage } from "./GamesPage";
 import { type Destination, Home } from "./Home";
 import { InsightsPage } from "./InsightsPage";
-import { Icon } from "./icons";
 import { AfterNow, DraftNow, GameNow } from "./NowViews";
 import { PatchNotesPage } from "./PatchNotesPage";
+import { PlayerSearch } from "./PlayerSearch";
 import { ProfilePage } from "./ProfilePage";
 import { type LivePhase, livePhase, PHASE_LABEL } from "./phase";
 import { ReadyCheck } from "./ReadyCheck";
@@ -36,20 +36,22 @@ import { SignIn } from "./SignIn";
 import { TierList } from "./TierList";
 import { tierRows } from "./tier";
 import type { ChampSelect, GameRecord, LivePlayer, QueuePhase, RankFilter, Region } from "./types";
-import { REGIONS } from "./types";
 import { UpdateBanner } from "./UpdateBanner";
 
 type View =
   | { kind: "now" }
-  | { kind: Destination }
+  | { kind: Exclude<Destination, "games"> }
+  /** `game` is the `ended_at` of the game to show. */
+  | { kind: "games"; game?: number }
   | { kind: "champion"; slug: string }
   | { kind: "player"; region: Region; riotId: string };
 
-const SECTIONS: { kind: Destination; label: string }[] = [
-  { kind: "champions", label: "Champions" },
-  { kind: "games", label: "Games" },
-  { kind: "insights", label: "Insights" },
-  { kind: "boards", label: "Boards" },
+/** The sections, and whether each needs real numbers to show anything. */
+const SECTIONS: { kind: Destination; label: string; needsOnline: boolean }[] = [
+  { kind: "champions", label: "Champions", needsOnline: false },
+  { kind: "games", label: "Games", needsOnline: false },
+  { kind: "insights", label: "Insights", needsOnline: false },
+  { kind: "boards", label: "Boards", needsOnline: true },
 ];
 
 /** How often the app rechecks the clock, so a finished game leaves the Now tab on time. */
@@ -59,8 +61,6 @@ const QUEUE_MS = 1500;
 
 export function App(props: { now?: () => number }) {
   const [rank, setRank] = createSignal<RankFilter>("ALL");
-  const [region, setRegion] = createSignal<Region>("EUW1");
-  const [riotId, setRiotId] = createSignal("");
 
   // `?view=games` opens a section directly in the browser preview (src/preview).
   const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get("view") : null;
@@ -114,6 +114,17 @@ export function App(props: { now?: () => number }) {
 
   const catalog = createMemo(() => fetchCatalog());
   const stats = createMemo(() => fetchStats(rank()));
+  /** Whether real numbers come in, so what needs them can be used: false until they answer. */
+  const online = createMemo(
+    () =>
+      fetchStats("ALL").then(
+        (s) => !s.mocked,
+        () => false,
+      ),
+    { loadingValue: false },
+  );
+  /** The region the player plays on, as the client recorded it with their games. */
+  const ownRegion = (): Region => games().find((g) => g.player)?.player?.region ?? "EUW1";
   const rows = createMemo(() => tierRows(catalog(), stats().snapshot));
 
   const [movedOnFrom, setMovedOnFrom] = createSignal<number | null>(null);
@@ -151,11 +162,8 @@ export function App(props: { now?: () => number }) {
   };
   const goBack = () => go(back().kind === view().kind ? { kind: "now" } : back());
   const openChampion = (slug: string) => go({ kind: "champion", slug });
-  const openPlayer = (id: string) => go({ kind: "player", region: region(), riotId: id });
-  const searchPlayer = (e: SubmitEvent) => {
-    e.preventDefault();
-    if (riotId().trim()) openPlayer(riotId().trim());
-  };
+  /** Opens a player on the player's own region, as for the players of their game. */
+  const openPlayer = (id: string) => go({ kind: "player", region: ownRegion(), riotId: id });
 
   const championSlug = () => {
     const v = view();
@@ -164,6 +172,16 @@ export function App(props: { now?: () => number }) {
   const player = () => {
     const v = view();
     return v.kind === "player" ? v : null;
+  };
+  // Spread, not attributes, while the pages' owners add these props.
+  const pageProps = {
+    get online() {
+      return online();
+    },
+    get selected() {
+      const v = view();
+      return v.kind === "games" ? v.game : undefined;
+    },
   };
   const live = () => phase() !== "home";
   const calling = () => live() && view().kind !== "now";
@@ -191,6 +209,8 @@ export function App(props: { now?: () => number }) {
                 type="button"
                 class="tab"
                 aria-current={view().kind === s.kind ? "page" : undefined}
+                disabled={s.needsOnline && !online()}
+                title={s.needsOnline && !online() ? "Not open yet" : undefined}
                 onClick={() => go({ kind: s.kind })}
               >
                 {s.label}
@@ -214,28 +234,14 @@ export function App(props: { now?: () => number }) {
           <Errored fallback={null}>
             <Loading fallback={null}>
               <Show when={stats().mocked}>
-                <span class="mock" title="No stats server configured. Set RIFT_STATS_URL to use real data.">
+                <span class="mock" title="Made-up numbers, not real games">
                   Mock stats
                 </span>
               </Show>
             </Loading>
           </Errored>
-          <form class="player-search" aria-label="Find a player" onSubmit={searchPlayer}>
-            <select aria-label="Region" value={region()} onChange={(e) => setRegion(e.currentTarget.value as Region)}>
-              <For each={REGIONS}>{(r) => <option value={r}>{r}</option>}</For>
-            </select>
-            <input
-              type="search"
-              aria-label="Riot ID"
-              placeholder="Name#TAG"
-              value={riotId()}
-              onInput={(e) => setRiotId(e.currentTarget.value)}
-            />
-            <button type="submit" aria-label="Find player">
-              <Icon name="search" />
-            </button>
-          </form>
-          <SignIn />
+          <PlayerSearch region={ownRegion()} onFind={(region, riotId) => go({ kind: "player", region, riotId })} />
+          <SignIn online={online()} />
         </div>
       </header>
 
@@ -264,7 +270,8 @@ export function App(props: { now?: () => number }) {
                     players={players()}
                     catalog={catalog()}
                     rank={rank()}
-                    region={region()}
+                    region={ownRegion()}
+                    onOpen={openChampion}
                     onOpenPlayer={openPlayer}
                   />
                 )}
@@ -291,7 +298,10 @@ export function App(props: { now?: () => number }) {
                   catalog={catalog()}
                   games={games()}
                   rows={rows()}
+                  online={online()}
                   onOpen={openChampion}
+                  onOpenGame={(game) => go({ kind: "games", game })}
+                  onOpenPlayer={openPlayer}
                   onGo={(to) => go({ kind: to })}
                   now={props.now}
                 />
@@ -300,13 +310,13 @@ export function App(props: { now?: () => number }) {
                 <TierList catalog={catalog()} rows={rows()} rank={rank()} onRank={setRank} onOpen={openChampion} />
               </Match>
               <Match when={view().kind === "games"}>
-                <GamesPage catalog={catalog()} snapshot={stats().snapshot} />
+                <GamesPage catalog={catalog()} snapshot={stats().snapshot} {...pageProps} />
               </Match>
               <Match when={view().kind === "insights"}>
-                <InsightsPage catalog={catalog()} />
+                <InsightsPage catalog={catalog()} {...pageProps} />
               </Match>
               <Match when={view().kind === "boards"}>
-                <BoardsPage catalog={catalog()} />
+                <BoardsPage catalog={catalog()} {...pageProps} />
               </Match>
               <Match when={view().kind === "patch-notes"}>
                 <PatchNotesPage catalog={catalog()} onOpen={openChampion} />
@@ -330,7 +340,7 @@ export function App(props: { now?: () => number }) {
                     catalog={catalog()}
                     onBack={goBack}
                     onOpen={openChampion}
-                    onOpenPlayer={openPlayer}
+                    onOpenPlayer={(id) => go({ kind: "player", region: p().region, riotId: id })}
                   />
                 )}
               </Match>

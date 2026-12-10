@@ -64,9 +64,9 @@ describe("DraftHelp", () => {
     help(onOpen);
 
     const section = await screen.findByRole("region", { name: "Picks from your champions" });
-    expect(section.textContent).toContain("likely against Wukong");
+    expect(section.querySelector("h3")?.textContent).toBe("From your champions · Top · vs Wukong");
     const items = await within(section).findAllByRole("listitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Ahri60.0% into Wukong over 200 games (likely 53.1%–66.5%)"]);
+    expect(items.map((i) => i.textContent)).toEqual(["Ahri60.0% vs Wukong · 200 games"]);
     expect(asked).toEqual([{ champions: [103, 62], role: "TOP", rank: "ALL" }]);
 
     within(section).getByRole("button", { name: "Ahri" }).click();
@@ -83,7 +83,7 @@ describe("DraftHelp", () => {
   test("explains itself when the client has not said which champions the player plays", async () => {
     serve([]);
     help();
-    expect(await screen.findByText(/once it can read them from the client/)).toBeTruthy();
+    expect(await screen.findByText("No champions of yours to pick from yet.")).toBeTruthy();
   });
 
   test("suggests bans for the player's lane while they ban, leaving out champions too rare to meet", async () => {
@@ -97,13 +97,16 @@ describe("DraftHelp", () => {
       ally_bans: [],
       enemy_bans: [],
     };
-    render(() => <DraftHelp select={select} catalog={catalog} snapshot={snapshot} rank="ALL" onOpen={() => {}} />);
+    const onOpen = vi.fn();
+    render(() => <DraftHelp select={select} catalog={catalog} snapshot={snapshot} rank="ALL" onOpen={onOpen} />);
     const bans = await screen.findByRole("list", { name: "Bans to consider" });
     expect(
       within(bans)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual(["Wukong50.0%"]);
+    within(bans).getByRole("button").click();
+    expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
   });
 
   test("says so when every recent champion is taken", async () => {
