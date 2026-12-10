@@ -151,7 +151,7 @@ describe("Overlay", () => {
     await update({ ...midGame(), pace: { cs: 81, typical, standing: "ahead" } });
     expect(pace()?.textContent).toBe("CS 81 11 expected 70");
     expect(gap()?.className).toBe("gap ahead");
-    expect(gap()?.querySelector("svg")).toBeTruthy();
+    expect(within(gap() as HTMLElement).getByRole("img", { name: "ahead" })).toBeTruthy();
 
     await update({ ...midGame(), pace: { cs: 50, typical, standing: "behind" } });
     expect(pace()?.textContent).toBe("CS 50 20 expected 70");

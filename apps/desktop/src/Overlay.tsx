@@ -197,7 +197,7 @@ function Gap(props: { by: number; side: Side; unit?: "s" }) {
   return (
     <b class={["gap", props.side]}>
       <Show when={props.side !== "even"} fallback={props.by === 0 ? "Even" : `${props.by > 0 ? "+" : "−"}${amount()}`}>
-        <Icon name={props.side === "ahead" ? "up" : "down"} size={12} />
+        <Icon name={props.side === "ahead" ? "up" : "down"} size={12} label={props.side} />
         {amount()}
       </Show>
     </b>
