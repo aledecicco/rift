@@ -412,6 +412,14 @@ Five keys in a five-across grid, 4px apart, one tab each (P, Q, W, E, R) in a `t
 ### Build Tabs
 The champion's builds as a `tablist` over the picked one: the main build first, then up to three alternatives that differ in keystone or first legendary, auto-filled at 280px and 4px apart. Each tab is a 36px keystone, the four core items at 26px in buying order, and the win rate at 24px bold over its games in Dim 12px caps; the main one carries a MAIN chip in Paper. The picked tab flips to Paper and its chip to Ground. The runes, spells, items and skill order below, and the imports, are the picked build's. Win rates stay Paper: a tab is a choice, not a verdict.
 
+### Build Body
+The picked build under its tabs, read as a rundown the same way in champion select's narrow column and on the champion page: one row per part under a 1px Line rule, labelled in a fixed 56px column of Dim 13px Saira caps (RUNES, SPELLS, START, CORE, SKILLS) set on the middle of the row's first line. Each kind of icon holds one size.
+- **Runes:** a tree per style. Each heads its runes with its 20px style icon and 15px bold caps name; the secondary carries a SECONDARY tag in a Line outline. The keystone leads the primary tree at 48px with a 20px bold name on a Raise block; the other runes follow at 28px with 15px caps names, centred in their tree's icon column so every name lines up; the shards are smallest, 20px with 13px names under a Dim SHARDS. The two trees sit side by side with the shards under the secondary, and take three columns from 720px of body width.
+- **Spells and starting items:** Raise tiles 4px apart, a 32px icon inset 4px beside a 15px bold caps name.
+- **Core items:** the buying path, left to right: 40px icons over 12px caps names, a Ground step number (1 to 4) on each icon's top corner and a Dim arrow between.
+- **Skills:** MAX in Dim beside the max order at 18px bold, then the eighteen levels across, 2px apart on Raise, a rank taken at a level filled Ally Blue with the level on it.
+- Item and spell tiles keep a Bar square while their image loads, so nothing shifts.
+
 ### Verdict Tiles
 One finding per Bar tile, auto-filled at 220px: a Dim label, the win rate as a 52px hero (Ally Blue Ink when better, Rose when worse), a call chip beside it (BETTER on blue with an up arrow, WORSE on rose with a down arrow, SAME on Raise in Dim), a Dim label with the rate it is measured against, then one plain sentence on what it means. Used for Your patterns on the player's own profile and for Insights.
 

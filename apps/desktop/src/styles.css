@@ -1867,11 +1867,6 @@ tbody tr:hover {
   margin-bottom: 0;
   white-space: pre-line;
 }
-.key {
-  font: 700 1em var(--display);
-  color: var(--blue-ink);
-  margin-right: 4px;
-}
 .build-head {
   display: flex;
   align-items: baseline;
@@ -1940,56 +1935,237 @@ tbody tr:hover {
   background: var(--ground);
   color: var(--text);
 }
-.build-grid {
+/* The picked build as a rundown: a fixed label column, each row under a 1px Line rule. Each kind of
+   icon holds one size (48px keystone, 40px core items, 32px spells and items, 28px runes, 20px
+   shards and tree styles), and item and spell tiles keep a Bar square while their image loads. */
+.build-body {
+  container: build / inline-size;
+  margin: 12px 0 0;
+}
+.build-body > div {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
+  grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
 }
-.rune-columns {
-  display: flex;
-  gap: 24px;
+.build-body > div:last-child {
+  padding-bottom: 0;
 }
-.runes,
-.icons {
-  list-style: none;
-  padding: 0;
+/* Each label sits on the middle of its row's first line. */
+.build-body dt {
+  font: 700 13px var(--display);
+  line-height: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.build-body > div:has(.tiles, .core-path) dt {
+  line-height: 40px;
+}
+.build-body > div:has(.max-line) dt {
+  line-height: 22px;
+}
+.build-body dd {
+  min-width: 0;
   margin: 0;
+}
+.rune-tree {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "primary secondary" "primary shards";
+  align-content: start;
+  gap: 16px 20px;
+}
+@container build (min-width: 720px) {
+  .rune-tree {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: "primary secondary shards";
+  }
+}
+.tree {
+  --icon: 28px;
+}
+.tree.primary {
+  --icon: 48px;
+  grid-area: primary;
+}
+.tree.secondary {
+  grid-area: secondary;
+}
+.tree.shards {
+  --icon: 20px;
+  grid-area: shards;
+}
+.tree ul {
   display: grid;
   gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.runes li,
-.icons li {
+/* Every row of a tree centres its icon in the tree's icon column, so the names line up. */
+.tree-head,
+.tree li {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-.runes .style {
+  gap: 10px;
   font-family: var(--display);
   text-transform: uppercase;
+  line-height: 1.1;
+}
+.tree-head {
+  min-height: 20px;
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.tree-head img {
+  margin-inline: calc((var(--icon) - 20px) / 2);
+}
+.tree li {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+.tree li img {
+  margin-inline: calc((var(--icon) - 28px) / 2);
+}
+.tree.primary .tree-head,
+.tree.primary li {
+  padding-inline: 6px;
+}
+.tree li.keystone {
+  margin-bottom: 2px;
+  padding-block: 6px;
+  background: var(--raise);
+  font-size: 20px;
   font-weight: 700;
 }
-.shards {
-  margin-top: 10px;
-  font-size: 12px;
+.tree li.keystone img,
+.tree.shards li img {
+  margin-inline: 0;
 }
-.items {
+.tree.shards .tree-head {
+  padding-left: calc(var(--icon) + 10px);
+  color: var(--dim);
+}
+.tree.shards li {
+  font-size: 13px;
+}
+.tree-tag {
+  padding: 3px 6px 2px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.tiles {
   display: flex;
   flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.max-order {
+.tiles li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px 4px 4px;
+  background: var(--raise);
+  font: 700 15px var(--display);
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.tiles img,
+.core-path img {
+  background: var(--bar);
+}
+/* The core items in buying order: a Ground step number on each icon, a Dim arrow between. */
+.core-path {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: core;
+}
+.core-path li {
+  position: relative;
+  flex: 0 1 88px;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  counter-increment: core;
+  font: 700 12px / 1.1 var(--display);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.core-path li::before {
+  content: counter(core);
+  position: absolute;
+  top: -4px;
+  left: calc(50% - 24px);
+  z-index: 1;
+  min-width: 16px;
+  padding: 1px 2px 0;
+  background: var(--ground);
+  font-size: 11px;
+  text-align: center;
+}
+.core-path .icon {
+  position: absolute;
+  top: 13px;
+  left: -18px;
+  color: var(--dim);
+}
+.max-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+.max-line .label {
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.max-line .max-order {
   font: 700 18px var(--display);
+  word-spacing: 2px;
 }
+/* Eighteen levels across, 2px apart: a rank taken at a level is Ally Blue with the level on it. */
 .skills {
-  width: auto;
+  width: calc(100% + 4px);
+  max-width: 564px;
+  margin: -2px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+.skills tr:hover {
+  background: none;
 }
 .skills th,
 .skills td {
-  width: 24px;
   height: 24px;
   padding: 0;
+  border: 0;
   text-align: center;
-  border: 1px solid var(--line);
-  font-size: 11px;
+  font: 700 12px var(--display);
+}
+.skills th {
+  width: 20px;
+  color: var(--text);
+}
+.skills td {
+  background: var(--raise);
 }
 .skills td.taken {
   background: var(--blue);
@@ -3127,9 +3303,6 @@ tbody tr:hover {
   }
   .draft-now {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  }
-  .build-grid {
-    grid-template-columns: 1fr;
   }
   .features {
     grid-template-columns: 1fr 1fr;
