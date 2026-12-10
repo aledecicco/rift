@@ -52,18 +52,6 @@ pub fn highlights(t: &PlayerTimeline) -> Vec<Highlight> {
         .collect()
 }
 
-/// Progress of the clips being made, sent to the window as each one is done.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Progress {
-    pub game_id: u64,
-    pub total: usize,
-    /// The video files made so far.
-    pub made: Vec<String>,
-    /// Set when the clips stopped early.
-    pub error: Option<String>,
-    pub done: bool,
-}
-
 #[cfg(test)]
 mod tests {
     use rift_types::ChampionId;

@@ -1,12 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
-import { emit } from "@tauri-apps/api/event";
+import type { Channel } from "@tauri-apps/api/core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Rarity, rarities } from "./badges";
 import { GameReview } from "./GameReview";
 import { catalog } from "./testing/fixtures";
 import { death, game } from "./testing/games";
-import type { Badge, GameRecord, ReplayOpened } from "./types";
+import type { Badge, GameRecord, ReplayOpened, ReplayStep } from "./types";
 
 afterEach(async () => {
   cleanup();
@@ -16,7 +16,25 @@ afterEach(async () => {
 
 let submitted: unknown = null;
 
-function serve(opened: ReplayOpened = "watching", clips: ReplayOpened | Error = "watching") {
+/** One click on a replay as the app runs it: the steps it sends, then how it ends, once `until` settles. */
+type Run = { steps?: ReplayStep[]; until?: Promise<void>; ends?: ReplayOpened | Error };
+
+async function run(r: Run, args: unknown) {
+  for (const step of r.steps ?? []) (args as { onStep: Channel<ReplayStep> }).onStep.onmessage(step);
+  await r.until;
+  if (r.ends instanceof Error) throw r.ends.message;
+  return r.ends ?? "watching";
+}
+
+function gate() {
+  let open = () => {};
+  const until = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { until, open };
+}
+
+function serve(watch: Run = {}, clips: Run = {}) {
   const calls = { goals: [] as unknown[], watched: [] as unknown[], notes: [] as unknown[] };
   mockIPC(
     (cmd, args) => {
@@ -27,13 +45,11 @@ function serve(opened: ReplayOpened = "watching", clips: ReplayOpened | Error = 
         return { goal: null, results: [], streak: 0 };
       }
       if (cmd === "submit_game") return submitted;
-      if (cmd === "make_clips") {
-        if (clips instanceof Error) throw clips.message;
-        return clips;
-      }
+      if (cmd === "make_clips") return run(clips, args);
       if (cmd === "watch_moment") {
-        calls.watched.push(args);
-        return opened;
+        const { gameId, at } = args as { gameId: number; at: number };
+        calls.watched.push({ gameId, at });
+        return run(watch, args);
       }
       throw new Error(`unexpected ${cmd}`);
     },
@@ -64,15 +80,35 @@ describe("GameReview", () => {
     expect(deaths[1]?.textContent).toContain("2,100 gold unspent");
 
     fireEvent.click(within(shown).getByRole("button", { name: "Watch from 6:30" }));
-    expect(await screen.findByText(/Opening the replay/)).toBeTruthy();
+    expect(await screen.findByText("Playing from 6:30")).toBeTruthy();
     expect(watched).toEqual([{ gameId: 42, at: 405 }]);
   });
 
-  test("says when the replay cannot open", async () => {
-    serve("unavailable");
+  test("downloads the replay and plays from the moment in one click, saying each step", async () => {
+    const download = gate();
+    serve({ steps: [{ step: "downloading" }], until: download.until });
+    review(game({ deaths: [death({ at: 405 }), death({ at: 900 })] }));
+    const watch = await screen.findByRole("button", { name: "Watch from 6:30" });
+    fireEvent.click(watch);
+
+    expect(await screen.findByText("Downloading replay…")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Watch from 14:45" }) as HTMLButtonElement).disabled).toBe(true);
+    download.open();
+    expect(await screen.findByText("Playing from 6:30")).toBeTruthy();
+    expect((watch as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test("says plainly when the replay cannot open or jump", async () => {
+    serve({ ends: "unavailable" });
     review(game({ deaths: [death()] }));
     fireEvent.click(await screen.findByRole("button", { name: /Watch from/ }));
-    expect(await screen.findByText("This replay is no longer available.")).toBeTruthy();
+    expect(await screen.findByText("Replay not available for this game")).toBeTruthy();
+    cleanup();
+
+    serve({ steps: [{ step: "opening" }], ends: new Error("the replay's API did not answer") });
+    review(game({ deaths: [death()] }));
+    fireEvent.click(await screen.findByRole("button", { name: /Watch from/ }));
+    expect(await screen.findByText("Could not jump: the replay's API did not answer")).toBeTruthy();
   });
 
   test("keeps a note for the next time against the same opponent", async () => {
@@ -137,34 +173,55 @@ describe("GameReview", () => {
     expect(rare.querySelector(".rarity")?.textContent).toBe("legendary1 in 1,500 games");
   });
 
-  test("films the game's highlights and follows the clips as they are made", async () => {
-    serve();
+  test("films the game's highlights from one click and lists each clip", async () => {
+    const filmed = gate();
+    const [first, second] = ["C:/Videos/Rift/42-1.webm", "C:/Videos/Rift/42-2.webm"];
+    serve(
+      {},
+      {
+        steps: [
+          { step: "downloading" },
+          { step: "opening" },
+          { step: "filming", made: [], total: 2 },
+          { step: "filming", made: [first], total: 2 },
+        ],
+        until: filmed.until,
+      },
+    );
     review(game());
     const clips = within(await screen.findByRole("region", { name: "Game review" }));
-    fireEvent.click(clips.getByRole("button", { name: "Make highlight clips" }));
-    expect(await clips.findByText(/Filming starts once it has loaded/)).toBeTruthy();
+    const make = clips.getByRole("button", { name: "Make highlight clips" }) as HTMLButtonElement;
+    fireEvent.click(make);
 
-    await emit("clips", { game_id: 7, total: 3, made: [], error: null, done: false });
-    await emit("clips", { game_id: 42, total: 2, made: ["C:/Videos/Rift/42-1.webm"], error: null, done: false });
     expect(await clips.findByText("1 of 2 clips made…")).toBeTruthy();
-    expect(clips.getByText("C:/Videos/Rift/42-1.webm")).toBeTruthy();
-    await emit("clips", { game_id: 42, total: 2, made: ["a", "b"], error: null, done: true });
-    expect(await clips.findByText("2 of 2 clips made, in your Videos folder under Rift.")).toBeTruthy();
-    await emit("clips", { game_id: 42, total: 2, made: ["a"], error: "the game took too long", done: true });
-    expect(await clips.findByText("1 of 2 clips made. Stopped: the game took too long")).toBeTruthy();
+    expect(clips.getByText(first)).toBeTruthy();
+    expect(make.disabled).toBe(true);
+    filmed.open();
+    expect(await clips.findByText("1 of 2 clips made, in your Videos folder under Rift.")).toBeTruthy();
+    expect(make.disabled).toBe(false);
+    expect(clips.queryByText(second)).toBeNull();
   });
 
-  test("says why clips could not start", async () => {
-    serve("watching", "downloading");
+  test("says why clips stopped or could not start", async () => {
+    const step = (made: string[]): ReplayStep => ({ step: "filming", made, total: 2 });
+    serve({}, { steps: [step([]), step(["a"])], ends: new Error("the game took too long to record the clip") });
     review(game());
     fireEvent.click(await screen.findByRole("button", { name: "Make highlight clips" }));
-    expect(await screen.findByText(/The client is downloading the replay/)).toBeTruthy();
+    expect(
+      await screen.findByText("1 of 2 clips made. Stopped: the game took too long to record the clip"),
+    ).toBeTruthy();
     cleanup();
 
-    serve("watching", new Error("no kills in this game to make clips of"));
+    serve({}, { ends: new Error("no kills in this game to make clips of") });
     review(game());
     fireEvent.click(await screen.findByRole("button", { name: "Make highlight clips" }));
-    expect(await screen.findByText("Could not make clips. no kills in this game to make clips of")).toBeTruthy();
+    expect(await screen.findByText("Could not make clips: no kills in this game to make clips of")).toBeTruthy();
+    cleanup();
+
+    serve({}, { steps: [{ step: "downloading" }], ends: "unavailable" });
+    review(game());
+    fireEvent.click(await screen.findByRole("button", { name: "Make highlight clips" }));
+    expect(await screen.findByText("Replay not available for this game")).toBeTruthy();
   });
 
   test("puts a game on the boards, and says why it could not", async () => {
