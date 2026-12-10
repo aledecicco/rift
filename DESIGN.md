@@ -298,7 +298,7 @@ The world rejects the category default it replaced: a navy sidebar app with gold
 - Square corners, flat bars, no shadows.
 - One on-air red, used for the live moment and nothing else; blue for ally, win and better, rose for enemy, loss and worse.
 - Toolbars (joined rows and grids of choices) and portrait pickers instead of dropdowns.
-- Lane icons drawn for Rift where a role is scanned, words where it is read.
+- Riot's own lane icons where a role is scanned, words where it is read.
 
 ## Colors
 
@@ -369,7 +369,7 @@ Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: 
 
 ## Shapes
 
-Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the skill glow is a square 2px red ring on the frame of League's square ability button; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor. The five lane icons follow the same hand: Top, Mid and Bot are the map with their corner or diagonal solid and the rest at 40%, Jungle a claw, Support a winged helm. Riot's position icons are never loaded.
+Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the skill glow is a square 2px red ring on the frame of League's square ability button; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor. The five lane icons are Riot's own position icons, the ones the League client draws (CommunityDragon's `rcp-fe-lol-static-assets` `svg/position-*.svg`), kept in the app as their paths on Riot's 34 grid and filled with currentColor so they take a team's colour or flip with a selected segment: Top, Mid and Bot are the map with their lane solid and the rest at Riot's 50%, Jungle and Support solid.
 
 ## Components
 
@@ -479,7 +479,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Do** use a lane icon where a role is scanned (role pickers and filters, lineups, a standings role line) and the word where it is read (headings, sentences, lower thirds); an icon alone carries the role's name.
 - **Do** hold Saira number columns still with fixed column widths, since Saira has no tabular figures.
 - **Do** keep corners square (2px on form controls only) and surfaces flat, stepping Ground, Bar, Raise for depth.
-- **Do** draw icons as authored 24-grid SVGs with a 2px square-capped stroke.
+- **Do** draw icons as authored 24-grid SVGs with a 2px square-capped stroke; lanes are the exception, Riot's own position icons filled in currentColor.
 - **Do** keep mock data badged in Mock Amber.
 - **Do** disable a feature that cannot work yet at 50% opacity with no explanation.
 - **Do** honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.
@@ -493,7 +493,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Don't** add a sentence explaining why a feature is switched off.
 - **Don't** use colour stripes down the side of cards, rows or callouts.
 - **Don't** use gradient text.
-- **Don't** use glyph or emoji icons, an icon font, or Riot's own position icons.
+- **Don't** use glyph or emoji icons, an icon font, or a lane icon of Rift's own drawing: lanes are Riot's.
 - **Don't** round the buttons inside a toolbar; only its outer corners take the 2px.
 - **Don't** add shadows or glows to lift a surface.
 - **Don't** round bars, panels, lower thirds, plates or broadcast buttons.

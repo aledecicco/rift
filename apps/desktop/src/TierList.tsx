@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For } from "solid-js";
 import { championIcon } from "./api";
-import { Icon, LANE_ICON } from "./icons";
+import { Icon, LaneIcon } from "./icons";
 import { nextSort, percent, ROLE_LABEL, type Sort, type SortKey, sortRows, type TierRow, titleCase } from "./tier";
 import { type Catalog, RANKS, type RankFilter, ROLES, type Role } from "./types";
 
@@ -47,7 +47,7 @@ export function TierList(props: Props) {
           <For each={ROLES}>
             {(r) => (
               <button type="button" aria-pressed={props.role === r ? "true" : "false"} onClick={() => props.onRole(r)}>
-                <Icon name={LANE_ICON[r]} />
+                <LaneIcon lane={r} />
                 {ROLE_LABEL[r]}
               </button>
             )}
@@ -102,7 +102,7 @@ export function TierList(props: Props) {
                       {row().champion.name}
                     </button>
                     <span class="role">
-                      <Icon name={LANE_ICON[row().role]} size={14} />
+                      <LaneIcon lane={row().role} size={14} />
                       {ROLE_LABEL[row().role]}
                     </span>
                   </div>

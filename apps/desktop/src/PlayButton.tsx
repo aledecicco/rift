@@ -1,6 +1,6 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { acceptMatch, declineMatch, play, queuePhase, stopQueue } from "./api";
-import { Icon, LANE_ICON } from "./icons";
+import { Icon, LaneIcon } from "./icons";
 import { mainRoles } from "./pool";
 import { ROLE_LABEL } from "./tier";
 import { type Form, line, sessionForm } from "./tilt";
@@ -138,7 +138,7 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
                       aria-pressed={roles()[i] === r ? "true" : "false"}
                       onClick={() => pick(i, r)}
                     >
-                      <Icon name={LANE_ICON[r]} size={18} />
+                      <LaneIcon lane={r} size={18} />
                     </button>
                   )}
                 </For>

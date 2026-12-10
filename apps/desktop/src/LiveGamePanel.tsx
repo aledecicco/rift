@@ -48,7 +48,7 @@ export function LiveGamePanel(props: Props) {
       <For each={teamProps.players}>
         {(player) => (
           <li class={{ me: player.is_me }}>
-            <LaneMark role={player.position} />
+            <LaneMark lane={player.position} />
             <button type="button" class="link pick" onClick={() => props.onOpen(player.champion)}>
               <img src={championArt("tiles", player.champion, player.skin)} alt="" width="32" height="32" />
               {name(player.champion)}
