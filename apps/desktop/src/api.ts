@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import type {
   Account,
   BadgeBoard,
+  BadgeRarity,
   Benchmark,
   Board,
   BuildView,
@@ -98,6 +99,8 @@ export const fetchBoards = (role: Role, champion: ChampionId | null) => invoke<B
 
 /** Who earned each badge most often, of every champion or one, with where the player stands. */
 export const fetchBadgeBoards = (champion: ChampionId | null) => invoke<BadgeBoard[]>("badge_boards", { champion });
+/** How often each badge is earned in ranked games this patch; empty without the stats server. */
+export const fetchBadgeRarity = () => invoke<BadgeRarity[]>("badge_rarity");
 
 /** The Riot account signed in to Rift, if any. */
 export const fetchAccount = () => invoke<Account | null>("account");

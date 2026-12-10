@@ -513,6 +513,9 @@ export type BadgeBoard = {
 
 export type BadgeRow = { rank: number; games: number; name: RiotId | null };
 
+/** How often a badge is earned in crawled ranked games: in `games` of the `of` games read. */
+export type BadgeRarity = { badge: Badge; games: number; of: number };
+
 export interface OwnGame {
   ended_at: number;
   timeline: PlayerTimeline;
