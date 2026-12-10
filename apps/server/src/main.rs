@@ -707,7 +707,7 @@ mod tests {
             call_with(&riot, Arc::clone(&store), "/v1/builds/103/MIDDLE?patch=16.23&rank=ALL").await;
         assert_eq!(status, StatusCode::OK);
         let build: rift_types::ChampionBuild = serde_json::from_str(&body).unwrap();
-        assert_eq!((build.champion, build.games), (ChampionId(103), 3));
+        assert_eq!((build.champion, build.main.games), (ChampionId(103), 2));
 
         let (status, _, body) =
             call_with(&riot, Arc::clone(&store), "/v1/matchups/103/MIDDLE?patch=16.23&rank=ALL").await;

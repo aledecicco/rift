@@ -1,13 +1,13 @@
 //! Crawled games in SQLite, one row per player, and what the desktop app reads from them: stats
-//! per champion and role, and each pair's most played build.
+//! per champion and role, and each pair's builds.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Mutex;
 
 use rift_types::{
-    Ability, Account, BadgeBoard, BadgeRarity, BadgeRow, Benchmark, Better, Board, BoardRow, ChampionBuild, ChampionId,
-    ChampionRoleStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role, RunePage, Spread, StatsSnapshot,
+    Ability, Account, BadgeBoard, BadgeRarity, BadgeRow, Benchmark, Better, Board, BoardRow, Build, ChampionBuild,
+    ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role, Spread, StatsSnapshot,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -18,6 +18,10 @@ use crate::ingest::{Game, Pick};
 
 /// The fewest games a benchmark minute rests on.
 const MIN_BENCHMARK_GAMES: usize = 3;
+/// The fewest games an alternative build rests on.
+const MIN_ALTERNATIVE_GAMES: u32 = 100;
+/// The most alternatives offered beside the main build.
+const MAX_ALTERNATIVES: usize = 3;
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS matches (
@@ -353,7 +357,6 @@ impl Store {
         StatsSnapshot { patch: patch.clone(), rank, total_matches, bans, rows }
     }
 
-    /// The most played build of a champion in a role. `None` before any game was crawled.
     /// How many crawled picks earned each badge, out of the picks read for badges.
     pub fn badge_rarity(&self, patch: &Patch, rank: RankFilter) -> Vec<BadgeRarity> {
         let read: Vec<Vec<String>> = self.with(|c| {
@@ -420,21 +423,26 @@ impl Store {
         })
     }
 
+    /// A champion's builds in a role. Games split by keystone and first legendary, the two
+    /// choices a build is known by; the most played is the main build, and the next ones are
+    /// alternatives once they rest on `MIN_ALTERNATIVE_GAMES`. `None` before any crawled game
+    /// finished a legendary.
     pub fn build(&self, champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Option<ChampionBuild> {
         let picks = self.picks(champion, role, patch, rank);
-        most_played(&picks).map(|(runes, summoner_spells, priority, starting_items, core_items)| ChampionBuild {
-            champion,
-            role,
-            patch: patch.clone(),
-            rank,
-            games: u32::try_from(picks.len()).unwrap_or(u32::MAX),
-            wins: u32::try_from(picks.iter().filter(|p| p.win).count()).unwrap_or(u32::MAX),
-            runes,
-            summoner_spells,
-            skill_order: rift_types::skill_order(priority),
-            starting_items,
-            core_items,
-        })
+        let mut groups: BTreeMap<(u32, u32), Vec<&Pick>> = BTreeMap::new();
+        for pick in &picks {
+            if let Some(legendary) = pick.first_legendary {
+                groups.entry((pick.runes.perks[0], legendary)).or_default().push(pick);
+            }
+        }
+        let mut groups: Vec<Vec<&Pick>> = groups.into_values().collect();
+        // Stable, so equally played builds keep the order of their keystone and item ids.
+        groups.sort_by_key(|picks| std::cmp::Reverse(picks.len()));
+        let mut builds = groups.iter().filter_map(|picks| most_played(picks));
+        let main = builds.next()?;
+        let alternatives =
+            builds.take_while(|build| build.games >= MIN_ALTERNATIVE_GAMES).take(MAX_ALTERNATIVES).collect();
+        Some(ChampionBuild { champion, role, patch: patch.clone(), rank, main, alternatives })
     }
 
     /// Results against each lane opponent, most played first.
@@ -462,17 +470,12 @@ impl Store {
     }
 }
 
-type Choices = (RunePage, [u32; 2], [Ability; 3], Vec<u32>, Vec<u32>);
-
-/// Each part of the build on its own: the most taken rune page, spells, skill priority and
-/// starting items, and the most common first three core items followed by the most common fourth.
-fn most_played(picks: &[Pick]) -> Option<Choices> {
-    let runes = mode(picks.iter().map(|p| p.runes.clone()))?;
-    let spells = mode(picks.iter().map(|p| p.spells))?;
-    let priority = mode(picks.iter().filter_map(|p| p.skill_priority)).unwrap_or([Ability::Q, Ability::W, Ability::E]);
-    let starting = mode(picks.iter().map(|p| p.starting_items.clone()).filter(|s| !s.is_empty())).unwrap_or_default();
+/// One build from the games that took it, each part on its own: the most taken rune page, spells,
+/// skill priority and starting items, and the most common first three core items followed by the
+/// most common fourth. `None` for no games.
+fn most_played(picks: &[&Pick]) -> Option<Build> {
     let full: Vec<&Vec<u32>> = picks.iter().map(|p| &p.core_items).filter(|c| c.len() >= 3).collect();
-    let core = match mode(full.iter().map(|c| c[..3].to_vec())) {
+    let core_items = match mode(full.iter().map(|c| c[..3].to_vec())) {
         Some(mut first_three) => {
             let fourth = mode(full.iter().filter(|c| c.len() > 3 && c[..3] == first_three[..]).map(|c| c[3]));
             first_three.extend(fourth);
@@ -480,7 +483,17 @@ fn most_played(picks: &[Pick]) -> Option<Choices> {
         }
         None => mode(picks.iter().map(|p| p.core_items.clone())).unwrap_or_default(),
     };
-    Some((runes, spells, priority, starting, core))
+    let priority = mode(picks.iter().filter_map(|p| p.skill_priority)).unwrap_or([Ability::Q, Ability::W, Ability::E]);
+    Some(Build {
+        games: u32::try_from(picks.len()).unwrap_or(u32::MAX),
+        wins: u32::try_from(picks.iter().filter(|p| p.win).count()).unwrap_or(u32::MAX),
+        runes: mode(picks.iter().map(|p| p.runes.clone()))?,
+        summoner_spells: mode(picks.iter().map(|p| p.spells))?,
+        skill_order: rift_types::skill_order(priority),
+        starting_items: mode(picks.iter().map(|p| p.starting_items.clone()).filter(|s| !s.is_empty()))
+            .unwrap_or_default(),
+        core_items,
+    })
 }
 
 /// The most frequent value; ties go to the one whose JSON sorts first, so results are stable.
@@ -683,17 +696,18 @@ pub mod tests {
 
         let build = store.build(ChampionId(103), Role::Middle, &patch(), RankFilter::All).unwrap();
 
-        assert_eq!((build.games, build.wins), (3, 2));
-        assert_eq!(build.runes.primary_style, 8100, "Electrocute in two games of three");
-        assert_eq!(build.summoner_spells, [4, 14]);
-        assert_eq!(build.skill_order, rift_types::skill_order([Q, E, W]));
-        assert_eq!(build.starting_items, [1056, 2003, 2003]);
-        assert_eq!(build.core_items, [3020, 6655, 3089, 4645]);
+        assert_eq!((build.main.games, build.main.wins), (2, 2), "Electrocute and Luden's Echo in two games of three");
+        assert_eq!(build.main.runes.primary_style, 8100);
+        assert_eq!(build.alternatives, [], "one game is too few for an alternative");
+        assert_eq!(build.main.summoner_spells, [4, 14]);
+        assert_eq!(build.main.skill_order, rift_types::skill_order([Q, E, W]));
+        assert_eq!(build.main.starting_items, [1056, 2003, 2003]);
+        assert_eq!(build.main.core_items, [3020, 6655, 3089, 4645]);
 
         let diamond = store.build(ChampionId(103), Role::Middle, &patch(), RankFilter::Diamond).unwrap();
-        assert_eq!(diamond.runes.primary_style, 8200);
-        assert_eq!(diamond.core_items, [3158, 6653, 3157, 4645]);
-        assert_eq!(diamond.skill_order[..3], [E, Q, W]);
+        assert_eq!(diamond.main.runes.primary_style, 8200);
+        assert_eq!(diamond.main.core_items, [3158, 6653, 3157, 4645]);
+        assert_eq!(diamond.main.skill_order[..3], [E, Q, W]);
 
         assert_eq!(store.build(ChampionId(103), Role::Top, &patch(), RankFilter::All), None);
 
@@ -704,6 +718,45 @@ pub mod tests {
         }
         let expected: ChampionBuild = serde_json::from_str(&std::fs::read_to_string(&golden).unwrap()).unwrap();
         assert_eq!(build, expected, "rerun with RIFT_BLESS=1 after a deliberate change");
+    }
+
+    #[tokio::test]
+    async fn alternatives_split_by_keystone_and_first_legendary() {
+        let store = Store::in_memory();
+        let ahri = game_fixture(1).await.unwrap().picks[0].clone();
+        let mut played = 0;
+        let mut play = |keystone: u32, legendary: Option<u32>, games: usize, wins: usize| {
+            for n in 0..games {
+                let mut pick = Pick { win: n < wins, first_legendary: legendary, ..ahri.clone() };
+                pick.runes.perks[0] = keystone;
+                if let Some(legendary) = legendary {
+                    pick.core_items[1] = legendary;
+                }
+                played += 1;
+                let game = Game { id: format!("EUW1_{played}"), patch: patch(), picks: vec![pick], bans: vec![] };
+                store.insert_game(&game, RankFilter::Gold);
+            }
+        };
+        let (electrocute, comet, luden, malignance) = (8112, 8229, 6655, 3118);
+        play(electrocute, Some(luden), 300, 160);
+        play(comet, Some(luden), 150, 70);
+        play(electrocute, Some(malignance), 120, 66);
+        play(electrocute, Some(4646), 110, 50);
+        play(electrocute, Some(3152), 105, 50);
+        play(comet, Some(3118), 99, 60);
+        play(comet, None, 400, 200);
+
+        let build = store.build(ChampionId(103), Role::Middle, &patch(), RankFilter::All).unwrap();
+        assert_eq!((build.main.games, build.main.wins), (300, 160), "the most played build is the main one");
+        assert_eq!(build.main.runes.perks[0], electrocute);
+        assert_eq!(build.main.core_items[1], luden);
+        let shown: Vec<_> = build.alternatives.iter().map(|b| (b.runes.perks[0], b.core_items[1], b.games)).collect();
+        assert_eq!(
+            shown,
+            [(comet, luden, 150), (electrocute, malignance, 120), (electrocute, 4646, 110)],
+            "most played first, three at most, games without a legendary left out"
+        );
+        assert_eq!(build.alternatives[0].wins, 70, "each build counts its own games");
     }
 
     #[tokio::test]

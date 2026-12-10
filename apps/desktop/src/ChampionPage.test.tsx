@@ -90,6 +90,10 @@ const stats = (panel: HTMLElement) =>
       dd.lastElementChild?.tagName === "OL" ? null : dd.lastElementChild?.textContent,
     ]);
 
+/** The kit's keys, apart from the build's tabs. */
+const keys = () => within(screen.getByRole("tablist", { name: "Abilities" }));
+const kitPanel = () => screen.getByRole("tabpanel", { name: /^[PQWER]/ });
+
 function serve(response: ChampionDetail | string) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
@@ -115,15 +119,15 @@ describe("ChampionPage", () => {
     expect(asked).toContainEqual({ cmd: "champion", slug: "Ahri" });
     expect(screen.getByText("the Nine-Tailed Fox · Mage, Assassin")).toBeTruthy();
 
-    const keys = screen.getAllByRole("tab");
-    expect(keys.map((key) => key.textContent)).toEqual([
+    const all = keys().getAllByRole("tab");
+    expect(all.map((key) => key.textContent)).toEqual([
       "PEssence Theft",
       "QOrb of Deception",
       "WFox-Fire",
       "ECharm",
       "RSpirit Rush",
     ]);
-    expect(keys.map((key) => key.querySelector("img")?.getAttribute("src")).slice(0, 2)).toEqual([
+    expect(all.map((key) => key.querySelector("img")?.getAttribute("src")).slice(0, 2)).toEqual([
       "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png",
       "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/AhriQ.png",
     ]);
@@ -131,13 +135,13 @@ describe("ChampionPage", () => {
     expect(within(passive).getByText(/Heals\.\s+More on takedowns\./)).toBeTruthy();
     expect(stats(passive)).toEqual([]);
 
-    await user.click(screen.getByRole("tab", { name: /Orb of Deception/ }));
+    await user.click(keys().getByRole("tab", { name: /Orb of Deception/ }));
     expect(stats(screen.getByRole("tabpanel", { name: /Orb of Deception/ }))).toEqual([
       ["Cooldown", ["7"], "Sec"],
       ["Cost", ["55", "65", "75"], "Mana"],
       ["Range", ["970"], null],
     ]);
-    expect(stats(screen.getByRole("tabpanel"))).toHaveLength(3);
+    expect(stats(kitPanel())).toHaveLength(3);
   });
 
   test("picks an ability by its letter or the arrow keys, but not while typing", async () => {
@@ -147,16 +151,16 @@ describe("ChampionPage", () => {
       <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
     ));
     await screen.findByRole("tabpanel", { name: /Essence Theft/ });
-    const shown = () => screen.getByRole("tab", { selected: true }).textContent;
+    const shown = () => keys().getByRole("tab", { selected: true }).textContent;
 
     await user.keyboard("r");
     expect(stats(screen.getByRole("tabpanel", { name: /Spirit Rush/ }))).toEqual([["Cooldown", ["130"], "Sec"]]);
 
-    await user.click(screen.getByRole("tab", { name: /Fox-Fire/ }));
+    await user.click(keys().getByRole("tab", { name: /Fox-Fire/ }));
     await user.keyboard("{ArrowRight}");
     expect(shown()).toBe("ECharm");
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: /Charm/ }));
-    await user.click(screen.getByRole("tab", { name: /Essence Theft/ }));
+    expect(document.activeElement).toBe(keys().getByRole("tab", { name: /Charm/ }));
+    await user.click(keys().getByRole("tab", { name: /Essence Theft/ }));
     await user.keyboard("{ArrowLeft}{Enter}");
     expect(shown()).toBe("RSpirit Rush");
 

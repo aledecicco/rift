@@ -37,7 +37,8 @@ describe("BuildPanel", () => {
     const asked = serve();
     render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="GOLD" roles={["MIDDLE", "UTILITY"]} canImport />);
 
-    expect(await screen.findByText("52.5% win rate · 4,000 games")).toBeTruthy();
+    const main = await screen.findByRole("tab", { selected: true });
+    expect(main.textContent).toBe("52.5%Main4,000 games");
     expect(asked).toEqual([{ slug: "Ahri", role: "MIDDLE", rank: "GOLD" }]);
     expect(names("Sorcery")).toEqual(["Sorcery", "Summon Aery", "Manaflow Band", "Transcendence", "Scorch"]);
     expect(names("Inspiration")).toEqual(["Inspiration", "Biscuit Delivery", "Cosmic Insight"]);
@@ -55,6 +56,38 @@ describe("BuildPanel", () => {
     expect(srcs).toContain("https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/7202_Sorcery.png");
     expect(srcs).toContain("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/3089.png");
     expect(srcs).toContain("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/SummonerFlash.png");
+  });
+
+  test("offers the alternatives after the main build, each with its own numbers", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} canImport={false} />);
+
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["52.5%Main4,000 games", "46.0%1,500 games", "54.0%900 games"]);
+    const path = (tab: HTMLElement) => [...tab.querySelectorAll("img")].map((img) => img.alt);
+    expect(path(tabs[1] as HTMLElement)).toEqual([
+      "Arcane Comet",
+      "Luden's Echo",
+      "Sorcerer's Shoes",
+      "Rabadon's Deathcap",
+      "Void Staff",
+    ]);
+
+    await user.click(tabs[1] as HTMLElement);
+    expect(names("Sorcery")[1]).toBe("Arcane Comet");
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("build-1");
+
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(tabs[2]);
+    expect(names("Core items")[0]).toBe("Malignance");
+    expect(names("Sorcery")[1]).toBe("Summon Aery");
+    await user.keyboard("{ArrowRight}");
+    expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
+    await user.keyboard("{ArrowLeft}{Enter}");
+    expect(tabs[2]?.getAttribute("aria-selected")).toBe("true");
+    await user.keyboard("{ArrowUp}");
+    expect(tabs[2]?.getAttribute("aria-selected"), "only left and right move between builds").toBe("true");
   });
 
   test("switches role from the tabs", async () => {
@@ -83,25 +116,31 @@ describe("BuildPanel", () => {
 });
 
 describe("importing into the client", () => {
-  test("imports runes and spells for the chosen role on click", async () => {
+  test("imports the chosen build for the chosen role on click", async () => {
     const asked = serve();
     const user = userEvent.setup();
     render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="GOLD" roles={["MIDDLE", "TOP"]} canImport />);
     await screen.findByText("Ignite");
 
+    await user.click(screen.getByRole("tab", { name: /1,500 games/ }));
     await user.click(screen.getByRole("button", { name: "Import runes" }));
     expect(await screen.findByRole("status")).toHaveProperty("textContent", "Rune page imported into the client.");
+    await user.click(screen.getByRole("tab", { name: /900 games/ }));
+    expect(screen.queryByRole("status")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Top" }));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(await screen.findByText("Teleport")).toBeTruthy();
+    expect(screen.getByRole("tab", { selected: true }).textContent, "another role opens on its main build").toContain(
+      "Main",
+    );
     await user.click(screen.getByRole("button", { name: "Import spells" }));
     expect(await screen.findByText("Summoner spells set.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Import items" }));
     expect(await screen.findByText("Item set added to the shop.")).toBeTruthy();
 
-    expect(asked).toContainEqual({ cmd: "import_runes", slug: "Ahri", role: "MIDDLE", rank: "GOLD" });
-    expect(asked).toContainEqual({ cmd: "import_spells", slug: "Ahri", role: "TOP", rank: "GOLD" });
-    expect(asked).toContainEqual({ cmd: "import_items", slug: "Ahri", role: "TOP", rank: "GOLD" });
+    expect(asked).toContainEqual({ cmd: "import_runes", slug: "Ahri", role: "MIDDLE", rank: "GOLD", choice: 1 });
+    expect(asked).toContainEqual({ cmd: "import_spells", slug: "Ahri", role: "TOP", rank: "GOLD", choice: 0 });
+    expect(asked).toContainEqual({ cmd: "import_items", slug: "Ahri", role: "TOP", rank: "GOLD", choice: 0 });
   });
 
   test("names the player's page the runes were written over when every slot was taken", async () => {
@@ -126,7 +165,7 @@ describe("importing into the client", () => {
     const user = userEvent.setup();
     render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} canImport />);
 
-    await user.click(screen.getByRole("button", { name: "Import runes" }));
+    await user.click(await screen.findByRole("button", { name: "Import runes" }));
     expect(await screen.findByText("the League client is not running")).toBeTruthy();
   });
 });

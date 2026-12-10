@@ -1795,6 +1795,66 @@ tbody tr:hover {
 .build-head h3 {
   margin: 0;
 }
+/* The builds as tabs, the main one first: keystone, core item path, win rate over games. */
+.build-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 4px;
+  margin: 12px 0 8px;
+}
+.build-choices button {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 8px 10px;
+  text-align: left;
+  font-family: var(--display);
+  text-transform: uppercase;
+  line-height: 1;
+}
+.build-choices .keystone,
+.build-choices .path {
+  grid-row: span 2;
+}
+.build-choices .path {
+  display: flex;
+  gap: 2px;
+}
+.build-choices .rate {
+  align-self: end;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: right;
+}
+.build-choices .played {
+  align-self: start;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  text-align: right;
+  white-space: nowrap;
+}
+.build-choices .main {
+  margin-right: 6px;
+  padding: 1px 4px;
+  background: var(--text);
+  color: var(--ground);
+}
+.build-choices button[aria-selected="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
+}
+.build-choices button[aria-selected="true"] .played {
+  color: var(--ground);
+}
+.build-choices button[aria-selected="true"] .main {
+  background: var(--ground);
+  color: var(--text);
+}
 .build-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

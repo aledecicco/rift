@@ -11,6 +11,7 @@ import { AFTER_MS } from "../phase";
 import { SESSION_BREAK_MS } from "../tilt";
 import type {
   Badge,
+  BuildChoice,
   BuildView,
   Catalog,
   ChampionDetail,
@@ -398,11 +399,40 @@ function badgeRarity() {
   return every.map(([b, n]) => ({ badge: b, games: Math.round(of / n), of }));
 }
 
+/** A Conqueror bruiser build, with Lethal Tempo and a Sundered Sky first as alternatives. */
 function build(role: Role): BuildView {
-  const rune = (rid: number, name: string, icon: string) => ({ id: rid, name, icon, summary: name });
+  const main = mainBuild(role);
+  const tempo = {
+    id: 8008,
+    name: "Lethal Tempo",
+    icon: "perk-images/Styles/Precision/LethalTempo/LethalTempoTemp.png",
+    summary: "Lethal Tempo",
+  };
   return {
     role,
     rank: "ALL",
+    ...main,
+    alternatives: [
+      {
+        ...main,
+        games: 1730,
+        wins: 893,
+        page: { ...main.page, perks: [8008, ...main.page.perks.slice(1)] },
+        primary: { ...main.primary, runes: [tempo, ...main.primary.runes.slice(1)] },
+      },
+      {
+        ...main,
+        games: 960,
+        wins: 474,
+        core_items: [{ id: 6610, name: "Sundered Sky", gold: 3100 }, ...main.core_items.slice(1)],
+      },
+    ],
+  };
+}
+
+function mainBuild(role: Role): BuildChoice {
+  const rune = (rid: number, name: string, icon: string) => ({ id: rid, name, icon, summary: name });
+  return {
     games: 4120,
     wins: 2179,
     page: { primary_style: 8000, sub_style: 8300, perks: [8010, 9111, 9104, 8299, 8345, 8347, 5005, 5008, 5001] },

@@ -113,15 +113,16 @@ pub fn derive(
     store: &BTreeMap<u32, Item>,
     benchmark: Option<&Benchmark>,
 ) -> Overlay {
-    let next_item = build.core_items.iter().find(|item| !game.items.contains(&item.id));
+    let main = &build.main;
+    let next_item = main.core_items.iter().find(|item| !game.items.contains(&item.id));
     Overlay {
         version: version.to_owned(),
         champion: champion.to_owned(),
         role: build.role,
         cs_per_minute: game.cs_per_minute(),
-        next_skill: next_skill(&build.skill_order, game.ranks, game.level),
-        skill_order: build.skill_order.clone(),
-        items: build
+        next_skill: next_skill(&main.skill_order, game.ranks, game.level),
+        skill_order: main.skill_order.clone(),
+        items: main
             .core_items
             .iter()
             .map(|item| BuildItem { item: item.clone(), owned: game.items.contains(&item.id) })
@@ -257,16 +258,16 @@ mod tests {
     async fn checks_off_the_core_items_the_player_owns() {
         let build = build().await;
         let store = ddragon::tests::game_data().await.items;
-        let first = build.core_items[0].id;
+        let first = build.main.core_items[0].id;
 
         let overlay = derive(&game(9, [5, 1, 3, 0], &[first, 1055, 3340]), "16.23.1", "Ahri", &build, &store, None);
 
-        assert_eq!(overlay.items.len(), build.core_items.len());
+        assert_eq!(overlay.items.len(), build.main.core_items.len());
         assert!(overlay.items[0].owned);
         assert!(overlay.items[1..].iter().all(|i| !i.owned));
         assert_eq!(overlay.role, Role::Middle);
         assert!((overlay.cs_per_minute - 7.5).abs() < 1e-9);
-        assert_eq!(overlay.skill_order, build.skill_order);
+        assert_eq!(overlay.skill_order, build.main.skill_order);
     }
 
     #[tokio::test]
@@ -274,7 +275,7 @@ mod tests {
         let store = ddragon::tests::game_data().await.items;
         let mut build = build().await;
         // Luden's Echo, Sorcerer's Shoes, Rabadon's Deathcap.
-        build.core_items = [6655, 3020, 3089].map(|id| store[&id].clone()).to_vec();
+        build.main.core_items = [6655, 3020, 3089].map(|id| store[&id].clone()).to_vec();
         let gold_for = |items: &[u32], gold: u32| {
             let game = LiveGame { current_gold: gold, ..game(9, [5, 1, 3, 0], items) };
             derive(&game, "16.23.1", "Ahri", &build, &store, None).next_item_gold
@@ -289,7 +290,7 @@ mod tests {
         assert_eq!(gold_for(&[6655, 3020, 3089], 0), None, "the path is done");
 
         // Bloodsong upgrades a support item the shop does not sell.
-        build.core_items = vec![store[&3877].clone()];
+        build.main.core_items = vec![store[&3877].clone()];
         assert_eq!(derive(&game(9, [5, 1, 3, 0], &[]), "16.23.1", "Ahri", &build, &store, None).next_item_gold, None);
     }
 

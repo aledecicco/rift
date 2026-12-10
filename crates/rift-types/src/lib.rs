@@ -140,13 +140,24 @@ pub struct RunePage {
     pub perks: [u32; 9],
 }
 
-/// The most played build for a champion in a role.
+/// A champion's builds in a role: the main build, the most played, and the alternatives players
+/// also take, most played first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChampionBuild {
     pub champion: ChampionId,
     pub role: Role,
     pub patch: Patch,
     pub rank: RankFilter,
+    /// The main build's fields sit beside the champion's, so the build reads as the main build.
+    #[serde(flatten)]
+    pub main: Build,
+    /// Each differs from the main build in its keystone or its first legendary item.
+    pub alternatives: Vec<Build>,
+}
+
+/// One way to build a champion, from the games that took it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Build {
     pub games: u32,
     pub wins: u32,
     pub runes: RunePage,

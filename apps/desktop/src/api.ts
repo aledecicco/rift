@@ -43,12 +43,13 @@ export const fetchBuild = (slug: string, role: Role, rank: RankFilter) =>
 export const fetchBenchmark = (slug: string, role: Role, rank: RankFilter) =>
   invoke<Benchmark | null>("benchmark", { slug, role, rank });
 
-export const importRunes = (slug: string, role: Role, rank: RankFilter) =>
-  invoke<string | null>("import_runes", { slug, role, rank });
-export const importSpells = (slug: string, role: Role, rank: RankFilter) =>
-  invoke<void>("import_spells", { slug, role, rank });
-export const importItems = (slug: string, role: Role, rank: RankFilter) =>
-  invoke<void>("import_items", { slug, role, rank });
+/** Imports from the build at `choice`: 0 for the main build, then each alternative in order. */
+export const importRunes = (slug: string, role: Role, rank: RankFilter, choice: number) =>
+  invoke<string | null>("import_runes", { slug, role, rank, choice });
+export const importSpells = (slug: string, role: Role, rank: RankFilter, choice: number) =>
+  invoke<void>("import_spells", { slug, role, rank, choice });
+export const importItems = (slug: string, role: Role, rank: RankFilter, choice: number) =>
+  invoke<void>("import_items", { slug, role, rank, choice });
 
 export const fetchProfile = (region: Region, riotId: string) => invoke<ProfileView>("profile", { region, riotId });
 /** Both teams of one of a player's games; null when Riot has no record of it. */

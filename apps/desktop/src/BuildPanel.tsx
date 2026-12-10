@@ -1,7 +1,7 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { fetchBuild, importItems, importRunes, importSpells, itemIcon, runeIcon, spellIcon } from "./api";
 import { percent, ROLE_LABEL } from "./tier";
-import type { Ability, BuildView, Item, RankFilter, Role, RuneStyleView } from "./types";
+import type { Ability, BuildChoice, Item, RankFilter, Role, RuneStyleView } from "./types";
 
 interface Props {
   slug: string;
@@ -29,12 +29,20 @@ export function BuildPanel(props: Props) {
   const [chosen, setChosen] = createSignal<Role | null>(null);
   const role = () => chosen() ?? (props.roles[0] as Role);
   const build = createMemo(() => fetchBuild(props.slug, role(), props.rank));
+  const builds = () => [build(), ...build().alternatives];
+  // A pick holds for the builds it was made among; other builds open on their main one. Imports act on the pick.
+  const shownFor = () => `${props.slug}/${role()}/${props.rank}`;
+  const [picked, setPicked] = createSignal({ for: "", choice: 0 });
+  const choice = () => (picked().for === shownFor() ? picked().choice : 0);
   const [status, setStatus] = createSignal<string | null>(null);
 
   // Riot allows writing to the client only on the player's request, so these run from clicks.
-  const run = <T,>(action: (slug: string, role: Role, rank: RankFilter) => Promise<T>, done: (result: T) => string) => {
+  const run = <T,>(
+    action: (slug: string, role: Role, rank: RankFilter, choice: number) => Promise<T>,
+    done: (result: T) => string,
+  ) => {
     setStatus("Importing…");
-    action(props.slug, role(), props.rank).then(
+    action(props.slug, role(), props.rank, choice()).then(
       (result) => setStatus(done(result)),
       (err) => setStatus(String(err)),
     );
@@ -63,49 +71,114 @@ export function BuildPanel(props: Props) {
           </div>
         </Show>
       </div>
-      <Show when={props.canImport}>
-        <div class="imports">
-          <button
-            type="button"
-            onClick={() =>
-              run(importRunes, (replaced) =>
-                replaced ? `Runes written over your page “${replaced}”.` : "Rune page imported into the client.",
-              )
-            }
-          >
-            Import runes
-          </button>
-          <button type="button" onClick={() => run(importSpells, () => "Summoner spells set.")}>
-            Import spells
-          </button>
-          <button type="button" onClick={() => run(importItems, () => "Item set added to the shop.")}>
-            Import items
-          </button>
-          <Show when={status()}>
-            {(text) => (
-              <span class="meta" role="status">
-                {text()}
-              </span>
-            )}
-          </Show>
-        </div>
-      </Show>
       <Errored fallback={(err) => <p class="error">Could not load the build. {String(err())}</p>}>
         <Loading fallback={<p class="meta">Loading build…</p>}>
-          <BuildBody build={build()} version={props.version} />
+          <Choices
+            builds={builds()}
+            choice={choice()}
+            version={props.version}
+            onChoice={(i) => {
+              setPicked({ for: shownFor(), choice: i });
+              setStatus(null);
+            }}
+          />
+          <div class="build-choice" id="build-choice" role="tabpanel" aria-labelledby={`build-${choice()}`}>
+            <Show when={props.canImport}>
+              <div class="imports">
+                <button
+                  type="button"
+                  onClick={() =>
+                    run(importRunes, (replaced) =>
+                      replaced ? `Runes written over your page “${replaced}”.` : "Rune page imported into the client.",
+                    )
+                  }
+                >
+                  Import runes
+                </button>
+                <button type="button" onClick={() => run(importSpells, () => "Summoner spells set.")}>
+                  Import spells
+                </button>
+                <button type="button" onClick={() => run(importItems, () => "Item set added to the shop.")}>
+                  Import items
+                </button>
+                <Show when={status()}>
+                  {(text) => (
+                    <span class="meta" role="status">
+                      {text()}
+                    </span>
+                  )}
+                </Show>
+              </div>
+            </Show>
+            <BuildBody build={builds()[choice()] as BuildChoice} version={props.version} />
+          </div>
         </Loading>
       </Errored>
     </section>
   );
 }
 
-function BuildBody(props: { build: BuildView; version: string }) {
+/** The main build first, then its alternatives: each a keystone, a core item path, a win rate and games. */
+function Choices(props: { builds: BuildChoice[]; choice: number; version: string; onChoice: (i: number) => void }) {
+  const tabs: HTMLButtonElement[] = [];
+  const step = (by: number) => {
+    const next = (props.choice + by + props.builds.length) % props.builds.length;
+    props.onChoice(next);
+    tabs[next]?.focus();
+  };
+  return (
+    <div
+      class="build-choices"
+      role="tablist"
+      aria-label="Builds"
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          step(e.key === "ArrowRight" ? 1 : -1);
+        }
+      }}
+    >
+      <For each={props.builds}>
+        {(build, i) => (
+          <button
+            ref={(el) => {
+              tabs[i()] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`build-${i()}`}
+            aria-selected={props.choice === i() ? "true" : "false"}
+            aria-controls="build-choice"
+            tabindex={props.choice === i() ? 0 : -1}
+            onClick={() => props.onChoice(i())}
+          >
+            <For each={build.primary.runes.slice(0, 1)}>
+              {(keystone) => (
+                <img class="keystone" src={runeIcon(keystone.icon)} alt={keystone.name} width="36" height="36" />
+              )}
+            </For>
+            <span class="path">
+              <For each={build.core_items}>
+                {(item) => <img src={itemIcon(props.version, item.id)} alt={item.name} width="26" height="26" />}
+              </For>
+            </span>
+            <span class="rate">{percent(build.wins / build.games)}</span>
+            <span class="played">
+              <Show when={i() === 0}>
+                <span class="main">Main</span>
+              </Show>
+              {build.games.toLocaleString()} games
+            </span>
+          </button>
+        )}
+      </For>
+    </div>
+  );
+}
+
+function BuildBody(props: { build: BuildChoice; version: string }) {
   return (
     <>
-      <p class="meta">
-        {percent(props.build.wins / props.build.games)} win rate · {props.build.games.toLocaleString()} games
-      </p>
-
       <div class="build-grid">
         <div>
           <h4>Runes</h4>
