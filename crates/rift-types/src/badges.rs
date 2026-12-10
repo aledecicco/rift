@@ -113,6 +113,13 @@ pub fn proven(feats: &Feats) -> Vec<Badge> {
     PROVABLE.iter().filter(|(_, earned)| earned(feats)).map(|(kind, _)| kind.badge()).collect()
 }
 
+/// The badges `feats` prove for good while the game still runs: those no later death and no loss
+/// can take away, in the order badges show.
+#[must_use]
+pub fn secured(feats: &Feats) -> Vec<Badge> {
+    proven(&Feats { won: false, deaths: u32::MAX, ..*feats })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,6 +147,25 @@ mod tests {
         assert_eq!(
             PENTA.badge(),
             Badge { id: "penta".into(), title: "Penta".into(), description: "A pentakill".into() }
+        );
+    }
+
+    #[test]
+    fn while_the_game_runs_only_badges_no_death_or_loss_can_undo_are_secured() {
+        let running = Feats {
+            deaths: 0,
+            seconds: IMMORTAL_SECONDS + 60,
+            kill_deficit: 20,
+            lost_inhibitor: true,
+            ..Feats::default()
+        };
+        let won = Feats { won: true, ..running };
+        assert_eq!(ids(&won), ["immortal", "kill-deficit", "lost-inhibitor"], "proven once the game is won");
+        let secured = |feats: &Feats| secured(feats).into_iter().map(|b| b.id).collect::<Vec<_>>();
+        assert_eq!(secured(&won), Vec::<String>::new(), "a death or a loss could still undo each");
+        assert_eq!(
+            secured(&Feats { pentas: 1, smiteless_steals: 1, solo_barons: 1, assist_runs: 1, ..won }),
+            ["penta", "smiteless", "solo-baron", "assist-machine"]
         );
     }
 }
