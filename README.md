@@ -13,6 +13,7 @@ Rift shows champion win, pick and ban rates by role and rank. It is a native Tau
 - Rank of every visible player from the loading screen on
 - Your own games, recorded on your computer, with each death explained
 - An in-game overlay with your build path, the next skill to level and CS per minute
+- A live screen for a second monitor while you play: your numbers, CS and gold against the usual, a timeline of your takedowns, deaths, objectives and items, and the badges you earn as you earn them
 - Player profiles and match history by Riot ID
 
 And what no other app has:

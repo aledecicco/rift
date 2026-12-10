@@ -262,6 +262,26 @@ components:
     typography: "{typography.third}"
     padding: "0 14px"
     height: "44px"
+  timeline-row:
+    backgroundColor: "{colors.raise}"
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
+    rounded: "{rounded.square}"
+    padding: "6px 10px"
+    height: "40px"
+  timeline-call:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.ground}"
+    typography: "{typography.label}"
+    padding: "2px 6px"
+  respawn-label:
+    backgroundColor: "{colors.enemy-rose}"
+    textColor: "{colors.ground}"
+    typography: "{typography.third}"
+    padding: "7px 10px"
+  pace-track:
+    backgroundColor: "{colors.bar}"
+    padding: "14px 16px"
   overlay:
     backgroundColor: "{colors.ground}"
     padding: "8px 10px"
@@ -308,11 +328,11 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 - **On-Air Red** (`on-air-red`): the tally light. The RIFT brand block, the Play button, the Next game button, the Now tab's tally dot and its calling pulse, the ready-check tally, the player-acting slot in champ select, the first import action (shown only during champion select), the overlay's top rule and next-skill key, the skill glow's ring on League's own button, the loading sweep, and the one thing after a game. Hover deepens to **Hot Red** (`on-air-red-hot`), and the searching Play button stripes between the two.
 
 ### Secondary
-- **Ally Blue** (`ally-blue`): fills for your side and good outcomes: a win result chip, an S tier, a buff verdict, a BETTER call, a running-streak chip on a badge plate or the goal's tile, a met goal pip, a MET call, a taken skill rank, the ready-check Play (its tone stepping a shade deeper and back) and Accept, the ready-check bar's bottom rule, the update banner, sparkline strokes.
+- **Ally Blue** (`ally-blue`): fills for your side and good outcomes: a win result chip, an S tier, a buff verdict, a BETTER call, a running-streak chip on a badge plate or the goal's tile, a met goal pip, a MET call, a taken skill rank, the ready-check Play (its tone stepping a shade deeper and back) and Accept, the ready-check bar's bottom rule, the update banner, sparkline strokes and the player's own line on the live screen's pace.
 - **Ally Blue Ink** (`ally-blue-ink`): the same meaning as text on dark: win rates above even, a better verdict's hero number, the overlay's gaps when ahead (CS above the usual, a clear faster than the fastest), links, your team's lane icons, a FRESH form, a VICTORY title.
 
 ### Tertiary
-- **Enemy Rose** (`enemy-rose`): the enemy side, losses, nerfs, D and C tiers, a WORSE or MISSED call and its hero number, behind-pace goals and the overlay's gaps when behind, the lane opponent's name over the item they just finished, warnings, errors, a DEFEAT title, a tired session form and the hazard tape around a tired Play button, the enemy's lane icons. Rose fills carry Ground text; Blue fills carry white.
+- **Enemy Rose** (`enemy-rose`): the enemy side, losses, nerfs, D and C tiers, a WORSE or MISSED call and its hero number, behind-pace goals and the overlay's gaps when behind, the lane opponent's name over the item they just finished, warnings, errors, a DEFEAT title, a tired session form and the hazard tape around a tired Play button, the enemy's lane icons, the live screen's RESPAWN label, deaths and objectives lost. Rose fills carry Ground text; Blue fills carry white.
 
 ### Neutral
 - **Broadcast Ground** (`ground`): the page, table header backing, the search field and region tag, the detail well under an opened game row, the inked text on light label blocks.
@@ -321,7 +341,7 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 - **Raise Hover** (`raise-hover`) and **Line Hover** (`line-hover`): the default control's hover fill and border.
 - **Line** (`line`): 1px rules between rows and around controls, and the shared edges inside a toolbar; the Rare rarity block and the Common rarity outline.
 - **Paper** (`text`): primary text, the label half of a lower third, a badge plate's title, the Legendary rarity block and the Epic outline, the active tab underline, every selected segment, kit key or portrait, the overlay's next item on the path and the parts the gold in hand covers, the focus ring.
-- **Dim** (`dim`): inactive tabs and segments, labels, table headers, meta lines, a badge plate's description, the badges still to earn, the session's game count beside the form.
+- **Dim** (`dim`): inactive tabs and segments, labels, table headers, meta lines, a badge plate's description, the badges still to earn, the session's game count beside the form, the live screen's expected line (dashed) and its times.
 - **Mock Amber** (`mock-amber`): the MOCK STATS badge only, so placeholder data is never mistaken for real numbers.
 
 ### Named Rules
@@ -356,20 +376,20 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 
 The window defaults to 1100 by 720 and the main column caps at 1440px, padded 20px top and 24px sides. A 20px gap separates major blocks; bars inside a cluster sit 4px apart, like stacked broadcast graphics, and standings and game rows stack 2px apart. Tile grids (verdicts at 220px minimum, badge plates at 190px, boards at 260px, build tabs at 280px) auto-fill with 4px gutters.
 
-Home splits 2:1: the QUEUE UP stage (at least 360px tall) on the left, the rundown column (goal, last game, patch for you, main champion) on the right with 8px between rows. Below sit five portrait champion cards (210px tall), then the five latest game rows and the tier peek at 3:2, then four feature tiles. Champ select splits roughly 1:1.25, the draft beside the picked-champion stage and its panels. Games is the full list of game rows, the chosen game (or the latest) open under its row. After a game, the result stage, the goal and badges shelf, both teams and the review stack 20px apart; an opened game's detail runs the same order under its row. A profile is its header and ranks, then, on the player's own profile, Your year, Your badges, Your champions and Your patterns, then the game rows. The champion page caps at 980px.
+Home splits 2:1: the QUEUE UP stage (at least 360px tall) on the left, the rundown column (goal, last game, patch for you, main champion) on the right with 8px between rows. Below sit five portrait champion cards (210px tall), then the five latest game rows and the tier peek at 3:2, then four feature tiles. Champ select splits roughly 1:1.25, the draft beside the picked-champion stage and its panels. Games is the full list of game rows, the chosen game (or the latest) open under its row. In game, the Now tab is a live screen for a second monitor: the stage, then the live board (the pace across the top, the timeline in the left column, the badges, items and deaths in the right, 20px apart), then the build and the lane, then both teams. After a game, the result stage, the goal and badges shelf, both teams and the review stack 20px apart; an opened game's detail runs the same order under its row. A profile is its header and ranks, then, on the player's own profile, Your year, Your badges, Your champions and Your patterns, then the game rows. The champion page caps at 980px.
 
-Responsive steps: at 1180px the home split narrows to 1.7:1, the lower columns stack and the features go two across; at 1000px the stage takes the full width, the rundown becomes a two-column grid; at 900px champ select and the in-game body stack with the picked champion first. Table headers stick under the 52px score bug.
+Responsive steps: at 1180px the home split narrows to 1.7:1, the lower columns stack and the features go two across; at 1000px the stage takes the full width, the rundown becomes a two-column grid; at 900px champ select and the in-game body stack with the picked champion first; under 760px the live board is one column, the badges and items before the timeline and the deaths after it. Table headers stick under the 52px score bug.
 
 ## Elevation & Depth
 
-Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: splash art sits under a ground-coloured scrim that runs from solid on the left to 15% on the right, darkened further in the bottom-left corner where the stage's text sits so a light splash keeps it legible, and portrait cards fade to ground at the bottom. Side tints (7 to 9% blue or rose mixed into Bar) mark teams and match results. The overlay floats as an 86% ground panel over the game. The skill glow is the one glow, and it lifts nothing of Rift's: a soft red edge around League's own ability button, marking the key to press now. Popovers sit 4px below their trigger with no shadow; the region grid is a toolbar grid whose Line frame is its edge.
+Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: splash art sits under a ground-coloured scrim that runs from solid on the left to 15% on the right, darkened further in the bottom-left corner where the stage's text sits so a light splash keeps it legible, and portrait cards fade to ground at the bottom. Side tints (7 to 9% blue or rose mixed into Bar, or into Raise for the timeline's rows) mark teams, match results and whose moment a line of the timeline is. The overlay floats as an 86% ground panel over the game. The skill glow is the one glow, and it lifts nothing of Rift's: a soft red edge around League's own ability button, marking the key to press now. Popovers sit 4px below their trigger with no shadow; the region grid is a toolbar grid whose Line frame is its edge.
 
 ### Named Rules
 **The Flat Bar Rule.** A surface is lifted by stepping its tone, never by a shadow or a glow. The skill glow is not a surface: it marks a button in the game.
 
 ## Shapes
 
-Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the skill glow is a square 2px red ring on the frame of League's square ability button; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor. The five lane icons are Riot's own position icons, the ones the League client draws (CommunityDragon's `rcp-fe-lol-static-assets` `svg/position-*.svg`), kept in the app as their paths on Riot's 34 grid and filled with currentColor so they take a team's colour or flip with a selected segment: Top, Mid and Bot are the map with their lane solid and the rest at Riot's 50%, Jungle and Support solid.
+Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the skill glow is a square 2px red ring on the frame of League's square ability button; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor, the timeline's tower, inhibitor and epic-monster glyphs among them. The five lane icons are Riot's own position icons, the ones the League client draws (CommunityDragon's `rcp-fe-lol-static-assets` `svg/position-*.svg`), kept in the app as their paths on Riot's 34 grid and filled with currentColor so they take a team's colour or flip with a selected segment: Top, Mid and Bot are the map with their lane solid and the rest at Riot's 50%, Jungle and Support solid.
 
 ## Components
 
@@ -401,7 +421,7 @@ The broadcast caption. A light Paper label block in Ground caps beside a Bar val
 A full-width Bar strip under the score bug with a 2px Ally Blue bottom rule: the red tally, MATCH FOUND in Saira 20px caps, a square Ally Blue ACCEPT in 17px caps and a DECLINE. Once accepted it reads as a dim meta line.
 
 ### Stages
-Splash art cropped at 70% 20% behind the ground scrim (70% 10% on the pick and in-game stages, which run wide and so crop from the top of the art, where a splash keeps its champion's face), content bottom-aligned with 32px padding (24px below 1180px): display title, lower thirds, then the action. The art is the player's champion in a skin: the one they wear now, or in place of the default the one they wore in the most of their recorded games (the latest on a tie). A chroma has no art of its own, so it shows as the skin it colours. The loading stage holds 240px; champion select's pick stage 240px with a 56px title; the in-game stage 280px with a 64px title, the goal third and running badge chips. Both keep what the moment needs above the fold of the 1100 by 720 window: in champion select the build tabs, the imports and the keystone, in game the build and the lane, with the live game's heading in view. The after-game result stage holds 300px with the title in the outcome colour and the player's own line as thirds: the champion and length, K / D / A, CS with CS a minute, and vision (CS a minute and deaths for a game without a scoreboard).
+Splash art cropped at 70% 20% behind the ground scrim (70% 10% on the pick and in-game stages, which run wide and so crop from the top of the art, where a splash keeps its champion's face), content bottom-aligned with 32px padding (24px below 1180px): display title, lower thirds, then the action. The art is the player's champion in a skin: the one they wear now, or in place of the default the one they wore in the most of their recorded games (the latest on a tie). A chroma has no art of its own, so it shows as the skin it colours. The loading stage holds 240px; champion select's pick stage 240px with a 56px title; the in-game stage 280px with a 64px title, the player's numbers now as thirds (TIME, K / D / A, CS, GOLD, VISION, LEVEL, and first a RESPAWN third with a Rose label and Rose countdown while dead), the goal third and running badge chips. Both keep what the moment needs above the fold of the 1100 by 720 window: in champion select the build tabs, the imports and the keystone, in game the pace and the first lines of the timeline and the items. The after-game result stage holds 300px with the title in the outcome colour and the player's own line as thirds: the champion and length, K / D / A, CS with CS a minute, and vision (CS a minute and deaths for a game without a scoreboard).
 
 ### Standings (Champions list)
 One bar per champion and role, 48px tall, 2px apart, Saira 17px. Columns: a Dim place number, a 32px square tier block carrying a 19px letter centred in a 48px column, a name plate (a 40px portrait beside the 20px bold name over a 12px Dim role led by its 14px lane icon, the pair centred on the portrait; the whole plate opens the champion, the name underlines on hover), the hero win rate at 22px bold (Ally Blue Ink when above even, Rose when below, Dim when the row has no tier), then pick and ban. No games column: pick already says how often a champion is played, and a raw count reads as a sample size. Row hover steps every cell to Raise. Number headers are sort buttons: a 14px arrow before the label, hidden at rest, half-visible on hover, solid when active; pressing the active one flips its direction. The header cell carries `aria-sort`.
@@ -470,6 +490,14 @@ A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a che
 ### Navigation
 The score bug is the only navigation. Tabs scroll horizontally when they overflow, with no scrollbar, and narrow their padding to 10px below 1180px.
 
+### Live Screen
+The Now tab in game, read on a second monitor beside the game and sent once a game second; what changes most comes first.
+- **Pace:** two Bar tracks side by side, CS and GOLD (gold earned). Each leads with a lower third, the overlay's gap (an arrow and a number in the side colour outside the middle half of players, a signed Paper number or "Even" inside it) and a Dim 13px EXPECTED with the expected number now, after a 14px Dim dash that names the line. Under it a 72px line from the first minute to now, both on one scale from zero over a 1px Line baseline: the player's in Ally Blue at 2px, the expected dashed in Dim. No axes, no ticks.
+- **Timeline:** a Bar panel of rows 2px apart, newest first. Each row is 40px of Raise, tinted 9% blue for the player's side (a kill, an assist, an objective taken) and 9% rose for the enemy's (a death, an objective lost), plain for an item built: a Dim 15px time in a fixed 44px column, a 28px mark on Ground (the champion's tile in the skin they wear, the item's icon, or a drawn tower, inhibitor or monster glyph in the side's colour, an X for a death to a turret or monster), then the words in 15px Saira caps (KILLED ZED, ASSIST ON ORNN, KILLED BY KINDRED in Rose, TOOK OCEAN DRAGON, LOST A TOWER in Rose, BUILT ECLIPSE) and calls: Paper chips with Ground 12px caps (DOUBLE KILL, PENTA KILL, ACE, STOLEN), Rose outlined on the enemy's rows (2 ON YOU). Voidgrubs one team took together are one row.
+- **Badges:** the shelf of plates, one per badge the game has proven for good. A new plate wipes up into place over 700ms on the default ease, like a lower third going to air, once; under reduced motion it is simply there. Nothing sounds and nothing shows on the overlay.
+- **Items:** the build path the overlay follows as 84px Raise tiles 4px apart: a Ground step number, the 40px icon, the 12px caps name and, at 15px, when the item came (Dim "–" before; HELD for one held when Rift began watching). The next item takes a 1px Paper outline; the ones after it wait at 35%. Under it NEXT as a lower third with the item, the gold still to go in Dim caps (GOLD IN HAND once covered), and its parts as the overlay prices them: 28px icons with the price, Paper outlined where the gold in hand covers it, held ones at 35%.
+- **Deaths:** DEATHS with the count in Dim, then each death newest first on Raise as the after-game review reads it: the time, KILLED BY or EXECUTED, and its causes as a Dim list in Segoe.
+
 ### Overlay
 A compact score bug over the game: an 86% Ground panel under a 3px red top rule, 220px wide, built from one line shape. Each line is a 12px Saira caps label in Dim at a fixed 72px, a 15px Saira caps hero (22px for CS/MIN and RESPAWN), then at most a gap and a 12px Saira caps detail in Dim. No line outgrows the panel: its trailing detail, or a long name, gives way with an ellipsis. A gap to a mark is an arrow and a number: Ally Blue Ink with an up arrow when ahead, Rose with a down arrow when behind, signed and uncoloured when even, "Even" when level. The lines, top to bottom:
 
@@ -510,7 +538,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Do** draw icons as authored 24-grid SVGs with a 2px square-capped stroke; lanes are the exception, Riot's own position icons filled in currentColor.
 - **Do** keep mock data badged in Mock Amber.
 - **Do** disable a feature that cannot work yet at 50% opacity with no explanation.
-- **Do** honour reduced motion: the tally, calling pulse, search stripes, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.
+- **Do** honour reduced motion: the tally, calling pulse, search stripes, the ready-check pulse and loading sweep stop, the skill glow holds still, ability clips hold on their still, and a badge plate comes onto the live screen's shelf without its wipe.
 - **Do** show each champion in the skin its player wears, and the player's own champion in the skin they wear most in place of the default.
 
 ### Don't:
