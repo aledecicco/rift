@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
 import { BoardsPage } from "./BoardsPage";
@@ -60,9 +60,13 @@ const badgeBoards: BadgeBoard[] = [
   { badge: { id: "dance", title: "Dance Partner", description: "Danced" }, players: 0, top: [], yours: null },
 ];
 
-function serve(answer: (role: Role) => Board[] | Error) {
+function serve(answer: (role: Role) => Board[] | Error, mine: number[] | Error = [103]) {
   const asked: string[] = [];
   mockIPC((cmd, args) => {
+    if (cmd === "my_champions") {
+      if (mine instanceof Error) throw mine.message;
+      return mine;
+    }
     if (cmd === "badge_boards") {
       const { champion } = args as { champion: number | null };
       asked.push(`BADGES ${champion}`);
@@ -81,7 +85,7 @@ function serve(answer: (role: Role) => Board[] | Error) {
 describe("BoardsPage", () => {
   test("shows each board of a role with the player's place, and switches roles", async () => {
     const asked = serve(boards);
-    render(() => <BoardsPage catalog={catalog} />);
+    render(() => <BoardsPage catalog={catalog} online />);
 
     const cs = await screen.findByRole("region", { name: "JUNGLE CS at 10 minutes" });
     expect(
@@ -97,17 +101,27 @@ describe("BoardsPage", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Support" }));
     expect(await screen.findByRole("region", { name: "UTILITY CS at 10 minutes" })).toBeTruthy();
-    const picker = screen.getByRole("combobox", { name: /Champion/ });
-    expect(
-      within(picker)
-        .getAllByRole("option")
-        .map((o) => o.textContent)[0],
-    ).toBe("All champions");
-    fireEvent.change(picker, { target: { value: "103" } });
+    const picker = within(screen.getByRole("group", { name: "Champion" }));
+    expect(picker.getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
+      ["All champions", "true"],
+      ["Ahri", "false"],
+    ]);
+    fireEvent.click(picker.getByRole("button", { name: "Ahri" }));
     await screen.findByRole("region", { name: "UTILITY CS at 10 minutes" });
-    fireEvent.change(picker, { target: { value: "" } });
-    await screen.findByRole("region", { name: "UTILITY CS at 10 minutes" });
-    expect(asked).toEqual(["JUNGLE", "UTILITY", "UTILITY 103", "UTILITY"]);
+    fireEvent.input(picker.getByRole("searchbox", { name: "Find a champion" }), { target: { value: "wu" } });
+    await waitFor(() =>
+      expect(picker.getAllByRole("button").map((b) => b.textContent)).toEqual(["All champions", "Wukong"]),
+    );
+    fireEvent.click(picker.getByRole("button", { name: "Wukong" }));
+    await waitFor(() =>
+      expect(picker.getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
+        ["All champions", "false"],
+        ["Ahri", "false"],
+        ["Wukong", "true"],
+      ]),
+    );
+    fireEvent.click(picker.getByRole("button", { name: "All champions" }));
+    await waitFor(() => expect(asked).toEqual(["JUNGLE", "UTILITY", "UTILITY 103", "UTILITY 62", "UTILITY"]));
 
     fireEvent.click(screen.getByRole("tab", { name: "Badges" }));
     const penta = await screen.findByRole("region", { name: "Penta" });
@@ -121,14 +135,29 @@ describe("BoardsPage", () => {
     expect(asked.at(-1)).toBe("BADGES null");
   });
 
-  test("says when there is no server, and when the boards fail", async () => {
-    serve(() => []);
-    const { unmount } = render(() => <BoardsPage catalog={catalog} />);
-    expect(await screen.findByText(/need the Rift server/)).toBeTruthy();
+  test("offline, shows its tabs switched off and asks for nothing", async () => {
+    mockIPC((cmd) => {
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(() => <BoardsPage catalog={catalog} />);
+    const tabs = screen.getAllByRole("tab");
+    expect(
+      tabs.map((t) => [t.textContent, (t as HTMLButtonElement).disabled, t.getAttribute("aria-selected")]),
+    ).toEqual(["Top", "Jungle", "Mid", "Bot", "Support", "Badges"].map((label) => [label, true, "false"]));
+    expect(screen.queryByRole("group", { name: "Champion" })).toBeNull();
+    expect(screen.queryByText(/server|signed in/i)).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  test("says when there are no boards yet, and when they fail", async () => {
+    serve(() => [], new Error("client closed"));
+    const { unmount } = render(() => <BoardsPage catalog={catalog} online />);
+    expect(await screen.findByText("No boards yet.")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Champion" })).getAllByRole("button")).toHaveLength(1);
     unmount();
 
     serve(() => new Error("network down"));
-    render(() => <BoardsPage catalog={catalog} />);
+    render(() => <BoardsPage catalog={catalog} online />);
     expect(await screen.findByText("Could not load the boards. network down")).toBeTruthy();
   });
 });

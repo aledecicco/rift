@@ -2381,6 +2381,12 @@ tbody tr:hover {
 .year-value {
   font: 700 30px var(--display);
 }
+.board-champion input[type="search"] {
+  width: 180px;
+}
+.boards .role-tabs button:disabled {
+  opacity: 0.4;
+}
 .board-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
