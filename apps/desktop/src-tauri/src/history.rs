@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use lcu::identity::Identity;
-use lcu::live::{Kills, LiveGame};
+use lcu::live::{DeathEvent, Kills, LiveGame};
 use lcu::scoreboard::Teams;
 use rift_types::badges::{self, Feats};
 use rift_types::{Badge, Role, Spread};
@@ -134,6 +134,22 @@ pub struct Death {
     pub unspent_gold: u32,
 }
 
+impl Death {
+    /// A death the kill feed announced, with the player's level and gold in the first snapshot of
+    /// `game` that shows it.
+    #[must_use]
+    pub fn seen(death: &DeathEvent, game: &LiveGame) -> Self {
+        Self {
+            at: death.at,
+            killer: death.killer.clone(),
+            killer_level: death.killer_level,
+            level: game.level,
+            enemies: death.enemies,
+            unspent_gold: game.current_gold,
+        }
+    }
+}
+
 /// One game as it is being played.
 #[derive(Debug, Clone, Default)]
 pub struct Tape {
@@ -205,14 +221,7 @@ impl Tape {
             }
         }
         for death in game.my_deaths.iter().skip(self.deaths.len()) {
-            self.deaths.push(Death {
-                at: death.at,
-                killer: death.killer.clone(),
-                killer_level: death.killer_level,
-                level: game.level,
-                enemies: death.enemies,
-                unspent_gold: game.current_gold,
-            });
+            self.deaths.push(Death::seen(death, game));
         }
         self.clear.update(game);
         self.seconds = game.game_time;
