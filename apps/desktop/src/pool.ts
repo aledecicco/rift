@@ -109,13 +109,12 @@ function suggest(
   const candidates = ranked(true).length > 0 || !oneDamageType ? ranked(true) : ranked(false);
   const best = candidates[0];
   if (!best) return null;
-  const [low, high] = winInterval(best.row.wins, best.row.games);
   const fills = oneDamageType ? `, deals ${magical(best.c) ? "magic" : "physical"} damage` : "";
   const like = best.sameClass
     ? `${/^[aeiou]/i.test(kind) ? "An" : "A"} ${kind.toLowerCase()} like ${main.name}${fills}`
     : `Deals ${magical(best.c) ? "magic" : "physical"} damage`;
   return {
     slug: best.c.slug,
-    reason: `${like}, and wins ${percent(best.row.wins / best.row.games)} as ${ROLE_LABEL[role]} this patch (likely ${percent(low)}–${percent(high)}).`,
+    reason: `${like}, and wins ${percent(best.row.wins / best.row.games)} as ${ROLE_LABEL[role]} this patch.`,
   };
 }

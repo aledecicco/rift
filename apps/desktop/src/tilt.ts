@@ -1,12 +1,11 @@
 import { percent } from "./tier";
 import type { GameRecord } from "./types";
+import { type Verdict, verdictOf } from "./verdict";
 
 /** A longer gap between games starts a new session. */
 export const SESSION_BREAK_MS = 45 * 60_000;
-/** Fewer games than this in a situation say nothing about it. */
+/** Fewer games than this in a situation, or outside it, say nothing about it. */
 export const MIN_GAMES = 10;
-/** How far below the player's usual win rate a situation must sit to be worth a word. */
-export const MIN_DROP = 0.05;
 /** Losses in a row that count as a losing streak. */
 export const STREAK = 2;
 /** Games in one session from which it counts as long. */
@@ -23,13 +22,49 @@ export const SITUATION_TEXT: Record<Situation, string> = {
   late_night: `Starting between midnight and ${LATE_UNTIL_HOUR} a.m.`,
 };
 
-export interface Tally {
-  situation: Situation;
+/** What each situation is, as a label. */
+export const SITUATION_LABEL: Record<Situation, string> = {
+  cold_start: "First game of a session",
+  losing_streak: `After ${STREAK} losses in a row`,
+  long_session: `Game ${LONG_SESSION} and later`,
+  late_night: `Midnight to ${LATE_UNTIL_HOUR} a.m.`,
+};
+
+/** What each situation's verdict means for the player, in a line. */
+const SITUATION_MEANING: Record<Situation, Record<Verdict, string>> = {
+  cold_start: {
+    better: "You start sessions strong.",
+    worse: "Your first game of a session goes worse.",
+    same: "Your first game goes like the rest.",
+  },
+  losing_streak: {
+    better: "You bounce back after losses.",
+    worse: "Losses tend to bring more losses.",
+    same: "Losses do not carry over.",
+  },
+  long_session: {
+    better: "You get better the longer you play.",
+    worse: "Long sessions cost you games.",
+    same: "Long sessions change little.",
+  },
+  late_night: {
+    better: "Late nights suit you.",
+    worse: "Late nights cost you games.",
+    same: "Late nights change little.",
+  },
+};
+
+/** Wins in some of the player's games, and in the rest. */
+export interface Split {
   games: number;
   wins: number;
-  /** The player's games outside this situation. */
+  /** The player's games outside this slice. */
   otherGames: number;
   otherWins: number;
+}
+
+export interface Tally extends Split {
+  situation: Situation;
 }
 
 /** Where a session stands before its next game. */
@@ -109,9 +144,12 @@ export function current(newestFirst: GameRecord[], now: number): Set<Situation> 
   return situationsOf(sessionAt(newestFirst, now), now);
 }
 
+/** How a slice compares with the rest of the player's games; null until both sides have enough games. */
+export const verdict = (s: Split): Verdict | null =>
+  s.games >= MIN_GAMES && s.otherGames >= MIN_GAMES ? verdictOf(s.wins / s.games, s.otherWins / s.otherGames) : null;
+
 /** Whether the player's own games show they do worse in the situation, on enough games. */
-export const worse = (r: Tally) =>
-  r.games >= MIN_GAMES && r.otherGames >= MIN_GAMES && r.wins / r.games <= r.otherWins / r.otherGames - MIN_DROP;
+export const worse = (r: Tally) => verdict(r) === "worse";
 
 /** The situations the next game would start in where the player's games say they do worse. */
 export function warnings(newestFirst: GameRecord[], now: number): Tally[] {
@@ -140,9 +178,8 @@ export function sessionForm(newestFirst: GameRecord[], now: number): SessionForm
 }
 
 /** A situation's record as a sentence. */
-export function line(t: Tally): string {
-  return `${SITUATION_TEXT[t.situation]} you win ${percent(t.wins / t.games)} of ${t.games} games, against ${percent(t.otherWins / t.otherGames)} otherwise.`;
-}
+export const line = (t: Tally) =>
+  `${SITUATION_TEXT[t.situation]} you win ${percent(t.wins / t.games)}, against ${percent(t.otherWins / t.otherGames)} otherwise.`;
 
 export type DayPart = "morning" | "afternoon" | "evening" | "night";
 
@@ -158,10 +195,52 @@ const dayPart = (ms: number): DayPart => {
   return hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 };
 
-/** Games and wins by the part of the day they started in, for "when you play best". */
-export function byDayPart(games: GameRecord[]): { part: DayPart; games: number; wins: number }[] {
+/** Games and wins by the part of the day they started in, and outside it. */
+export function byDayPart(games: GameRecord[]): ({ part: DayPart } & Split)[] {
+  const known = games.filter((g) => g.won !== null);
+  const wins = known.filter((g) => g.won).length;
   return (Object.keys(DAY_PART_TEXT) as DayPart[]).map((part) => {
-    const known = games.filter((g) => g.won !== null && dayPart(started(g)) === part);
-    return { part, games: known.length, wins: known.filter((g) => g.won).length };
+    const inPart = known.filter((g) => dayPart(started(g)) === part);
+    const won = inPart.filter((g) => g.won).length;
+    return { part, games: inPart.length, wins: won, otherGames: known.length - inPart.length, otherWins: wins - won };
   });
+}
+
+/** One of the player's patterns, called against the rest of their games. */
+export interface Pattern {
+  label: string;
+  rate: number;
+  other: number;
+  against: string;
+  verdict: Verdict;
+  meaning: string;
+}
+
+const DAY_PART_MEANING: Record<Verdict, (part: string) => string> = {
+  better: (part) => `Your ${part} go better than the rest.`,
+  worse: (part) => `Your ${part} go worse than the rest.`,
+  same: (part) => `Your ${part} go like the rest.`,
+};
+
+/**
+ * The situations and parts of the day where the player's games say something, the widest gap
+ * first. A slice without enough games on both sides is left out.
+ */
+export function patterns(newestFirst: GameRecord[]): Pattern[] {
+  const called = (s: Split, label: string, against: string, meaning: (v: Verdict) => string) => {
+    const v = verdict(s);
+    return v
+      ? [{ label, rate: s.wins / s.games, other: s.otherWins / s.otherGames, against, verdict: v, meaning: meaning(v) }]
+      : [];
+  };
+  return [
+    ...records(newestFirst).flatMap((t) =>
+      called(t, SITUATION_LABEL[t.situation], "otherwise", (v) => SITUATION_MEANING[t.situation][v]),
+    ),
+    ...byDayPart(newestFirst).flatMap((p) =>
+      called(p, DAY_PART_TEXT[p.part], "other times", (v) =>
+        DAY_PART_MEANING[v](p.part === "night" ? "nights" : `${p.part}s`),
+      ),
+    ),
+  ].sort((a, b) => Math.abs(b.rate - b.other) - Math.abs(a.rate - a.other));
 }

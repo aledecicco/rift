@@ -45,7 +45,7 @@ describe("YourChampions", () => {
     };
     render(() => <YourChampions games={games} catalog={wide} snapshot={{ ...snapshot, bans: [] }} />);
     expect(screen.getByText("No gaps: deep enough, varied, and no weak link.")).toBeTruthy();
-    expect(screen.getAllByText("Too few games for a curve")).toHaveLength(3);
+    expect(document.querySelectorAll(".curve .progress")).toHaveLength(0);
     expect(document.querySelector(".sparkline")).toBeNull();
   });
 
@@ -70,12 +70,18 @@ describe("YourChampions", () => {
       ],
     };
     const rows = [...snapshot.rows, { champion: 238, role: "MIDDLE" as const, games: 5_000, wins: 2_600 }];
-    render(() => <YourChampions games={games} catalog={wide} snapshot={{ ...snapshot, bans: [], rows }} />);
+    const { unmount } = render(() => (
+      <YourChampions games={games} catalog={wide} snapshot={{ ...snapshot, bans: [], rows }} />
+    ));
+    expect(screen.queryByText(/^Try/)).toBeNull();
+    unmount();
+
+    render(() => <YourChampions games={games} catalog={wide} snapshot={{ ...snapshot, bans: [], rows }} online />);
     expect(screen.getByText("Still climbing")).toBeTruthy();
     expect(screen.getByText("Steady from the start")).toBeTruthy();
     expect(screen.getByText(/All your Mid champions deal mostly magic damage/)).toBeTruthy();
     expect(screen.getByText("Zed").closest("p")?.textContent).toBe(
-      "Try Zed. A mage like Ahri, deals physical damage, and wins 52.0% as Mid this patch (likely 50.6%–53.4%).",
+      "Try Zed. A mage like Ahri, deals physical damage, and wins 52.0% as Mid this patch.",
     );
   });
 });

@@ -42,7 +42,10 @@ describe("GoalCard", () => {
 
     expect(await screen.findByText("Pick one thing to work on.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Set a goal" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Goal" }), "deaths_before_ten");
+    const kinds = within(screen.getByRole("group", { name: "Goal" }));
+    expect(kinds.getByRole("button", { name: "CS at 10 minutes" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(kinds.getByRole("button", { name: "Deaths before 10 minutes" }));
+    expect(kinds.getByRole("button", { name: "Deaths before 10 minutes" }).getAttribute("aria-pressed")).toBe("true");
     expect((screen.getByRole("spinbutton", { name: "At most" }) as HTMLInputElement).value).toBe("0");
     await user.click(screen.getByRole("button", { name: "Save" }));
 

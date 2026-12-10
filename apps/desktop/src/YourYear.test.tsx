@@ -45,8 +45,8 @@ describe("YourYear", () => {
     expect(screen.getByText("Your nemesis").parentElement?.textContent).toBe("Your nemesisZedbeaten 0 of 4 times");
   });
 
-  test("waits for twenty games this year", () => {
-    render(() => <YourYear games={[game()]} name={name} now={NOW} />);
-    expect(screen.getByText(/after 20 games this year/)).toBeTruthy();
+  test("shows nothing before twenty games this year", () => {
+    const { container } = render(() => <YourYear games={[game()]} name={name} now={NOW} />);
+    expect(container.textContent).toBe("");
   });
 });

@@ -670,6 +670,25 @@ footer {
 .goal-card input[type="number"] {
   width: 72px;
 }
+.goal-kinds {
+  flex-basis: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.goal-kinds button {
+  font: 700 14px / 1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--dim);
+  text-align: left;
+}
+.goal-kinds button[aria-pressed="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
+}
 .streak {
   color: var(--blue-ink);
   font-weight: 600;
@@ -2224,17 +2243,113 @@ tbody tr:hover {
 }
 
 .insights section {
-  margin: 20px 0;
+  margin: 28px 0;
+}
+.off-air {
+  display: grid;
+  gap: 4px;
+  max-width: 480px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.off-air li {
+  padding: 14px;
+  background: var(--bar);
+  color: var(--dim);
+  font: 700 18px / 1.05 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  opacity: 0.5;
 }
 .fingerprint {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 32px;
 }
 .fingerprint svg {
-  width: 200px;
-  height: 200px;
+  width: 240px;
+  height: 240px;
   flex: none;
+}
+.axes {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.axes li {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--bar);
+}
+.axes strong {
+  font: 700 40px / 0.85 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.throws {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.throws li {
+  display: grid;
+  grid-template-columns: 40px minmax(110px, auto) minmax(150px, auto) 1fr auto;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 12px 14px;
+  background: var(--bar);
+}
+.throw-name,
+.throw-drop {
+  display: grid;
+  gap: 4px;
+}
+.throw-name b {
+  font: 700 20px / 1 var(--display);
+  text-transform: uppercase;
+}
+.throw-drop strong {
+  font: 700 36px / 0.85 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--rose);
+}
+.throw-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.throws li > p {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  margin: 14px 0 8px;
+}
+.picker button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px 3px 3px;
+  font: 700 14px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+}
+.picker button[aria-pressed="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
 }
 .fingerprint .ring {
   fill: none;
@@ -2246,18 +2361,28 @@ tbody tr:hover {
   stroke-width: 2;
 }
 .experiment {
-  padding: 10px 14px;
-  margin: 8px 0;
+  display: grid;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 14px;
   background: var(--bar);
 }
 .experiment h4 {
   display: flex;
   justify-content: space-between;
   margin: 0;
+  font-size: 18px;
+  color: var(--text);
 }
-.experiment-start {
-  display: flex;
-  gap: 8px;
+.experiment p,
+.strayed {
+  margin: 0;
+}
+.experiment .thirds {
+  align-items: center;
+}
+.experiment .third > span {
+  background: var(--raise);
 }
 .year-cards {
   display: grid;
@@ -2275,6 +2400,12 @@ tbody tr:hover {
 }
 .year-value {
   font: 700 30px var(--display);
+}
+.board-champion input[type="search"] {
+  width: 180px;
+}
+.boards .role-tabs button:disabled {
+  opacity: 0.4;
 }
 .board-grid {
   display: grid;
@@ -2310,11 +2441,132 @@ tbody tr:hover {
   color: var(--ground);
   white-space: nowrap;
 }
-.your-badges ul,
-.game-badges ul {
-  list-style: none;
+/* Verdicts: a finding with its win rate as the hero, called better or worse in the side colours. */
+.verdicts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px;
+  margin: 0;
   padding: 0;
-  line-height: 1.9;
+  list-style: none;
+}
+.verdict-tile {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 14px 16px;
+  background: var(--bar);
+}
+.tile-label {
+  font: 700 13px / 1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.tile-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tile-hero strong {
+  font: 700 52px / 0.85 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.verdict-tile.better .tile-hero strong {
+  color: var(--blue-ink);
+}
+.verdict-tile.worse .tile-hero strong {
+  color: var(--rose);
+}
+.call {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  font: 700 13px / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: var(--raise);
+  color: var(--dim);
+}
+.call.better {
+  background: var(--blue);
+  color: #fff;
+}
+.call.worse {
+  background: var(--rose);
+  color: var(--ground);
+}
+.verdict-tile p {
+  margin: 2px 0 0;
+}
+
+/* Badges: plates, each a lower third stood on end, collected on a shelf. */
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plate {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+.plate-title {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 14px 12px;
+  background: var(--text);
+  color: var(--ground);
+  font: 700 28px / 0.92 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.plate-title b {
+  text-wrap: balance;
+}
+.plate-count {
+  font-variant-numeric: tabular-nums;
+}
+.plate-body {
+  display: grid;
+  align-content: space-between;
+  gap: 10px;
+  padding: 10px 14px 12px;
+  background: var(--bar);
+  color: var(--dim);
+  font-size: 13px;
+}
+.plate-runs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.plate-runs .run {
+  padding: 3px 7px;
+  background: var(--blue);
+  color: #fff;
+}
+.game-badges {
+  margin: 0 0 14px;
+}
+.game-badges .plate-title {
+  padding: 12px 12px 10px;
+  font-size: 22px;
+}
+.game-badges .plate-body {
+  padding: 8px 12px 10px;
+  background: var(--raise);
 }
 .game-badge-row {
   grid-column: 3 / -1;

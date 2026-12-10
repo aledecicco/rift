@@ -16,8 +16,8 @@ const MINUTE = 60_000;
  */
 export interface Habit {
   id: string;
-  /** What the player does, as a sentence about them. */
-  text: string;
+  /** What the player does, as a label. */
+  title: string;
   /** What to try instead. */
   advice: string;
   /** `null` when the game cannot tell. */
@@ -31,13 +31,13 @@ const kills = (t: PlayerTimeline) => t.events.filter((e) => e.kind === "kill");
 export const HABITS: Habit[] = [
   {
     id: "early_death",
-    text: "You die in the first five minutes",
+    title: "Death before 5:00",
     advice: "Respect level 2 and 3 spikes, and play the first waves for farm, not kills.",
     shows: (t) => before(t, "death", 5) > 0,
   },
   {
     id: "dies_after_kill",
-    text: "You die within 30 seconds of getting a kill",
+    title: "Death within 30 s of a kill",
     advice: "After a kill, back or push the wave out; staying on low health hands the kill back.",
     shows: (t) => {
       const mine = kills(t);
@@ -47,13 +47,13 @@ export const HABITS: Habit[] = [
   },
   {
     id: "no_early_ward",
-    text: "You place no ward before 4:00",
+    title: "No ward before 4:00",
     advice: "Ward the river before the enemy jungler's first clear ends, around 3:15.",
     shows: (t) => (t.duration >= 5 * 60 ? !t.events.some((e) => e.kind === "ward" && e.at < 4 * MINUTE) : null),
   },
   {
     id: "late_ultimate",
-    text: "Your sixth skill point is not your ultimate",
+    title: "Ultimate not taken at 6",
     advice: "Level your ultimate the moment you reach 6: it is the biggest power spike of the lane.",
     shows: (t) => {
       const skills = t.events.filter((e) => e.kind === "skill");
@@ -63,13 +63,13 @@ export const HABITS: Habit[] = [
   },
   {
     id: "lead_thrown",
-    text: "You lose games your team led by 2,000 gold",
+    title: "Lost a 2,000 gold lead",
     advice: "With a lead, group for objectives and stop taking fights without vision.",
     shows: (t) => (Math.max(0, ...t.gold_lead) >= 2000 ? !t.win : null),
   },
   {
     id: "behind_after_death",
-    text: "An early death leaves you behind in CS at 10",
+    title: "Behind in CS after an early death",
     advice: "After an early death, take the safe farm under your tower instead of contesting the wave.",
     shows: (t) => {
       const [mine, theirs] = [t.me[9], t.opponent[9]];

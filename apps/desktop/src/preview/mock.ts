@@ -117,6 +117,105 @@ function games(now: number, justEnded: boolean): GameRecord[] {
   return out;
 }
 
+/** Each session's results, oldest game first: strong first games, worse after two losses and late in a session. */
+const SESSIONS = [
+  [true, false, false, false, false, true],
+  [true, true, false, false, false, false],
+  [true, false, false, false, true, true],
+  [false, false, false, true, false, false],
+  [true, false, false, false, false, false],
+  [true, true, true, false, false, true],
+  [true, false, false, true, false, false],
+  [true, false, false, false, true, false],
+];
+/** The local hour each session starts at, so mornings, afternoons and evenings each hold enough games. */
+const SESSION_HOURS = [10, 14, 19, 21];
+
+/**
+ * Older games in sessions of six, one session a day from four days back, for Your patterns and
+ * Insights: wins farm well and die late, losses farm less and die early.
+ */
+function history(now: number): GameRecord[] {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return SESSIONS.flatMap((results, s) => {
+    let start = today.getTime() - (4 + s) * 86_400_000 + (SESSION_HOURS[s % SESSION_HOURS.length] ?? 19) * 3_600_000;
+    return results
+      .map((won, i) => {
+        const n = 100 + s * 10 + i;
+        const champion = POOL[n % POOL.length] ?? "LeeSin";
+        const jungle = champion === "LeeSin" || champion === "Viego";
+        const perMin = (won ? 7.2 : 5.4) + noise(n) * 0.6;
+        const seconds = 1600 + Math.round(noise(n + 40) * 700);
+        const deaths = Array.from({ length: won ? 1 + (n % 3) : 4 + (n % 4) }, (_, d) => ({
+          at: (won ? (n % 3 === 0 ? 250 : 540) : n % 4 === 0 ? 420 : 170) + d * 260,
+          killer: ["Zed", "Kindred", "Graves", null][d % 4] ?? null,
+          killer_level: 6 + d,
+          level: 5 + d,
+          enemies: 1 + (d % 3),
+          unspent_gold: Math.round(noise(d + n) * 1400),
+        }));
+        const game: GameRecord = {
+          ended_at: start + seconds * 1000,
+          game_id: 7_300_000_000 + n,
+          champion,
+          role: jungle ? "JUNGLE" : champion === "Jinx" ? "BOTTOM" : "MIDDLE",
+          opponent: ["Kindred", "Zed", "Graves", "Syndra", "Caitlyn"][n % 5] ?? null,
+          won,
+          seconds,
+          cs: Array.from({ length: Math.floor(seconds / 60) }, (_, m) => Math.round((m + 1) * perMin)),
+          deaths,
+          note: null,
+          patch: "16.23",
+          clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
+          player: { puuid: "puuid-me", region: "EUW1" },
+        };
+        start = game.ended_at + 5 * 60_000;
+        return game;
+      })
+      .reverse();
+  });
+}
+
+const BADGES = {
+  matrix: { id: "matrix", title: "Matrix", description: "Dodged 10 skillshots at the last moment" },
+  ninja: { id: "ninja-recall", title: "Ninja Recall", description: "Recalled unseen five times" },
+  yeet: { id: "plant-yeet", title: "Plant Yeet", description: "Used a Blast Cone to jump away from an enemy" },
+  immortal: { id: "immortal", title: "Immortal", description: "Never died in a game of 20 minutes or more" },
+  hp: { id: "one-hp", title: "1 HP Club", description: "Lived through a fight on single-digit health" },
+  penta: { id: "penta", title: "Penta", description: "A pentakill" },
+  main: {
+    id: "main-character",
+    title: "Main Character",
+    description: "Took damage from the whole enemy team, got a kill, and lived",
+  },
+};
+
+/** Skill points in the order a Q-max champion takes them, one a level. */
+const SKILL_SLOTS = [1, 2, 3, 1, 1, 4, 1, 2, 1, 2, 4, 2, 2, 3, 3, 4, 3, 3];
+
+function events(g: GameRecord, n: number): OwnGame["timeline"]["events"] {
+  const minutes = Math.floor(g.seconds / 60);
+  const every = (step: number, from: number) =>
+    Array.from({ length: Math.max(0, Math.floor((minutes * 60 - from) / step)) }, (_, i) => (from + i * step) * 1000);
+  const takedowns = every(Math.round((g.won ? 170 : 220) + noise(n) * 60), 240).map((at, i) => ({
+    kind: noise(n + i) > 0.55 ? ("kill" as const) : ("assist" as const),
+    at,
+    x: 7000,
+    y: 7000,
+  }));
+  return [
+    ...g.deaths.map((d) => ({ kind: "death" as const, at: d.at * 1000, x: 0, y: 0, killer: null })),
+    ...every(Math.round((g.won ? 85 : 105) + noise(n + 7) * 40), 100).map((at) => ({ kind: "ward" as const, at })),
+    ...takedowns,
+    ...SKILL_SLOTS.slice(0, Math.min(18, minutes)).map((slot, i) => ({
+      kind: "skill" as const,
+      at: (i + 1) * 80_000,
+      slot,
+    })),
+  ].sort((a, b) => a.at - b.at);
+}
+
 function timelines(catalog: Catalog, records: GameRecord[]): OwnGame[] {
   return records
     .slice()
@@ -147,21 +246,83 @@ function timelines(catalog: Catalog, records: GameRecord[]): OwnGame[] {
           y: 7000,
         })),
         gold_lead: g.cs.map((_, m) => Math.round(Math.sin(m / 4 + n) * 1800 + (g.won ? m * 120 : -m * 120))),
-        events: g.deaths.map((d) => ({ kind: "death" as const, at: d.at * 1000, x: 0, y: 0, killer: null })),
-        // A run of four Ninja Recalls and two Plant Yeets up to the latest game.
+        events: events(g, n),
+        // A run of four Ninja Recalls and two Plant Yeets up to the latest game, and a shelf of others.
         badges: [
-          ...(n % 7 === 0
-            ? [{ id: "matrix", title: "Matrix", description: "Dodged 10 skillshots at the last moment" }]
-            : []),
-          ...(n >= records.length - 4
-            ? [{ id: "ninja-recall", title: "Ninja Recall", description: "Recalled unseen five times" }]
-            : []),
-          ...(n >= records.length - 2
-            ? [{ id: "plant-yeet", title: "Plant Yeet", description: "Used a Blast Cone to jump away from an enemy" }]
-            : []),
+          ...(n % 7 === 0 ? [BADGES.matrix] : []),
+          ...(n >= records.length - 4 ? [BADGES.ninja] : []),
+          ...(n >= records.length - 2 ? [BADGES.yeet] : []),
+          ...(g.deaths.length === 0 && g.seconds >= 1200 ? [BADGES.immortal] : []),
+          ...(n % 9 === 4 ? [BADGES.hp] : []),
+          ...(n % 11 === 5 ? [BADGES.main] : []),
+          ...(n === 20 ? [BADGES.penta] : []),
         ],
       },
     }));
+}
+
+/** Boards for the preview with `?online=1`, with made-up players. */
+function boards(role: Role, catalog: Catalog) {
+  const player = (game_name: string) => ({ game_name, tag_line: "EUW" });
+  const row = (rank: number, value: number, slug: string, name: string | null) => ({
+    rank,
+    value,
+    champion: id(slug, catalog),
+    name: name ? player(name) : null,
+  });
+  return [
+    {
+      id: `${role}-cs-10`,
+      role,
+      title: "CS by 10 minutes",
+      unit: "count" as const,
+      better: "higher" as const,
+      players: 1240,
+      top: [row(1, 96, "Viego", "Northwind"), row(2, 94, "LeeSin", null), row(3, 91, "Sylas", "Quillon")],
+      yours: row(212, 74, "LeeSin", "Fennec"),
+    },
+    {
+      id: `${role}-clear`,
+      role,
+      title: "Fastest full clear",
+      unit: "seconds" as const,
+      better: "lower" as const,
+      players: 860,
+      top: [row(1, 188.4, "LeeSin", "Bramble"), row(2, 190.1, "Viego", null), row(3, 191.9, "Kindred", "Larkspur")],
+      yours: row(57, 199.8, "LeeSin", "Fennec"),
+    },
+    {
+      id: `${role}-steals`,
+      role,
+      title: "Epic monsters stolen",
+      unit: "count" as const,
+      better: "higher" as const,
+      players: 0,
+      top: [],
+      yours: null,
+    },
+  ];
+}
+
+function badgeBoards() {
+  const player = (game_name: string) => ({ game_name, tag_line: "EUW" });
+  return [
+    {
+      badge: BADGES.ninja,
+      players: 412,
+      top: [
+        { rank: 1, games: 38, name: player("Tidecaller") },
+        { rank: 2, games: 31, name: null },
+      ],
+      yours: { rank: 64, games: 4, name: player("Fennec") },
+    },
+    {
+      badge: BADGES.penta,
+      players: 57,
+      top: [{ rank: 1, games: 3, name: player("Saltmarsh") }],
+      yours: { rank: 12, games: 1, name: player("Fennec") },
+    },
+  ];
 }
 
 function build(role: Role): BuildView {
@@ -483,7 +644,10 @@ export async function installPreview() {
   let phase = (params.get("phase") ?? "home") as Phase;
   const now = Date.now();
   const { catalog } = await loadCatalog();
-  let records = games(now, phase === "after");
+  // `?online=1` answers as the Rift server would: real stats, boards, and games put on them.
+  const online = params.get("online") === "1";
+  const older = history(now);
+  let records = [...games(now, phase === "after"), ...older];
   let goals: GoalSummary = {
     goal: { kind: "cs_at_ten", target: 70 },
     // Met in the last three games, so the dots agree with the streak.
@@ -509,7 +673,7 @@ export async function installPreview() {
         case "catalog":
           return catalog;
         case "stats":
-          return { mocked: true, snapshot: snapshot(catalog, String(a.rank)) };
+          return { mocked: !online, snapshot: snapshot(catalog, String(a.rank)) };
         case "champion": {
           const slug = String(a.slug);
           const d = await fetch(`${DDRAGON}/cdn/${catalog.version}/data/en_US/champion/${slug}.json`).then((r) =>
@@ -610,10 +774,11 @@ export async function installPreview() {
         case "make_clips":
           return "watching";
         case "submit_game":
-          return { kind: "no_server" };
+          return online ? { kind: "placed", boards: boards("JUNGLE", catalog).slice(0, 2) } : { kind: "no_server" };
         case "boards":
+          return online ? boards(a.role as Role, catalog) : [];
         case "badge_boards":
-          return [];
+          return online ? badgeBoards() : [];
         case "plugin:event|listen":
         case "plugin:event|unlisten":
           return 0;
@@ -627,7 +792,7 @@ export async function installPreview() {
 
   const setPhase = async (next: Phase) => {
     phase = next;
-    if (next === "after") records = games(Date.now(), true);
+    if (next === "after") records = [...games(Date.now(), true), ...older];
     await emit("champ-select", next === "draft" ? draft(catalog) : null);
     await emit("live-game", next === "game" ? live() : null);
     if (next === "after") await emit("games", null);

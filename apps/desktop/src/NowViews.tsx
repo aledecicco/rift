@@ -128,7 +128,14 @@ export function GameNow(props: {
 }
 
 /** Just after a game: the result, the one thing to work on, and each death. */
-export function AfterNow(props: { game: GameRecord; catalog: Catalog; onChange: () => void; onDone: () => void }) {
+export function AfterNow(props: {
+  game: GameRecord;
+  catalog: Catalog;
+  /** The stats server answers, so the boards and usual numbers can be shown. */
+  online: boolean;
+  onChange: () => void;
+  onDone: () => void;
+}) {
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
   const cs = () => (props.game.cs.at(-1) ?? 0) / Math.max(1, props.game.seconds / 60);
   const result = () => (props.game.won === null ? "Game over" : props.game.won ? "Victory" : "Defeat");
@@ -160,7 +167,7 @@ export function AfterNow(props: { game: GameRecord; catalog: Catalog; onChange: 
           </button>
         </div>
       </section>
-      <GameReview game={props.game} name={name} onChange={props.onChange} />
+      <GameReview game={props.game} name={name} online={props.online} onChange={props.onChange} />
     </article>
   );
 }
