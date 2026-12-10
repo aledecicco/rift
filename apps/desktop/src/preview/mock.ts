@@ -11,6 +11,7 @@ import { AFTER_MS } from "../phase";
 import { SESSION_BREAK_MS } from "../tilt";
 import type {
   Badge,
+  BuildChoice,
   BuildView,
   Catalog,
   ChampionDetail,
@@ -398,11 +399,40 @@ function badgeRarity() {
   return every.map(([b, n]) => ({ badge: b, games: Math.round(of / n), of }));
 }
 
+/** A Conqueror bruiser build, with Lethal Tempo and a Sundered Sky first as alternatives. */
 function build(role: Role): BuildView {
-  const rune = (rid: number, name: string, icon: string) => ({ id: rid, name, icon, summary: name });
+  const main = mainBuild(role);
+  const tempo = {
+    id: 8008,
+    name: "Lethal Tempo",
+    icon: "perk-images/Styles/Precision/LethalTempo/LethalTempoTemp.png",
+    summary: "Lethal Tempo",
+  };
   return {
     role,
     rank: "ALL",
+    ...main,
+    alternatives: [
+      {
+        ...main,
+        games: 1730,
+        wins: 893,
+        page: { ...main.page, perks: [8008, ...main.page.perks.slice(1)] },
+        primary: { ...main.primary, runes: [tempo, ...main.primary.runes.slice(1)] },
+      },
+      {
+        ...main,
+        games: 960,
+        wins: 474,
+        core_items: [{ id: 6610, name: "Sundered Sky", gold: 3100 }, ...main.core_items.slice(1)],
+      },
+    ],
+  };
+}
+
+function mainBuild(role: Role): BuildChoice {
+  const rune = (rid: number, name: string, icon: string) => ({ id: rid, name, icon, summary: name });
+  return {
     games: 4120,
     wins: 2179,
     page: { primary_style: 8000, sub_style: 8300, perks: [8010, 9111, 9104, 8299, 8345, 8347, 5005, 5008, 5001] },
@@ -759,6 +789,8 @@ export async function installPreview() {
             r.json(),
           );
           const c = d.data[slug];
+          // As the app reads Data Dragon text: line breaks kept, other markup dropped.
+          const plain = (markup: string) => markup.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "");
           const detail: ChampionDetail = {
             id: Number(c.key),
             slug,
@@ -767,11 +799,11 @@ export async function installPreview() {
             tags: c.tags,
             blurb: c.blurb,
             resource: c.partype,
-            passive: { name: c.passive.name, description: c.passive.description, image: c.passive.image.full },
+            passive: { name: c.passive.name, description: plain(c.passive.description), image: c.passive.image.full },
             spells: c.spells.map((s: Record<string, unknown>, i: number) => ({
               key: "QWER"[i],
               name: s.name,
-              description: s.description,
+              description: plain(s.description as string),
               cooldown: s.cooldownBurn,
               cost: s.costBurn,
               range: s.rangeBurn,
@@ -789,7 +821,7 @@ export async function installPreview() {
             patch: catalog.patch,
             rank: a.rank,
             games: 3200,
-            cs: Array.from({ length: 30 }, (_, m) => ({ low: (m + 1) * 5.4, mid: (m + 1) * 6.3, high: (m + 1) * 7.2 })),
+            cs: Array.from({ length: 30 }, (_, m) => ({ low: (m + 1) * 5.6, mid: (m + 1) * 6.1, high: (m + 1) * 6.5 })),
             gold: Array.from({ length: 30 }, (_, m) => ({
               low: 500 + m * 330,
               mid: 500 + m * 380,

@@ -1,4 +1,5 @@
 import type {
+  BuildChoice,
   BuildView,
   Catalog,
   ChampSelect,
@@ -12,11 +13,33 @@ import type {
 
 const rune = (id: number, name: string) => ({ id, name, icon: `perk-images/${id}.png`, summary: `${name} summary` });
 
-/** A Sorcery/Inspiration mage build that maxes Q, then E, then W. */
+/**
+ * A Sorcery/Inspiration mage build that maxes Q, then E, then W, with two alternatives: Arcane Comet
+ * instead of Summon Aery, and Malignance first instead of Luden's Echo.
+ */
 export function ahriBuild(role: Role = "MIDDLE"): BuildView {
+  const main = ahriMain(role);
+  const comet = rune(8229, "Arcane Comet");
+  const malignance = { id: 3118, name: "Malignance", gold: 2700 };
   return {
     role,
     rank: "ALL",
+    ...main,
+    alternatives: [
+      {
+        ...main,
+        games: 1500,
+        wins: 690,
+        page: { ...main.page, perks: [8229, ...main.page.perks.slice(1)] },
+        primary: { ...main.primary, runes: [comet, ...main.primary.runes.slice(1)] },
+      },
+      { ...main, games: 900, wins: 486, core_items: [malignance, ...main.core_items.slice(1)] },
+    ],
+  };
+}
+
+function ahriMain(role: Role): BuildChoice {
+  return {
     games: 4000,
     wins: 2100,
     page: { primary_style: 8200, sub_style: 8300, perks: [8214, 8226, 8210, 8237, 8345, 8347, 5008, 5008, 5011] },

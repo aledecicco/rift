@@ -1,11 +1,13 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { fetchBenchmark } from "./api";
+import { fetchBenchmark, fetchGames } from "./api";
+import { Icon } from "./icons";
 import { ROLE_LABEL } from "./tier";
-import type { RankFilter, Role, Spread } from "./types";
+import type { Benchmark, GameRecord, Pace, RankFilter, Role } from "./types";
 
-/** The minutes players compare themselves at. */
+/** The minutes players compare their CS at. */
 const MARKS = [10, 15, 20];
-const ORDINAL = ["First", "Second", "Third", "Fourth"];
+/** Your pace comes from your latest games on the champion in the role. */
+export const RECENT_GAMES = 10;
 
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 export const clock = (seconds: number) => {
@@ -13,53 +15,77 @@ export const clock = (seconds: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** How games on this champion usually go, as the middle game: CS and gold by minute, and core item times. */
+const median = (values: number[]) => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const half = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? (sorted[half] as number) : ((sorted[half - 1] as number) + (sorted[half] as number)) / 2;
+};
+
+/** CS at one minute mark: yours, the usual for the champion and role, and where yours stands. */
+interface Mark {
+  minute: number;
+  you: number | null;
+  usual: number | null;
+  /** Ahead or behind once yours leaves the middle half of players; null with nothing to compare. */
+  standing: Pace["standing"] | null;
+}
+
+function marks(newestFirst: GameRecord[], slug: string, role: Role, benchmark: Benchmark | null): Mark[] {
+  const mine = newestFirst.filter((g) => g.champion === slug && g.role === role).slice(0, RECENT_GAMES);
+  return MARKS.flatMap((minute) => {
+    const reached = mine.flatMap((g) => g.cs[minute - 1] ?? []);
+    const you = reached.length > 0 ? Math.round(median(reached)) : null;
+    const usual = benchmark?.cs[minute - 1] ?? null;
+    if (you === null && usual === null) return [];
+    const standing =
+      you === null || usual === null ? null : you > usual.high ? "ahead" : you < usual.low ? "behind" : "even";
+    return [{ minute, you, usual: usual?.mid ?? null, standing }];
+  });
+}
+
+/**
+ * CS at 10, 15 and 20 minutes on this champion and role: yours from your latest games beside the usual,
+ * or the usual alone before you have played it there.
+ */
 export function PacePanel(props: { slug: string; lane: Role; rank: RankFilter }) {
   const benchmark = createMemo(() => fetchBenchmark(props.slug, props.lane, props.rank));
+  const games = createMemo(() => fetchGames());
+  const shown = () => marks(games(), props.slug, props.lane, benchmark());
   return (
-    <section class="pace-panel" aria-label="Typical pace">
-      <h3>Typical pace · {ROLE_LABEL[props.lane]}</h3>
-      <Errored fallback={(err) => <p class="error">Could not load the pace. {String(err())}</p>}>
-        <Loading fallback={<p class="meta">Loading…</p>}>
-          <Show when={benchmark()} fallback={<p class="meta">No pace for this rank yet.</p>}>
-            {(b) => (
-              <>
-                <ul class="thirds" aria-label="Pace by minute">
-                  <For each={MARKS.filter((m) => b().cs[m - 1])}>
-                    {(minute) => (
-                      <li class="third">
-                        <b>{minute} min</b>
-                        <span>
-                          <small>CS</small> {whole((b().cs[minute - 1] as Spread).mid)}
-                        </span>
-                        <Show when={b().gold[minute - 1]}>
-                          {(gold) => (
-                            <span>
-                              <small>Gold</small> {whole(gold().mid)}
-                            </span>
-                          )}
+    <Errored fallback={(err) => <p class="error">Could not load the pace. {String(err())}</p>}>
+      <Loading>
+        <Show when={shown().length > 0}>
+          <section class="pace-panel" aria-label="Pace">
+            <h3>Pace · {ROLE_LABEL[props.lane]}</h3>
+            <ul class="thirds" aria-label="CS by minute">
+              <For each={shown()}>
+                {(mark) => (
+                  <li class="third">
+                    <b>CS at {mark.minute}</b>
+                    <Show when={mark.you !== null}>
+                      <span class={["you", mark.standing]}>
+                        <small>You</small> {mark.you}
+                        <Show when={mark.standing === "ahead" || mark.standing === "behind"}>
+                          <span role="img" aria-label={mark.standing === "ahead" ? "Ahead" : "Behind"}>
+                            <Icon name={mark.standing === "ahead" ? "up" : "down"} size={14} />
+                          </span>
                         </Show>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-                <Show when={b().core_item_times.length > 0}>
-                  <ul class="thirds" aria-label="Core item timings">
-                    <For each={b().core_item_times}>
-                      {(time, i) => (
-                        <li class="third">
-                          <b>{ORDINAL[i()]} item</b>
-                          <span>{clock(time.mid)}</span>
-                        </li>
+                      </span>
+                    </Show>
+                    <Show when={mark.usual}>
+                      {(usual) => (
+                        <span>
+                          <small>Usual</small> {whole(usual())}
+                        </span>
                       )}
-                    </For>
-                  </ul>
-                </Show>
-              </>
-            )}
-          </Show>
-        </Loading>
-      </Errored>
-    </section>
+                    </Show>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </section>
+        </Show>
+      </Loading>
+    </Errored>
   );
 }

@@ -42,6 +42,10 @@ pub struct Pick {
     /// Seconds into the game each of `core_items` was bought.
     #[serde(default)]
     pub core_item_times: Vec<u32>,
+    /// The first legendary of `core_items`: with the keystone, what a build is known by. `None`
+    /// without one, and for picks crawled before it was kept.
+    #[serde(default)]
+    pub first_legendary: Option<u32>,
     /// Minions and monsters killed by the end of each minute, from minute 1, up to `PACE_MINUTES`.
     #[serde(default)]
     pub cs: Vec<u16>,
@@ -264,6 +268,7 @@ fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {
     }
     core.truncate(CORE_ITEMS);
     let core_items = core.iter().map(|&(_, id)| id).collect();
+    let first_legendary = core.iter().map(|&(_, id)| id).find(|id| kinds.legendary.contains(id));
     let core_item_times = core.iter().map(|&(time, _)| u32::try_from(time / 1000).unwrap_or(u32::MAX)).collect();
 
     let skills: Vec<u8> =
@@ -280,6 +285,7 @@ fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {
         core_items,
         opponent: None,
         core_item_times,
+        first_legendary,
         cs: Vec::new(),
         gold: Vec::new(),
         badges: Some(
@@ -381,6 +387,7 @@ pub mod tests {
                 core_items: vec![3020, 6655, 3089, 4645],
                 opponent: Some(ChampionId(61)),
                 core_item_times: vec![500, 700, 1100, 1300],
+                first_legendary: Some(6655),
                 cs: ahri.cs.clone(),
                 gold: ahri.gold.clone(),
                 badges: Some(vec!["penta".into(), "dance".into()]),

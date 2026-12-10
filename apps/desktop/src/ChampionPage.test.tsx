@@ -1,6 +1,7 @@
-import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
+import { flush } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ChampionPage } from "./ChampionPage";
 import { ahriBuild } from "./testing/fixtures";
@@ -76,6 +77,7 @@ const roles: TierRow[] = [
 afterEach(() => {
   cleanup();
   clearMocks();
+  vi.restoreAllMocks();
 });
 
 /** Each stat in a panel as its label, its value at each rank, and its unit. */
@@ -90,12 +92,29 @@ const stats = (panel: HTMLElement) =>
       dd.lastElementChild?.tagName === "OL" ? null : dd.lastElementChild?.textContent,
     ]);
 
+/** The kit's keys, apart from the build's tabs. */
+const keys = () => within(screen.getByRole("tablist", { name: "Abilities" }));
+const kitPanel = () => screen.getByRole("tabpanel", { name: /^[PQWER]/ });
+
 function serve(response: ChampionDetail | string) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
     asked.push({ cmd, ...(args as object) });
     if (cmd === "build") return ahriBuild();
-    if (cmd === "benchmark") return null;
+    if (cmd === "games") return [];
+    if (cmd === "benchmark") {
+      const cs = Array.from({ length: 20 }, (_, i) => ({ low: i * 6, mid: (i + 1) * 7, high: i * 8 }));
+      return {
+        champion: 103,
+        role: "MIDDLE",
+        patch: "16.23",
+        rank: "ALL",
+        games: 900,
+        cs,
+        gold: [],
+        core_item_times: [],
+      };
+    }
     if (cmd !== "champion") throw new Error(`unexpected command ${cmd}`);
     if (typeof response === "string") throw response;
     return response;
@@ -115,15 +134,15 @@ describe("ChampionPage", () => {
     expect(asked).toContainEqual({ cmd: "champion", slug: "Ahri" });
     expect(screen.getByText("the Nine-Tailed Fox · Mage, Assassin")).toBeTruthy();
 
-    const keys = screen.getAllByRole("tab");
-    expect(keys.map((key) => key.textContent)).toEqual([
+    const all = keys().getAllByRole("tab");
+    expect(all.map((key) => key.textContent)).toEqual([
       "PEssence Theft",
       "QOrb of Deception",
       "WFox-Fire",
       "ECharm",
       "RSpirit Rush",
     ]);
-    expect(keys.map((key) => key.querySelector("img")?.getAttribute("src")).slice(0, 2)).toEqual([
+    expect(all.map((key) => key.querySelector("img")?.getAttribute("src")).slice(0, 2)).toEqual([
       "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png",
       "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/AhriQ.png",
     ]);
@@ -131,13 +150,13 @@ describe("ChampionPage", () => {
     expect(within(passive).getByText(/Heals\.\s+More on takedowns\./)).toBeTruthy();
     expect(stats(passive)).toEqual([]);
 
-    await user.click(screen.getByRole("tab", { name: /Orb of Deception/ }));
+    await user.click(keys().getByRole("tab", { name: /Orb of Deception/ }));
     expect(stats(screen.getByRole("tabpanel", { name: /Orb of Deception/ }))).toEqual([
       ["Cooldown", ["7"], "Sec"],
       ["Cost", ["55", "65", "75"], "Mana"],
       ["Range", ["970"], null],
     ]);
-    expect(stats(screen.getByRole("tabpanel"))).toHaveLength(3);
+    expect(stats(kitPanel())).toHaveLength(3);
   });
 
   test("picks an ability by its letter or the arrow keys, but not while typing", async () => {
@@ -147,16 +166,16 @@ describe("ChampionPage", () => {
       <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
     ));
     await screen.findByRole("tabpanel", { name: /Essence Theft/ });
-    const shown = () => screen.getByRole("tab", { selected: true }).textContent;
+    const shown = () => keys().getByRole("tab", { selected: true }).textContent;
 
     await user.keyboard("r");
     expect(stats(screen.getByRole("tabpanel", { name: /Spirit Rush/ }))).toEqual([["Cooldown", ["130"], "Sec"]]);
 
-    await user.click(screen.getByRole("tab", { name: /Fox-Fire/ }));
+    await user.click(keys().getByRole("tab", { name: /Fox-Fire/ }));
     await user.keyboard("{ArrowRight}");
     expect(shown()).toBe("ECharm");
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: /Charm/ }));
-    await user.click(screen.getByRole("tab", { name: /Essence Theft/ }));
+    expect(document.activeElement).toBe(keys().getByRole("tab", { name: /Charm/ }));
+    await user.click(keys().getByRole("tab", { name: /Essence Theft/ }));
     await user.keyboard("{ArrowLeft}{Enter}");
     expect(shown()).toBe("RSpirit Rush");
 
@@ -171,8 +190,71 @@ describe("ChampionPage", () => {
     expect(shown()).toBe("RSpirit Rush");
   });
 
-  test("lists roles by games played and builds the most played", async () => {
+  test("plays Riot's clip of the picked ability on a muted loop, one at a time", async () => {
+    serve(ahri);
+    const user = userEvent.setup();
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
+    await screen.findByRole("tabpanel", { name: /Essence Theft/ });
+
+    const clip = () => kitPanel().querySelector("video") as HTMLVideoElement;
+    const clips = "https://lol.dyn.riotcdn.net/x/videos/champion-abilities/0103";
+    expect(clip().getAttribute("src")).toBe(`${clips}/ability_0103_P1.webm`);
+    expect(clip().getAttribute("poster")).toBe(`${clips}/ability_0103_P1.jpg`);
+    expect([clip().muted, clip().loop, clip().autoplay]).toEqual([true, true, true]);
+
+    await user.click(keys().getByRole("tab", { name: /Charm/ }));
+    expect(clip().getAttribute("src")).toBe(`${clips}/ability_0103_E1.webm`);
+    expect(document.querySelectorAll("video")).toHaveLength(1);
+  });
+
+  test("shows the icon for an ability whose clip does not load", async () => {
+    serve(ahri);
+    const user = userEvent.setup();
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
+    await screen.findByRole("tabpanel", { name: /Essence Theft/ });
+    const icon = () => kitPanel().querySelector("img")?.getAttribute("src");
+
+    fireEvent.error(kitPanel().querySelector("video") as HTMLVideoElement);
+    flush();
+    expect(kitPanel().querySelector("video")).toBeNull();
+    expect(icon()).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png");
+
+    await user.click(keys().getByRole("tab", { name: /Orb of Deception/ }));
+    expect(kitPanel().querySelector("video")).not.toBeNull();
+    await user.click(keys().getByRole("tab", { name: /Essence Theft/ }));
+    expect(icon(), "a missing clip stays missing").toBe(
+      "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png",
+    );
+  });
+
+  test("shows the clip's still under reduced motion, and the icon when there is none", async () => {
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+    serve(ahri);
+    render(() => (
+      <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
+    ));
+    await screen.findByRole("tabpanel", { name: /Essence Theft/ });
+
+    expect(window.matchMedia).toHaveBeenCalledWith("(prefers-reduced-motion: reduce)");
+    expect(document.querySelector("video")).toBeNull();
+    const still = kitPanel().querySelector("img") as HTMLImageElement;
+    expect(still.getAttribute("src")).toBe(
+      "https://lol.dyn.riotcdn.net/x/videos/champion-abilities/0103/ability_0103_P1.jpg",
+    );
+    fireEvent.error(still);
+    flush();
+    expect(kitPanel().querySelector("img")?.getAttribute("src")).toBe(
+      "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png",
+    );
+  });
+
+  test("lists roles by games played, and builds and paces the most played until another is picked", async () => {
     const asked = serve(ahri);
+    const user = userEvent.setup();
     render(() => (
       <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
     ));
@@ -187,8 +269,13 @@ describe("ChampionPage", () => {
     expect(within(table).getByText("52.3%")).toBeTruthy();
     expect(await screen.findByText("Q › E › W")).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
-    expect(await screen.findByText("Typical pace · Mid")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Pace · Mid" })).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "benchmark", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
+
+    await user.click(screen.getByRole("button", { name: "Support" }));
+    expect(await screen.findByRole("heading", { name: "Pace · Support" })).toBeTruthy();
+    expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "UTILITY", rank: "ALL" });
+    expect(asked).toContainEqual({ cmd: "benchmark", slug: "Ahri", role: "UTILITY", rank: "ALL" });
   });
 
   test("offers imports only during champion select", async () => {

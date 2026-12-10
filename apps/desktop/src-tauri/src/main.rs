@@ -135,7 +135,7 @@ impl AppState {
         builds::resolve(&build, data)
     }
 
-    /// Writes the build's rune page into the client, named after the champion and role.
+    /// Writes the chosen build's rune page into the client, named after the champion and role.
     /// The name of the player's page it overwrote, when every slot was taken.
     async fn import_runes(
         &self,
@@ -143,21 +143,39 @@ impl AppState {
         slug: &str,
         role: Role,
         rank: RankFilter,
+        choice: usize,
     ) -> Result<Option<String>, Error> {
-        let build = self.build(slug, role, rank).await?;
+        let builds = self.build(slug, role, rank).await?;
+        let build = builds.choice(choice)?;
         let title = format!("{} {}", self.champion(slug).await?.name, role_label(role));
         Ok(lcu::import::import_runes(rest, &title, &build.page).await?)
     }
 
-    async fn import_spells(&self, rest: &Rest, slug: &str, role: Role, rank: RankFilter) -> Result<(), Error> {
-        let build = self.build(slug, role, rank).await?;
+    async fn import_spells(
+        &self,
+        rest: &Rest,
+        slug: &str,
+        role: Role,
+        rank: RankFilter,
+        choice: usize,
+    ) -> Result<(), Error> {
+        let builds = self.build(slug, role, rank).await?;
+        let build = builds.choice(choice)?;
         let spells = [build.summoner_spells[0].id, build.summoner_spells[1].id];
         Ok(lcu::import::import_spells(rest, spells).await?)
     }
 
-    /// Adds the build's items to the shop as an item set for this champion, named after it and the role.
-    async fn import_items(&self, rest: &Rest, slug: &str, role: Role, rank: RankFilter) -> Result<(), Error> {
-        let build = self.build(slug, role, rank).await?;
+    /// Adds the chosen build's items to the shop as an item set for this champion, named after it and the role.
+    async fn import_items(
+        &self,
+        rest: &Rest,
+        slug: &str,
+        role: Role,
+        rank: RankFilter,
+        choice: usize,
+    ) -> Result<(), Error> {
+        let builds = self.build(slug, role, rank).await?;
+        let build = builds.choice(choice)?;
         let champion = self.champion(slug).await?;
         let title = format!("{} {}", champion.name, role_label(role));
         let block = |title: &str, items: &[ddragon::Item]| lcu::import::ItemBlock {
@@ -769,8 +787,9 @@ async fn import_runes(
     slug: String,
     role: Role,
     rank: RankFilter,
+    choice: usize,
 ) -> Result<Option<String>, Error> {
-    state.import_runes(&client_rest().await?, &slug, role, rank).await
+    state.import_runes(&client_rest().await?, &slug, role, rank, choice).await
 }
 
 #[tauri::command]
@@ -779,8 +798,9 @@ async fn import_spells(
     slug: String,
     role: Role,
     rank: RankFilter,
+    choice: usize,
 ) -> Result<(), Error> {
-    state.import_spells(&client_rest().await?, &slug, role, rank).await
+    state.import_spells(&client_rest().await?, &slug, role, rank, choice).await
 }
 
 #[tauri::command]
@@ -789,8 +809,9 @@ async fn import_items(
     slug: String,
     role: Role,
     rank: RankFilter,
+    choice: usize,
 ) -> Result<(), Error> {
-    state.import_items(&client_rest().await?, &slug, role, rank).await
+    state.import_items(&client_rest().await?, &slug, role, rank, choice).await
 }
 
 /// The champion select the client is in, if any. The watcher keeps it current and emits
@@ -1276,7 +1297,7 @@ mod tests {
         let top = state.build("Ahri", Role::Top, RankFilter::All).await.unwrap();
 
         assert_eq!((mid.role, top.role), (Role::Middle, Role::Top));
-        assert_eq!(mid.starting_items[0].name, "Doran's Ring", "Ahri's first tag is Mage");
+        assert_eq!(mid.main.starting_items[0].name, "Doran's Ring", "Ahri's first tag is Mage");
         let item_hits =
             server.received_requests().await.unwrap().iter().filter(|r| r.url.path().ends_with("item.json")).count();
         assert_eq!(item_hits, 1);
@@ -1312,7 +1333,7 @@ mod tests {
         assert_eq!(first.items, later.items);
         let expected = state.build("Ahri", Role::Middle, RankFilter::All).await.unwrap();
         let ids = |items: &[overlay::BuildItem]| items.iter().map(|i| i.item.id).collect::<Vec<_>>();
-        assert_eq!(ids(&first.items), expected.core_items.iter().map(|i| i.id).collect::<Vec<_>>());
+        assert_eq!(ids(&first.items), expected.main.core_items.iter().map(|i| i.id).collect::<Vec<_>>());
         game.position = None;
         assert_eq!(state.overlay(&game).await.unwrap(), None, "no build outside a role");
     }
@@ -1394,16 +1415,18 @@ mod tests {
         let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
         let rest = Rest::new(lcu.uri(), "Basic cmlvdDpwdw==".into()).unwrap();
 
-        state.import_runes(&rest, "Ahri", Role::Middle, RankFilter::All).await.unwrap();
-        state.import_spells(&rest, "Ahri", Role::Middle, RankFilter::All).await.unwrap();
-        state.import_items(&rest, "Ahri", Role::Middle, RankFilter::All).await.unwrap();
+        state.import_runes(&rest, "Ahri", Role::Middle, RankFilter::All, 1).await.unwrap();
+        state.import_spells(&rest, "Ahri", Role::Middle, RankFilter::All, 0).await.unwrap();
+        state.import_items(&rest, "Ahri", Role::Middle, RankFilter::All, 2).await.unwrap();
+        let missing = state.import_items(&rest, "Ahri", Role::Middle, RankFilter::All, 3).await;
+        assert!(matches!(missing, Err(Error::Malformed("no such build"))));
 
         let build = state.build("Ahri", Role::Middle, RankFilter::All).await.unwrap();
         let requests = lcu.received_requests().await.unwrap();
         let page: serde_json::Value =
             requests.iter().find(|r| r.method.as_str() == "POST").unwrap().body_json().unwrap();
         assert_eq!(page["name"], "Rift: Ahri Mid");
-        assert_eq!(page["selectedPerkIds"], serde_json::json!(build.page.perks));
+        assert_eq!(page["selectedPerkIds"], serde_json::json!(build.alternatives[0].page.perks), "the chosen build");
         let spells: serde_json::Value =
             requests.iter().find(|r| r.method.as_str() == "PATCH").unwrap().body_json().unwrap();
         assert_eq!(spells, serde_json::json!({ "spell1Id": 4, "spell2Id": 14 }), "Flash and Ignite for mid");
@@ -1414,7 +1437,7 @@ mod tests {
             (&set["title"], &set["associatedChampions"]),
             (&serde_json::json!("Rift: Ahri Mid"), &serde_json::json!([103]))
         );
-        let core: Vec<String> = build.core_items.iter().map(|i| i.id.to_string()).collect();
+        let core: Vec<String> = build.alternatives[1].core_items.iter().map(|i| i.id.to_string()).collect();
         let shown: Vec<&str> =
             set["blocks"][1]["items"].as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap()).collect();
         assert_eq!(shown, core);

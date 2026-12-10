@@ -196,6 +196,15 @@ components:
   kit-key-active:
     backgroundColor: "{colors.text}"
     textColor: "{colors.ground}"
+  build-tab:
+    backgroundColor: "{colors.raise}"
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    padding: "8px 10px"
+  build-tab-active:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.ground}"
   verdict-tile:
     backgroundColor: "{colors.bar}"
     typography: "{typography.figure}"
@@ -296,10 +305,10 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 
 ### Secondary
 - **Ally Blue** (`ally-blue`): fills for your side and good outcomes: a win result chip, an S tier, a buff verdict, a BETTER call, a running-streak chip on a badge plate, a met goal pip, a taken skill rank, the ready-check Play (its tone stepping a shade deeper and back) and Accept, the ready-check bar's bottom rule, the update banner, sparkline strokes.
-- **Ally Blue Ink** (`ally-blue-ink`): the same meaning as text on dark: win rates above even, a better verdict's hero number, links, your team's lane icons, a FRESH form, a VICTORY title.
+- **Ally Blue Ink** (`ally-blue-ink`): the same meaning as text on dark: win rates above even, a better verdict's hero number, your CS when ahead of pace, links, your team's lane icons, a FRESH form, a VICTORY title.
 
 ### Tertiary
-- **Enemy Rose** (`enemy-rose`): the enemy side, losses, nerfs, D and C tiers, a WORSE call and its hero number, behind-pace goals, warnings, errors, a DEFEAT title, a tired session form and the hazard tape around a tired Play button, the enemy's lane icons. Rose fills carry Ground text; Blue fills carry white.
+- **Enemy Rose** (`enemy-rose`): the enemy side, losses, nerfs, D and C tiers, a WORSE call and its hero number, behind-pace goals and CS, warnings, errors, a DEFEAT title, a tired session form and the hazard tape around a tired Play button, the enemy's lane icons. Rose fills carry Ground text; Blue fills carry white.
 
 ### Neutral
 - **Broadcast Ground** (`ground`): the page, table header backing, the search field and region tag, the detail well under an opened game row, the inked text on light label blocks.
@@ -316,7 +325,7 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 
 **The Sides Rule.** Blue is your side and a good outcome, rose is the enemy and a bad one, on every surface. Colour is never the only signal: results also say W or L, tiers carry their letter, buffs, nerfs and verdict calls carry an arrow and a word (BETTER, WORSE, SAME).
 
-**The Selected Is Paper Rule.** Whatever is chosen (a segment, a region, a kit key, a portrait, a goal kind) flips to a Paper fill with Ground text. Selection never uses red or blue.
+**The Selected Is Paper Rule.** Whatever is chosen (a segment, a region, a kit key, a build, a portrait, a goal kind) flips to a Paper fill with Ground text. Selection never uses red or blue.
 
 ## Typography
 
@@ -327,7 +336,7 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 
 ### Hierarchy
 - **Display** (700, clamp(56px, 8vw, 96px), 0.85): stage titles only: QUEUE UP, the picked champion, VICTORY or DEFEAT. The Play button sets its label at 40px, a picked champion at 56px and the in-game stage at 64px from the same face.
-- **Figure** (700, 52px, 0.85): the hero number of a verdict tile. The same role runs smaller as the standings win rate (22px), the kit key letter (30px), fingerprint axes (40px) and throw drops (36px).
+- **Figure** (700, 52px, 0.85): the hero number of a verdict tile. The same role runs smaller as the standings win rate (22px), a build tab's win rate (24px), the kit key letter (30px), fingerprint axes (40px) and throw drops (36px).
 - **Headline** (700, 24px, 1.05, caps): page and panel headings; a champion page title runs at 44px.
 - **Title** (700, 18px, 1.05, caps): section headings such as YOUR CHAMPIONS; pool card names run at 24px, badge plate titles at 28px (22px inside a game).
 - **Third** (17px, 1, caps): lower-third text, standings rows (400) and earlier-patch heads. The label block tracks at 0.04em; the value block is bold.
@@ -341,7 +350,7 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 
 ## Layout
 
-The window defaults to 1100 by 720 and the main column caps at 1440px, padded 20px top and 24px sides. A 20px gap separates major blocks; bars inside a cluster sit 4px apart, like stacked broadcast graphics, and standings and game rows stack 2px apart. Tile grids (verdicts at 220px minimum, badge plates at 190px, boards at 260px) auto-fill with 4px gutters.
+The window defaults to 1100 by 720 and the main column caps at 1440px, padded 20px top and 24px sides. A 20px gap separates major blocks; bars inside a cluster sit 4px apart, like stacked broadcast graphics, and standings and game rows stack 2px apart. Tile grids (verdicts at 220px minimum, badge plates at 190px, boards at 260px, build tabs at 280px) auto-fill with 4px gutters.
 
 Home splits 2:1: the QUEUE UP stage (at least 360px tall) on the left, the rundown column (goal, last game, patch for you, main champion) on the right with 8px between rows. Below sit five portrait champion cards (210px tall), then the five latest game rows and the tier peek at 3:2, then four feature tiles. Champ select splits roughly 1:1.25, the draft beside the picked-champion stage and its panels. Games is the full list of game rows, the chosen game (or the latest) open under its row. A profile is its header and ranks, then, on the player's own profile, Your year, Your badges, Your champions and Your patterns, then the game rows. The champion page caps at 980px.
 
@@ -376,7 +385,7 @@ The system's only way to choose. No dropdowns.
 - **Portrait picker:** wrapping 4px-apart buttons, each a portrait inset 3px beside a Saira 14px caps name; the selected one flips to Paper. Used on Boards and Insights to pick a champion. It wraps, so it stays separate buttons.
 
 ### Lower Thirds (signature)
-The broadcast caption. A light Paper label block in Ground caps beside a Bar value block in bold caps, both 17px Saira with no gap and no radius: RANK / EMERALD II, CS/MIN / 5.1. Values take Ally Blue Ink or Rose when they are an outcome. A fresh session's value reads Ally Blue Ink; a tired one turns the label block Rose with a warning sign and its value Rose. Thirds group with 8px between them and sit under stage titles, atop panels, as a team's caption over a scoreboard, and as the typical pace: one third per minute mark (10, 15, 20 MIN) with CS and Gold value blocks split by a 1px Ground rule, then FIRST ITEM, SECOND ITEM times.
+The broadcast caption. A light Paper label block in Ground caps beside a Bar value block in bold caps, both 17px Saira with no gap and no radius: RANK / EMERALD II, CS/MIN / 5.1. Values take Ally Blue Ink or Rose when they are an outcome. A fresh session's value reads Ally Blue Ink; a tired one turns the label block Rose with a warning sign and its value Rose. Thirds group with 8px between them and sit under stage titles, atop panels, as a team's caption over a scoreboard, and as the champion page's pace: one third per minute mark (CS AT 10, 15, 20) with a YOU and a USUAL value block split by a 1px Ground rule. YOU, the player's own CS on the champion and role, turns Ally Blue Ink with an up arrow above the middle half of players and Rose with a down arrow below it; before the player has games there, the third carries USUAL alone.
 
 ### Score Bug and Now Tab
 - **Bar:** 52px tall, sticky, Bar fill with a 1px Line bottom. A red RIFT block at 24px opens it; player search and account sit right.
@@ -394,7 +403,10 @@ Splash art cropped at 70% 20% behind the ground scrim, content bottom-aligned wi
 One bar per champion and role, 48px tall, 2px apart, Saira 17px. Columns: a Dim place number, a 32px square tier block carrying a 19px letter centred in a 48px column, a name plate (a 40px portrait beside the 20px bold name over a 12px Dim role led by its 14px lane icon, the pair centred on the portrait; the whole plate opens the champion, the name underlines on hover), the hero win rate at 22px bold (Ally Blue Ink when above even, Rose when below, Dim when the row has no tier), then pick and ban. No games column: pick already says how often a champion is played, and a raw count reads as a sample size. Row hover steps every cell to Raise. Number headers are sort buttons: a 14px arrow before the label, hidden at rest, half-visible on hover, solid when active; pressing the active one flips its direction. The header cell carries `aria-sort`.
 
 ### Champion Kit
-Five keys in a five-across grid, 4px apart, one tab each (P, Q, W, E, R) in a `tablist`: a 48px ability icon beside a 30px key letter over a 13px Dim ability name. The picked key flips to Paper. Under it, one Bar panel (the `tabpanel`): the icon at 88px, the heading as a Paper letter block beside the name at 30px, then Cooldown, Cost and Range as lower thirds whose value block is Raise with per-rank steps split by 1px Bar rules and a Dim unit, then the description in Segoe.
+Five keys in a five-across grid, 4px apart, one tab each (P, Q, W, E, R) in a `tablist`: a 48px ability icon beside a 30px key letter over a 13px Dim ability name. The picked key flips to Paper. Under it, one Bar panel (the `tabpanel`): Riot's own clip of the picked ability in a 16:9 window up to 400px wide on a Ground backing, a muted loop that plays only for the picked key (its still under reduced motion, the 88px icon where Riot has no clip), then the heading as a Paper letter block beside the name at 30px, Cooldown, Cost and Range as lower thirds whose value block is Raise with per-rank steps split by 1px Bar rules and a Dim unit, and the description in Segoe.
+
+### Build Tabs
+The champion's builds as a `tablist` over the picked one: the main build first, then up to three alternatives that differ in keystone or first legendary, auto-filled at 280px and 4px apart. Each tab is a 36px keystone, the four core items at 26px in buying order, and the win rate at 24px bold over its games in Dim 12px caps; the main one carries a MAIN chip in Paper. The picked tab flips to Paper and its chip to Ground. The runes, spells, items and skill order below, and the imports, are the picked build's. Win rates stay Paper: a tab is a choice, not a verdict.
 
 ### Verdict Tiles
 One finding per Bar tile, auto-filled at 220px: a Dim label, the win rate as a 52px hero (Ally Blue Ink when better, Rose when worse), a call chip beside it (BETTER on blue with an up arrow, WORSE on rose with a down arrow, SAME on Raise in Dim), a Dim label with the rate it is measured against, then one plain sentence on what it means. Used for Your patterns on the player's own profile and for Insights.
@@ -464,7 +476,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Do** draw icons as authored 24-grid SVGs with a 2px square-capped stroke.
 - **Do** keep mock data badged in Mock Amber.
 - **Do** disable a feature that cannot work yet at 50% opacity with no explanation.
-- **Do** honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop.
+- **Do** honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, and ability clips hold on their still.
 - **Do** show each champion in the skin its player wears, and the player's own champion in the skin they wear most in place of the default.
 
 ### Don't:

@@ -120,9 +120,16 @@ export interface SummonerSpell {
   image: string;
 }
 
-export interface BuildView {
+/** A champion's builds in a role: the main build, whose fields sit at the top, and its alternatives, most played first. */
+export interface BuildView extends BuildChoice {
   role: Role;
   rank: RankFilter;
+  /** Each differs from the main build in its keystone or its first legendary item. */
+  alternatives: BuildChoice[];
+}
+
+/** One build with every ID resolved; `page` keeps the IDs for importing into the client. */
+export interface BuildChoice {
   games: number;
   wins: number;
   page: RunePage;

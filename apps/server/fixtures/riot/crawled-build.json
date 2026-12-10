@@ -3,7 +3,7 @@
   "role": "MIDDLE",
   "patch": "16.23",
   "rank": "ALL",
-  "games": 3,
+  "games": 2,
   "wins": 2,
   "runes": {
     "primary_style": 8100,
@@ -54,5 +54,6 @@
     6655,
     3089,
     4645
-  ]
+  ],
+  "alternatives": []
 }

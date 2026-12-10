@@ -1,18 +1,37 @@
 //! Champion builds: a mock generator over real Data Dragon IDs, and the step that resolves a
 //! build's IDs into what the champion page shows.
 
-use rift_types::{Ability, ChampionBuild, ChampionId, Patch, RankFilter, Role, RunePage};
+use rift_types::{Ability, Build, ChampionBuild, ChampionId, Patch, RankFilter, Role, RunePage};
 use serde::Serialize;
 
 use crate::Error;
 use crate::ddragon::{self, GameData, Item, Rune, RuneStyle, SummonerSpell};
 use crate::stats::splitmix64;
 
-/// A build with every ID resolved. `page` keeps the IDs for importing into the client.
+/// A champion's builds in a role with every ID resolved: the main build, whose fields sit at the
+/// top level, and its alternatives, most played first.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BuildView {
     pub role: Role,
     pub rank: RankFilter,
+    #[serde(flatten)]
+    pub main: BuildChoice,
+    pub alternatives: Vec<BuildChoice>,
+}
+
+impl BuildView {
+    /// The build the player picked: 0 for the main build, then the alternatives in order.
+    pub fn choice(&self, index: usize) -> Result<&BuildChoice, Error> {
+        match index.checked_sub(1) {
+            None => Ok(&self.main),
+            Some(alternative) => self.alternatives.get(alternative).ok_or(Error::Malformed("no such build")),
+        }
+    }
+}
+
+/// One build with every ID resolved. `page` keeps the IDs for importing into the client.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BuildChoice {
     pub games: u32,
     pub wins: u32,
     pub page: RunePage,
@@ -34,8 +53,17 @@ pub struct StyleView {
     pub runes: Vec<Rune>,
 }
 
-/// Checks the page is one the client accepts and looks up every ID.
+/// Checks every page is one the client accepts and looks up every ID.
 pub fn resolve(build: &ChampionBuild, data: &GameData) -> Result<BuildView, Error> {
+    Ok(BuildView {
+        role: build.role,
+        rank: build.rank,
+        main: resolve_one(&build.main, data)?,
+        alternatives: build.alternatives.iter().map(|b| resolve_one(b, data)).collect::<Result<_, _>>()?,
+    })
+}
+
+fn resolve_one(build: &Build, data: &GameData) -> Result<BuildChoice, Error> {
     let page = &build.runes;
     let style = |id| data.rune_styles.iter().find(|s| s.id == id).ok_or(Error::Malformed("unknown rune style"));
     let primary = style(page.primary_style)?;
@@ -68,9 +96,7 @@ pub fn resolve(build: &ChampionBuild, data: &GameData) -> Result<BuildView, Erro
         .map(|id| data.summoner_spells.get(id).cloned().ok_or(Error::Malformed("unknown summoner spell")))
         .collect::<Result<_, _>>()?;
 
-    Ok(BuildView {
-        role: build.role,
-        rank: build.rank,
+    Ok(BuildChoice {
         games: build.games,
         wins: build.wins,
         page: page.clone(),
@@ -139,8 +165,9 @@ fn starting_item(class: &str, role: Role, seed: u64) -> u32 {
 const HEALTH_POTION: u32 = 2003;
 const LEGENDARY_GOLD: u32 = 2_500;
 
-/// A plausible build for a champion in a role that stays the same across runs, built only from
-/// IDs the patch's Data Dragon lists, so it resolves and imports like a real one.
+/// Plausible builds for a champion in a role that stay the same across runs, built only from IDs
+/// the patch's Data Dragon lists, so they resolve and import like real ones: a main build, one
+/// alternative on another keystone and one on another first legendary.
 #[expect(clippy::cast_possible_truncation, reason = "values are reduced modulo bounds below u32::MAX")]
 pub fn mock(
     champion: ChampionId,
@@ -203,25 +230,47 @@ pub fn mock(
     }
     core_items.swap(0, 1);
 
+    let starting_items: Vec<u32> = [starting_item(class, role, next(3) as u64), HEALTH_POTION]
+        .into_iter()
+        .filter(|id| data.items.contains_key(id))
+        .collect();
     let games = 500 + next(7_500) as u32;
-    // Win rate between 47% and 55%.
-    let wins = (u64::from(games) * (4_700 + next(800) as u64) / 10_000) as u32;
+    // Each alternative is played in a share of the main build's games, so in at least 100.
+    let [keystone_share, legendary_share] = [30 + next(20), 20 + next(10)].map(|percent| percent as u32);
+    // Win rates between 48% and 54%.
+    let mut played = |games: u32| (games, (u64::from(games) * (4_800 + next(600) as u64) / 10_000) as u32);
+    let (games, wins) = played(games);
+    let main = Build {
+        games,
+        wins,
+        runes: RunePage { primary_style: primary.id, sub_style: secondary.id, perks },
+        summoner_spells: [FLASH, role_spell(role)],
+        skill_order: rift_types::skill_order(priority),
+        starting_items,
+        core_items,
+    };
+
+    let keystones = &primary.slots[0];
+    let other_keystone = keystones.iter().find(|k| k.id != perks[0]).map(|keystone| {
+        let (games, wins) = played(games * keystone_share / 100);
+        let mut runes = main.runes.clone();
+        runes.perks[0] = keystone.id;
+        Build { games, wins, runes, ..main.clone() }
+    });
+    let other_legendary = legendaries.iter().find(|i| !main.core_items.contains(&i.id)).map(|legendary| {
+        let (games, wins) = played(games * legendary_share / 100);
+        let mut core_items = main.core_items.clone();
+        core_items[0] = legendary.id;
+        Build { games, wins, core_items, ..main.clone() }
+    });
 
     Ok(ChampionBuild {
         champion,
         role,
         patch: patch.clone(),
         rank,
-        games,
-        wins,
-        runes: RunePage { primary_style: primary.id, sub_style: secondary.id, perks },
-        summoner_spells: [FLASH, role_spell(role)],
-        skill_order: rift_types::skill_order(priority),
-        starting_items: [starting_item(class, role, seed), HEALTH_POTION]
-            .into_iter()
-            .filter(|id| data.items.contains_key(id))
-            .collect(),
-        core_items,
+        main,
+        alternatives: other_keystone.into_iter().chain(other_legendary).collect(),
     })
 }
 
@@ -246,14 +295,37 @@ mod tests {
                 let build = mock(ChampionId(champion), class, role, &patch(), RankFilter::All, &data).unwrap();
                 let view = resolve(&build, &data).unwrap();
 
-                assert_eq!(view.primary.runes.len(), 4);
-                assert_eq!(view.summoner_spells[0].name, "Flash");
-                assert_eq!(view.core_items.len(), 4);
-                assert_eq!(view.core_items.iter().filter(|i| i.has_tag("Boots")).count(), 1);
-                assert_eq!(view.starting_items.len(), 2);
-                assert!((0.47..0.55).contains(&(f64::from(build.wins) / f64::from(build.games))));
+                for choice in std::iter::once(&view.main).chain(&view.alternatives) {
+                    assert_eq!(choice.primary.runes.len(), 4);
+                    assert_eq!(choice.summoner_spells[0].name, "Flash");
+                    assert_eq!(choice.core_items.len(), 4);
+                    assert_eq!(choice.core_items.iter().filter(|i| i.has_tag("Boots")).count(), 1);
+                    assert_eq!(choice.starting_items.len(), 2);
+                    assert!((0.47..0.55).contains(&(f64::from(choice.wins) / f64::from(choice.games))));
+                    assert!(choice.games <= view.main.games);
+                }
+                let keystone = &view.alternatives[0];
+                assert_ne!(keystone.page.perks[0], view.main.page.perks[0], "another keystone");
+                assert_eq!(keystone.core_items, view.main.core_items);
+                // A class with three legendaries in the shop has no other first legendary.
+                if let Some(legendary) = view.alternatives.get(1) {
+                    assert_ne!(legendary.core_items[0], view.main.core_items[0], "another first legendary");
+                    assert_eq!(legendary.page, view.main.page);
+                    assert!(keystone.games > legendary.games, "most played first");
+                }
             }
         }
+    }
+
+    #[tokio::test]
+    async fn a_choice_is_the_main_build_then_each_alternative() {
+        let data = game_data().await;
+        let build = mock(ChampionId(103), "Mage", Role::Middle, &patch(), RankFilter::All, &data).unwrap();
+        let view = resolve(&build, &data).unwrap();
+
+        assert_eq!(view.choice(0).unwrap(), &view.main);
+        assert_eq!(view.choice(2).unwrap(), &view.alternatives[1]);
+        assert!(matches!(view.choice(3), Err(Error::Malformed("no such build"))));
     }
 
     #[tokio::test]
@@ -262,9 +334,9 @@ mod tests {
         let build: ChampionBuild = serde_json::from_str(&std::fs::read_to_string(golden).unwrap()).unwrap();
         let view = resolve(&build, &game_data().await).unwrap();
 
-        assert_eq!(view.primary.runes[0].name, "Electrocute");
-        assert_eq!(view.summoner_spells[0].name, "Flash");
-        assert_eq!(view.core_items.iter().filter(|i| i.has_tag("Boots")).count(), 1);
+        assert_eq!(view.main.primary.runes[0].name, "Electrocute");
+        assert_eq!(view.main.summoner_spells[0].name, "Flash");
+        assert_eq!(view.main.core_items.iter().filter(|i| i.has_tag("Boots")).count(), 1);
     }
 
     #[tokio::test]
@@ -272,16 +344,18 @@ mod tests {
         let data = game_data().await;
         let build = |class, role| mock(ChampionId(103), class, role, &patch(), RankFilter::All, &data).unwrap();
 
-        let jungle = resolve(&build("Fighter", Role::Jungle), &data).unwrap();
+        let jungle = resolve(&build("Fighter", Role::Jungle), &data).unwrap().main;
         assert_eq!(jungle.summoner_spells[1].name, "Smite");
         assert!([1101, 1102, 1103].contains(&jungle.starting_items[0].id));
 
         let mage = resolve(&build("Mage", Role::Middle), &data).unwrap();
-        assert_eq!(mage.starting_items[0].name, "Doran's Ring");
-        assert!(mage.core_items.iter().filter(|i| !i.has_tag("Boots")).all(|i| i.has_tag("SpellDamage")));
+        assert_eq!(mage.main.starting_items[0].name, "Doran's Ring");
+        for choice in std::iter::once(&mage.main).chain(&mage.alternatives) {
+            assert!(choice.core_items.iter().filter(|i| !i.has_tag("Boots")).all(|i| i.has_tag("SpellDamage")));
+        }
 
         assert_eq!(build("Mage", Role::Middle), build("Mage", Role::Middle));
-        assert_ne!(build("Mage", Role::Middle).runes, build("Mage", Role::Top).runes);
+        assert_ne!(build("Mage", Role::Middle).main.runes, build("Mage", Role::Top).main.runes);
     }
 
     #[tokio::test]
@@ -297,25 +371,29 @@ mod tests {
             }
         };
 
-        assert_eq!(broken(|b| b.runes.primary_style = 1), "unknown rune style");
-        assert_eq!(broken(|b| b.runes.sub_style = b.runes.primary_style), "secondary style repeats the primary");
-        assert_eq!(broken(|b| b.runes.perks.swap(0, 1)), "primary rune not in its row");
-        assert_eq!(broken(|b| b.runes.perks[4] = 1), "unknown secondary rune");
+        assert_eq!(broken(|b| b.main.runes.primary_style = 1), "unknown rune style");
         assert_eq!(
-            broken(|b| b.runes.perks[5] = b.runes.perks[4]),
+            broken(|b| b.main.runes.sub_style = b.main.runes.primary_style),
+            "secondary style repeats the primary"
+        );
+        assert_eq!(broken(|b| b.main.runes.perks.swap(0, 1)), "primary rune not in its row");
+        assert_eq!(broken(|b| b.main.runes.perks[4] = 1), "unknown secondary rune");
+        assert_eq!(
+            broken(|b| b.main.runes.perks[5] = b.main.runes.perks[4]),
             "secondary runes must come from two different non-keystone rows"
         );
-        assert_eq!(broken(|b| b.runes.perks[8] = 5008), "shard not in its row");
-        assert_eq!(broken(|b| b.core_items.push(1)), "build references an unknown item");
-        assert_eq!(broken(|b| b.summoner_spells[1] = 999), "unknown summoner spell");
+        assert_eq!(broken(|b| b.main.runes.perks[8] = 5008), "shard not in its row");
+        assert_eq!(broken(|b| b.main.core_items.push(1)), "build references an unknown item");
+        assert_eq!(broken(|b| b.main.summoner_spells[1] = 999), "unknown summoner spell");
+        assert_eq!(broken(|b| b.alternatives[1].core_items[0] = 1), "build references an unknown item");
     }
 
     #[tokio::test]
     async fn resolve_rejects_a_keystone_used_as_secondary() {
         let data = game_data().await;
         let mut build = mock(ChampionId(1), "Mage", Role::Middle, &patch(), RankFilter::All, &data).unwrap();
-        let secondary = data.rune_styles.iter().find(|s| s.id == build.runes.sub_style).unwrap();
-        build.runes.perks[4] = secondary.slots[0][0].id;
+        let secondary = data.rune_styles.iter().find(|s| s.id == build.main.runes.sub_style).unwrap();
+        build.main.runes.perks[4] = secondary.slots[0][0].id;
         assert!(matches!(resolve(&build, &data), Err(Error::Malformed(_))));
     }
 
