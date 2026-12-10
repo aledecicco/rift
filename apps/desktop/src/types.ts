@@ -311,6 +311,43 @@ export interface MatchView {
   summoner_spells: SummonerSpell[];
 }
 
+/** One player's line in a game. */
+export interface PlayerView {
+  /** The player whose profile the game was opened from. */
+  owner: boolean;
+  /** `null` for bots. */
+  riot_id: RiotId | null;
+  champion: ChampionId;
+  role: Role | null;
+  champion_level: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  creep_score: number;
+  gold: number;
+  /** Damage dealt to champions. */
+  damage: number;
+  items: Item[];
+  trinket: Item | null;
+  summoner_spells: SummonerSpell[];
+}
+
+export interface TeamView {
+  win: boolean;
+  players: PlayerView[];
+}
+
+/** Both teams of one game. */
+export interface MatchDetailView {
+  id: string;
+  queue_id: number;
+  /** Unix time in milliseconds. */
+  started_at: number;
+  duration_seconds: number;
+  /** Blue side first, then red. */
+  teams: [TeamView, TeamView];
+}
+
 export interface ProfileView {
   /** Made up by the mock, not looked up on Riot. */
   mocked: boolean;

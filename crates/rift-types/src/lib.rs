@@ -593,6 +593,46 @@ pub struct MatchSummary {
     pub summoner_spells: [u32; 2],
 }
 
+/// One match with both teams, from match-v5.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MatchDetail {
+    /// match-v5 id, e.g. `EUW1_7212345678`.
+    pub id: String,
+    pub queue_id: u16,
+    /// Unix time in milliseconds.
+    pub started_at: i64,
+    pub duration_seconds: u32,
+    /// Blue side (100) first, then red (200).
+    pub teams: [TeamDetail; 2],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TeamDetail {
+    pub win: bool,
+    pub players: Vec<PlayerDetail>,
+}
+
+/// One player's line in a match.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlayerDetail {
+    /// `None` for bots.
+    pub riot_id: Option<RiotId>,
+    pub champion: ChampionId,
+    /// `None` outside Summoner's Rift's roles.
+    pub role: Option<Role>,
+    pub champion_level: u8,
+    pub kills: u16,
+    pub deaths: u16,
+    pub assists: u16,
+    pub creep_score: u32,
+    pub gold: u32,
+    /// Damage dealt to champions.
+    pub damage: u32,
+    /// Six slots and the trinket, 0 for an empty slot.
+    pub items: [u32; 7],
+    pub summoner_spells: [u32; 2],
+}
+
 /// A player looked up by Riot ID: their account, ranks and recent matches.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
@@ -616,6 +656,9 @@ pub mod routes {
     pub const BENCHMARKS: &str = "/v1/benchmarks";
     /// A player's profile, e.g. `/v1/profiles/EUW1/Faker/KR1`. Answers 404 for an unknown player.
     pub const PROFILES: &str = "/v1/profiles";
+    /// Both teams of one match, e.g. `/v1/matches/EUW1/EUW1_7212345678`. Answers 404 for an
+    /// unknown or custom game.
+    pub const MATCHES: &str = "/v1/matches";
     /// One player's timeline of one game, e.g. `/v1/timelines/EUW1/7400000001/<puuid>`. Answers 404
     /// while Riot has not published the game, and for a player who was not in it.
     pub const TIMELINES: &str = "/v1/timelines";

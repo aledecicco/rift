@@ -47,6 +47,7 @@ fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/healthz", get(|| async { "ok" }))
         .route(&format!("{}/{{region}}/{{name}}/{{tag}}", routes::PROFILES), get(get_profile))
+        .route(&format!("{}/{{region}}/{{match_id}}", routes::MATCHES), get(get_match))
         .route(routes::STATS, get(get_stats))
         .route(&format!("{}/{{champion}}/{{role}}", routes::BUILDS), get(get_build))
         .route(&format!("{}/{{champion}}/{{role}}", routes::MATCHUPS), get(get_matchups))
@@ -262,6 +263,14 @@ async fn get_profile(
         Ok(Some(profile)) => Json(profile).into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, "no such player").into_response(),
         Err(err) => riot_failure(&err, "profile lookup failed"),
+    }
+}
+
+async fn get_match(State(app): State<Arc<App>>, Path((region, match_id)): Path<(Region, String)>) -> Response {
+    match profile::match_detail(&app.riot, &app.cache, region, &match_id).await {
+        Ok(Some(detail)) => Json(detail).into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "no such game").into_response(),
+        Err(err) => riot_failure(&err, "match lookup failed"),
     }
 }
 
@@ -501,6 +510,26 @@ mod tests {
         let profile: rift_types::Profile = serde_json::from_str(&body).unwrap();
         assert_eq!(profile.riot_id.game_name, "Caps");
         assert_eq!(profile.matches.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn serves_both_teams_of_a_game_but_not_custom_ones() {
+        let riot = profile::tests::fake_riot().await;
+
+        let (status, _, body) = call(&riot, "/v1/matches/EUW1/EUW1_7300000003").await;
+
+        assert_eq!(status, StatusCode::OK);
+        let detail: rift_types::MatchDetail = serde_json::from_str(&body).unwrap();
+        assert_eq!(detail.teams.map(|t| t.players.len()), [1, 1]);
+        assert_eq!(call(&riot, "/v1/matches/EUW1/EUW1_7300000001").await.0, StatusCode::NOT_FOUND);
+        assert_eq!(call(&riot, "/v1/matches/MOON/EUW1_7300000003").await.0, StatusCode::BAD_REQUEST);
+
+        let busy = MockServer::start().await;
+        Mock::given(any())
+            .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "60"))
+            .mount(&busy)
+            .await;
+        assert_eq!(call(&busy, "/v1/matches/EUW1/EUW1_7300000003").await.0, StatusCode::SERVICE_UNAVAILABLE);
     }
 
     #[tokio::test]

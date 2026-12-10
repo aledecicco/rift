@@ -3,27 +3,60 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ProfilePage } from "./ProfilePage";
-import { caps, catalog } from "./testing/fixtures";
-import type { ProfileView } from "./types";
+import { caps, capsGame, catalog } from "./testing/fixtures";
+import type { MatchDetailView, ProfileView } from "./types";
 
 afterEach(() => {
   cleanup();
   clearMocks();
 });
 
-function serve(profile: ProfileView | string) {
-  const calls: unknown[] = [];
+type Answer<T> = T | string | Promise<T>;
+
+/** Answers the profile and the game commands; a string answer is an error. */
+function serve(profile: Answer<ProfileView>, game: Answer<MatchDetailView | null> = capsGame()) {
+  const calls = { profiles: [] as unknown[], games: [] as unknown[] };
+  const answer = <T,>(value: Answer<T>) => {
+    if (typeof value === "string") throw value;
+    return value;
+  };
   mockIPC((cmd, args) => {
-    if (cmd !== "profile") throw new Error(`unexpected ${cmd}`);
-    calls.push(args);
-    if (typeof profile === "string") throw profile;
-    return profile;
+    if (cmd === "profile") {
+      calls.profiles.push(args);
+      return answer(profile);
+    }
+    if (cmd === "match_detail") {
+      calls.games.push(args);
+      return answer(game);
+    }
+    throw new Error(`unexpected ${cmd}`);
   });
   return calls;
 }
 
-const page = (onOpen = () => {}, onBack = () => {}) =>
-  render(() => <ProfilePage region="EUW1" riotId="Caps#EUW" catalog={catalog} onBack={onBack} onOpen={onOpen} />);
+const page = (onOpen = () => {}, onBack = () => {}, onOpenPlayer?: (riotId: string) => void) =>
+  render(() => (
+    <ProfilePage
+      region="EUW1"
+      riotId="Caps#EUW"
+      catalog={catalog}
+      onBack={onBack}
+      onOpen={onOpen}
+      onOpenPlayer={onOpenPlayer}
+    />
+  ));
+
+/** Opens the details of the newest game and waits for its teams. */
+async function openFirstGame(user = userEvent.setup()) {
+  const expand = (await screen.findAllByRole("button", { name: "Game details" }))[0] as HTMLElement;
+  await user.click(expand);
+  return expand;
+}
+
+const teams = async () => {
+  await screen.findAllByRole("table");
+  return screen.getAllByRole("table");
+};
 
 describe("ProfilePage", () => {
   test("looks the player up and shows their rank", async () => {
@@ -31,7 +64,7 @@ describe("ProfilePage", () => {
     page();
 
     expect(await screen.findByText("#EUW")).toBeTruthy();
-    expect(calls).toEqual([{ region: "EUW1", riotId: "Caps#EUW" }]);
+    expect(calls.profiles).toEqual([{ region: "EUW1", riotId: "Caps#EUW" }]);
     expect(screen.getByText("Level 412 · EUW1")).toBeTruthy();
     expect(screen.queryByText("Mock profile"), "a real profile").toBeNull();
     const solo = within(screen.getByRole("region", { name: "Ranked Solo/Duo" }));
@@ -107,5 +140,114 @@ describe("ProfilePage", () => {
     serve("no player Caps#EUW on this server");
     page();
     expect(await screen.findByText("Could not load this player. no player Caps#EUW on this server")).toBeTruthy();
+  });
+
+  test("opens a game's two teams under its row, the player's team first and their line marked", async () => {
+    let answer: (game: MatchDetailView) => void = () => {};
+    const calls = serve(caps(), new Promise((resolve) => (answer = resolve)));
+    page();
+
+    const expand = await openFirstGame();
+
+    expect(expand.getAttribute("aria-expanded")).toBe("true");
+    const panel = document.getElementById(expand.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(panel.closest("li")?.className, "under its own row").toBe("match win");
+    expect(await within(panel).findByText("Loading…")).toBeTruthy();
+    expect(calls.games).toEqual([{ region: "EUW1", riotId: "Caps#EUW", matchId: "EUW1_7200000014" }]);
+    answer(capsGame());
+
+    const [ours, theirs] = (await teams()).map((t) => t as HTMLElement);
+    expect([ours?.className, theirs?.className]).toEqual(["lineup ally", "lineup enemy"]);
+    const mine = within(ours as HTMLElement);
+    expect(mine.getByText("Victory")).toBeTruthy();
+    expect(mine.getByText("5 / 2 / 9", { selector: "caption span" })).toBeTruthy();
+    const row = mine.getByText("Caps").closest("tr") as HTMLElement;
+    expect(row.getAttribute("aria-current")).toBe("true");
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .map((c) => c.textContent),
+    ).toEqual(["5 / 2 / 9", "211", "12.0K", "23.9K", ""]);
+    expect(within(row).getByText("Ahri · Mid")).toBeTruthy();
+    expect(within(row).getByTitle("Champion level").textContent).toBe("16");
+    expect(
+      within(within(row).getByRole("list", { name: "Items" }))
+        .getAllByRole("img")
+        .map((i) => i.getAttribute("alt")),
+    ).toEqual(["Rabadon's Deathcap", "Stealth Ward"]);
+    expect(within(row).getByAltText("Ignite")).toBeTruthy();
+
+    const other = within(theirs as HTMLElement);
+    expect(other.getByText("Defeat")).toBeTruthy();
+    expect(other.getByText("1 / 8 / 3", { selector: "caption span" })).toBeTruthy();
+    expect(other.getByText("14.4K")).toBeTruthy();
+    expect(other.getByText("Someone").closest("tr")?.hasAttribute("aria-current")).toBe(false);
+    expect(other.getByText("Bot")).toBeTruthy();
+    expect(other.getByText("Unknown"), "a champion this patch lacks").toBeTruthy();
+  });
+
+  test("closes a game and opens it again without asking twice", async () => {
+    const calls = serve(caps());
+    const user = userEvent.setup();
+    page();
+
+    const expand = await openFirstGame(user);
+    await teams();
+    await user.click(expand);
+    expect(expand.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryAllByRole("table")).toEqual([]);
+    await user.click(expand);
+
+    expect((await teams()).length).toBe(2);
+    expect(calls.games.length).toBe(1);
+  });
+
+  test("opens the profile of another player in the game", async () => {
+    serve(caps());
+    const onOpenPlayer = vi.fn();
+    const user = userEvent.setup();
+    page(undefined, undefined, onOpenPlayer);
+
+    await openFirstGame(user);
+    await teams();
+    expect(screen.queryByRole("button", { name: "Caps" }), "their own line").toBeNull();
+    await user.click(screen.getByRole("button", { name: "Someone" }));
+
+    expect(onOpenPlayer).toHaveBeenCalledWith("Someone#EUW");
+  });
+
+  test("names players without links when the page cannot open profiles", async () => {
+    serve(caps());
+    page();
+
+    await openFirstGame();
+    await teams();
+    expect(screen.getByText("Someone").tagName).toBe("SPAN");
+  });
+
+  test("keeps Riot's order without tints when the player is not found in the game", async () => {
+    const game = capsGame();
+    for (const team of game.teams) for (const p of team.players) p.owner = false;
+    serve(caps(), game);
+    page();
+
+    await openFirstGame();
+
+    expect((await teams()).map((t) => t.className)).toEqual(["lineup", "lineup"]);
+    expect(within((await teams())[0] as HTMLElement).getByText("Someone")).toBeTruthy();
+  });
+
+  test("says when Riot has no record of the game", async () => {
+    serve(caps(), null);
+    page();
+    await openFirstGame();
+    expect(await screen.findByText("Riot has no record of this game.")).toBeTruthy();
+  });
+
+  test("shows the reason when the game fails to load", async () => {
+    serve(caps(), "Riot API rate limit");
+    page();
+    await openFirstGame();
+    expect(await screen.findByText("Could not load this game. Riot API rate limit")).toBeTruthy();
   });
 });

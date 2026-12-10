@@ -1726,9 +1726,131 @@ tbody tr:hover {
 .match .items {
   display: flex;
   gap: 2px;
+  list-style: none;
 }
 .match .items .trinket {
   margin-left: 4px;
+}
+.match {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.expand {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  padding: 0;
+  background: none;
+  border-color: transparent;
+}
+.expand .icon {
+  transition: transform 150ms var(--ease);
+}
+.expand[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+/* Under the row, edge to edge: the two teams as bars on the ground. */
+.match-detail {
+  flex: 1 0 100%;
+  margin: 0 -12px -8px;
+  padding: 4px 0 8px;
+  background: var(--ground);
+}
+.lineups {
+  display: grid;
+  gap: 8px;
+}
+.lineup {
+  background: var(--bar);
+}
+.lineup.ally {
+  background: color-mix(in srgb, var(--blue) 9%, var(--bar));
+}
+.lineup.enemy {
+  background: color-mix(in srgb, var(--rose) 9%, var(--bar));
+}
+.lineup caption {
+  text-align: left;
+  padding-bottom: 4px;
+}
+.lineup caption .third + .third {
+  margin-left: 8px;
+}
+.lineup th,
+.lineup td {
+  padding: 4px 10px;
+  font: 700 15px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.lineup thead th {
+  position: static;
+  padding: 6px 10px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+.lineup tbody th {
+  width: 100%;
+  text-align: left;
+}
+.lineup tr[aria-current="true"] {
+  outline: 1px solid var(--text);
+  outline-offset: -1px;
+}
+.lineup-player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.portrait {
+  position: relative;
+}
+.portrait .level {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 16px;
+  padding: 1px 2px 0;
+  background: var(--ground);
+  font: 700 11px var(--display);
+  line-height: 1.1;
+  text-align: center;
+}
+.lineup-spells {
+  display: grid;
+  gap: 2px;
+}
+.who {
+  display: grid;
+  margin-left: 4px;
+}
+.who .name {
+  justify-self: start;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-transform: inherit;
+}
+.who button.name:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.who small {
+  font: 400 13px var(--display);
+}
+.lineup .items {
+  flex-wrap: nowrap;
+  margin: 0;
+  padding: 0;
+}
+.lineup .items li.slot {
+  width: 22px;
+  height: 22px;
 }
 
 .changes {
