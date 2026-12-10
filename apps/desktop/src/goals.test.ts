@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { describeGoal, GOAL_KINDS, goalNumber, makeGoal, progressText } from "./goals";
+import { describeGoal, GOAL_KINDS, goalNumber, makeGoal, progressParts } from "./goals";
 
 describe("goals", () => {
   test("every kind makes a goal that reads as a sentence", () => {
@@ -16,13 +16,19 @@ describe("goals", () => {
 
   test("progress shows where the number stands and, early on, where it is heading", () => {
     const at10 = { kind: "cs_at_ten", target: 70 } as const;
-    expect(progressText({ goal: at10, value: 12, pace: null, state: "on_track" })).toBe("12 / 70 CS");
-    expect(progressText({ goal: at10, value: 72, pace: null, state: "met" })).toBe("72 / 70 CS");
-    expect(progressText({ goal: { kind: "cs_per_minute", target: 7 }, value: 6.84, pace: null, state: "behind" })).toBe(
-      "6.8 / 7 CS per minute",
-    );
-    expect(progressText({ goal: { kind: "deaths_before_ten", max: 0 }, value: 0, pace: null, state: "on_track" })).toBe(
-      "0 / 0 deaths",
-    );
+    expect(progressParts({ goal: at10, value: 38, pace: 75.6, state: "on_track" })).toEqual({
+      value: "76 / 70 CS",
+      detail: "by 10:00",
+    });
+    expect(progressParts({ goal: at10, value: 72, pace: null, state: "met" })).toEqual({
+      value: "72 / 70 CS",
+      detail: null,
+    });
+    expect(
+      progressParts({ goal: { kind: "cs_per_minute", target: 7 }, value: 6.84, pace: null, state: "behind" }).value,
+    ).toBe("6.8 / 7 CS/min");
+    expect(
+      progressParts({ goal: { kind: "deaths_before_ten", max: 0 }, value: 0, pace: null, state: "on_track" }).value,
+    ).toBe("0 / 0 deaths");
   });
 });

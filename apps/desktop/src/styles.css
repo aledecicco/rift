@@ -2640,14 +2640,6 @@ tbody tr:hover {
   background: var(--bar);
 }
 
-.pace.ahead,
-.ghost.ahead {
-  color: var(--blue-ink);
-}
-.pace.behind,
-.ghost.behind {
-  color: var(--rose);
-}
 .pace-panel .thirds {
   margin: 0 0 8px;
   padding: 0;
@@ -3211,8 +3203,8 @@ tbody tr:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.overlay p > .dim:first-child,
-.overlay .goal .state {
+/* Each line: a label in a fixed column, a hero in Saira caps, then a gap and a dim detail. */
+.overlay .label {
   display: inline-block;
   text-align: left;
   width: 72px;
@@ -3220,28 +3212,39 @@ tbody tr:hover {
   font: 700 12px var(--display);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  color: var(--dim);
 }
-.overlay .cs {
-  font: 700 22px var(--display);
+.overlay .goal.on_track .label,
+.overlay .goal.met .label {
+  color: var(--blue-ink);
 }
-/* A line's hero: the number to read, in Saira caps. */
+.overlay .goal.behind .label,
+.overlay .goal.missed .label {
+  color: var(--rose);
+}
 .overlay p > b {
   font: 700 15px var(--display);
   text-transform: uppercase;
+}
+.overlay .cs > b {
+  font-size: 22px;
+}
+.overlay p > .dim {
+  font: 700 12px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .overlay .gap {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  text-transform: none;
 }
 .overlay .gap.ahead {
   color: var(--blue-ink);
 }
 .overlay .gap.behind {
   color: var(--rose);
-}
-.overlay .max {
-  font: 700 14px var(--display);
 }
 .overlay kbd {
   display: inline-block;
@@ -3300,18 +3303,6 @@ tbody tr:hover {
   50% {
     opacity: 0.25;
   }
-}
-.goal .state {
-  font: 700 12px var(--display);
-  text-transform: uppercase;
-}
-.goal.on_track .state,
-.goal.met .state {
-  color: var(--blue-ink);
-}
-.goal.behind .state,
-.goal.missed .state {
-  color: var(--rose);
 }
 
 @media (max-width: 1180px) {

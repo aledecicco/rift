@@ -996,10 +996,9 @@ export async function installPreview() {
             item(6333, "Death's Dance", false),
           ],
           next_item_gold: 1150,
-          goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 52, pace: 68, state: "behind" },
-          pace: { cs: 52, typical: { low: 48, mid: 56, high: 63 }, standing: "even" },
-          ghost: { cs: 52, best: 49, best_played_at: now - 86_400_000 },
-          clear: { camp: 6, at: 203.4, best: 199.8 },
+          goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" },
+          pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
+          clear: { camp: 4, at: 170.5, best: 168.9 },
         }),
       300,
     );

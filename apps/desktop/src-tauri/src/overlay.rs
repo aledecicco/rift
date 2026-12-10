@@ -29,8 +29,6 @@ pub struct Overlay {
     pub goal: Option<crate::goals::Progress>,
     /// The player's CS against players on the same champion, role and patch at this minute.
     pub pace: Option<Pace>,
-    /// The player's CS against their own best game on the champion, filled in by the caller.
-    pub ghost: Option<crate::history::Ghost>,
     /// The jungle clear against the player's fastest, filled in by the caller.
     pub clear: Option<crate::clear::Split>,
 }
@@ -131,7 +129,6 @@ pub fn derive(
             .and_then(|item| shop_price(item.id, &mut game.items.clone(), store))
             .map(|price| price.saturating_sub(game.current_gold)),
         goal: None,
-        ghost: None,
         clear: None,
         pace: benchmark.and_then(|b| pace(game, b)),
     }

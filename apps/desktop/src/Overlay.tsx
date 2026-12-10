@@ -1,15 +1,16 @@
+import type { JSX } from "@solidjs/web";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { itemIcon, onOverlay, onOverlayHeld } from "./api";
 import { maxOrder } from "./BuildPanel";
 import { FULL_CLEAR, preciseClock } from "./clear";
-import { progressText, STATE_LABEL } from "./goals";
+import { progressParts, STATE_LABEL } from "./goals";
 import { Icon } from "./icons";
 import type { Overlay as OverlayData } from "./types";
 
 /**
- * The in-game overlay window. It only repeats the build picked before the game. It stays faint and
- * lets the mouse through, until Tab holds it forward and it can be dragged.
+ * The in-game overlay window. It only repeats the build picked before the game and the player's own
+ * numbers. It stays faint and lets the mouse through, until Tab holds it forward and it can be dragged.
  */
 export function Overlay() {
   const [overlay, setOverlay] = createSignal<OverlayData | null>(null);
@@ -27,72 +28,86 @@ export function Overlay() {
     <Show when={overlay()}>
       {(o) => (
         <section class={{ overlay: true, held: held() }} aria-label="Overlay" onMouseDown={drag}>
-          <p class="cs">
-            <span class="dim">CS/min</span> {o().cs_per_minute.toFixed(1)}
-          </p>
+          <Line class="cs" label="CS/min">
+            <b>{o().cs_per_minute.toFixed(1)}</b>
+          </Line>
           <Show when={o().goal}>
-            {(goal) => (
-              <p class={["goal", goal().state]}>
-                <span class="state">{STATE_LABEL[goal().state]}</span> {progressText(goal())}
-              </p>
-            )}
+            {(goal) => {
+              const parts = () => progressParts(goal());
+              return (
+                <Line class={`goal ${goal().state}`} label={STATE_LABEL[goal().state]}>
+                  <b>{parts().value}</b>
+                  <Show when={parts().detail}>
+                    {(detail) => (
+                      <>
+                        {" "}
+                        <span class="dim">{detail()}</span>
+                      </>
+                    )}
+                  </Show>
+                </Line>
+              );
+            }}
           </Show>
           <Show when={o().pace}>
-            {(pace) => (
-              <p class={["pace", pace().standing]} title="CS against players on this champion and role, this patch">
-                <span class="dim">Pace</span> {pace().cs} CS{" "}
-                <span class="dim">· usually {Math.round(pace().typical.mid)}</span>
-              </p>
-            )}
-          </Show>
-          <Show when={o().ghost}>
-            {(ghost) => (
-              <p
-                class={["ghost", ghost().cs >= ghost().best ? "ahead" : "behind"]}
-                title="CS against your best game on this champion, at the same moment"
-              >
-                <span class="dim">Your best</span> {ghost().best} CS{" "}
-                <span class="dim">· {signed(ghost().cs - ghost().best)}</span>
-              </p>
-            )}
+            {(pace) => {
+              const expected = () => Math.round(pace().typical.mid);
+              return (
+                <Line
+                  class="pace"
+                  label="CS"
+                  title="Your CS against what players on this champion and role have by now, this patch"
+                >
+                  <b>{pace().cs}</b> <Gap by={pace().cs - expected()} side={pace().standing} />{" "}
+                  <span class="dim">expected {expected()}</span>
+                </Line>
+              );
+            }}
           </Show>
           <Show when={o().clear}>
             {(split) => (
-              <p class="clear" title="Your first jungle clear against your fastest full clear on this champion">
-                <span class="dim">First clear</span>{" "}
-                <b>{split().camp < FULL_CLEAR ? `Camp ${split().camp}/${FULL_CLEAR}` : preciseClock(split().at)}</b>{" "}
+              <Line
+                class="clear"
+                label="First clear"
+                title="Your first jungle clear against your fastest full clear on this champion"
+              >
+                <b>{split().camp < FULL_CLEAR ? `Camp ${split().camp}/${FULL_CLEAR}` : preciseClock(split().at)}</b>
                 <Show when={split().best}>
                   {(best) => {
                     const ahead = () => Math.round((best() - split().at) * 10) / 10;
-                    return <Gap by={ahead()} side={sideOf(ahead())} unit="s" />;
+                    return (
+                      <>
+                        {" "}
+                        <Gap by={ahead()} side={sideOf(ahead())} unit="s" />
+                      </>
+                    );
                   }}
                 </Show>
-              </p>
+              </Line>
             )}
           </Show>
           <Show when={o().next_skill}>
             {(skill) => (
               <>
-                <p class={{ skill: true, now: skill().now }}>
-                  <span class="dim">{skill().now ? "Level up" : "Next level"}</span> <kbd>{skill().ability}</kbd>
-                </p>
-                <p class="max">
-                  <span class="dim">Max</span> {maxOrder(o().skill_order).join(" › ")}
-                </p>
+                <Line class={skill().now ? "skill now" : "skill"} label={skill().now ? "Level up" : "Next level"}>
+                  <kbd>{skill().ability}</kbd>
+                </Line>
+                <Line class="max" label="Max">
+                  <b>{maxOrder(o().skill_order).join(" › ")}</b>
+                </Line>
               </>
             )}
           </Show>
           <Show when={o().next_item_gold != null}>
-            <p class="gold">
-              <span class="dim">Next item</span>{" "}
+            <Line class="gold" label="Next item">
               {o().next_item_gold ? (
                 <>
-                  {o().next_item_gold?.toLocaleString("en-US")} <span class="dim">gold to go</span>
+                  <b>{o().next_item_gold?.toLocaleString("en-US")}</b> <span class="dim">gold to go</span>
                 </>
               ) : (
-                "gold in hand"
+                <b>Gold in hand</b>
               )}
-            </p>
+            </Line>
           </Show>
           <ol class="path" aria-label="Build path">
             <For each={o().items}>
@@ -109,8 +124,17 @@ export function Overlay() {
   );
 }
 
-/** `+3`, `−2` or `even`. */
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "even");
+/**
+ * One line of the overlay, read in a glance: a label in the fixed first column, then a hero in Saira
+ * caps, then at most a gap and a short dim detail.
+ */
+function Line(props: { class: string; label: string; title?: string; children: JSX.Element }) {
+  return (
+    <p class={props.class} title={props.title}>
+      <span class="label">{props.label}</span> {props.children}
+    </p>
+  );
+}
 
 type Side = "ahead" | "behind" | "even";
 

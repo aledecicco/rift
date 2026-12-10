@@ -1,7 +1,7 @@
 //! The player's own games, recorded on this computer from the Live Client Data API as they are
 //! played: CS at each minute, each death and what surrounded it, the result, and both teams'
-//! scoreboard at the end. Nothing here leaves the computer. Ghost, the race against the player's
-//! best game, reads from it.
+//! scoreboard at the end. Nothing here leaves the computer. The overlay races the jungle clear
+//! against the fastest one kept here.
 
 use std::path::{Path, PathBuf};
 
@@ -21,10 +21,6 @@ const MINUTES: usize = 60;
 const KEPT: usize = 500;
 /// Characters kept of a note: a line, not an essay.
 const NOTE_LENGTH: usize = 280;
-/// Ghost waits until the lane has settled.
-const GHOST_FROM: f64 = 3.0 * 60.0;
-/// Ghost races the best game by CS at this minute.
-const BEST_AT_MINUTE: usize = 10;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameRecord {
@@ -177,16 +173,6 @@ impl Tape {
     }
 }
 
-/// The player's best game on the champion, at the same point of the game.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct Ghost {
-    pub cs: u32,
-    /// CS in the best game at this moment.
-    pub best: u32,
-    /// When the best game was played, Unix time in milliseconds.
-    pub best_played_at: i64,
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct History {
     pub games: Vec<GameRecord>,
@@ -235,16 +221,6 @@ impl History {
         true
     }
 
-    /// The game on `champion` with the most CS at ten minutes; the earlier one on a tie.
-    #[must_use]
-    pub fn best(&self, champion: &str) -> Option<&GameRecord> {
-        self.games
-            .iter()
-            .filter(|g| g.champion == champion && g.cs.len() >= BEST_AT_MINUTE)
-            .rev()
-            .max_by_key(|g| g.cs[BEST_AT_MINUTE - 1])
-    }
-
     /// The player's fastest full clear on the champion.
     #[must_use]
     pub fn fastest_clear(&self, champion: &str) -> Option<&GameRecord> {
@@ -258,27 +234,6 @@ impl History {
     pub fn split(&self, champion: &str, camps: &[f64]) -> Option<Split> {
         Split::of(camps, self.fastest_clear(champion).map(|g| g.first_clear.as_slice()))
     }
-
-    /// `None` early in the game, without a past game on the champion, or past the end of the best one.
-    #[must_use]
-    pub fn ghost(&self, game: &LiveGame) -> Option<Ghost> {
-        if game.game_time < GHOST_FROM {
-            return None;
-        }
-        let best = self.best(&game.champion)?;
-        Some(Ghost { cs: game.creep_score, best: cs_at(&best.cs, game.game_time)?, best_played_at: best.ended_at })
-    }
-}
-
-/// CS at `seconds` into a game, between the minutes on either side.
-fn cs_at(cs: &[u32], seconds: f64) -> Option<u32> {
-    let minutes = seconds / 60.0;
-    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "minutes are positive and small")]
-    let whole = minutes.floor() as usize;
-    let before = if whole == 0 { 0.0 } else { f64::from(*cs.get(whole - 1)?) };
-    let after = f64::from(*cs.get(whole)?);
-    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "CS is positive and small")]
-    Some((before + (after - before) * minutes.fract()).round() as u32)
 }
 
 #[must_use]
@@ -432,20 +387,6 @@ pub mod tests {
         tape.update(&snapshot(200.0, 10, vec![]));
         assert_eq!(tape.finish(Ended { at: 1, ..Ended::default() }), None);
         assert_eq!(Tape::default().finish(Ended { at: 1, ..Ended::default() }), None);
-    }
-
-    #[test]
-    fn ghost_races_the_best_game_on_the_champion() {
-        let mut history = History::default();
-        history.record(played(25, 6));
-        history.record(GameRecord { ended_at: 2_000, ..played(25, 8) });
-        history.record(GameRecord { ended_at: 3_000, champion: "Zed".into(), ..played(25, 10) });
-
-        let now = snapshot(330.0, 37, vec![]);
-        assert_eq!(history.ghost(&now), Some(Ghost { cs: 37, best: 44, best_played_at: 2_000 }), "8 a minute for 5:30");
-        assert_eq!(history.ghost(&snapshot(120.0, 10, vec![])), None, "too early to compare");
-        assert_eq!(history.ghost(&snapshot(26.0 * 60.0, 150, vec![])), None, "past the end of the best game");
-        assert_eq!(History::default().ghost(&now), None);
     }
 
     #[test]

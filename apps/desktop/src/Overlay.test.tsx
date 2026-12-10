@@ -30,7 +30,6 @@ function midGame(): OverlayData {
     next_item_gold: 338,
     goal: null,
     pace: null,
-    ghost: null,
     clear: null,
   };
 }
@@ -90,7 +89,7 @@ describe("Overlay", () => {
     expect(document.querySelector(".gold")?.textContent).toBe("Next item 2,338 gold to go");
 
     await update({ ...midGame(), next_item_gold: 0 });
-    expect(document.querySelector(".gold")?.textContent).toBe("Next item gold in hand");
+    expect(document.querySelector(".gold")?.textContent).toBe("Next item Gold in hand");
 
     await update({ ...midGame(), next_item_gold: null });
     expect(document.querySelector(".gold")).toBeNull();
@@ -106,36 +105,37 @@ describe("Overlay", () => {
       goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 38, pace: 75.6, state: "on_track" },
     });
     const goal = document.querySelector(".goal");
-    expect(goal?.textContent).toBe("On track 38 CS, on pace for 76 / 70");
+    expect(goal?.textContent).toBe("On track 76 / 70 CS by 10:00");
     expect(goal?.className).toBe("goal on_track");
 
     await update({ ...midGame(), goal: { goal: { kind: "deaths", max: 3 }, value: 4, pace: null, state: "missed" } });
     expect(document.querySelector(".goal")?.textContent).toBe("Missed 4 / 3 deaths");
   });
 
-  test("shows CS against the usual range, coloured by where it stands", async () => {
+  test("puts CS against the expected, the gap coloured with an arrow only outside the usual", async () => {
     render(() => <Overlay />);
     await update(midGame());
     expect(document.querySelector(".pace")).toBeNull();
 
-    await update({ ...midGame(), pace: { cs: 81, typical: { low: 61.6, mid: 70, high: 78.4 }, standing: "ahead" } });
-    const pace = document.querySelector(".pace");
-    expect(pace?.textContent).toBe("Pace 81 CS · usually 70");
-    expect(pace?.className).toBe("pace ahead");
-  });
+    const typical = { low: 61.6, mid: 70.2, high: 78.4 };
+    const pace = () => document.querySelector(".pace");
+    const gap = () => pace()?.querySelector(".gap");
+    await update({ ...midGame(), pace: { cs: 81, typical, standing: "ahead" } });
+    expect(pace()?.textContent).toBe("CS 81 11 expected 70");
+    expect(gap()?.className).toBe("gap ahead");
+    expect(gap()?.querySelector("svg")).toBeTruthy();
 
-  test("races the player's best game on the champion", async () => {
-    render(() => <Overlay />);
-    await update(midGame());
-    expect(document.querySelector(".ghost")).toBeNull();
+    await update({ ...midGame(), pace: { cs: 50, typical, standing: "behind" } });
+    expect(pace()?.textContent).toBe("CS 50 20 expected 70");
+    expect(gap()?.className).toBe("gap behind");
 
-    await update({ ...midGame(), ghost: { cs: 58, best: 61, best_played_at: 1_700_000_000_000 } });
-    const ghost = document.querySelector(".ghost");
-    expect(ghost?.textContent).toBe("Your best 61 CS · −3");
-    expect(ghost?.className).toBe("ghost behind");
+    await update({ ...midGame(), pace: { cs: 66, typical, standing: "even" } });
+    expect(pace()?.textContent).toBe("CS 66 −4 expected 70");
+    expect(gap()?.className).toBe("gap even");
+    expect(gap()?.querySelector("svg")).toBeNull();
 
-    await update({ ...midGame(), ghost: { cs: 61, best: 61, best_played_at: 1_700_000_000_000 } });
-    expect(document.querySelector(".ghost")?.textContent).toBe("Your best 61 CS · even");
+    await update({ ...midGame(), pace: { cs: 70, typical, standing: "even" } });
+    expect(gap()?.textContent).toBe("Even");
   });
 
   test("counts the first clear's camps out of six against the fastest, then shows its time", async () => {
@@ -150,7 +150,7 @@ describe("Overlay", () => {
     expect(clear()?.querySelector(".gap")?.className).toBe("gap behind");
 
     await update({ ...midGame(), clear: { camp: 1, at: 103.3, best: null } });
-    expect(clear()?.textContent).toBe("First clear Camp 1/6 ");
+    expect(clear()?.textContent).toBe("First clear Camp 1/6");
 
     await update({ ...midGame(), clear: { camp: 6, at: 203.4, best: 203.4 } });
     expect(clear()?.textContent).toBe("First clear 3:23.4 Even");

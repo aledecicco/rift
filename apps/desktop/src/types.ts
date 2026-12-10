@@ -184,16 +184,7 @@ export interface Overlay {
   next_item_gold: number | null;
   goal: GoalProgress | null;
   pace: Pace | null;
-  ghost: Ghost | null;
   clear: ClearSplit | null;
-}
-
-/** The player's CS against their own best game on the champion, at the same moment. */
-export interface Ghost {
-  cs: number;
-  best: number;
-  /** Unix time in milliseconds. */
-  best_played_at: number;
 }
 
 /**

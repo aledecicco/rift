@@ -415,15 +415,14 @@ impl GameLog {
         self.history.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Records the moment and answers how the player stands against their best game.
-    fn follow(&self, game: &LiveGame) -> (Option<history::Ghost>, Option<clear::Split>) {
+    /// Records the moment and answers where the first clear stands against the fastest one.
+    fn follow(&self, game: &LiveGame) -> Option<clear::Split> {
         let camps = {
             let mut tape = self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             tape.update(game);
             tape.clear_on_overlay()
         };
-        let history = self.history();
-        (history.ghost(game), history.split(&game.champion, &camps))
+        self.history().split(&game.champion, &camps)
     }
 
     /// Keeps the game that just ended, and starts a fresh tape.
@@ -480,10 +479,9 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
     let goals = handle.state::<Goals>();
     let log = handle.state::<GameLog>();
     if let Some(game) = game {
-        let (ghost, clear) = log.follow(&game);
+        let clear = log.follow(&game);
         handle.state::<AppState>().overlay(&game).await.ok().flatten().map(|mut o| {
             o.goal = goals.follow(&game);
-            o.ghost = ghost;
             o.clear = clear;
             o
         })
@@ -1192,7 +1190,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_game_is_recorded_and_raced_the_next_time() {
+    fn a_game_is_recorded_once_and_kept_across_restarts() {
         let dir = std::env::temp_dir().join(format!("rift-app-games-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = history::history_path(&dir);
@@ -1203,7 +1201,7 @@ mod tests {
 
         let log = GameLog::open(path.clone());
         for name in ["early", "mid", "late", "ended"] {
-            assert_eq!(log.follow(&read(name)).0, None, "no past game to race");
+            assert_eq!(log.follow(&read(name)), None, "no first clear on the overlay");
         }
         log.finish_game(history::Ended { at: 7, game_id: Some(42), patch: Some("16.23".into()), player: None })
             .unwrap();
@@ -1213,8 +1211,6 @@ mod tests {
         let games = reopened.history().games.clone();
         assert_eq!(games.len(), 1, "one game, kept once");
         assert_eq!((games[0].ended_at, games[0].won, games[0].deaths.len()), (7, Some(true), 5));
-        let ghost = reopened.follow(&read("mid")).0.unwrap();
-        assert_eq!((ghost.cs, ghost.best_played_at), (60, 7));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
