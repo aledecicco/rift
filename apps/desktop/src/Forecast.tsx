@@ -1,6 +1,6 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { fetchStats } from "./api";
-import { type Drafted, forecast, gamesOf, headline, phaseAt, phaseLabel } from "./forecast";
+import { type Drafted, forecast, gamesOf, headline, phaseAt, phaseLabel } from "./lengths";
 import { percent } from "./tier";
 import type { Catalog, LivePlayer, RankFilter, StatsSnapshot } from "./types";
 

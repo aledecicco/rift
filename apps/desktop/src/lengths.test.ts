@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forecast, headline, phaseAt, phaseLabel } from "./forecast";
+import { forecast, headline, phaseAt, phaseLabel } from "./lengths";
 import type { LengthStats, Role, StatsSnapshot } from "./types";
 
 /** A champion with 1,000 games at each length, winning these shares of them. */

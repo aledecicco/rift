@@ -3,7 +3,7 @@ import { championIcon, fetchGames, fetchMatchups, fetchMyChampions } from "./api
 import { champions, type Damage, damageOf, readComp } from "./comp";
 import { banSuggestions, likelyOpponent, MIN_ROLE_GAMES, myRole, type Suggestion, suggest } from "./draft";
 import { Forecast } from "./Forecast";
-import type { Drafted } from "./forecast";
+import type { Drafted } from "./lengths";
 import { OpponentNotes } from "./OpponentNotes";
 import { percent, ROLE_LABEL } from "./tier";
 import type {
