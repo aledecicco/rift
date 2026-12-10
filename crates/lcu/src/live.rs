@@ -167,6 +167,35 @@ impl LiveGame {
     }
 }
 
+/// One game's snapshots as the player's own. While Viego possesses a champion, the game names that
+/// champion as the player's, with its items in his slots, until the possession ends. The champion
+/// the game's first snapshot names is the player's. The scoreboard stays as the game shows it.
+#[derive(Debug, Default)]
+pub struct Own {
+    /// The last snapshot that showed the player as themselves.
+    last: Option<LiveGame>,
+}
+
+impl Own {
+    /// `game` with the player's champion, items and entry in `players` as the last snapshot before
+    /// a possession showed them.
+    #[must_use]
+    pub fn follow(&mut self, mut game: LiveGame) -> LiveGame {
+        match &self.last {
+            Some(own) if own.champion != game.champion => {
+                game.champion.clone_from(&own.champion);
+                game.items.clone_from(&own.items);
+                let mine = own.players.iter().find(|p| p.is_me);
+                if let (Some(entry), Some(mine)) = (game.players.iter_mut().find(|p| p.is_me), mine) {
+                    entry.clone_from(mine);
+                }
+            }
+            _ => self.last = Some(game.clone()),
+        }
+        game
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Raw {
@@ -884,6 +913,37 @@ mod tests {
 
         let silent = parse(&fixture("loading")).unwrap();
         assert!(silent.players.iter().all(|p| p.skin.is_none()), "a game that names no skin has none");
+    }
+
+    #[test]
+    fn a_possession_keeps_the_player_as_themselves() {
+        let possessed = fixture("possessed");
+        let as_viego = |items: Value| {
+            let mut data = possessed.clone();
+            let me =
+                data["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#RIFT").unwrap();
+            me["rawChampionName"] = "game_character_displayname_Viego".into();
+            me["items"] = items;
+            parse(&data).unwrap()
+        };
+        let mut own = Own::default();
+        let seen = [
+            as_viego(json!([{ "itemID": 1103 }, { "itemID": 3340 }])),
+            parse(&possessed).unwrap(),
+            as_viego(json!([{ "itemID": 1103 }, { "itemID": 3340 }, { "itemID": 1036 }])),
+        ]
+        .map(|game| {
+            let game = own.follow(game);
+            let me = game.players.iter().find(|p| p.is_me).unwrap();
+            (game.champion.clone(), game.items.clone(), me.champion.clone(), me.skin)
+        });
+
+        let viego = |items: Vec<u32>| ("Viego".to_owned(), items, "Viego".to_owned(), Some(18));
+        assert_eq!(
+            seen,
+            [viego(vec![1103, 3340]), viego(vec![1103, 3340]), viego(vec![1103, 3340, 1036])],
+            "Brand's Tear of the Goddess is not the player's, and the items bought after show"
+        );
     }
 
     #[test]
