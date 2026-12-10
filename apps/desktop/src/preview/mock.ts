@@ -6,6 +6,7 @@
 // without its server. `?form=steady|tired` sets the session the Play button reads. In the draft,
 // `?stage=bans|pick|locked` shows the ban phase, the player still to pick, or their pick locked in.
 
+import type { Channel } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { AFTER_MS } from "../phase";
@@ -27,6 +28,7 @@ import type {
   PatchNotes,
   PlayerView,
   ProfileView,
+  ReplayStep,
   Role,
   ScoreTeam,
   StatsSnapshot,
@@ -948,8 +950,15 @@ export async function installPreview() {
         case "check_update":
           return null;
         case "watch_moment":
-        case "make_clips":
           return "watching";
+        case "make_clips": {
+          const made = [
+            `C:\\Users\\you\\Videos\\Rift\\${a.gameId}-1.webm`,
+            `C:\\Users\\you\\Videos\\Rift\\${a.gameId}-2.webm`,
+          ];
+          (a.onStep as Channel<ReplayStep>).onmessage({ step: "filming", made, total: made.length });
+          return "watching";
+        }
         case "submit_game":
           return online ? { kind: "placed", boards: boards("JUNGLE", catalog).slice(0, 2) } : { kind: "no_server" };
         case "boards":

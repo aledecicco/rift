@@ -21,7 +21,8 @@ Rift is a free, open-source League of Legends companion app for Windows (AGPL-3.
 - **Boards:** global boards per role, such as jungle CS by 10 minutes or vision score per minute for supports. A player sends only which of their ranked games to add. The server reads every number from match-v5's own challenges for that game, so the boards hold nothing Rift estimated and nothing a player typed. The jungle boards include the fastest level 4 reached on monsters alone, read from the timeline's level-up event, exact to the millisecond, and only when the timeline shows no kill, assist or death before it and no minion CS in its frames up to it. Boards can be narrowed to one champion.
 - **Badges:** rare things a player did in a game, such as a pentakill or living through a fight on single-digit health, read from match-v5's challenges and participant stats. Each of the player's games shows its badges, with how often they earned each one and their runs of games in a row. A badge board ranks who earned each one most often, in games put on the boards.
 - **Sign in with Riot:** optional, through Riot Sign On. Signed-in players' Riot IDs show next to their places on the boards, and leave them when they sign out. Rift's server uses Riot's tokens once to read the account, then discards them. It keeps the PUUID, the Riot ID, and a hash of its own session token.
-- **Highlight clips:** films the player's kill streaks from a replay through the game's Replay API (`EnableReplayApi`). The camera and slow motion are scripted, and the recording is saved to the player's Videos folder.
+- **Highlight clips:** films the player's kill streaks from a replay through the game's Replay API. The kill moments are the player's own, from the kill, multikill and ace events the Live Client Data API announces during the game, or from the game's match-v5 timeline when the server has it. The camera follows the player, or closes in on where the timeline places the kill, and the slow motion is scripted. The recording is saved to the player's Videos folder.
+- **Replays:** "Watch from" on a death or a lost lead, and "Make highlight clips", each take one click. The client's own replay endpoints download the replay when needed and open it, and the Replay API jumps to the moment or films it. League ships the Replay API off, and Riot's docs turn it on with `EnableReplayApi=1` under `[General]` in the game's `Config/game.cfg` ([Replay API](https://developer.riotgames.com/docs/lol#game-client-api_replay-api)), as Riot's League Director does. Rift writes that one line on the player's click, never while a game runs, and leaves the rest of the file as it was.
 
 Rift is free, with no ads and no paid tier.
 
@@ -50,6 +51,7 @@ Responses are cached: matches for good, profiles for 2 minutes. The server keeps
 - Custom games are never served.
 - The overlay shows only static, pre-game data plus the player's own visible stats. No live "buy this now" prompts, and no enemy gold estimate until Riot says it is allowed.
 - Imports happen only on a click, and every build shows alternatives.
+- Replays open only on the player's click, through the client's own replay endpoints. Rift turns on the Replay API in `game.cfg` at that click, only while no game runs, and changes nothing else in the file.
 - The Riot legal notice is shown in the app.
 - The Play button shows no win prediction, for the next game or for the match. It describes only the player's own past games in the same situation.
 - No in-game warnings about enemy power spikes. Before the game, the lane plan lists when each side's items usually come; in game, nothing about the enemy changes.
@@ -65,7 +67,7 @@ Responses are cached: matches for good, profiles for 2 minutes. The server keeps
 4. Is LCU auto-import of runes, spells and item sets acceptable for this product?
 5. Is the Play button's session form acceptable? It is the player's own win rate in the same situation, worded as fresh, steady or tired. It is never a prediction for the next game.
 6. May Rift's server fetch match-v5 timelines of a player's own games when their app asks? The app sends the PUUID it reads from the client.
-7. May highlight clips be filmed through the Replay API's sequence and recording endpoints and saved to the player's disk?
+7. May highlight clips be filmed through the Replay API's sequence and recording endpoints and saved to the player's disk? And may Rift set `EnableReplayApi=1` in `game.cfg` when the player clicks to watch or film a replay, as Riot's docs describe?
 8. We would like a Riot Sign On client, with the `openid` scope and a redirect to our server's `/v1/auth/callback`, so that players can put their names on the boards. Sign-in is built and waits on the client. What does the RSO application need?
 9. Are global boards per role of match-v5 challenge values and timeline event times acceptable? They show names only for players who signed in with Riot Sign On and put their own games on.
 

@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use lcu::identity::Identity;
-use lcu::live::LiveGame;
+use lcu::live::{Kills, LiveGame};
 use lcu::scoreboard::Teams;
 use rift_types::Role;
 use serde::{Deserialize, Serialize};
@@ -63,6 +63,10 @@ pub struct GameRecord {
     /// before Rift kept them.
     #[serde(default)]
     pub teams: Option<Teams>,
+    /// The player's own kills as the game announced them, for highlight clips without Riot's
+    /// record of the game. `None` for games recorded before Rift kept them.
+    #[serde(default)]
+    pub kills: Option<Kills>,
 }
 
 /// What is known about a game only once it has ended.
@@ -103,6 +107,7 @@ pub struct Tape {
     won: Option<bool>,
     clear: ClearTimer,
     teams: Option<Teams>,
+    kills: Option<Kills>,
 }
 
 impl Tape {
@@ -149,6 +154,7 @@ impl Tape {
         self.seconds = game.game_time;
         self.won = game.won.or(self.won);
         self.teams = Some(game.teams.clone());
+        self.kills = Some(game.my_kills.clone());
     }
 
     /// The game as kept, or `None` for a remake or a tape that saw no game.
@@ -175,6 +181,7 @@ impl Tape {
             first_clear: self.clear.camps(),
             player: ended.player,
             teams: self.teams,
+            kills: self.kills,
         })
     }
 }
@@ -385,6 +392,26 @@ pub mod tests {
         assert!(!history.keep_teams(7, teams.clone()), "a game not kept");
         assert_eq!(history.games[0].teams, Some(teams));
         assert_eq!(history.games[1].teams, Some(Teams::default()), "the other game keeps its own");
+    }
+
+    #[test]
+    fn a_tape_keeps_the_players_kills_as_the_game_last_announced_them() {
+        use lcu::live::Kill;
+        let mut tape = Tape::default();
+        let mut game = snapshot(400.0, 40, vec![]);
+        game.my_kills = Kills { name: "Me".into(), each: vec![Kill { at: 322.0, streak: 1, ace: false }] };
+        tape.update(&game);
+        game.game_time = 700.0;
+        game.my_kills.each.push(Kill { at: 659.0, streak: 2, ace: true });
+        tape.update(&game);
+
+        let kept = tape.finish(Ended { at: 1, ..Ended::default() }).unwrap();
+        assert_eq!(kept.kills, Some(game.my_kills));
+        let saved = serde_json::to_value(&kept).unwrap();
+        assert_eq!(saved["kills"]["each"][1], serde_json::json!({ "at": 659.0, "streak": 2, "ace": true }));
+        let mut older = saved;
+        older.as_object_mut().unwrap().remove("kills");
+        assert_eq!(serde_json::from_value::<GameRecord>(older).unwrap().kills, None, "a game kept before kills were");
     }
 
     #[test]

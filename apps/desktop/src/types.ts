@@ -532,7 +532,19 @@ export interface Death {
   unspent_gold: number;
 }
 
-export type ReplayOpened = "watching" | "downloading" | "unavailable";
+/** How one click on a replay ended: the replay played or was filmed, or the client no longer has it. */
+export type ReplayOpened = "watching" | "unavailable";
+
+/** Where one click on a replay stands: downloading it, opening it, then for clips, filming them. */
+export type ReplayStep =
+  | { step: "downloading" }
+  | { step: "opening" }
+  | {
+      step: "filming";
+      /** The video files made so far. */
+      made: string[];
+      total: number;
+    };
 
 /** Where the player stands in the client's queue. */
 export type QueuePhase = "idle" | "lobby" | "searching" | "ready_check" | "accepted" | "playing" | "in_game";
@@ -606,16 +618,6 @@ export interface Timelines {
   /** Recorded games without a timeline yet. */
   missing: number;
 }
-
-/** Progress of the highlight clips being filmed from one game's replay. */
-export type ClipProgress = {
-  game_id: number;
-  total: number;
-  /** The video files made so far. */
-  made: string[];
-  error: string | null;
-  done: boolean;
-};
 
 /** How a board's numbers read: a count, a rate per minute, a share from 0 to 1, or game seconds. */
 export type BoardUnit = "count" | "per_minute" | "share" | "seconds";

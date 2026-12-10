@@ -1,9 +1,9 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchBuild, fetchTimelines, watchMoment } from "./api";
+import { championIcon, fetchBuild, fetchTimelines } from "./api";
 import { DEVIATION_TEXT, type Experiment, fromBuild, loadExperiments, report, saveExperiments } from "./experiments";
 import { fingerprint } from "./fingerprint";
-import { OPENED_TEXT } from "./GameReview";
 import { habits } from "./habits";
+import { watchFrom } from "./replay";
 import { throws } from "./throws";
 import { ROLE_LABEL } from "./tier";
 import { verdict } from "./tilt";
@@ -198,12 +198,11 @@ function Fingerprint(props: { timelines: OwnGame["timeline"][] }) {
 function Throws(props: { games: OwnGame[]; name: (id: ChampionId) => string; icon: (id: ChampionId) => string }) {
   const found = () => throws(props.games).slice(0, 5);
   const [opened, setOpened] = createSignal<Record<string, string>>({});
+  const [watching, setWatching] = createSignal(false);
   const watch = async (matchId: string, gameId: number, at: number) => {
-    try {
-      setOpened({ ...opened(), [matchId]: OPENED_TEXT[await watchMoment(gameId, at)] });
-    } catch (e) {
-      setOpened({ ...opened(), [matchId]: `Could not open the replay. ${String(e)}` });
-    }
+    setWatching(true);
+    await watchFrom(gameId, at, (text) => setOpened({ ...opened(), [matchId]: text }));
+    setWatching(false);
   };
   const date = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return (
@@ -241,6 +240,7 @@ function Throws(props: { games: OwnGame[]; name: (id: ChampionId) => string; ico
                     <button
                       type="button"
                       class="link"
+                      disabled={watching()}
                       onClick={() => void watch(t.game.timeline.match_id, id(), t.from * 60)}
                     >
                       Watch from {t.from - 1}:45

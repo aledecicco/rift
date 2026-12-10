@@ -1,19 +1,14 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
-import { makeClips, onClips, setNote, submitGame, watchMoment } from "./api";
+import { createSignal, For, Show } from "solid-js";
+import { makeClips, setNote, submitGame } from "./api";
 import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
 import { fullClear, preciseClock } from "./clear";
 import { OneThing } from "./OneThing";
 import { clock } from "./PacePanel";
+import { LEAD, stepText, UNAVAILABLE, watchFrom } from "./replay";
 import { causes, PATTERN_TEXT, pattern } from "./review";
-import type { Badge, ClipProgress, Death, GameRecord, ReplayOpened } from "./types";
-
-export const OPENED_TEXT: Record<ReplayOpened, string> = {
-  watching: "Opening the replay. It jumps to the moment once it has loaded.",
-  downloading: "The client is downloading the replay. Try again when it is done.",
-  unavailable: "This replay is no longer available.",
-};
+import type { Badge, Death, GameRecord } from "./types";
 
 function Result(props: { won: boolean | null }) {
   return (
@@ -35,14 +30,13 @@ export function GameReview(props: {
   online?: boolean;
 }) {
   const [opened, setOpened] = createSignal<{ at: number; text: string } | null>(null);
+  const [watching, setWatching] = createSignal(false);
   const watch = async (death: Death) => {
     const gameId = props.game.game_id;
     if (gameId === null) return;
-    try {
-      setOpened({ at: death.at, text: OPENED_TEXT[await watchMoment(gameId, death.at)] });
-    } catch (e) {
-      setOpened({ at: death.at, text: `Could not open the replay. ${String(e)}` });
-    }
+    setWatching(true);
+    await watchFrom(gameId, death.at, (text) => setOpened({ at: death.at, text }));
+    setWatching(false);
   };
   const repeated = () => pattern(props.game.deaths);
 
@@ -100,8 +94,8 @@ export function GameReview(props: {
                   <For each={causes(death, props.name)}>{(c) => <li class={c.cause}>{c.text}</li>}</For>
                 </ul>
                 <Show when={props.game.game_id !== null}>
-                  <button type="button" class="link" onClick={() => void watch(death)}>
-                    Watch from {clock(Math.max(0, death.at - 15))}
+                  <button type="button" class="link" disabled={watching()} onClick={() => void watch(death)}>
+                    Watch from {clock(Math.max(0, death.at - LEAD))}
                   </button>
                 </Show>
                 <Show when={opened()?.at === death.at}>
@@ -113,13 +107,6 @@ export function GameReview(props: {
             )}
           </For>
         </ol>
-        <Show when={props.game.game_id !== null}>
-          <p class="meta">
-            Jumping to the moment needs the game's replay API, which is off by default: add{" "}
-            <code>EnableReplayApi=1</code> under <code>[General]</code> in <code>Config/game.cfg</code> in your League
-            folder.
-          </p>
-        </Show>
       </Show>
     </section>
   );
@@ -152,35 +139,32 @@ function GameBoards(props: { endedAt: number; online?: boolean }) {
 
 /** Films the game's best moments from its replay, slowed and closed in on, into video files. */
 function Clips(props: { gameId: number }) {
-  const [status, setStatus] = createSignal("");
-  const [progress, setProgress] = createSignal<ClipProgress | null>(null);
-  const stop = onClips((p) => {
-    if (p.game_id === props.gameId) setProgress(p);
-  });
-  onCleanup(() => void stop.then((unlisten) => unlisten()));
+  const [text, setText] = createSignal("");
+  const [made, setMade] = createSignal<string[]>([]);
+  const [making, setMaking] = createSignal(false);
   const make = async () => {
-    setProgress(null);
+    setMaking(true);
+    setMade([]);
+    setText("Opening…");
+    let filming = { made: [] as string[], total: 0 };
+    const clipsMade = () => `${filming.made.length} of ${filming.total} clips made`;
     try {
-      const opened = await makeClips(props.gameId);
-      setStatus(
-        opened === "watching"
-          ? "Opening the replay. Filming starts once it has loaded; keep the game window open."
-          : OPENED_TEXT[opened],
-      );
+      const opened = await makeClips(props.gameId, (step) => {
+        if (step.step === "filming") {
+          filming = step;
+          setMade(step.made);
+        }
+        setText(stepText(step));
+      });
+      setText(opened === "watching" ? `${clipsMade()}, in your Videos folder under Rift.` : UNAVAILABLE);
     } catch (e) {
-      setStatus(`Could not make clips. ${String(e)}`);
+      setText(filming.total > 0 ? `${clipsMade()}. Stopped: ${String(e)}` : `Could not make clips: ${String(e)}`);
     }
-  };
-  const text = () => {
-    const p = progress();
-    if (!p) return status();
-    const made = `${p.made.length} of ${p.total} clips made`;
-    if (p.error) return `${made}. Stopped: ${p.error}`;
-    return p.done ? `${made}, in your Videos folder under Rift.` : `${made}…`;
+    setMaking(false);
   };
   return (
     <div class="clips">
-      <button type="button" onClick={() => void make()}>
+      <button type="button" disabled={making()} onClick={() => void make()}>
         Make highlight clips
       </button>
       <Show when={text()}>
@@ -189,9 +173,9 @@ function Clips(props: { gameId: number }) {
           {text()}
         </span>
       </Show>
-      <Show when={progress()?.made.length}>
+      <Show when={made().length > 0}>
         <ul class="dim">
-          <For each={progress()?.made}>{(path) => <li>{path}</li>}</For>
+          <For each={made()}>{(path) => <li>{path}</li>}</For>
         </ul>
       </Show>
     </div>

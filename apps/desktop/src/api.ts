@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   Account,
@@ -11,7 +11,6 @@ import type {
   ChampionDetail,
   ChampionId,
   ChampSelect,
-  ClipProgress,
   GameRecord,
   Goal,
   GoalSummary,
@@ -26,6 +25,7 @@ import type {
   RankFilter,
   Region,
   ReplayOpened,
+  ReplayStep,
   Role,
   StatsResponse,
   Submitted,
@@ -92,10 +92,11 @@ export const fetchGames = () => invoke<GameRecord[]>("games");
 export const fetchRecordedTeams = (endedAt: number) => invoke<Teams | null>("recorded_teams", { endedAt });
 /** Calls back when a game ends and has been recorded. Resolves to the function that stops listening. */
 export const onGames = (callback: () => void) => listen("games", () => callback());
-/** Opens the game's replay and films its highlights, one video each; progress comes through `onClips`. */
-export const makeClips = (gameId: number) => invoke<ReplayOpened>("make_clips", { gameId });
-export const onClips = (callback: (progress: ClipProgress) => void) =>
-  listen<ClipProgress>("clips", (event) => callback(event.payload));
+/** Calls `onStep` with each step of one click on a replay, as the app takes it. */
+const steps = (onStep: (step: ReplayStep) => void) => new Channel<ReplayStep>(onStep);
+/** Opens the game's replay, downloading it first when needed, and films its highlights, one video each. */
+export const makeClips = (gameId: number, onStep: (step: ReplayStep) => void) =>
+  invoke<ReplayOpened>("make_clips", { gameId, onStep: steps(onStep) });
 /** Sends one of the player's games for the boards of its role; the server reads its numbers from Riot. */
 export const submitGame = (endedAt: number) => invoke<Submitted>("submit_game", { endedAt });
 /** The global boards of one role, of every champion or one, with where the player stands. */
@@ -114,8 +115,9 @@ export const signIn = () => invoke<Account>("sign_in");
 export const signOut = () => invoke<void>("sign_out");
 /** Keeps the player's note on a game; an empty note removes it. */
 export const setNote = (endedAt: number, note: string) => invoke<void>("set_note", { endedAt, note });
-/** Opens the game's replay at just before `at` seconds. */
-export const watchMoment = (gameId: number, at: number) => invoke<ReplayOpened>("watch_moment", { gameId, at });
+/** Opens the game's replay, downloading it first when needed, and plays it from just before `at` seconds. */
+export const watchMoment = (gameId: number, at: number, onStep: (step: ReplayStep) => void) =>
+  invoke<ReplayOpened>("watch_moment", { gameId, at, onStep: steps(onStep) });
 
 /** The client's queue state; null while the client is closed. */
 export const queuePhase = () => invoke<QueuePhase | null>("queue_phase");

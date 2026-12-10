@@ -8,12 +8,14 @@ mod client;
 mod clips;
 mod ddragon;
 mod game;
+mod game_cfg;
 mod goals;
 mod history;
 mod hud;
 mod overlay;
 mod patch_notes;
 mod profiles;
+mod replays;
 mod stats;
 mod tab;
 mod timelines;
@@ -63,6 +65,16 @@ pub enum Error {
     NoTimeline,
     #[error("no kills in this game to make clips of")]
     NothingToClip,
+    #[error("this game was recorded before Rift kept its kills")]
+    NoKills,
+    #[error("a game is still running")]
+    InGame,
+    #[error("could not turn on the game's replay API: {0}")]
+    ReplayApi(std::io::Error),
+    #[error("{0}")]
+    Replay(#[from] lcu::replay::Error),
+    #[error("{0}")]
+    Film(#[from] lcu::director::Error),
     #[error("Sign in with Riot is not available yet")]
     NoSignIn,
     #[error("the sign-in was not finished in the browser in time")]
@@ -673,83 +685,52 @@ async fn stop_queue() -> Result<(), Error> {
 /// Seconds of play shown before the moment asked for, to see it coming.
 const REPLAY_LEAD: u32 = 15;
 
-/// Opens the replay of `game_id` and, once it has loaded, jumps to just before `at` seconds.
+/// Opens the replay of `game_id` and plays it from just before `at` seconds, telling the window
+/// each step on the way.
 #[tauri::command]
-async fn watch_moment(game_id: u64, at: u32) -> Result<lcu::replay::Opened, Error> {
-    let opened = lcu::replay::open(&client_rest().await?, game_id).await?;
-    if opened == lcu::replay::Opened::Watching {
-        tauri::async_runtime::spawn(seek_when_loaded(at.saturating_sub(REPLAY_LEAD)));
-    }
-    Ok(opened)
+async fn watch_moment(
+    game_id: u64,
+    at: u32,
+    on_step: tauri::ipc::Channel<replays::Step>,
+) -> Result<lcu::replay::Opened, Error> {
+    let rest = client_rest().await?;
+    replays::Replays::of_the_game()?.watch(&rest, game_id, at.saturating_sub(REPLAY_LEAD), sender(&on_step)).await
 }
 
-/// The replay takes a while to load, and its API answers only once it has.
-async fn seek_when_loaded(seconds: u32) {
-    // The game presents Riot's self-signed certificate, on 127.0.0.1 only.
-    let Ok(http) = reqwest::Client::builder().danger_accept_invalid_certs(true).build() else { return };
-    for _ in 0..90 {
-        if lcu::replay::seek(&http, lcu::replay::REPLAY_API_URL, seconds).await.is_ok() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_secs(2)).await;
-    }
-}
-
-/// Opens the game's replay and films its highlights in the background, one video file each, in
-/// the player's Videos folder under `Rift`. Progress arrives as `clips` events.
+/// Opens the game's replay and films its highlights, one video file each, in the player's Videos
+/// folder under `Rift`, telling the window each step on the way. They come from Riot's record of
+/// the game when Rift has it, else from the kills the game announced as it ran.
 #[tauri::command]
 async fn make_clips(
     handle: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    log: tauri::State<'_, GameLog>,
     store: tauri::State<'_, timelines::Store>,
     game_id: u64,
+    on_step: tauri::ipc::Channel<replays::Step>,
 ) -> Result<lcu::replay::Opened, Error> {
-    let timeline = store.get(game_id).ok_or(Error::NoTimeline)?;
-    let shots: Vec<_> = clips::highlights(&timeline).into_iter().map(|h| h.shot).collect();
+    let kills = log.history().games.iter().rev().find(|g| g.game_id == Some(game_id)).and_then(|g| g.kills.clone());
+    let found = match (store.get(game_id), kills) {
+        (Some(timeline), _) => clips::highlights(&timeline),
+        (None, Some(kills)) => clips::announced_highlights(&kills),
+        (None, None) if state.profiles.is_mock() => return Err(Error::NoKills),
+        (None, None) => return Err(Error::NoTimeline),
+    };
+    let shots: Vec<_> = found.into_iter().map(|h| h.shot).collect();
     if shots.is_empty() {
         return Err(Error::NothingToClip);
     }
-    let opened = lcu::replay::open(&client_rest().await?, game_id).await?;
-    if opened == lcu::replay::Opened::Watching {
-        let folder = handle.path().video_dir().map_err(|_| Error::Malformed("no Videos folder"))?.join("Rift");
-        std::fs::create_dir_all(&folder)?;
-        tauri::async_runtime::spawn(film_all(handle, game_id, shots, folder));
-    }
-    Ok(opened)
+    let folder = handle.path().video_dir().map_err(|_| Error::Malformed("no Videos folder"))?.join("Rift");
+    std::fs::create_dir_all(&folder)?;
+    let rest = client_rest().await?;
+    replays::Replays::of_the_game()?.film(&rest, game_id, &shots, &folder, sender(&on_step)).await
 }
 
-/// Films each shot once the replay has loaded, telling the window after each one.
-async fn film_all(handle: tauri::AppHandle, game_id: u64, shots: Vec<lcu::director::Shot>, folder: std::path::PathBuf) {
-    let mut progress = clips::Progress { game_id, total: shots.len(), made: Vec::new(), error: None, done: false };
-    let send = |p: &clips::Progress| {
-        let _ = handle.emit_to("main", "clips", p.clone());
-    };
-    // The game presents Riot's self-signed certificate, on 127.0.0.1 only.
-    let Ok(http) = reqwest::Client::builder().danger_accept_invalid_certs(true).build() else { return };
-    let base = lcu::replay::REPLAY_API_URL;
-    let mut loaded = false;
-    for _ in 0..90 {
-        if http.get(format!("{base}/playback")).send().await.is_ok_and(|r| r.status().is_success()) {
-            loaded = true;
-            break;
-        }
-        tokio::time::sleep(Duration::from_secs(2)).await;
+/// Sends each step to the window, while it still listens.
+fn sender(channel: &tauri::ipc::Channel<replays::Step>) -> impl Fn(replays::Step) + '_ {
+    move |step| {
+        let _ = channel.send(step);
     }
-    if !loaded {
-        progress.error = Some("The replay did not load, or its API is off.".into());
-    }
-    for (i, shot) in shots.iter().enumerate().take_while(|_| loaded) {
-        let path = folder.join(format!("{game_id}-{}.webm", i + 1)).to_string_lossy().into_owned();
-        match lcu::director::film(&http, base, shot, &path).await {
-            Ok(()) => progress.made.push(path),
-            Err(e) => {
-                progress.error = Some(e.to_string());
-                break;
-            }
-        }
-        send(&progress);
-    }
-    progress.done = true;
-    send(&progress);
 }
 
 /// Both teams of one of the player's recorded games, as the game showed them at its end. `None`

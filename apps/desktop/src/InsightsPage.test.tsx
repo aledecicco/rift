@@ -34,7 +34,8 @@ function serve(timelines: Timelines, failing = false) {
   mockIPC((cmd, args) => {
     if (cmd === "timelines") return timelines;
     if (cmd === "watch_moment") {
-      calls.push(args);
+      const { gameId, at } = args as { gameId: number; at: number };
+      calls.push({ gameId, at });
       if (failing) throw "the client is closed";
       return "watching";
     }
@@ -102,7 +103,7 @@ describe("InsightsPage", () => {
       /^Ahri[A-Z][a-z]{2} \d+−3,600gold, 4:00 to 7:00Led by 2,400 at 4:00Watch from 3:45$/,
     );
     fireEvent.click(within(thrown).getByRole("button", { name: "Watch from 3:45" }));
-    expect(await within(thrown).findByText(/Opening the replay/)).toBeTruthy();
+    expect(await within(thrown).findByText("Playing from 3:45")).toBeTruthy();
     expect(calls).toEqual([{ gameId: 101, at: 240 }]);
   });
 
@@ -210,7 +211,7 @@ describe("InsightsPage", () => {
     expect(thrown).toContain("Led by 2,200 at 4:001 death1 objective lost");
     expect(thrown).toContain("Led by 1,700 at 3:00");
     fireEvent.click(region("Thrown games").getAllByRole("button", { name: "Watch from 3:45" })[0] as HTMLElement);
-    expect(await screen.findByText("Could not open the replay. the client is closed")).toBeTruthy();
+    expect(await screen.findByText("Could not jump: the client is closed")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Start from this patch's build" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Could not read this patch's build. no build yet");
