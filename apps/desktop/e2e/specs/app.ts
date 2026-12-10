@@ -1,5 +1,8 @@
 import { $, $$, browser, expect } from "@wdio/globals";
 
+// Names render in capitals and WebDriver's text match reads the rendered text, so match the DOM text.
+const ahri = () => $('//button[contains(@class, "name") and normalize-space()="Ahri"]');
+
 describe("Rift", () => {
   it("lists every champion with mock stats and the Riot notice", async () => {
     await expect($("span=Mock stats")).toBeDisplayed();
@@ -14,17 +17,17 @@ describe("Rift", () => {
 
   it("opens a champion page with its kit and build, then goes back", async () => {
     await $('input[placeholder="Search champion"]').setValue("Ahri");
-    await $("button.link=Ahri").click();
+    await ahri().click();
 
     await expect($("h2=Ahri")).toBeDisplayed();
-    await expect($$(".abilities li")).toBeElementsArrayOfSize(5);
+    await expect($$('[aria-label="Abilities"] [role="tab"]')).toBeElementsArrayOfSize(5);
     await expect($(".build .meta")).toHaveText(/win rate · [\d,]+ games$/);
     await expect($$('[aria-label="Core items"] li')).toBeElementsArrayOfSize(4);
     await expect($$(".skills td.taken")).toBeElementsArrayOfSize(18);
     await expect($(".max-order")).toHaveText(/^[QWE] › [QWE] › [QWE]$/);
 
     await $("button.back").click();
-    await expect($("button.link=Ahri")).toBeDisplayed();
+    await expect(ahri()).toBeDisplayed();
   });
 
   it("finds a player and lists their recent games", async () => {
