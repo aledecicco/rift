@@ -81,7 +81,7 @@ function serve(answer: (role: Role) => Board[] | Error) {
 describe("BoardsPage", () => {
   test("shows each board of a role with the player's place, and switches roles", async () => {
     const asked = serve(boards);
-    render(() => <BoardsPage catalog={catalog} onBack={() => {}} />);
+    render(() => <BoardsPage catalog={catalog} />);
 
     const cs = await screen.findByRole("region", { name: "JUNGLE CS at 10 minutes" });
     expect(
@@ -123,22 +123,12 @@ describe("BoardsPage", () => {
 
   test("says when there is no server, and when the boards fail", async () => {
     serve(() => []);
-    const { unmount } = render(() => <BoardsPage catalog={catalog} onBack={() => {}} />);
+    const { unmount } = render(() => <BoardsPage catalog={catalog} />);
     expect(await screen.findByText(/need the Rift server/)).toBeTruthy();
     unmount();
 
     serve(() => new Error("network down"));
-    let back = false;
-    render(() => (
-      <BoardsPage
-        catalog={catalog}
-        onBack={() => {
-          back = true;
-        }}
-      />
-    ));
+    render(() => <BoardsPage catalog={catalog} />);
     expect(await screen.findByText("Could not load the boards. network down")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "← All champions" }));
-    expect(back).toBe(true);
   });
 });

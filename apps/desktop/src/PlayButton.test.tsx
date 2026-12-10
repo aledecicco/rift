@@ -39,21 +39,22 @@ function serve(games: GameRecord[], start: QueuePhase | null) {
 }
 
 const button = () => screen.findByRole("button", { name: /Play|Stop|In game|Match found/ });
+const label = async () => (await button()).textContent?.trim();
 
 describe("PlayButton", () => {
   test("queues with the chosen roles, then stops", async () => {
     const calls = serve([], "idle");
     render(() => <PlayButton now={() => new Date(2026, 0, 5, 18).getTime()} pollMs={60_000} />);
-    expect(await screen.findByText("Fresh. First game of the session.")).toBeTruthy();
+    expect(await screen.findByText("Fresh")).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("First role"), { target: { value: "JUNGLE" } });
     fireEvent.click(await button());
-    await waitFor(async () => expect((await button()).textContent).toBe("Stop"));
+    await waitFor(async () => expect(await label()).toBe("Stop"));
     expect(calls).toEqual([{ roles: ["JUNGLE", "TOP"] }]);
     expect(localStorage.getItem("rift.roles")).toBe('["JUNGLE","TOP"]');
 
     fireEvent.click(await button());
-    await waitFor(async () => expect((await button()).textContent).toBe("Play"));
+    await waitFor(async () => expect(await label()).toBe("Play"));
     expect(calls).toEqual([{ roles: ["JUNGLE", "TOP"] }, "stop"]);
   });
 
@@ -64,20 +65,20 @@ describe("PlayButton", () => {
     ];
     serve(games, "idle");
     render(() => <PlayButton now={() => (games.at(-1)?.ended_at ?? 0) + 60_000} pollMs={60_000} />);
-    expect(await screen.findByText(/Your own games say this is a hard spot/)).toBeTruthy();
+    expect(await screen.findByText("Game 4 · hard spot")).toBeTruthy();
     expect(screen.getByText(/After 2 or more losses in a row you win 0.0%/)).toBeTruthy();
-    expect(document.querySelector(".play-ring")?.className).toBe("play-ring tired");
+    expect(document.querySelector(".session")?.className).toBe("session tired");
   });
 
   test("waits for the client, and is idle during a game", async () => {
     serve([], null);
     render(() => <PlayButton pollMs={60_000} />);
-    expect(await screen.findByText("Open the League client to queue from Rift.")).toBeTruthy();
+    expect(await screen.findByText("Open the League client to queue.")).toBeTruthy();
     expect(((await button()) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
 
     serve([], "playing");
     render(() => <PlayButton pollMs={60_000} />);
-    await waitFor(async () => expect((await button()).textContent).toBe("In game"));
+    await waitFor(async () => expect(await label()).toBe("In game"));
   });
 });

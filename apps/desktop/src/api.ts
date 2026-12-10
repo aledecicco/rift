@@ -16,6 +16,7 @@ import type {
   GoalSummary,
   LivePlayer,
   Matchups,
+  Me,
   Overlay,
   PatchNotes,
   ProfileView,
@@ -54,6 +55,9 @@ export const fetchPatchNotes = () => invoke<PatchNotes>("patch_notes");
 /** Records against lane opponents for each champion, in one role. */
 export const fetchMatchups = (champions: ChampionId[], role: Role, rank: RankFilter) =>
   invoke<Matchups[]>("matchups", { champions, role, rank });
+
+/** The signed-in player's Riot ID, level and Solo/Duo rank; null without a client. */
+export const fetchMe = () => invoke<Me | null>("me");
 
 export const fetchMyChampions = () => invoke<ChampionId[]>("my_champions");
 

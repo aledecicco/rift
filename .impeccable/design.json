@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T02:20:55+00:00",
+  "title": "Design System: Rift",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Broadcast Ground",
+        "canonical": "#0c0d12",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#24252a",
+          "#414247",
+          "#606166",
+          "#818286",
+          "#a4a5a9",
+          "#c8c9cc",
+          "#eeeef0"
+        ]
+      },
+      "bar": {
+        "role": "neutral",
+        "displayName": "Bar",
+        "canonical": "#16171f",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#23242c",
+          "#404149",
+          "#606168",
+          "#818289",
+          "#a4a4ab",
+          "#c8c9ce",
+          "#eeeef0"
+        ]
+      },
+      "raise": {
+        "role": "neutral",
+        "displayName": "Raise",
+        "canonical": "#1e202b",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#22242f",
+          "#3f414c",
+          "#5f616b",
+          "#80828b",
+          "#a3a4ad",
+          "#c7c9cf",
+          "#eeeef1"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#2b2d3b",
+        "tonalRamp": [
+          "#0a0b10",
+          "#222431",
+          "#3f414f",
+          "#5e606d",
+          "#80818d",
+          "#a3a4ae",
+          "#c7c8d1",
+          "#eeeef1"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#f4f4f6",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#424243",
+          "#616162",
+          "#828283",
+          "#a5a5a6",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "dim": {
+        "role": "neutral",
+        "displayName": "Dim",
+        "canonical": "#9c9eae",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#24242b",
+          "#40414a",
+          "#5f606c",
+          "#7f818f",
+          "#a2a4b4",
+          "#c6c8d7",
+          "#edeef4"
+        ]
+      },
+      "on-air-red": {
+        "role": "primary",
+        "displayName": "On-Air Red",
+        "canonical": "#ff2d55",
+        "tonalRamp": [
+          "#1d0104",
+          "#560007",
+          "#85001d",
+          "#b70034",
+          "#eb234c",
+          "#ff596f",
+          "#ff8f9a",
+          "#ffd9da"
+        ]
+      },
+      "on-air-red-hot": {
+        "role": "primary",
+        "displayName": "Hot Red",
+        "canonical": "#ff4d6d",
+        "tonalRamp": [
+          "#1b0205",
+          "#510011",
+          "#7d0628",
+          "#ad2341",
+          "#df3d5c",
+          "#ff627c",
+          "#ff93a4",
+          "#ffdade"
+        ]
+      },
+      "ally-blue": {
+        "role": "secondary",
+        "displayName": "Ally Blue",
+        "canonical": "#4c8dff",
+        "tonalRamp": [
+          "#030a1c",
+          "#022057",
+          "#153d85",
+          "#2b5db5",
+          "#417ee8",
+          "#65a2ff",
+          "#91c9ff",
+          "#d7f0ff"
+        ]
+      },
+      "ally-blue-ink": {
+        "role": "secondary",
+        "displayName": "Ally Blue Ink",
+        "canonical": "#8db5ff",
+        "tonalRamp": [
+          "#060b16",
+          "#142443",
+          "#2c4169",
+          "#466192",
+          "#6282bd",
+          "#7fa5ea",
+          "#a3c9ff",
+          "#ddefff"
+        ]
+      },
+      "enemy-rose": {
+        "role": "tertiary",
+        "displayName": "Enemy Rose",
+        "canonical": "#ff6b81",
+        "tonalRamp": [
+          "#190406",
+          "#4a0316",
+          "#741d2e",
+          "#a13649",
+          "#d05165",
+          "#ff6d83",
+          "#ff9aaa",
+          "#ffdce0"
+        ]
+      },
+      "mock-amber": {
+        "role": "neutral",
+        "displayName": "Mock Amber",
+        "canonical": "#f5c84b",
+        "tonalRamp": [
+          "#100a00",
+          "#342200",
+          "#553e00",
+          "#795d00",
+          "#9f7e16",
+          "#c7a030",
+          "#f0c348",
+          "#ffedbb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Stage titles: QUEUE UP, the picked champion, VICTORY or DEFEAT."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page and panel headings, caps."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings such as YOUR CHAMPIONS."
+      },
+      "third": {
+        "displayName": "Lower Third",
+        "purpose": "Label and value blocks of a lower third."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Sentences and meta lines, max 72ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Nav tabs, table headers, rundown labels, overlay row labels; caps, tracked 0.05 to 0.06em."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Default easing for control state changes (150ms) and card art zoom (300ms)."
+      },
+      {
+        "name": "tally",
+        "value": "opacity 1 to 0.35, 1.6s ease-in-out infinite",
+        "purpose": "The Now tab's red tally dot during a live phase."
+      },
+      {
+        "name": "calling",
+        "value": "background red 18% to 34%, 2.4s ease-in-out infinite",
+        "purpose": "The Now tab when the player browsed away during a live phase."
+      },
+      {
+        "name": "searching",
+        "value": "red/hot-red 45deg stripes sliding 45px, 0.9s linear infinite",
+        "purpose": "The Play button while in queue."
+      },
+      {
+        "name": "loading",
+        "value": "red sweep across a 3px bar, 1.2s linear infinite",
+        "purpose": "Page loading."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animations and transitions cut to 0.01ms",
+        "purpose": "prefers-reduced-motion: reduce stops every loop."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "1180px"
+      },
+      {
+        "name": "stack-home",
+        "value": "1000px"
+      },
+      {
+        "name": "stack-draft",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Play Button",
+      "kind": "button",
+      "refersTo": "button-play",
+      "description": "The idle home's one action: queue up. On-Air Red, square, 72px tall.",
+      "html": "<button class=\"ds-play\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/></svg>PLAY</button>",
+      "css": ".ds-play { display: inline-flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 36px 0 28px; background: var(--live, #ff2d55); border: 0; border-radius: 0; color: #fff; font: 700 40px var(--display, 'Saira Condensed', sans-serif); text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-play:hover { background: var(--live-hot, #ff4d6d); } .ds-play:active { transform: translateY(1px); } .ds-play:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
+    },
+    {
+      "name": "Next Game Button",
+      "kind": "button",
+      "refersTo": "button-next-game",
+      "description": "The after-game cut back to queue.",
+      "html": "<button class=\"ds-next\">NEXT GAME<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button>",
+      "css": ".ds-next { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: #ff2d55; border: 0; border-radius: 0; color: #fff; font: 700 20px 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; } .ds-next:hover { background: #ff4d6d; } .ds-next:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Every ordinary action: Raise fill, 1px Line, 2px corner.",
+      "html": "<button class=\"ds-btn\">Make highlight clips</button>",
+      "css": ".ds-btn { min-height: 34px; padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover { background: #282b38; border-color: #3d4052; } .ds-btn:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "chip",
+      "refersTo": "segmented-active",
+      "description": "Role and rank filters; the active segment flips to Paper.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">ALL</button><button>TOP</button><button>JUNGLE</button><button>MID</button></div>",
+      "css": ".ds-seg { display: flex; } .ds-seg button { min-height: 34px; padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #9c9eae; font: 700 14px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; } .ds-seg button + button { border-left: 0; } .ds-seg button:hover { background: #282b38; color: #f4f4f6; } .ds-seg button[aria-pressed='true'] { background: #f4f4f6; border-color: #f4f4f6; color: #0c0d12; } .ds-seg button:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Player search in the score bug: region select, Riot ID input and search button fused into one bar.",
+      "html": "<div class=\"ds-search\"><select><option>EUW1</option></select><input type=\"search\" placeholder=\"Name#TAG\"><button aria-label=\"Search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m15.5 15.5 5 5\"/></svg></button></div>",
+      "css": ".ds-search { display: flex; } .ds-search select, .ds-search input, .ds-search button { min-height: 34px; padding: 6px 12px; background: #0c0d12; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 14px 'Segoe UI Variable Text', 'Segoe UI', sans-serif; } .ds-search select { border-right: 0; } .ds-search input { width: 150px; } .ds-search input::placeholder { color: #9c9eae; } .ds-search button { display: grid; place-items: center; padding: 0 10px; border-left: 0; background: #1e202b; cursor: pointer; } .ds-search button:hover { background: #282b38; } .ds-search :focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; caret-color: #ff2d55; }"
+    },
+    {
+      "name": "Score Bug",
+      "kind": "nav",
+      "refersTo": "score-bug",
+      "description": "The top bar: red RIFT block, the Now tab as a live tally, then the sections.",
+      "html": "<nav class=\"ds-bug\"><span class=\"ds-brand\">RIFT</span><button class=\"ds-tab ds-live\" aria-current=\"page\"><span class=\"ds-tally\"></span>CHAMP SELECT</button><button class=\"ds-tab\">CHAMPIONS</button><button class=\"ds-tab\">GAMES</button><button class=\"ds-tab ds-calling\">IN GAME</button></nav>",
+      "css": ".ds-bug { display: flex; align-items: stretch; gap: 4px; height: 52px; background: #16171f; border-bottom: 1px solid #2b2d3b; } .ds-brand { display: flex; align-items: center; padding: 0 18px; background: #ff2d55; color: #fff; font: 700 24px 'Saira Condensed', sans-serif; letter-spacing: 0.04em; } .ds-tab { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: none; border: 0; border-radius: 0; color: #9c9eae; font: 700 15px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; } .ds-tab:hover { background: #1e202b; color: #f4f4f6; } .ds-tab[aria-current='page'] { color: #f4f4f6; } .ds-tab[aria-current='page']::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; background: #f4f4f6; } .ds-tab:focus-visible { outline: 2px solid #f4f4f6; outline-offset: -2px; } .ds-tally { width: 9px; height: 9px; border-radius: 50%; background: #ff2d55; animation: ds-tally 1.6s ease-in-out infinite; } @keyframes ds-tally { 50% { opacity: 0.35; } } .ds-calling { background: color-mix(in srgb, #ff2d55 18%, transparent); animation: ds-calling 2.4s ease-in-out infinite; } @keyframes ds-calling { 50% { background: color-mix(in srgb, #ff2d55 34%, transparent); } } @media (prefers-reduced-motion: reduce) { .ds-tally, .ds-calling { animation: none; } }"
+    },
+    {
+      "name": "Lower Third",
+      "kind": "custom",
+      "refersTo": "third-label",
+      "description": "The signature caption: a Paper label block beside a Bar value block.",
+      "html": "<div class=\"ds-thirds\"><span class=\"ds-third\"><b>LEE SIN</b><span class=\"ds-win\">33:57</span></span><span class=\"ds-third\"><b>CS/MIN</b><span>5.1</span></span><span class=\"ds-third\"><b>FORM</b><span>FRESH</span></span></div>",
+      "css": ".ds-thirds { display: flex; flex-wrap: wrap; gap: 8px; } .ds-third { display: inline-flex; align-items: stretch; font-family: 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; font-size: 17px; line-height: 1; } .ds-third b { background: #f4f4f6; color: #0c0d12; padding: 7px 10px; letter-spacing: 0.04em; } .ds-third > span { background: #16171f; color: #f4f4f6; padding: 7px 12px; font-weight: 700; font-variant-numeric: tabular-nums; } .ds-third .ds-win { color: #8db5ff; }"
+    },
+    {
+      "name": "Rundown Row",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "A home rundown entry: vertical label, portrait, name with result chip, meta.",
+      "html": "<button class=\"ds-row\"><span class=\"ds-row-label\">LAST GAME</span><span class=\"ds-portrait\"></span><span class=\"ds-row-body\"><strong>Lee Sin <span class=\"ds-result\">W</span></strong><span class=\"ds-meta\">4 deaths · 5.1 CS/min · 3h ago</span></span></button>",
+      "css": ".ds-row { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 12px; width: 320px; min-height: 64px; padding: 10px 14px; background: #16171f; border: 0; border-radius: 0; color: #f4f4f6; text-align: left; font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', sans-serif; cursor: pointer; } .ds-row:hover { background: #1e202b; } .ds-row:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } .ds-row-label { font: 700 13px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; color: #9c9eae; writing-mode: vertical-rl; transform: rotate(180deg); border-left: 1px solid #2b2d3b; padding-left: 8px; } .ds-portrait { width: 32px; height: 32px; background: #1e202b; } .ds-row-body { display: grid; } .ds-row-body strong { display: flex; gap: 8px; align-items: center; } .ds-result { font: 700 14px 'Saira Condensed', sans-serif; padding: 0 5px; background: #4c8dff; color: #fff; } .ds-meta { color: #9c9eae; font-size: 13px; }"
+    },
+    {
+      "name": "Tier Badge",
+      "kind": "chip",
+      "refersTo": "panel",
+      "description": "Tier letters: solid and outline in the side colours.",
+      "html": "<span class=\"ds-tier ds-S\">S</span> <span class=\"ds-tier ds-A\">A</span> <span class=\"ds-tier ds-B\">B</span> <span class=\"ds-tier ds-C\">C</span> <span class=\"ds-tier ds-D\">D</span>",
+      "css": ".ds-tier { display: inline-grid; place-items: center; width: 24px; height: 22px; font: 700 15px 'Saira Condensed', sans-serif; border: 1px solid transparent; color: #f4f4f6; } .ds-S { background: #4c8dff; color: #fff; } .ds-A { border-color: #4c8dff; color: #8db5ff; } .ds-B { background: #1e202b; } .ds-C { border-color: #ff6b81; color: #ff6b81; } .ds-D { background: #ff6b81; color: #0c0d12; }"
+    },
+    {
+      "name": "Mock Badge",
+      "kind": "chip",
+      "refersTo": "chip-mock",
+      "description": "Labels placeholder data in the score bug.",
+      "html": "<span class=\"ds-mock\">MOCK STATS</span>",
+      "css": ".ds-mock { display: inline-block; padding: 3px 8px; background: #f5c84b; color: #0c0d12; font: 700 13px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Broadcast Booth",
+    "overview": "Rift is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. The rest of the app sits on flat, square-cornered bars over a near-black ground, so the art and one red signal carry the energy.\n\nDensity is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a rundown row reads LAST GAME beside a portrait and two numbers. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a patch line) and never runs longer than 72 characters.\n\nThe world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Rift leads with the moment, not the menu.",
+    "keyCharacteristics": [
+      "A score-bug top bar with a red RIFT block and a live tally tab.",
+      "Stages: champion splash art under a left-to-right ground scrim, with a display title and lower thirds.",
+      "Two-tone lower thirds (light label block plus dark value block) as the signature device.",
+      "Saira Condensed caps for names, numbers and labels; tabular numbers everywhere numbers line up.",
+      "Square corners, flat bars, no shadows.",
+      "One on-air red, used for the live moment and nothing else; blue for ally and win, rose for enemy and loss."
+    ],
+    "rules": [
+      {
+        "name": "The On-Air Rule",
+        "body": "Red means now: the thing that is live or the one thing to press this moment. It never decorates a static page, a heading or a chart. If nothing on screen is live or pressable right now, the screen carries no red except the RIFT block.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sides Rule",
+        "body": "Blue is your side and a good outcome, rose is the enemy and a bad one, on every surface. Colour is never the only signal: results also say W or L, tiers carry their letter, buffs and nerfs carry an arrow.",
+        "section": "colors"
+      },
+      {
+        "name": "The Caps Means Data Rule",
+        "body": "Names, numbers and labels are Saira caps; sentences are Segoe sentence case. Never set a sentence in Saira caps, never set a stat in Segoe.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Any number that sits in a column or ticks during play uses tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Bar Rule",
+        "body": "A surface is lifted by stepping its tone, never by a shadow or a glow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep On-Air Red for what is live or what to press now: the RIFT block, Play, Next game, the tally, the acting slot, live-phase actions.",
+      "Do set facts as lower thirds: a Paper label block beside a Bar value block, 17px Saira caps.",
+      "Do use Saira Condensed caps for names, numbers and labels, and Segoe UI Variable for sentences.",
+      "Do write labels and numbers instead of sentences; when a sentence is needed, keep it plain and under 72ch.",
+      "Do pair every colour signal with a letter, arrow or word (W/L, tier letter, buff/nerf arrow).",
+      "Do keep corners square (2px on form controls only) and surfaces flat, stepping Ground, Bar, Raise for depth.",
+      "Do draw icons as authored 24-grid SVGs with a 2px square-capped stroke.",
+      "Do keep mock data badged in Mock Amber.",
+      "Do honour reduced motion: the tally, calling pulse, search stripes and loading sweep stop."
+    ],
+    "donts": [
+      "Don't use red on static pages, headings, chart marks or decoration.",
+      "Don't use colour stripes down the side of cards, rows or callouts.",
+      "Don't use gradient text.",
+      "Don't use glyph or emoji icons, or an icon font.",
+      "Don't add shadows or glows to lift a surface.",
+      "Don't round bars, panels, lower thirds or broadcast buttons.",
+      "Don't set sentences in Saira caps or stats in Segoe.",
+      "Don't return to the navy-and-gold sidebar look this system replaced."
+    ]
+  }
+}

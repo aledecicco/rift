@@ -10,7 +10,7 @@ const TABS: Tab[] = [...ROLES, "BADGES"];
 const TAB_LABEL = (tab: Tab) => (tab === "BADGES" ? "Badges" : ROLE_LABEL[tab]);
 
 /** Global boards per role, of numbers Riot records for every ranked game. */
-export function BoardsPage(props: { catalog: Catalog; onBack: () => void }) {
+export function BoardsPage(props: { catalog: Catalog }) {
   const [tab, setTab] = createSignal<Tab>("JUNGLE");
   const [champion, setChampion] = createSignal<ChampionId | null>(null);
   const shown = createMemo(async () => {
@@ -24,9 +24,6 @@ export function BoardsPage(props: { catalog: Catalog; onBack: () => void }) {
 
   return (
     <article class="boards">
-      <button type="button" class="back" onClick={() => props.onBack()}>
-        ← All champions
-      </button>
       <h2>Boards</h2>
       <p class="meta">
         Each player's best ranked game, with numbers read from Riot's record of it, and who earned each badge most

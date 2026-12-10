@@ -1,0 +1,505 @@
+// A browser preview of the app with made-up data, for working on the UI without the Tauri shell or
+// League. Loaded only by `pnpm dev` in a plain browser (see main.tsx); it never ships.
+//
+// `?phase=home|draft|game|after` picks where the client is. `window.rift.phase(...)` moves it live.
+
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import type {
+  BuildView,
+  Catalog,
+  ChampionDetail,
+  ChampionSummary,
+  ChampSelect,
+  GameRecord,
+  GoalSummary,
+  LivePlayer,
+  Me,
+  OwnGame,
+  PatchNotes,
+  ProfileView,
+  Role,
+  StatsSnapshot,
+} from "../types";
+import { ROLES } from "../types";
+
+const DDRAGON = "https://ddragon.leagueoflegends.com";
+type Phase = "home" | "draft" | "game" | "after";
+
+/** A repeatable pseudo-random number in [0, 1) for `n`. */
+const noise = (n: number) => {
+  const x = Math.sin(n * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+async function loadCatalog(): Promise<{ catalog: Catalog; raw: Record<string, { key: string }> }> {
+  const versions: string[] = await fetch(`${DDRAGON}/api/versions.json`).then((r) => r.json());
+  const version = versions[0] ?? "15.1.1";
+  const data = await fetch(`${DDRAGON}/cdn/${version}/data/en_US/champion.json`).then((r) => r.json());
+  const champions: ChampionSummary[] = Object.values(
+    data.data as Record<
+      string,
+      { key: string; id: string; name: string; title: string; tags: string[]; info: Record<string, number> }
+    >,
+  ).map((c) => ({
+    id: Number(c.key),
+    slug: c.id,
+    name: c.name,
+    title: c.title,
+    tags: c.tags,
+    ratings: { attack: c.info.attack ?? 0, magic: c.info.magic ?? 0, defense: c.info.defense ?? 0 },
+  }));
+  return { catalog: { version, patch: version.split(".").slice(0, 2).join("."), champions }, raw: data.data };
+}
+
+const MAIN_ROLE: Record<string, Role> = {
+  Fighter: "TOP",
+  Tank: "TOP",
+  Mage: "MIDDLE",
+  Assassin: "MIDDLE",
+  Marksman: "BOTTOM",
+  Support: "UTILITY",
+};
+
+function snapshot(catalog: Catalog, rank: string): StatsSnapshot {
+  const rows = catalog.champions.flatMap((c) => {
+    const main = MAIN_ROLE[c.tags[0] ?? ""] ?? "TOP";
+    const roles: Role[] = noise(c.id) > 0.8 ? [main, "JUNGLE"] : [main];
+    return roles.map((role, i) => {
+      const games = Math.round(300 + noise(c.id * 7 + i) ** 2 * 9000);
+      const rate = 0.45 + noise(c.id * 3 + i + rank.length) * 0.1;
+      return { champion: c.id, role, games, wins: Math.round(games * rate) };
+    });
+  });
+  const bans = catalog.champions
+    .filter((c) => noise(c.id * 5) > 0.85)
+    .map((c): [number, number] => [c.id, Math.round(noise(c.id) * 30_000)]);
+  return { patch: catalog.patch, rank: rank as StatsSnapshot["rank"], total_matches: 120_000, bans, rows };
+}
+
+const id = (slug: string, catalog: Catalog) => catalog.champions.find((c) => c.slug === slug)?.id ?? 0;
+
+const POOL = ["LeeSin", "Ahri", "Viego", "Sylas", "Jinx"];
+
+function games(now: number, justEnded: boolean): GameRecord[] {
+  const out: GameRecord[] = [];
+  for (let i = 0; i < 24; i++) {
+    const champion = POOL[i % 3 === 0 ? 0 : i % POOL.length] ?? "LeeSin";
+    const jungle = champion === "LeeSin" || champion === "Viego";
+    const perMin = 5.2 + noise(i) * 2.6;
+    const seconds = 1500 + Math.round(noise(i + 40) * 900);
+    const deaths = Array.from({ length: Math.round(noise(i + 9) * 7) }, (_, d) => ({
+      at: 200 + d * 210 + Math.round(noise(i * d) * 100),
+      killer: ["Zed", "Kindred", "Graves", null][d % 4] ?? null,
+      killer_level: 6 + d,
+      level: 5 + d,
+      enemies: 1 + (d % 3),
+      unspent_gold: Math.round(noise(d + i) * 1400),
+    }));
+    out.push({
+      ended_at: now - (justEnded ? 4 * 60_000 : 3 * 3_600_000) - i * 2.3 * 3_600_000,
+      game_id: 7_400_000_000 + i,
+      champion,
+      role: jungle ? "JUNGLE" : champion === "Jinx" ? "BOTTOM" : "MIDDLE",
+      opponent: ["Kindred", "Zed", "Graves", "Syndra", "Caitlyn"][i % 5] ?? null,
+      won: noise(i + 3) > 0.45,
+      seconds,
+      cs: Array.from({ length: Math.floor(seconds / 60) }, (_, m) => Math.round((m + 1) * perMin)),
+      deaths,
+      note: i === 2 ? "Kindred invades level 3, ward the raptors." : null,
+      patch: "16.23",
+      clear: jungle ? [92, 118, 141, 168, 195, 221] : [],
+      player: { puuid: "puuid-me", region: "EUW1" },
+    });
+  }
+  return out;
+}
+
+function timelines(catalog: Catalog, records: GameRecord[]): OwnGame[] {
+  return records
+    .slice()
+    .reverse()
+    .map((g, n) => ({
+      ended_at: g.ended_at,
+      timeline: {
+        match_id: `EUW1_${g.game_id}`,
+        champion: id(g.champion, catalog),
+        role: g.role,
+        win: g.won ?? false,
+        duration: g.seconds,
+        runes: [8010, 9111, 9104, 8299, 8345, 8347, 5005, 5008, 5001],
+        me: g.cs.map((cs, m) => ({
+          gold: 500 + m * 380,
+          xp: m * 420,
+          level: Math.min(18, 1 + Math.floor(m / 1.6)),
+          cs,
+          x: 7000,
+          y: 7000,
+        })),
+        opponent: g.cs.map((cs, m) => ({
+          gold: 500 + m * 360,
+          xp: m * 400,
+          level: Math.min(18, 1 + Math.floor(m / 1.7)),
+          cs: Math.round(cs * 0.95),
+          x: 7000,
+          y: 7000,
+        })),
+        gold_lead: g.cs.map((_, m) => Math.round(Math.sin(m / 4 + n) * 1800 + (g.won ? m * 120 : -m * 120))),
+        events: g.deaths.map((d) => ({ kind: "death" as const, at: d.at * 1000, x: 0, y: 0, killer: null })),
+        badges:
+          n % 7 === 0 ? [{ id: "solo-kill", title: "Solo kill", description: "Killed the lane opponent alone." }] : [],
+      },
+    }));
+}
+
+function build(role: Role): BuildView {
+  const rune = (rid: number, name: string, icon: string) => ({ id: rid, name, icon, summary: name });
+  return {
+    role,
+    rank: "ALL",
+    games: 4120,
+    wins: 2179,
+    page: { primary_style: 8000, sub_style: 8300, perks: [8010, 9111, 9104, 8299, 8345, 8347, 5005, 5008, 5001] },
+    primary: {
+      id: 8000,
+      name: "Precision",
+      icon: "perk-images/Styles/7201_Precision.png",
+      runes: [
+        rune(8010, "Conqueror", "perk-images/Styles/Precision/Conqueror/Conqueror.png"),
+        rune(9111, "Triumph", "perk-images/Styles/Precision/Triumph.png"),
+        rune(9104, "Legend: Alacrity", "perk-images/Styles/Precision/LegendAlacrity/LegendAlacrity.png"),
+        rune(8299, "Last Stand", "perk-images/Styles/Sorcery/LastStand/LastStand.png"),
+      ],
+    },
+    secondary: {
+      id: 8300,
+      name: "Inspiration",
+      icon: "perk-images/Styles/7203_Whimsy.png",
+      runes: [
+        rune(8345, "Biscuit Delivery", "perk-images/Styles/Inspiration/BiscuitDelivery/BiscuitDelivery.png"),
+        rune(8347, "Cosmic Insight", "perk-images/Styles/Inspiration/CosmicInsight/CosmicInsight.png"),
+      ],
+    },
+    shards: [
+      rune(5005, "Attack Speed", "perk-images/StatMods/StatModsAttackSpeedIcon.png"),
+      rune(5008, "Adaptive Force", "perk-images/StatMods/StatModsAdaptiveForceIcon.png"),
+      rune(5001, "Health Scaling", "perk-images/StatMods/StatModsHealthPlusIcon.png"),
+    ],
+    summoner_spells: [
+      { id: 4, name: "Flash", image: "SummonerFlash.png" },
+      role === "JUNGLE"
+        ? { id: 11, name: "Smite", image: "SummonerSmite.png" }
+        : { id: 14, name: "Ignite", image: "SummonerDot.png" },
+    ],
+    skill_order: ["Q", "W", "E", "Q", "Q", "R", "Q", "W", "Q", "W", "R", "W", "W", "E", "E", "R", "E", "E"],
+    starting_items: [
+      { id: 1101, name: "Scorchclaw Pup", gold: 450 },
+      { id: 2003, name: "Health Potion", gold: 50 },
+    ],
+    core_items: [
+      { id: 6692, name: "Eclipse", gold: 2900 },
+      { id: 3047, name: "Plated Steelcaps", gold: 1200 },
+      { id: 3071, name: "Black Cleaver", gold: 3000 },
+      { id: 6333, name: "Death's Dance", gold: 3300 },
+    ],
+  };
+}
+
+function draft(catalog: Catalog): ChampSelect {
+  const p = (cell_id: number, o: Partial<ChampSelect["allies"][number]>) => ({
+    cell_id,
+    position: null,
+    champion: null,
+    pick: "none" as const,
+    is_me: false,
+    acting: false,
+    summoner_spells: null,
+    ...o,
+  });
+  const c = (slug: string) => id(slug, catalog);
+  return {
+    phase: "BAN_PICK",
+    queue_id: 420,
+    allies: [
+      p(0, { position: "TOP", champion: c("Darius"), pick: "locked" }),
+      p(1, {
+        position: "JUNGLE",
+        champion: c("LeeSin"),
+        pick: "hovering",
+        is_me: true,
+        acting: true,
+        summoner_spells: [4, 11],
+      }),
+      p(2, { position: "MIDDLE", champion: c("Ahri"), pick: "intent" }),
+      p(3, { position: "BOTTOM", acting: true }),
+      p(4, { position: "UTILITY", champion: c("Thresh"), pick: "intent" }),
+    ],
+    enemies: [
+      p(5, { champion: c("Kindred"), pick: "locked" }),
+      p(6, { champion: c("Zed"), pick: "locked" }),
+      p(7, {}),
+      p(8, {}),
+      p(9, {}),
+    ],
+    ally_bans: [c("Yone"), c("Briar"), c("Smolder")],
+    enemy_bans: [c("Viego"), c("Kaisa"), c("Yasuo")],
+  };
+}
+
+function live(): LivePlayer[] {
+  const r = (game_name: string) => ({ game_name, tag_line: "EUW" });
+  return [
+    { riot_id: r("Fennec"), champion: "LeeSin", position: "JUNGLE", ally: true, is_me: true },
+    { riot_id: r("Hollowpoint"), champion: "Darius", position: "TOP", ally: true, is_me: false },
+    { riot_id: r("Marisol"), champion: "Ahri", position: "MIDDLE", ally: true, is_me: false },
+    { riot_id: r("Tidecaller"), champion: "Jinx", position: "BOTTOM", ally: true, is_me: false },
+    { riot_id: null, champion: "Thresh", position: "UTILITY", ally: true, is_me: false },
+    { riot_id: r("Northwind"), champion: "Kindred", position: "JUNGLE", ally: false, is_me: false },
+    { riot_id: r("Quillon"), champion: "Zed", position: "MIDDLE", ally: false, is_me: false },
+    { riot_id: r("Bramble"), champion: "Ornn", position: "TOP", ally: false, is_me: false },
+    { riot_id: r("Saltmarsh"), champion: "Caitlyn", position: "BOTTOM", ally: false, is_me: false },
+    { riot_id: r("Larkspur"), champion: "Lulu", position: "UTILITY", ally: false, is_me: false },
+  ];
+}
+
+function profile(riotId: string, catalog: Catalog, now: number): ProfileView {
+  const [game_name = "Fennec", tag_line = "EUW"] = riotId.split("#");
+  return {
+    mocked: true,
+    riot_id: { game_name, tag_line },
+    region: "EUW1",
+    level: 287,
+    profile_icon: 5367,
+    ranked: [{ queue: "RANKED_SOLO_5x5", tier: "EMERALD", division: 2, league_points: 64, wins: 88, losses: 79 }],
+    matches: games(now, false).map((g, i) => ({
+      id: `EUW1_${g.game_id}`,
+      queue_id: 420,
+      started_at: g.ended_at - g.seconds * 1000,
+      duration_seconds: g.seconds,
+      champion: id(g.champion, catalog),
+      role: g.role,
+      win: g.won ?? false,
+      remake: false,
+      kills: Math.round(noise(i) * 12),
+      deaths: g.deaths.length,
+      assists: Math.round(noise(i + 1) * 14),
+      creep_score: g.cs[g.cs.length - 1] ?? 0,
+      items: [
+        { id: 6692, name: "Eclipse", gold: 2900 },
+        { id: 3047, name: "Plated Steelcaps", gold: 1200 },
+      ],
+      trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
+      summoner_spells: [
+        { id: 4, name: "Flash", image: "SummonerFlash.png" },
+        { id: 11, name: "Smite", image: "SummonerSmite.png" },
+      ],
+    })),
+  };
+}
+
+function notes(catalog: Catalog): PatchNotes {
+  const c = (slug: string) => catalog.champions.find((x) => x.slug === slug);
+  const entry = (slug: string, changes: PatchNotes["champions"][number]["changes"]) => {
+    const ch = c(slug);
+    return { id: ch?.id ?? 0, slug, name: ch?.name ?? slug, new: false, changes };
+  };
+  return {
+    from: "16.22",
+    to: catalog.patch,
+    champions: [
+      entry("LeeSin", [{ what: "Q cooldown", before: "11/10/9/8/7", after: "10/9/8/7/6", verdict: "buff" }]),
+      entry("Ahri", [
+        { what: "Base attack damage", before: "53", after: "51", verdict: "nerf" },
+        { what: "W description", before: null, after: null, verdict: "changed" },
+      ]),
+      entry("Zed", [{ what: "E cost", before: "50", after: "40", verdict: "buff" }]),
+      entry("Jinx", [{ what: "Base armor", before: "26", after: "28", verdict: "buff" }]),
+    ],
+    items: [
+      {
+        id: 6692,
+        name: "Eclipse",
+        new: false,
+        changes: [{ what: "Cost", before: "2800", after: "2900", verdict: "nerf" }],
+      },
+    ],
+  };
+}
+
+export async function installPreview() {
+  const params = new URLSearchParams(location.search);
+  let phase = (params.get("phase") ?? "home") as Phase;
+  const now = Date.now();
+  const { catalog } = await loadCatalog();
+  let records = games(now, phase === "after");
+  let goals: GoalSummary = {
+    goal: { kind: "cs_at_ten", target: 70 },
+    results: records
+      .slice(0, 10)
+      .reverse()
+      .map((g) => ({ goal: { kind: "cs_at_ten", target: 70 }, value: g.cs[9] ?? 0, met: (g.cs[9] ?? 0) >= 70 })),
+    streak: 3,
+  };
+  const me: Me = {
+    riot_id: { game_name: "Fennec", tag_line: "EUW" },
+    level: 287,
+    profile_icon: 5367,
+    solo: { tier: "EMERALD", division: 2, league_points: 64, wins: 88, losses: 79 },
+  };
+
+  mockWindows(params.get("window") ?? "main");
+  mockIPC(
+    async (cmd, args) => {
+      const a = (args ?? {}) as Record<string, unknown>;
+      switch (cmd) {
+        case "catalog":
+          return catalog;
+        case "stats":
+          return { mocked: true, snapshot: snapshot(catalog, String(a.rank)) };
+        case "champion": {
+          const slug = String(a.slug);
+          const d = await fetch(`${DDRAGON}/cdn/${catalog.version}/data/en_US/champion/${slug}.json`).then((r) =>
+            r.json(),
+          );
+          const c = d.data[slug];
+          const detail: ChampionDetail = {
+            id: Number(c.key),
+            slug,
+            name: c.name,
+            title: c.title,
+            tags: c.tags,
+            blurb: c.blurb,
+            resource: c.partype,
+            passive: { name: c.passive.name, description: c.passive.description, image: c.passive.image.full },
+            spells: c.spells.map((s: Record<string, unknown>, i: number) => ({
+              key: "QWER"[i],
+              name: s.name,
+              description: s.description,
+              cooldown: s.cooldownBurn,
+              cost: s.costBurn,
+              range: s.rangeBurn,
+              image: (s.image as { full: string }).full,
+            })),
+          };
+          return detail;
+        }
+        case "build":
+          return build(a.role as Role);
+        case "benchmark":
+          return {
+            champion: 0,
+            role: a.role,
+            patch: catalog.patch,
+            rank: a.rank,
+            games: 3200,
+            cs: Array.from({ length: 30 }, (_, m) => ({ low: (m + 1) * 5.4, mid: (m + 1) * 6.3, high: (m + 1) * 7.2 })),
+            gold: Array.from({ length: 30 }, (_, m) => ({
+              low: 500 + m * 330,
+              mid: 500 + m * 380,
+              high: 500 + m * 430,
+            })),
+            core_item_times: [
+              { low: 720, mid: 810, high: 930 },
+              { low: 1080, mid: 1200, high: 1380 },
+            ],
+          };
+        case "matchups":
+          return (a.champions as number[]).map((champion) => ({
+            champion,
+            role: a.role,
+            patch: catalog.patch,
+            rank: a.rank,
+            opponents: catalog.champions.slice(0, 40).map((o) => {
+              const n = Math.round(80 + noise(o.id + champion) * 600);
+              return { opponent: o.id, games: n, wins: Math.round(n * (0.44 + noise(o.id * champion) * 0.12)) };
+            }),
+          }));
+        case "my_champions":
+          return POOL.map((s) => id(s, catalog));
+        case "me":
+          return me;
+        case "profile":
+          return profile(String(a.riotId), catalog, now);
+        case "patch_notes":
+          return notes(catalog);
+        case "champ_select":
+          return phase === "draft" ? draft(catalog) : null;
+        case "live_game":
+          return phase === "game" ? live() : null;
+        case "games":
+          return records;
+        case "timelines":
+          return { available: true, games: timelines(catalog, records), missing: 1 };
+        case "goals":
+          return goals;
+        case "set_goal":
+          goals = { ...goals, goal: a.goal as GoalSummary["goal"] };
+          return goals;
+        case "queue_phase":
+          return phase === "game" ? "playing" : "idle";
+        case "play":
+          return "searching";
+        case "stop_queue":
+        case "set_note":
+        case "sign_out":
+          return null;
+        case "account":
+          return null;
+        case "sign_in":
+          return { puuid: "puuid-me", riot_id: me.riot_id };
+        case "check_update":
+          return null;
+        case "watch_moment":
+        case "make_clips":
+          return "watching";
+        case "submit_game":
+          return { kind: "no_server" };
+        case "boards":
+        case "badge_boards":
+          return [];
+        case "plugin:event|listen":
+        case "plugin:event|unlisten":
+          return 0;
+        default:
+          console.warn(`preview: no mock for ${cmd}`, a);
+          return null;
+      }
+    },
+    { shouldMockEvents: true },
+  );
+
+  const setPhase = async (next: Phase) => {
+    phase = next;
+    if (next === "after") records = games(Date.now(), true);
+    await emit("champ-select", next === "draft" ? draft(catalog) : null);
+    await emit("live-game", next === "game" ? live() : null);
+    if (next === "after") await emit("games", null);
+  };
+  (window as unknown as { rift: unknown }).rift = { phase: setPhase };
+
+  if (params.get("window") === "overlay") {
+    const item = (id: number, name: string, owned: boolean) => ({ item: { id, name, gold: 0 }, owned });
+    setTimeout(
+      () =>
+        void emit("overlay", {
+          version: catalog.version,
+          champion: "LeeSin",
+          role: "JUNGLE",
+          cs_per_minute: 5.8,
+          next_skill: { ability: "Q", now: true },
+          items: [
+            item(6692, "Eclipse", true),
+            item(3047, "Plated Steelcaps", true),
+            item(3071, "Black Cleaver", false),
+            item(6333, "Death's Dance", false),
+          ],
+          goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 52, pace: 68, state: "behind" },
+          pace: { cs: 52, typical: { low: 48, mid: 56, high: 63 }, standing: "even" },
+          ghost: { cs: 52, best: 49, best_played_at: now - 86_400_000 },
+          clear: { camp: 6, at: 203.4, best: 199.8 },
+        }),
+      300,
+    );
+  }
+  void ROLES;
+}

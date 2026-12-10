@@ -1,17 +1,16 @@
 import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
 import { fetchGames, play, queuePhase, stopQueue } from "./api";
+import { Icon } from "./icons";
 import { ROLE_LABEL } from "./tier";
-import { type Form, LONG_SESSION, line, sessionForm } from "./tilt";
+import { type Form, line, sessionForm } from "./tilt";
 import { type QueuePhase, ROLES, type Role } from "./types";
 
 const ROLES_KEY = "rift.roles";
-const RADIUS = 52;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 const FORM_TEXT: Record<Form, (played: number) => string> = {
-  fresh: () => "Fresh. First game of the session.",
-  steady: (played) => `Game ${played + 1} of this session.`,
-  tired: (played) => `Game ${played + 1} of this session. Your own games say this is a hard spot.`,
+  fresh: () => "Fresh",
+  steady: (played) => `Game ${played + 1}`,
+  tired: (played) => `Game ${played + 1} · hard spot`,
 };
 
 function savedRoles(): [Role, Role] {
@@ -81,38 +80,18 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
     <section class="play" aria-label="Play">
       <Errored fallback={null}>
         <Loading fallback={null}>
-          <div class={["play-ring", form().form]}>
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="track" cx="60" cy="60" r={RADIUS} />
-              <circle
-                class="fill"
-                cx="60"
-                cy="60"
-                r={RADIUS}
-                stroke-dasharray={`${CIRCUMFERENCE}`}
-                stroke-dashoffset={`${CIRCUMFERENCE * (1 - Math.min(1, form().played / LONG_SESSION))}`}
-              />
-            </svg>
+          <div class="play-row">
             <button
               type="button"
               class={["play-button", phase() ?? "offline"]}
               disabled={!usable()}
               onClick={() => void act()}
             >
-              {label()}
+              <Show when={usable() && phase() !== "searching"}>
+                <Icon name="play" size={28} />
+              </Show>
+              <span>{label()}</span>
             </button>
-          </div>
-          <div class="play-facts">
-            <p class="form">{FORM_TEXT[form().form](form().played)}</p>
-            <ul>
-              <For each={form().warnings}>{(t) => <li>{line(t)}</li>}</For>
-            </ul>
-            <Show when={phase() === null}>
-              <p class="meta">Open the League client to queue from Rift.</p>
-            </Show>
-            <Show when={phase() === "ready_check"}>
-              <p class="meta">Accept the match in the client.</p>
-            </Show>
             <div class="roles-pick">
               <For each={[0, 1] as const}>
                 {(i) => (
@@ -126,12 +105,29 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
                 )}
               </For>
             </div>
-            <Show when={error()}>
-              <p class="error" role="alert">
-                Could not queue. {error()}
-              </p>
-            </Show>
           </div>
+          <div class={["session", form().form]}>
+            <span class="third">
+              <b>Form</b>
+              <span class="form">{FORM_TEXT[form().form](form().played)}</span>
+            </span>
+          </div>
+          <Show when={form().warnings.length > 0}>
+            <ul class="warnings">
+              <For each={form().warnings}>{(t) => <li>{line(t)}</li>}</For>
+            </ul>
+          </Show>
+          <Show when={phase() === null}>
+            <p class="meta">Open the League client to queue.</p>
+          </Show>
+          <Show when={phase() === "ready_check"}>
+            <p class="meta">Accept in the client.</p>
+          </Show>
+          <Show when={error()}>
+            <p class="error" role="alert">
+              Could not queue. {error()}
+            </p>
+          </Show>
         </Loading>
       </Errored>
     </section>

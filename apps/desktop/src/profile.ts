@@ -18,7 +18,7 @@ export const queueLabel = (id: number) => QUEUE_LABEL[id] ?? "Other";
 const DIVISIONS = ["I", "II", "III", "IV"];
 
 /** "Gold II · 54 LP", or "Master · 240 LP" from Master up, which has no divisions. */
-export function rankLabel(entry: RankedEntry) {
+export function rankLabel(entry: Pick<RankedEntry, "tier" | "division" | "league_points">) {
   const apex = ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(entry.tier);
   const division = apex ? "" : ` ${DIVISIONS[entry.division - 1]}`;
   return `${titleCase(entry.tier)}${division} · ${entry.league_points} LP`;

@@ -13,7 +13,7 @@ const likely = (wins: number, games: number) => winInterval(wins, games).map(per
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /** What the player's own games, read minute by minute from Riot's records, say about them. */
-export function InsightsPage(props: { catalog: Catalog; onBack: () => void; now?: () => number }) {
+export function InsightsPage(props: { catalog: Catalog; now?: () => number }) {
   const data = createMemo(() => fetchTimelines());
   const games = () => data().games;
   const timelines = () => games().map((g) => g.timeline);
@@ -21,9 +21,6 @@ export function InsightsPage(props: { catalog: Catalog; onBack: () => void; now?
 
   return (
     <article class="insights">
-      <button type="button" class="back" onClick={() => props.onBack()}>
-        ← All champions
-      </button>
       <h2>What your games say</h2>
       <Errored fallback={(err) => <p class="error">Could not read your games. {String(err())}</p>}>
         <Loading fallback={<p class="meta">Reading your games from Riot…</p>}>

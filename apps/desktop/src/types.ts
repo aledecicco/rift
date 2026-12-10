@@ -527,3 +527,12 @@ export type Submitted =
   | { kind: "not_yet" }
   | { kind: "rejected"; reason: string }
   | { kind: "no_server" };
+
+/** The signed-in player as the local client shows them. */
+export interface Me {
+  riot_id: RiotId;
+  level: number;
+  profile_icon: number;
+  /** Null while unranked in Solo/Duo this season. */
+  solo: Omit<RankedEntry, "queue"> | null;
+}

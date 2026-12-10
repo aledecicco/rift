@@ -6,7 +6,6 @@ import type { Catalog, ChampionNotes, Change } from "./types";
 
 interface Props {
   catalog: Catalog;
-  onBack: () => void;
   onOpen: (slug: string) => void;
 }
 
@@ -89,18 +88,11 @@ export function PatchNotesPage(props: Props) {
 
   return (
     <article class="patch-notes">
-      <button type="button" class="back" onClick={() => props.onBack()}>
-        ← All champions
-      </button>
       <Errored fallback={(err) => <p class="error">Could not compare patches. {String(err())}</p>}>
         <Loading fallback={<p class="meta">Comparing patches…</p>}>
           <h2>
             What changed in {notes().to} <span class="dim">since {notes().from}</span>
           </h2>
-          <p class="meta">
-            Exact numbers from Riot's game data. Changes to damage and scaling appear as text changes; read the full
-            patch notes for those.
-          </p>
 
           <Show when={effects().length > 0}>
             <section class="patch-effect" aria-label="What it did to you">

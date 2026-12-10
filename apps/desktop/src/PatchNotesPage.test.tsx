@@ -57,8 +57,7 @@ function serve(mine: number[] | string, games: GameRecord[] = []) {
   });
 }
 
-const page = (onOpen = () => {}) =>
-  render(() => <PatchNotesPage catalog={catalog} onBack={() => {}} onOpen={onOpen} />);
+const page = (onOpen = () => {}) => render(() => <PatchNotesPage catalog={catalog} onOpen={onOpen} />);
 
 const section = (name: string) => within(screen.getByRole("region", { name }));
 

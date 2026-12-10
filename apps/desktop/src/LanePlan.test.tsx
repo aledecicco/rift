@@ -50,11 +50,12 @@ describe("LanePlan", () => {
       throw new Error(`unexpected ${cmd}`);
     });
     render(() => <LanePlan players={players} catalog={catalog} rank="ALL" />);
-    expect(await screen.findByText(/This patch Ahri wins 55.0% of this lane/)).toBeTruthy();
-    expect(screen.getByText(/Your first item usually lands 60 s before Wukong's/)).toBeTruthy();
+    expect(await screen.findByText("Ahri 55.0%")).toBeTruthy();
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toContain("You, 1st item · 9:20");
     expect(await screen.findByText("He all-ins at 6.")).toBeTruthy();
-    expect(screen.getByText("You against Wukong: 0W 1L")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Your notes against Wukong" }).textContent).toMatch(
+      /^You vs Wukong0W 1L/,
+    );
   });
 
   test("stays out of the way without a lane opponent", () => {

@@ -1,6 +1,7 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchChampion, passiveIcon, spellIcon } from "./api";
 import { BuildPanel } from "./BuildPanel";
+import { Icon } from "./icons";
 import { PacePanel } from "./PacePanel";
 import { intervalText, percent, ROLE_LABEL, type TierRow, withMargin } from "./tier";
 import type { RankFilter } from "./types";
@@ -21,7 +22,7 @@ export function ChampionPage(props: Props) {
   return (
     <article class="champion">
       <button type="button" class="back" onClick={() => props.onBack()}>
-        ← All champions
+        <Icon name="back" /> Back
       </button>
       <Errored fallback={(err) => <p class="error">Could not load this champion. {String(err())}</p>}>
         <Loading fallback={<p class="meta">Loading…</p>}>
