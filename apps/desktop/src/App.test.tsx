@@ -324,7 +324,7 @@ describe("App", () => {
     render(() => <App />);
     await openChampions(user);
 
-    await user.click(within(screen.getByRole("table")).getByRole("button", { name: "Games" }));
+    await user.click(within(screen.getByRole("table")).getByRole("button", { name: "Pick" }));
     expect(championOrder()).toEqual(["Wukong", "Ahri"]);
   });
 

@@ -79,7 +79,6 @@ export function TierList(props: Props) {
             <SortHeader key="winRate" label="Win rate" />
             <SortHeader key="pickRate" label="Pick" />
             <SortHeader key="banRate" label="Ban" />
-            <SortHeader key="games" label="Games" />
           </tr>
         </thead>
         <tbody>
@@ -113,7 +112,6 @@ export function TierList(props: Props) {
                 </td>
                 <td class="num">{percent(row().pickRate)}</td>
                 <td class="num">{percent(row().banRate)}</td>
-                <td class="num dim">{row().games.toLocaleString()}</td>
               </tr>
             )}
           </For>

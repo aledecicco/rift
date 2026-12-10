@@ -1107,7 +1107,7 @@ tbody tr:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.tier-list tbody tr:hover td:not(.tier-cell) {
+.tier-list tbody tr:hover td {
   background: var(--raise);
 }
 .tier-list .place {
@@ -1129,12 +1129,14 @@ tbody tr:hover {
 .tier-list .tier-cell {
   width: 48px;
   padding: 0;
+  text-align: center;
 }
 .tier-list .tier {
   display: grid;
-  width: 48px;
-  height: 48px;
-  font-size: 28px;
+  width: 32px;
+  height: 32px;
+  margin: 0 auto;
+  font-size: 19px;
 }
 .name-plate {
   position: relative;
@@ -1187,7 +1189,7 @@ tbody tr:hover {
   color: var(--dim);
 }
 .tier-list .rate {
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 700;
 }
 .role-tabs {
