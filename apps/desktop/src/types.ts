@@ -168,7 +168,11 @@ export interface Overlay {
   role: Role;
   cs_per_minute: number;
   next_skill: { ability: Ability; now: boolean } | null;
+  /** The build's skill points, level by level. */
+  skill_order: Ability[];
   items: { item: Item; owned: boolean }[];
+  /** Gold still missing for the first item the player does not own, components they hold counted. */
+  next_item_gold: number | null;
   goal: GoalProgress | null;
   pace: Pace | null;
   ghost: Ghost | null;

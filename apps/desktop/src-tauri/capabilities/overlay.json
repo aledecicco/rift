@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "While Tab holds it forward, the player drags the overlay.",
+  "windows": ["overlay"],
+  "permissions": ["core:window:allow-start-dragging"]
+}

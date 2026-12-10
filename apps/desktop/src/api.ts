@@ -69,6 +69,9 @@ export const onChampSelect = (callback: (select: ChampSelect | null) => void) =>
 /** Calls back with each overlay update, and `null` once the game ends. */
 export const onOverlay = (callback: (overlay: Overlay | null) => void) =>
   listen<Overlay | null>("overlay", (event) => callback(event.payload));
+/** Calls back with `true` while Tab holds the overlay forward in game, and `false` when let go. */
+export const onOverlayHeld = (callback: (held: boolean) => void) =>
+  listen<boolean>("overlay-held", (event) => callback(event.payload));
 
 export const fetchLiveGame = () => invoke<LivePlayer[] | null>("live_game");
 /** Calls back when the players of the running game change, and with `null` once it ends. */

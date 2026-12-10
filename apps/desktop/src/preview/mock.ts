@@ -516,12 +516,14 @@ export async function installPreview() {
           role: "JUNGLE",
           cs_per_minute: 5.8,
           next_skill: { ability: "Q", now: true },
+          skill_order: ["Q", "W", "E", "Q", "Q", "R", "Q", "W", "Q", "W", "R", "W", "W", "E", "E", "R", "E", "E"],
           items: [
             item(6692, "Eclipse", true),
             item(3047, "Plated Steelcaps", true),
             item(3071, "Black Cleaver", false),
             item(6333, "Death's Dance", false),
           ],
+          next_item_gold: 1150,
           goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 52, pace: 68, state: "behind" },
           pace: { cs: 52, typical: { low: 48, mid: 56, high: 63 }, standing: "even" },
           ghost: { cs: 52, best: 49, best_played_at: now - 86_400_000 },
@@ -529,6 +531,17 @@ export async function installPreview() {
         }),
       300,
     );
+    // Holding Tab in the preview holds the overlay forward, as in game.
+    for (const [type, down] of [
+      ["keydown", true],
+      ["keyup", false],
+    ] as const) {
+      window.addEventListener(type, (event) => {
+        if (event.key !== "Tab") return;
+        event.preventDefault();
+        void emit("overlay-held", down);
+      });
+    }
   }
   void ROLES;
 }

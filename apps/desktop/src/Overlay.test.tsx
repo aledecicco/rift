@@ -1,6 +1,6 @@
-import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { emit } from "@tauri-apps/api/event";
-import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Overlay } from "./Overlay";
 import type { Overlay as OverlayData } from "./types";
@@ -20,11 +20,14 @@ function midGame(): OverlayData {
     role: "MIDDLE",
     cs_per_minute: 7.46,
     next_skill: { ability: "Q", now: true },
+    // Q first, then E, then W.
+    skill_order: ["Q", "W", "E", "Q", "Q", "R", "Q", "E", "Q", "E", "R", "E", "E", "W", "W", "R", "W", "W"],
     items: [
       { item: { id: 6655, name: "Luden's Companion", gold: 2750 }, owned: true },
       { item: { id: 3020, name: "Sorcerer's Shoes", gold: 1100 }, owned: false },
       { item: { id: 4645, name: "Shadowflame", gold: 3200 }, owned: false },
     ],
+    next_item_gold: 338,
     goal: null,
     pace: null,
     ghost: null,
@@ -67,6 +70,30 @@ describe("Overlay", () => {
     await update({ ...midGame(), next_skill: null });
     expect(screen.queryByText("Next level")).toBeNull();
     expect(screen.queryByText("Level up")).toBeNull();
+  });
+
+  test("shows the order the build maxes skills in while points are left to spend", async () => {
+    render(() => <Overlay />);
+    await update(midGame());
+    expect(document.querySelector(".max")?.textContent).toBe("Max Q › E › W");
+
+    await update({ ...midGame(), next_skill: null });
+    expect(document.querySelector(".max")).toBeNull();
+  });
+
+  test("counts the gold still missing for the next item", async () => {
+    render(() => <Overlay />);
+    await update(midGame());
+    expect(document.querySelector(".gold")?.textContent).toBe("Next item 338 gold to go");
+
+    await update({ ...midGame(), next_item_gold: 2338 });
+    expect(document.querySelector(".gold")?.textContent).toBe("Next item 2,338 gold to go");
+
+    await update({ ...midGame(), next_item_gold: 0 });
+    expect(document.querySelector(".gold")?.textContent).toBe("Next item gold in hand");
+
+    await update({ ...midGame(), next_item_gold: null });
+    expect(document.querySelector(".gold")).toBeNull();
   });
 
   test("tracks the focus goal with its pace, and shows nothing without one", async () => {
@@ -123,6 +150,40 @@ describe("Overlay", () => {
 
     await update({ ...midGame(), clear: { camp: 1, at: 103.3, best: null } });
     expect(document.querySelector(".clear")?.textContent).toBe("Camp 1 1:43.3");
+  });
+
+  test("stays faint and still until Tab holds it forward, then drags with the mouse", async () => {
+    mockWindows("overlay");
+    const calls: string[] = [];
+    mockIPC(
+      (cmd) => {
+        calls.push(cmd);
+        return null;
+      },
+      { shouldMockEvents: true },
+    );
+    render(() => <Overlay />);
+    await update(midGame());
+    const overlay = screen.getByRole("region", { name: "Overlay" });
+    const held = async (down: boolean) => {
+      await emit("overlay-held", down);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    expect(overlay.classList.contains("held")).toBe(false);
+    fireEvent.mouseDown(overlay);
+
+    await held(true);
+    expect(overlay.classList.contains("held")).toBe(true);
+    fireEvent.mouseDown(overlay, { button: 2 });
+    expect(calls).not.toContain("plugin:window|start_dragging");
+    fireEvent.mouseDown(overlay);
+    expect(calls.filter((c) => c === "plugin:window|start_dragging")).toHaveLength(1);
+
+    await held(false);
+    expect(overlay.classList.contains("held")).toBe(false);
+    fireEvent.mouseDown(overlay);
+    expect(calls.filter((c) => c === "plugin:window|start_dragging")).toHaveLength(1);
   });
 
   test("clears when the game ends", async () => {
