@@ -1951,6 +1951,11 @@ tbody tr:hover {
   color: var(--dim);
   white-space: nowrap;
 }
+.game-line .sub .role {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .game-line .badge-chip {
   font-size: 11px;
 }

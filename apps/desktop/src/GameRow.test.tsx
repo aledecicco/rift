@@ -64,7 +64,8 @@ describe("GameRow", () => {
     expect(document.querySelector(".game-row")?.className).toBe("game-row win");
     expect(shown.getByTitle("Victory").textContent).toBe("W");
     expect(shown.getByRole("button", { name: "Ahri" }).getAttribute("aria-expanded")).toBe("false");
-    expect(shown.getByText("Mid · Ranked Solo/Duo")).toBeTruthy();
+    expect(shown.getByText("Mid").querySelector("svg"), "the role led by its lane icon").toBeTruthy();
+    expect(shown.getByText("· Ranked Solo/Duo")).toBeTruthy();
     expect(shown.getByAltText("Ignite")).toBeTruthy();
     expect(shown.getByText("5 / 2 / 9")).toBeTruthy();
     expect(shown.getByText("7.0 KDA")).toBeTruthy();
@@ -113,6 +114,7 @@ describe("GameRow", () => {
     expect(within(bar()).getByRole("button", { name: "Unknown" })).toBeTruthy();
     expect(bar().querySelector(".portrait .slot")).toBeTruthy();
     expect(within(bar()).getByText("Perfect KDA")).toBeTruthy();
+    expect(within(bar()).getByText("ARAM"), "no role, no separator").toBeTruthy();
     expect(bar().querySelectorAll(".items .slot")).toHaveLength(7);
   });
 

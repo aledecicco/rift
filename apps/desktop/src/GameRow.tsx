@@ -4,7 +4,7 @@ import { BadgeChips } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { GameReview } from "./GameReview";
 import type { GameLine } from "./gameline";
-import { Icon } from "./icons";
+import { Icon, LANE_ICON } from "./icons";
 import { Teams } from "./MatchDetails";
 import { ago, duration, kda, queueLabel } from "./profile";
 import { ROLE_LABEL } from "./tier";
@@ -52,10 +52,6 @@ export function GameRow(props: Props) {
     setAsked(true);
     setOpen(!open());
   };
-  const meta = () => {
-    const { role, queue } = l();
-    return [role && ROLE_LABEL[role], queue !== null && queueLabel(queue)].filter(Boolean).join(" · ");
-  };
   const result = () => {
     const o = outcome(l());
     return o ? RESULT[o] : null;
@@ -99,7 +95,22 @@ export function GameRow(props: Props) {
             {name(l().champion)}
           </button>
           <span class="sub">
-            {meta()}
+            <Show when={l().role}>
+              {(role) => (
+                <span class="role">
+                  <Icon name={LANE_ICON[role()]} size={14} />
+                  {ROLE_LABEL[role()]}
+                </span>
+              )}
+            </Show>
+            <Show when={l().queue}>
+              {(queue) => (
+                <span>
+                  {l().role ? "· " : ""}
+                  {queueLabel(queue())}
+                </span>
+              )}
+            </Show>
             <BadgeChips badges={l().badges} max={2} />
           </span>
         </span>

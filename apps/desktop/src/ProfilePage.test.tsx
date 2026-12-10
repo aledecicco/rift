@@ -103,7 +103,7 @@ describe("ProfilePage", () => {
     expect(games.map((g) => g.className)).toEqual(["game-row win", "game-row loss"]);
     const [won, lost] = games.map((g) => within(g));
     expect(won?.getByTitle("Victory")).toBeTruthy();
-    expect(won?.getByText("Mid · Ranked Solo/Duo")).toBeTruthy();
+    expect(won?.getByText("· Ranked Solo/Duo")).toBeTruthy();
     expect(won?.getByText("5 / 2 / 9")).toBeTruthy();
     expect(won?.getByText("28:14")).toBeTruthy();
     expect(won?.getByText("31 min ago")).toBeTruthy();
