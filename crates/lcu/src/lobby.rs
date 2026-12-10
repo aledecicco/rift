@@ -23,8 +23,12 @@ pub enum Phase {
     Searching,
     /// A match was found and waits for the player to accept it.
     ReadyCheck,
-    /// From champion select until the game ends.
+    /// The player accepted the match; the others may not have yet.
+    Accepted,
+    /// Champion select, and the screens after a game.
     Playing,
+    /// From the loading screen until the game ends.
+    InGame,
 }
 
 impl Phase {
@@ -33,8 +37,8 @@ impl Phase {
             "Lobby" => Self::Lobby,
             "Matchmaking" => Self::Searching,
             "ReadyCheck" => Self::ReadyCheck,
-            "ChampSelect" | "GameStart" | "InProgress" | "Reconnect" | "WaitingForStats" | "PreEndOfGame"
-            | "EndOfGame" => Self::Playing,
+            "GameStart" | "InProgress" | "Reconnect" => Self::InGame,
+            "ChampSelect" | "WaitingForStats" | "PreEndOfGame" | "EndOfGame" => Self::Playing,
             _ => Self::Idle,
         }
     }
@@ -50,7 +54,47 @@ pub async fn phase(rest: &Rest) -> Result<Phase, Error> {
         .error_for_status()?
         .json()
         .await?;
-    Ok(Phase::from_gameflow(&phase))
+    match Phase::from_gameflow(&phase) {
+        Phase::ReadyCheck if accepted(rest).await => Ok(Phase::Accepted),
+        other => Ok(other),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReadyCheck {
+    player_response: String,
+}
+
+/// Whether the player has accepted the match found. An unreadable answer counts as not yet.
+async fn accepted(rest: &Rest) -> bool {
+    let check = async {
+        rest.request(reqwest::Method::GET, "/lol-matchmaking/v1/ready-check")
+            .send()
+            .await?
+            .error_for_status()?
+            .json::<ReadyCheck>()
+            .await
+    };
+    check.await.is_ok_and(|c| c.player_response == "Accepted")
+}
+
+/// Accepts the match found, as the client's own Accept button does.
+///
+/// # Errors
+/// When the client cannot be reached or no match waits.
+pub async fn accept(rest: &Rest) -> Result<(), Error> {
+    rest.request(reqwest::Method::POST, "/lol-matchmaking/v1/ready-check/accept").send().await?.error_for_status()?;
+    Ok(())
+}
+
+/// Declines the match found, as the client's own Decline button does.
+///
+/// # Errors
+/// When the client cannot be reached or no match waits.
+pub async fn decline(rest: &Rest) -> Result<(), Error> {
+    rest.request(reqwest::Method::POST, "/lol-matchmaking/v1/ready-check/decline").send().await?.error_for_status()?;
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -74,7 +118,9 @@ pub async fn play(rest: &Rest, queue_id: u16, roles: Option<[Role; 2]>) -> Resul
     use reqwest::Method;
 
     match phase(rest).await? {
-        Phase::Searching | Phase::ReadyCheck | Phase::Playing => return phase(rest).await,
+        Phase::Searching | Phase::ReadyCheck | Phase::Accepted | Phase::Playing | Phase::InGame => {
+            return phase(rest).await;
+        }
         Phase::Lobby => {}
         Phase::Idle => {
             rest.request(Method::POST, "/lol-lobby/v2/lobby")
@@ -174,9 +220,14 @@ mod tests {
 
     #[tokio::test]
     async fn does_nothing_while_already_searching_or_playing() {
-        for (gameflow, expected) in
-            [("Matchmaking", Phase::Searching), ("ChampSelect", Phase::Playing), ("ReadyCheck", Phase::ReadyCheck)]
-        {
+        for (gameflow, expected) in [
+            ("Matchmaking", Phase::Searching),
+            ("ChampSelect", Phase::Playing),
+            ("ReadyCheck", Phase::ReadyCheck),
+            ("InProgress", Phase::InGame),
+            ("GameStart", Phase::InGame),
+            ("EndOfGame", Phase::Playing),
+        ] {
             let (server, rest) = client(gameflow, RANKED_SOLO).await;
             assert_eq!(play(&rest, RANKED_SOLO, None).await.unwrap(), expected, "{gameflow}");
             assert_eq!(writes(&server).await, Vec::<String>::new(), "{gameflow}");
@@ -189,5 +240,25 @@ mod tests {
         stop(&rest).await.unwrap();
         assert_eq!(writes(&server).await, ["DELETE /lol-lobby/v2/lobby/matchmaking/search"]);
         assert_eq!(phase(&rest).await.unwrap(), Phase::Searching);
+    }
+
+    #[tokio::test]
+    async fn accepts_and_declines_a_match_and_knows_once_accepted() {
+        let (server, rest) = client("ReadyCheck", RANKED_SOLO).await;
+        accept(&rest).await.unwrap();
+        decline(&rest).await.unwrap();
+        assert_eq!(
+            writes(&server).await,
+            ["POST /lol-matchmaking/v1/ready-check/accept", "POST /lol-matchmaking/v1/ready-check/decline"]
+        );
+
+        let (server, rest) = client("ReadyCheck", RANKED_SOLO).await;
+        Mock::given(method("GET"))
+            .and(path("/lol-matchmaking/v1/ready-check"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "playerResponse": "Accepted" })))
+            .with_priority(1)
+            .mount(&server)
+            .await;
+        assert_eq!(phase(&rest).await.unwrap(), Phase::Accepted);
     }
 }

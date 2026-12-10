@@ -5,7 +5,7 @@
 //! names hidden in ranked arrive empty; neither is read here.
 
 use rift_types::{ChampionId, Role};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 pub const SESSION_URI: &str = "/lol-champ-select/v1/session";
@@ -34,6 +34,14 @@ pub enum Pick {
     Locked,
 }
 
+/// What a player is doing on the clock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Action {
+    Ban,
+    Pick,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Player {
     pub cell_id: i64,
@@ -42,8 +50,11 @@ pub struct Player {
     pub pick: Pick,
     /// The local player.
     pub is_me: bool,
-    /// Has a ban or pick in progress.
-    pub acting: bool,
+    /// The ban or pick in progress, if any. In ranked every player bans at once.
+    pub acting: Option<Action>,
+    /// The champion this player is hovering to ban, before the ban locks. Teammates only: the
+    /// client shows enemy hovers as no champion.
+    pub banning: Option<ChampionId>,
     /// Teammates only; `None` while the client reports none.
     pub summoner_spells: Option<[u32; 2]>,
 }
@@ -75,19 +86,21 @@ struct RawTimer {
     phase: Phase,
 }
 
+// The client sends `null` for some of these in some queues and client versions. One unreadable
+// field must not drop the whole update, or the panel stops following champion select.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawMember {
     cell_id: i64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     assigned_position: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     champion_id: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     champion_pick_intent: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     spell1_id: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     spell2_id: u32,
 }
 
@@ -95,12 +108,21 @@ struct RawMember {
 #[serde(rename_all = "camelCase")]
 struct RawAction {
     actor_cell_id: i64,
+    #[serde(default, deserialize_with = "or_default")]
     champion_id: u32,
+    #[serde(default, deserialize_with = "or_default")]
     completed: bool,
+    #[serde(default, deserialize_with = "or_default")]
     is_in_progress: bool,
+    #[serde(default, deserialize_with = "or_default")]
     is_ally_action: bool,
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default, deserialize_with = "or_default")]
     kind: String,
+}
+
+/// Reads `null` as the type's default.
+fn or_default<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(d: D) -> Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
 /// Reads a champion select session payload.
@@ -155,7 +177,12 @@ fn player(member: &RawMember, actions: &[&RawAction], me: i64, ally: bool) -> Pl
         champion: champion(champion_id),
         pick,
         is_me: ally && member.cell_id == me,
-        acting: own().any(|a| a.is_in_progress),
+        acting: own().filter(|a| a.is_in_progress).find_map(|a| match a.kind.as_str() {
+            "ban" => Some(Action::Ban),
+            "pick" => Some(Action::Pick),
+            _ => None,
+        }),
+        banning: own().find(|a| a.kind == "ban" && a.is_in_progress).and_then(|a| champion(a.champion_id)),
         summoner_spells: (ally && member.spell1_id != 0).then_some([member.spell1_id, member.spell2_id]),
     }
 }
@@ -213,9 +240,12 @@ mod tests {
         assert_eq!(select.enemies[0].champion, Some(ChampionId(84)));
 
         let acting: Vec<_> =
-            select.allies.iter().filter(|p| p.acting).map(|p| (p.cell_id, p.pick, p.champion)).collect();
-        assert_eq!(acting, [(5, Pick::None, None), (6, Pick::Hovering, Some(ChampionId(99)))]);
-        assert!(select.enemies.iter().all(|p| !p.acting));
+            select.allies.iter().filter_map(|p| Some((p.cell_id, p.acting?, p.pick, p.champion))).collect();
+        assert_eq!(
+            acting,
+            [(5, Action::Pick, Pick::None, None), (6, Action::Pick, Pick::Hovering, Some(ChampionId(99)))]
+        );
+        assert!(select.enemies.iter().all(|p| p.acting.is_none()));
     }
 
     #[test]
@@ -237,7 +267,7 @@ mod tests {
             assert!(champions(team).iter().all(|(pick, id)| *pick == Pick::Locked && id.is_some()));
         }
         assert!(select.allies.iter().all(|p| p.summoner_spells.is_some_and(|s| s[0] != 0)));
-        assert!(select.allies.iter().chain(&select.enemies).all(|p| !p.acting));
+        assert!(select.allies.iter().chain(&select.enemies).all(|p| p.acting.is_none()));
     }
 
     #[test]
@@ -249,6 +279,44 @@ mod tests {
         let select = parse(&session).unwrap();
         assert_eq!(select.phase, Phase::Unknown);
         assert_eq!(select.allies[0].position, None);
+    }
+
+    /// In ranked all ten players ban at once; a teammate's hovered ban shows before it locks.
+    #[test]
+    fn everyone_bans_at_once_and_a_hovered_ban_shows() {
+        let mut session = fixture("planning");
+        let ban = |cell: i64, champion: u32, ally: bool| {
+            serde_json::json!({
+                "actorCellId": cell, "championId": champion, "completed": false,
+                "isInProgress": true, "isAllyAction": ally, "type": "ban",
+            })
+        };
+        let cells = |team: &str| -> Vec<i64> {
+            session[team].as_array().unwrap().iter().map(|m| m["cellId"].as_i64().unwrap()).collect()
+        };
+        let (mine, theirs) = (cells("myTeam"), cells("theirTeam"));
+        let mut bans: Vec<_> = mine.iter().map(|&c| ban(c, 0, true)).collect();
+        bans[0]["championId"] = 157.into();
+        bans.extend(theirs.iter().map(|&c| ban(c, 0, false)));
+        session["actions"] = serde_json::json!([bans]);
+        session["timer"]["phase"] = "BAN_PICK".into();
+
+        let select = parse(&session).unwrap();
+        assert!(select.allies.iter().chain(&select.enemies).all(|p| p.acting == Some(Action::Ban)));
+        assert_eq!(select.allies[0].banning, Some(ChampionId(157)));
+        assert!(select.allies[1..].iter().all(|p| p.banning.is_none()));
+        assert!(select.ally_bans.is_empty(), "a hovered ban is not a ban yet");
+    }
+
+    #[test]
+    fn null_fields_read_as_empty_rather_than_dropping_the_update() {
+        let mut session = fixture("ban-pick");
+        session["myTeam"][1]["assignedPosition"] = serde_json::Value::Null;
+        session["myTeam"][1]["championPickIntent"] = serde_json::Value::Null;
+        session["actions"][0][0]["championId"] = serde_json::Value::Null;
+
+        let select = parse(&session).unwrap();
+        assert_eq!(select.allies[1].position, None);
     }
 
     #[test]
