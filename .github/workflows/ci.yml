@@ -86,16 +86,29 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.event_name == 'pull_request' && '16' || '1' }}
         run: pnpm tauri build --config src-tauri/tauri.ci.conf.json
 
-      - name: Build LCU recorder
+      - name: Build LCU recorder and server
         env:
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-        run: cargo build --release --locked -p lcu-recorder
+        run: cargo build --release --locked -p lcu-recorder -p rift-server
 
       - uses: actions/upload-artifact@v7
         with:
           name: lcu-recorder
           path: target/release/lcu-recorder.exe
+
+      # The server and scripts/rift-dev.ps1 run Rift on the developer's own PC with their development key.
+      # Keep them out of release.yml. A public release must not carry a server meant for a private key.
+      - name: Gather the dev server
+        shell: bash
+        run: |
+          mkdir rift-server-windows
+          cp target/release/rift-server.exe scripts/rift-dev.ps1 scripts/rift-dev.cmd rift-server-windows/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rift-server-windows
+          path: rift-server-windows/
 
       - uses: actions/upload-artifact@v7
         with:

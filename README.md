@@ -71,7 +71,25 @@ Every change lands through a pull request, and `frontend`, `rust`, `build` and `
 | `apps/server` | The Rift server: holds the Riot API key, serves profiles, crawls ranked games for stats, builds, pace and matchups |
 | `crates/rift-types` | Wire types shared by the app and the server |
 | `crates/lcu` | Reading the League client and the live game API |
-| `scripts` | The policy check and the release bot's token helper |
+| `scripts` | The policy check, the release bot's token helper, and `rift-dev`, which runs Rift on your development key |
+
+## Run Rift with your development key
+
+Until Rift has a production key, its server runs on your own PC with your Riot development key. One script starts the server and opens the installed Rift against it. Every feature that needs the server then works, except Sign in with Riot, which waits on Riot.
+
+1. Sign in at [developer.riotgames.com](https://developer.riotgames.com) and copy your development key, which starts with `RGAPI-`. The key expires 24 hours after you make it, so click **Regenerate API Key** each day you play.
+2. On the PC you play on, open the latest [`ci` run on `main`](https://github.com/aledecicco/rift/actions/workflows/ci.yml?query=branch%3Amain), download the `rift-server-windows` artifact, and unzip it into one folder. It holds `rift-server.exe`, `rift-dev.ps1` and `rift-dev.cmd`.
+3. Double-click `rift-dev.cmd`, and paste the key when it asks. The key stays hidden as you paste it.
+
+The script starts the server, closes Rift if it is open, and opens Rift against the server. It asks before it closes Rift, and it refuses while a game runs. Keep the window open while you play. Closing it, or Ctrl+C, stops the server.
+
+- The key stays in memory and goes only into the server's environment. Nothing shows, logs or saves it.
+- The server listens on `127.0.0.1:8787`, so no other computer can reach it.
+- The server crawls ranked games on EUW1. To crawl another platform, run `.\rift-dev.cmd -Region NA1` in a terminal in that folder.
+- Crawled games stay in `%LOCALAPPDATA%\Rift\dev\rift.db` between runs. Stats and builds fill in as the crawler stores games, at most about 1,000 an hour on a development key.
+- When the server's log says that Riot refused the key, the key expired. Regenerate it and run the script again.
+
+On Linux or macOS, `scripts/rift-dev.sh [platform]` does the same from a checkout. It builds the server and runs `pnpm tauri dev` against it.
 
 ## License
 

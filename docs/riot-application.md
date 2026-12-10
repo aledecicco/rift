@@ -28,7 +28,7 @@ Rift is free, with no ads and no paid tier.
 
 ## How it uses the Riot API
 
-The API key stays on our server (`apps/server`) and never reaches the desktop app. CI fails any desktop build that contains a Riot API host or key.
+The API key stays on our server (`apps/server`) and never reaches the desktop app. CI fails any desktop build that contains a Riot API host or key. Until a production key is granted, the development key runs only on the developer's own PC. There, `scripts/rift-dev.ps1` asks for the key at each start, keeps it in memory, and runs the server on 127.0.0.1 for the developer's own Rift. Public releases do not include the server.
 
 | API | Use |
 |---|---|
