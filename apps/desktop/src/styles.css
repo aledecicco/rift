@@ -1043,6 +1043,13 @@ tbody tr:hover {
   padding: 8px 0;
   text-align: center;
 }
+/* Fixed number columns, so the table holds still as filters and sorts change. */
+.tier-list th:nth-child(4) {
+  width: 140px;
+}
+.tier-list th:nth-child(n + 5) {
+  width: 110px;
+}
 .tier-list .tier-cell {
   width: 48px;
   padding: 0;
@@ -1066,6 +1073,7 @@ tbody tr:hover {
 }
 .tier-list .plate img {
   grid-row: span 2;
+  background: var(--raise);
 }
 .tier-list .name {
   align-self: end;
