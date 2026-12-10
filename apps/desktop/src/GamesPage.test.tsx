@@ -237,6 +237,32 @@ describe("GamesPage", () => {
     expect(asked).not.toContain("benchmark");
   });
 
+  test("calls the player's patterns, and leaves them out until there are enough games", async () => {
+    // Ten evening sessions of a win then three losses, a day apart.
+    const sessions = Array.from({ length: 10 }, (_, d) =>
+      [true, false, false, false]
+        .map((won, i) => game({ ended_at: Date.UTC(2026, 0, 20 - d, 18) + (i + 1) * 1_800_000, seconds: 1800, won }))
+        .reverse(),
+    ).flat();
+    serve(sessions);
+    const { unmount } = page();
+    const found = within(await screen.findByRole("region", { name: "Your patterns" }));
+    const first = found.getAllByRole("listitem")[0] as HTMLElement;
+    expect(first.textContent).toBe("First game of a session100%Better0% otherwiseYou start sessions strong.");
+    expect(first.classList.contains("better")).toBe(true);
+    expect(found.getAllByRole("listitem").map((li) => li.querySelector(".call")?.textContent)).toEqual([
+      "Better",
+      "Worse",
+      "Worse",
+    ]);
+    unmount();
+
+    serve(sessions.slice(0, 8));
+    page();
+    await screen.findByRole("region", { name: "Game review" });
+    expect(screen.queryByRole("region", { name: "Your patterns" })).toBeNull();
+  });
+
   test("opens on the game it is given", async () => {
     serve([game(), game({ ended_at: 1_600_000_000_000, champion: "MonkeyKing", opponent: null, won: false })]);
     page({ selected: 1_600_000_000_000 });
@@ -264,13 +290,15 @@ describe("GamesPage", () => {
       within(yours)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["Penta ×3 · 3 games in a row", "Dance Partner ×1", "Thief ×1"]);
-    const here = screen.getByRole("region", { name: "Badges in this game" });
-    expect(here.textContent).toContain("Penta happened");
+    ).toEqual(["Penta×3Penta happened3 in a row", "Dance Partner×1Dance Partner happened", "Thief×1Thief happened"]);
+    const here = within(screen.getByRole("region", { name: "Game review" })).getByRole("list", {
+      name: "Badges in this game",
+    });
+    expect(here.textContent).toBe("PentaPenta happened");
 
     fireEvent.click(within(list).getAllByRole("button")[1] as HTMLElement);
     await waitFor(() =>
-      expect(screen.getByRole("region", { name: "Badges in this game" }).textContent).toContain("Thief happened"),
+      expect(screen.getByRole("list", { name: "Badges in this game" }).textContent).toContain("Thief happened"),
     );
     timelines = { available: false, games: [], missing: 0 };
   });
@@ -285,8 +313,8 @@ describe("GamesPage", () => {
     serve([game({ ended_at: 3 })]);
     page();
     const yours = await screen.findByRole("region", { name: "Your badges" });
-    expect(yours.querySelector("li")?.textContent).toBe("Penta ×2 · best run 2");
-    expect(screen.queryByRole("region", { name: "Badges in this game" })).toBeNull();
+    expect(yours.querySelector("li")?.textContent).toBe("Penta×2Best run 2");
+    expect(screen.queryByRole("list", { name: "Badges in this game" })).toBeNull();
     timelines = { available: false, games: [], missing: 0 };
   });
 });

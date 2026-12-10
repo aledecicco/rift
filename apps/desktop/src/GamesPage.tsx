@@ -10,15 +10,15 @@ import {
   submitGame,
   watchMoment,
 } from "./api";
-import { badgesByGame, tally } from "./badges";
+import { badgesByGame, type Tally, tally } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
 import { fullClear, preciseClock } from "./clear";
 import { OneThing } from "./OneThing";
 import { clock } from "./PacePanel";
 import { causes, PATTERN_TEXT, pattern } from "./review";
-import { percent, winInterval } from "./tier";
-import { byDayPart, DAY_PART_TEXT, line, MIN_GAMES, records, SITUATION_TEXT } from "./tilt";
+import { patterns } from "./tilt";
 import type { Badge, Catalog, ClipProgress, Death, GameRecord, OwnGame, ReplayOpened, StatsSnapshot } from "./types";
+import { VerdictTile } from "./VerdictTile";
 import { YourChampions } from "./YourChampions";
 import { YourYear } from "./YourYear";
 
@@ -101,23 +101,10 @@ export function GamesPage(props: Props) {
                 <GameReview
                   game={shown()}
                   name={name}
+                  badges={badgesOf(shown())}
                   online={props.online}
                   onChange={() => setVersion((v) => v + 1)}
                 />
-                <Show when={badgesOf(shown()).length > 0}>
-                  <section class="game-badges" aria-label="Badges in this game">
-                    <h4>Badges</h4>
-                    <ul>
-                      <For each={badgesOf(shown())}>
-                        {(b) => (
-                          <li>
-                            <span class="badge-chip">{b.title}</span> <span class="dim">{b.description}</span>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                  </section>
-                </Show>
                 <Patterns games={games()} />
                 <YourBadges games={owned()} />
                 <YourChampions
@@ -157,27 +144,49 @@ function BadgeChips(props: { badges: Badge[]; max: number }) {
   );
 }
 
-/** Every badge the player earned, how often, and their runs of games in a row with it. */
+/**
+ * One badge as a plate: a lower third stood on end, its title on the light block and what it took
+ * on the dark one. With a tally it also carries how often the player earned it and their runs.
+ */
+function BadgePlate(props: { badge: Badge; tally?: Tally }) {
+  const runs = () => {
+    const t = props.tally;
+    return t && (t.streak > 1 || t.best > 1) ? t : null;
+  };
+  return (
+    <li class="plate">
+      <span class="plate-title">
+        <b>{props.badge.title}</b>
+        <Show when={props.tally}>{(t) => <span class="plate-count">×{t().games}</span>}</Show>
+      </span>
+      <span class="plate-body">
+        <span>{props.badge.description}</span>
+        <Show when={runs()}>
+          {(t) => (
+            <span class="plate-runs">
+              <Show when={t().streak > 1}>
+                <span class="run">{t().streak} in a row</span>
+              </Show>
+              <Show when={t().best > t().streak}>
+                <span>Best run {t().best}</span>
+              </Show>
+            </span>
+          )}
+        </Show>
+      </span>
+    </li>
+  );
+}
+
+/** Every badge the player earned, as a shelf of plates: how often, and their runs of games in a row. */
 function YourBadges(props: { games: OwnGame[] }) {
   const found = () => tally(props.games);
   return (
     <Show when={found().length > 0}>
       <section class="your-badges" aria-label="Your badges">
         <h3>Your badges</h3>
-        <ul>
-          <For each={found()}>
-            {(t) => (
-              <li title={t.badge.description}>
-                <span class="badge-chip">{t.badge.title}</span> ×{t.games}
-                <Show when={t.streak > 1}>
-                  <strong> · {t.streak} games in a row</strong>
-                </Show>
-                <Show when={t.best > 1 && t.best > t.streak}>
-                  <span class="dim"> · best run {t.best}</span>
-                </Show>
-              </li>
-            )}
-          </For>
+        <ul class="shelf">
+          <For each={found()}>{(t) => <BadgePlate badge={t.badge} tally={t} />}</For>
         </ul>
       </section>
     </Show>
@@ -225,6 +234,8 @@ export function GameReview(props: {
   game: GameRecord;
   name: (slug: string) => string;
   onChange: () => void;
+  /** Badges earned in the game, shown first as the game's highlights. */
+  badges?: Badge[];
   /** Whether the Rift stats server answers: the boards and usual numbers need it. */
   online?: boolean;
 }) {
@@ -247,6 +258,11 @@ export function GameReview(props: {
         <Show when={props.game.opponent}>{(o) => <span class="dim"> vs {props.name(o())}</span>}</Show>{" "}
         <Result won={props.game.won} /> <span class="dim">· {clock(props.game.seconds)}</span>
       </h3>
+      <Show when={(props.badges ?? []).length > 0}>
+        <ul class="shelf game-badges" aria-label="Badges in this game">
+          <For each={props.badges}>{(b) => <BadgePlate badge={b} />}</For>
+        </ul>
+      </Show>
       <Show when={props.game.clear.length > 0}>
         <div class="clear-splits">
           <ol aria-label="Clear">
@@ -415,37 +431,28 @@ function NoteBox(props: { game: GameRecord; opponent: string; onSaved: () => voi
   );
 }
 
-/** How the player does in the situations tilt guard watches, once there are enough games. */
+/** How the player does in the situations tilt guard watches and at each time of day, as verdicts. */
 function Patterns(props: { games: GameRecord[] }) {
+  const found = () => patterns(props.games);
   return (
-    <section class="patterns" aria-label="Your patterns">
-      <h3>Your patterns</h3>
-      <ul>
-        <For each={records(props.games)}>
-          {(t) => (
-            <li>
-              {t.games >= MIN_GAMES && t.otherGames >= MIN_GAMES
-                ? line(t)
-                : `${SITUATION_TEXT[t.situation]}: ${t.games} of ${MIN_GAMES} games needed so far.`}
-            </li>
-          )}
-        </For>
-      </ul>
-      <h4>When you play best</h4>
-      <ul>
-        <For each={byDayPart(props.games)}>
-          {(p) => (
-            <li>
-              {DAY_PART_TEXT[p.part]}:{" "}
-              {p.games >= MIN_GAMES
-                ? `${percent(p.wins / p.games)} over ${p.games} games (likely ${winInterval(p.wins, p.games)
-                    .map(percent)
-                    .join("–")})`
-                : `${p.games} of ${MIN_GAMES} games needed so far`}
-            </li>
-          )}
-        </For>
-      </ul>
-    </section>
+    <Show when={found().length > 0}>
+      <section class="patterns" aria-label="Your patterns">
+        <h3>Your patterns</h3>
+        <ul class="verdicts">
+          <For each={found()}>
+            {(p) => (
+              <VerdictTile
+                label={p.label}
+                rate={p.rate}
+                other={p.other}
+                against={p.against}
+                verdict={p.verdict}
+                meaning={p.meaning}
+              />
+            )}
+          </For>
+        </ul>
+      </section>
+    </Show>
   );
 }

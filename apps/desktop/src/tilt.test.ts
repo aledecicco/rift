@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { game } from "./testing/games";
-import { byDayPart, current, line, records, sessionForm, warnings } from "./tilt";
+import { byDayPart, current, line, patterns, records, sessionForm, warnings } from "./tilt";
 import type { GameRecord } from "./types";
+import { whole } from "./verdict";
 
 const HALF_HOUR = 30 * 60_000;
 
@@ -87,10 +88,33 @@ describe("byDayPart", () => {
   test("splits games by when they started, local time", () => {
     const games = [...session(3, 1, [true]), ...session(2, 9, [false, true]), ...session(1, 20, [true, null])];
     expect(byDayPart(games)).toEqual([
-      { part: "morning", games: 2, wins: 1 },
-      { part: "afternoon", games: 0, wins: 0 },
-      { part: "evening", games: 1, wins: 1 },
-      { part: "night", games: 1, wins: 1 },
+      { part: "morning", games: 2, wins: 1, otherGames: 2, otherWins: 2 },
+      { part: "afternoon", games: 0, wins: 0, otherGames: 4, otherWins: 3 },
+      { part: "evening", games: 1, wins: 1, otherGames: 3, otherWins: 2 },
+      { part: "night", games: 1, wins: 1, otherGames: 3, otherWins: 2 },
     ]);
+  });
+});
+
+describe("patterns", () => {
+  test("calls each slice with enough games against the rest, the widest gap first", () => {
+    // Twenty sessions of a win then three losses: ten in the evening, ten in the morning.
+    const games = Array.from({ length: 20 }, (_, i) => session(20 - i, i < 10 ? 9 : 18, [true, false, false, false]));
+    expect(
+      patterns(games.flat()).map((p) => [
+        p.label,
+        whole(p.rate),
+        p.verdict,
+        `${whole(p.other)} ${p.against}`,
+        p.meaning,
+      ]),
+    ).toEqual([
+      ["First game of a session", "100%", "better", "0% otherwise", "You start sessions strong."],
+      ["After 2 losses in a row", "0%", "worse", "33% otherwise", "Losses tend to bring more losses."],
+      ["Game 4 and later", "0%", "worse", "33% otherwise", "Long sessions cost you games."],
+      ["Mornings (5–12)", "25%", "same", "25% other times", "Your mornings go like the rest."],
+      ["Evenings (18–24)", "25%", "same", "25% other times", "Your evenings go like the rest."],
+    ]);
+    expect(patterns(games.slice(0, 2).flat()), "too few games to say").toEqual([]);
   });
 });

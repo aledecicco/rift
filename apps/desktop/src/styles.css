@@ -2310,11 +2310,132 @@ tbody tr:hover {
   color: var(--ground);
   white-space: nowrap;
 }
-.your-badges ul,
-.game-badges ul {
-  list-style: none;
+/* Verdicts: a finding with its win rate as the hero, called better or worse in the side colours. */
+.verdicts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px;
+  margin: 0;
   padding: 0;
-  line-height: 1.9;
+  list-style: none;
+}
+.verdict-tile {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 14px 16px;
+  background: var(--bar);
+}
+.tile-label {
+  font: 700 13px / 1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.tile-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tile-hero strong {
+  font: 700 52px / 0.85 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.verdict-tile.better .tile-hero strong {
+  color: var(--blue-ink);
+}
+.verdict-tile.worse .tile-hero strong {
+  color: var(--rose);
+}
+.call {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  font: 700 13px / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: var(--raise);
+  color: var(--dim);
+}
+.better .call {
+  background: var(--blue);
+  color: #fff;
+}
+.worse .call {
+  background: var(--rose);
+  color: var(--ground);
+}
+.verdict-tile p {
+  margin: 2px 0 0;
+}
+
+/* Badges: plates, each a lower third stood on end, collected on a shelf. */
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plate {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+.plate-title {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 14px 12px;
+  background: var(--text);
+  color: var(--ground);
+  font: 700 28px / 0.92 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.plate-title b {
+  text-wrap: balance;
+}
+.plate-count {
+  font-variant-numeric: tabular-nums;
+}
+.plate-body {
+  display: grid;
+  align-content: space-between;
+  gap: 10px;
+  padding: 10px 14px 12px;
+  background: var(--bar);
+  color: var(--dim);
+  font-size: 13px;
+}
+.plate-runs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.plate-runs .run {
+  padding: 3px 7px;
+  background: var(--blue);
+  color: #fff;
+}
+.game-badges {
+  margin: 0 0 14px;
+}
+.game-badges .plate-title {
+  padding: 12px 12px 10px;
+  font-size: 22px;
+}
+.game-badges .plate-body {
+  padding: 8px 12px 10px;
+  background: var(--raise);
 }
 .game-badge-row {
   grid-column: 3 / -1;
