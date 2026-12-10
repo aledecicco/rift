@@ -393,9 +393,9 @@
       "name": "Badge Plate",
       "kind": "card",
       "refersTo": "plate-title",
-      "description": "A lower third stood on end: Paper title with a count over a Bar body with the running-streak chip.",
-      "html": "<ul class=\"ds-shelf\"><li class=\"ds-bp\"><span class=\"t\"><b>FIRST BLOOD</b><span>×4</span></span><span class=\"b\">Got the first kill of the game.<span class=\"runs\"><span class=\"run\">2 IN A ROW</span></span></span></li><li class=\"ds-bp\"><span class=\"t\"><b>NO DEATHS</b><span>×1</span></span><span class=\"b\">Finished a game without dying.</span></li></ul>",
-      "css": ".ds-shelf { display: grid; grid-template-columns: repeat(2, 200px); gap: 4px; margin: 0; padding: 0; list-style: none; } .ds-bp { display: grid; grid-template-rows: auto 1fr; } .ds-bp .t { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 18px 14px 12px; background: #f4f4f6; color: #0c0d12; font: 700 28px/0.92 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; letter-spacing: 0.01em; } .ds-bp .b { display: grid; align-content: space-between; gap: 10px; padding: 10px 14px 12px; background: #16171f; color: #9c9eae; font: 13px/1.45 'Segoe UI Variable Text', 'Segoe UI', sans-serif; } .ds-bp .runs { display: flex; font: 700 13px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.06em; } .ds-bp .run { padding: 3px 7px; background: #4c8dff; color: #fff; }"
+      "description": "A lower third stood on end: Paper title with a count over a Bar body led by the rarity label (tier and plain share), with the running-streak chip at its foot.",
+      "html": "<ul class=\"ds-shelf\"><li class=\"ds-bp\"><span class=\"t\"><b>FIRST BLOOD</b><span>×4</span></span><span class=\"b\"><span class=\"rar\"><b class=\"tier rare\">RARE</b>1 IN 22 GAMES</span>Got the first kill of the game.<span class=\"runs\"><span class=\"run\">2 IN A ROW</span></span></span></li><li class=\"ds-bp\"><span class=\"t\"><b>PENTA</b><span>×1</span></span><span class=\"b\"><span class=\"rar\"><b class=\"tier legendary\">LEGENDARY</b>1 IN 1,400 GAMES</span>A pentakill.</span></li></ul>",
+      "css": ".ds-shelf { display: grid; grid-template-columns: repeat(2, 220px); gap: 4px; margin: 0; padding: 0; list-style: none; } .ds-bp { display: grid; grid-template-rows: auto 1fr; } .ds-bp .t { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 18px 14px 12px; background: #f4f4f6; color: #0c0d12; font: 700 28px/0.92 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; letter-spacing: 0.01em; } .ds-bp .b { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 12px; background: #16171f; color: #9c9eae; font: 13px/1.45 'Segoe UI Variable Text', 'Segoe UI', sans-serif; } .ds-bp .rar { display: flex; align-items: center; gap: 8px; font: 700 13px/1 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.06em; } .ds-bp .tier { padding: 3px 7px; border: 1px solid #2b2d3b; color: #9c9eae; } .ds-bp .tier.rare { background: #2b2d3b; color: #f4f4f6; } .ds-bp .tier.epic { border-color: #f4f4f6; color: #f4f4f6; } .ds-bp .tier.legendary { border-color: #f4f4f6; background: #f4f4f6; color: #0c0d12; } .ds-bp .runs { display: flex; margin-top: auto; font: 700 13px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.06em; } .ds-bp .run { padding: 3px 7px; background: #4c8dff; color: #fff; }"
     },
     {
       "name": "Portrait Picker",
@@ -495,7 +495,8 @@
       "Don't round bars, panels, lower thirds, plates or broadcast buttons.",
       "Don't set sentences in Saira caps or stats in Segoe.",
       "Don't rely on `tabular-nums` to align Saira numbers.",
-      "Don't return to the navy-and-gold sidebar look this system replaced."
+      "Don't return to the navy-and-gold sidebar look this system replaced.",
+      "Don't colour rarity the loot way (gold, purple, blue): tiers step from Dim to Paper so blue keeps meaning your side."
     ]
   }
 }
