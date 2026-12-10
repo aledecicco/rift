@@ -35,9 +35,11 @@ const opened = () =>
   rows().filter((r) => r.querySelector(".game-line .name")?.getAttribute("aria-expanded") === "true");
 
 describe("GamesPage", () => {
-  test("lists every game as a row, the latest open on its review", () => {
+  test("lists every game as a row, each closed until opened, as on a profile", async () => {
     page([game(), game({ ended_at: NOW - 3_600_000, champion: "MonkeyKing", won: false })]);
     expect(rows().map((r) => r.querySelector(".name")?.textContent)).toEqual(["Ahri", "Wukong"]);
+    expect(opened()).toEqual([]);
+    await userEvent.setup().click(within(rows()[0] as HTMLElement).getByRole("button", { name: "Ahri" }));
     expect(opened()).toEqual([rows()[0]]);
     expect(within(rows()[0] as HTMLElement).getByRole("region", { name: "Game review" })).toBeTruthy();
   });

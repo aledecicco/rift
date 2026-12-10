@@ -95,11 +95,22 @@ describe("ownLines and profileLines", () => {
     expect(second).toMatchObject({ match: null, kills: null, badges: [] });
   });
 
-  test("join the player's own record to their profile's games, and leave others' alone", () => {
+  test("give the player's own profile the games they recorded, then Riot's others, newest first", () => {
     const profile = caps(NOW);
-    const [yours, other] = profileLines(profile, catalog, { ...own, matches: [] });
-    expect(yours).toMatchObject({ record: recorded, badges: [penta], kills: 5 });
-    expect(other).toMatchObject({ record: null, match: { id: "EUW1_7200000007" } });
-    expect(profileLines(profile, catalog).map((l) => l.record)).toEqual([null, null]);
+    const lines = profileLines(profile, catalog, { ...own, matches: [] });
+    expect(lines.map((l) => l.endedAt)).toEqual([...lines.map((l) => l.endedAt)].sort((a, b) => b - a));
+    expect(lines.filter((l) => l.record).map((l) => l.record)).toEqual(own.records);
+    expect(lines.find((l) => l.record === recorded)).toMatchObject({ badges: [penta], kills: 5 });
+    expect(lines.find((l) => !l.record)).toMatchObject({ match: { id: "EUW1_7200000007" } });
+    expect(lines, "the profile's game Rift recorded shows once").toHaveLength(3);
+  });
+
+  test("on a made-up profile, show only the games the player recorded", () => {
+    const lines = profileLines({ ...caps(NOW), mocked: true }, catalog, { ...own, matches: [] });
+    expect(lines.map((l) => l.record)).toEqual(own.records);
+  });
+
+  test("leave other players' profiles as Riot holds them", () => {
+    expect(profileLines(caps(NOW), catalog).map((l) => l.record)).toEqual([null, null]);
   });
 });

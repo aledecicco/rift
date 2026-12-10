@@ -192,6 +192,7 @@ describe("App", () => {
     const list = within(await screen.findByRole("list", { name: "Your games" }));
     expect(await list.findByText("5 / 2 / 9", { selector: ".kda b" })).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "EUW1", riotId: "Fennec#EUW" });
+    await user.click(list.getByRole("button", { name: "Ahri" }));
     expect(list.getByRole("region", { name: "Game review" })).toBeTruthy();
     expect(await list.findAllByRole("table")).toHaveLength(2);
     expect(calls.find((c) => c.cmd === "match_detail")?.args).toEqual({

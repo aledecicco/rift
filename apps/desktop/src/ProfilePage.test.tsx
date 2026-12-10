@@ -242,7 +242,11 @@ describe("ProfilePage", () => {
     expect(await screen.findByRole("region", { name: "Your year" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Your badges" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Your champions" })).toBeTruthy();
-    const [mine, theirs] = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
+    // Their recorded games, then the profile's game Rift did not record, newest first.
+    const rows = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
+    expect(rows).toHaveLength(records.length + 1);
+    const mine = rows[0];
+    const theirs = rows.find((r) => r.querySelector(".name")?.textContent === "Wukong");
     expect(within(mine as HTMLElement).getByText("Penta")).toBeTruthy();
 
     await openFirstGame();

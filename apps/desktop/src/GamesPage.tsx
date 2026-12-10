@@ -13,14 +13,13 @@ interface Props {
   games: GameLine[];
   /** What opening a game needs. */
   detail: Detail;
-  /** The game to open first, by when it ended; the latest without one. */
+  /** The game to open, by when it ended, as when Home opens one here; none starts open without it. */
   selected?: number;
   now?: () => number;
 }
 
 /** The player's own games, recorded on this computer, each opening its review and both teams. */
 export function GamesPage(props: Props) {
-  const first = () => props.selected ?? props.games[0]?.endedAt;
   let chosen: HTMLElement | undefined;
   onSettled(() => {
     if (props.selected !== undefined) chosen?.scrollIntoView({ block: "start" });
@@ -37,13 +36,13 @@ export function GamesPage(props: Props) {
             {(g) => (
               <GameRow
                 ref={(el) => {
-                  if (g().endedAt === first()) chosen = el;
+                  if (g().endedAt === props.selected) chosen = el;
                 }}
                 line={g()}
                 catalog={props.catalog}
                 now={(props.now ?? Date.now)()}
                 detail={props.detail}
-                open={g().endedAt === first()}
+                open={g().endedAt === props.selected}
               />
             )}
           </For>

@@ -133,11 +133,17 @@ export function ownLines(own: Own, catalog: Catalog): GameLine[] {
   );
 }
 
-/** A profile's history; on the player's own profile, each game they recorded carries its record and review. */
+/**
+ * A profile's history. On the player's own profile it is the same games the Games page lists:
+ * every game they recorded, each with its record and review, then the games Riot holds that Rift
+ * did not record. A made-up history (no stats server) says nothing about their real games, so it
+ * adds none.
+ */
 export function profileLines(profile: ProfileView, catalog: Catalog, own?: Own): GameLine[] {
-  const yours = new Map<string, GameLine>();
-  for (const line of own ? ownLines({ ...own, matches: profile.matches }, catalog) : []) {
-    if (line.match) yours.set(line.match.id, line);
-  }
-  return profile.matches.map((m) => yours.get(m.id) ?? matchLine(m, profile.region, catalog));
+  if (!own) return profile.matches.map((m) => matchLine(m, profile.region, catalog));
+  const matches = profile.mocked ? [] : profile.matches;
+  const yours = ownLines({ ...own, matches }, catalog);
+  const recorded = new Set(yours.flatMap((l) => (l.match ? [l.match.id] : [])));
+  const rest = matches.filter((m) => !recorded.has(m.id)).map((m) => matchLine(m, profile.region, catalog));
+  return [...yours, ...rest].sort((a, b) => b.endedAt - a.endedAt);
 }
