@@ -5,10 +5,11 @@ import { describeGoal } from "./goals";
 import type { Benchmark, GameRecord } from "./types";
 
 /** The one thing to work on after a game, and a click that makes it the next focus goal. */
-export function OneThing(props: { game: GameRecord; name: string }) {
+export function OneThing(props: { game: GameRecord; name: string; online?: boolean }) {
+  // Without the stats server the usual numbers are made up, so the game is read on its own.
   const benchmark = createMemo(() => {
     const role = props.game.role;
-    return role
+    return props.online && role
       ? fetchBenchmark(props.game.champion, role, "ALL").catch((): Benchmark | null => null)
       : Promise.resolve(null);
   });

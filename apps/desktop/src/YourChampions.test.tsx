@@ -70,7 +70,13 @@ describe("YourChampions", () => {
       ],
     };
     const rows = [...snapshot.rows, { champion: 238, role: "MIDDLE" as const, games: 5_000, wins: 2_600 }];
-    render(() => <YourChampions games={games} catalog={wide} snapshot={{ ...snapshot, bans: [], rows }} />);
+    const { unmount } = render(() => (
+      <YourChampions games={games} catalog={wide} snapshot={{ ...snapshot, bans: [], rows }} />
+    ));
+    expect(screen.queryByText(/^Try/)).toBeNull();
+    unmount();
+
+    render(() => <YourChampions games={games} catalog={wide} snapshot={{ ...snapshot, bans: [], rows }} online />);
     expect(screen.getByText("Still climbing")).toBeTruthy();
     expect(screen.getByText("Steady from the start")).toBeTruthy();
     expect(screen.getByText(/All your Mid champions deal mostly magic damage/)).toBeTruthy();

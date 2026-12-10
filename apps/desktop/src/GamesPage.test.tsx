@@ -52,7 +52,8 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching", clips: R
   return { watched, games, goals };
 }
 
-const page = () => render(() => <GamesPage catalog={catalog} snapshot={snapshot} />);
+const page = (props: { online?: boolean; selected?: number } = {}) =>
+  render(() => <GamesPage catalog={catalog} snapshot={snapshot} {...props} />);
 
 describe("GamesPage", () => {
   test("explains each death of the latest game and opens its replay before it", async () => {
@@ -189,7 +190,7 @@ describe("GamesPage", () => {
     for (const [answer, text] of answers) {
       submitted = answer;
       serve([game({ champion: "MonkeyKing" })]);
-      const { unmount } = page();
+      const { unmount } = page({ online: true });
       fireEvent.click(await screen.findByRole("button", { name: "Put this game on the boards" }));
       await waitFor(() =>
         expect(document.querySelector(".game-boards [role=status]")?.textContent?.trim()).toMatch(text),
@@ -197,7 +198,7 @@ describe("GamesPage", () => {
       unmount();
     }
     serve([game({ player: null })]);
-    page();
+    page({ online: true });
     await screen.findByRole("region", { name: "Game review" });
     expect(screen.queryByRole("button", { name: "Put this game on the boards" })).toBeNull();
   });
@@ -211,9 +212,38 @@ describe("GamesPage", () => {
       },
       { shouldMockEvents: true },
     );
-    page();
+    page({ online: true });
     fireEvent.click(await screen.findByRole("button", { name: "Put this game on the boards" }));
     expect(await screen.findByText(/Could not send the game\. network down/)).toBeTruthy();
+  });
+
+  test("offline, keeps the boards button off and reads the game without usual numbers", async () => {
+    const asked: string[] = [];
+    mockIPC(
+      (cmd) => {
+        asked.push(cmd);
+        if (cmd === "games") return [game({ cs: Array.from({ length: 30 }, (_, i) => (i + 1) * 3) })];
+        if (cmd === "timelines") return { available: false, games: [], missing: 0 };
+        throw new Error(`unexpected ${cmd}`);
+      },
+      { shouldMockEvents: true },
+    );
+    page();
+    const button = await screen.findByRole("button", { name: "Put this game on the boards" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(button);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(asked).not.toContain("submit_game");
+    expect(asked).not.toContain("benchmark");
+  });
+
+  test("opens on the game it is given", async () => {
+    serve([game(), game({ ended_at: 1_600_000_000_000, champion: "MonkeyKing", opponent: null, won: false })]);
+    page({ selected: 1_600_000_000_000 });
+    const review = await screen.findByRole("region", { name: "Game review" });
+    expect(review.querySelector("h3")?.textContent).toBe("Wukong Loss · 30:34");
+    const list = screen.getByRole("list", { name: "Recent games" });
+    expect(within(list).getByRole("button", { pressed: true }).textContent).toContain("Wukong");
   });
   test("marks games with their badges and tallies them with their runs", async () => {
     const badge = (id: string, title: string) => ({ id, title, description: `${title} happened` });

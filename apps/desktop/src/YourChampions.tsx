@@ -34,10 +34,17 @@ function Sparkline(props: { values: number[] }) {
 }
 
 /** Learning curves for each champion the player has played, and what their pool lacks. */
-export function YourChampions(props: { games: GameRecord[]; catalog: Catalog; snapshot: StatsSnapshot }) {
+export function YourChampions(props: {
+  games: GameRecord[];
+  catalog: Catalog;
+  snapshot: StatsSnapshot;
+  /** Whether the stats server answers; without it the snapshot is made up and the doctor reads games alone. */
+  online?: boolean;
+}) {
   const all = () => curves(props.games);
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
-  const advice = () => poolDoctor(props.games, props.catalog, props.snapshot);
+  const snapshot = () => (props.online ? props.snapshot : { ...props.snapshot, rows: [], bans: [], total_matches: 0 });
+  const advice = () => poolDoctor(props.games, props.catalog, snapshot());
   return (
     <section class="your-champions" aria-label="Your champions">
       <h3>Your champions</h3>

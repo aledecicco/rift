@@ -25,6 +25,10 @@ import { YourYear } from "./YourYear";
 interface Props {
   catalog: Catalog;
   snapshot: StatsSnapshot;
+  /** Whether the Rift stats server answers: without it nothing goes on the boards. */
+  online?: boolean;
+  /** The game to show first, by when it ended; the latest without one. */
+  selected?: number;
 }
 
 const deathsText = (n: number) => (n === 1 ? "1 death" : `${n} deaths`);
@@ -45,7 +49,7 @@ export function GamesPage(props: Props) {
     return fetchGames();
   });
   const [chosen, setChosen] = createSignal<number | null>(null);
-  const game = () => games().find((g) => g.ended_at === chosen()) ?? games()[0];
+  const game = () => games().find((g) => g.ended_at === (chosen() ?? props.selected)) ?? games()[0];
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
   // Badges come with the games' timelines from the Rift server; the page shows without them.
   const [owned, setOwned] = createSignal<OwnGame[]>([]);
@@ -94,7 +98,12 @@ export function GamesPage(props: Props) {
                 </For>
               </ol>
               <div>
-                <GameReview game={shown()} name={name} onChange={() => setVersion((v) => v + 1)} />
+                <GameReview
+                  game={shown()}
+                  name={name}
+                  online={props.online}
+                  onChange={() => setVersion((v) => v + 1)}
+                />
                 <Show when={badgesOf(shown()).length > 0}>
                   <section class="game-badges" aria-label="Badges in this game">
                     <h4>Badges</h4>
@@ -111,7 +120,12 @@ export function GamesPage(props: Props) {
                 </Show>
                 <Patterns games={games()} />
                 <YourBadges games={owned()} />
-                <YourChampions games={games()} catalog={props.catalog} snapshot={props.snapshot} />
+                <YourChampions
+                  games={games()}
+                  catalog={props.catalog}
+                  snapshot={props.snapshot}
+                  online={props.online}
+                />
                 <YourYear games={games()} name={name} />
               </div>
             </div>
@@ -207,7 +221,13 @@ function Result(props: { won: boolean | null }) {
   );
 }
 
-export function GameReview(props: { game: GameRecord; name: (slug: string) => string; onChange: () => void }) {
+export function GameReview(props: {
+  game: GameRecord;
+  name: (slug: string) => string;
+  onChange: () => void;
+  /** Whether the Rift stats server answers: the boards and usual numbers need it. */
+  online?: boolean;
+}) {
   const [opened, setOpened] = createSignal<{ at: number; text: string } | null>(null);
   const watch = async (death: Death) => {
     const gameId = props.game.game_id;
@@ -250,9 +270,9 @@ export function GameReview(props: { game: GameRecord; name: (slug: string) => st
         </div>
       </Show>
       <Show when={props.game.game_id !== null && props.game.player}>
-        <GameBoards endedAt={props.game.ended_at} />
+        <GameBoards endedAt={props.game.ended_at} online={props.online} />
       </Show>
-      <OneThing game={props.game} name={props.name(props.game.champion)} />
+      <OneThing game={props.game} name={props.name(props.game.champion)} online={props.online} />
       <Show when={props.game.game_id}>{(id) => <Clips gameId={id()} />}</Show>
       <Show when={props.game.opponent}>
         {(opponent) => <NoteBox game={props.game} opponent={props.name(opponent())} onSaved={props.onChange} />}
@@ -294,9 +314,8 @@ export function GameReview(props: { game: GameRecord; name: (slug: string) => st
   );
 }
 
-/** Puts a full clear on the global board, once the player asks, and says where it stands. */
 /** Puts the game on the boards of its role, with numbers the server reads from Riot's record. */
-function GameBoards(props: { endedAt: number }) {
+function GameBoards(props: { endedAt: number; online?: boolean }) {
   const [text, setText] = createSignal("");
   const submit = async () => {
     try {
@@ -307,7 +326,7 @@ function GameBoards(props: { endedAt: number }) {
   };
   return (
     <p class="game-boards">
-      <button type="button" onClick={() => void submit()}>
+      <button type="button" disabled={!props.online} onClick={() => void submit()}>
         Put this game on the boards
       </button>
       <Show when={text()}>
