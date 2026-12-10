@@ -399,6 +399,8 @@ export interface ItemNotes {
 export interface PatchNotes {
   from: string;
   to: string;
+  /** Patches before `to`, newest first, each with notes of its own. */
+  earlier: string[];
   champions: ChampionNotes[];
   items: ItemNotes[];
 }

@@ -80,6 +80,7 @@ export function GameNow(props: {
   catalog: Catalog;
   rank: RankFilter;
   region: Region;
+  onOpen: (slug: string) => void;
   onOpenPlayer: (riotId: string) => void;
 }) {
   const me = () => props.players.find((p) => p.is_me);
@@ -104,7 +105,7 @@ export function GameNow(props: {
                 rank={props.rank}
                 version={props.catalog.version}
               />
-              <LanePlan players={props.players} catalog={props.catalog} rank={props.rank} />
+              <LanePlan players={props.players} catalog={props.catalog} rank={props.rank} onOpen={props.onOpen} />
             </div>
           </>
         )}
@@ -113,6 +114,7 @@ export function GameNow(props: {
         players={props.players}
         region={props.region}
         catalog={props.catalog}
+        onOpen={props.onOpen}
         onOpenPlayer={props.onOpenPlayer}
       />
     </article>

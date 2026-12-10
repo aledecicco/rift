@@ -363,21 +363,56 @@ fieldset {
   padding: 3px 8px;
 }
 .player-search {
+  position: relative;
   display: flex;
-}
-.player-search select {
-  border-right: 0;
-  background-color: var(--ground);
 }
 .player-search input {
   width: 150px;
   background: var(--ground);
 }
-.player-search button {
+.player-search button[type="submit"] {
   display: grid;
   place-items: center;
   border-left: 0;
   padding: 0 10px;
+}
+.region-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 10px;
+  border-right: 0;
+  background: var(--ground);
+  font: 700 13px var(--display);
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.region-tag[aria-expanded="true"] {
+  background: var(--raise);
+  color: var(--text);
+}
+.region-grid {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(52px, 1fr));
+  gap: 4px;
+  padding: 8px;
+  background: var(--bar);
+  border: 1px solid var(--line);
+}
+.region-grid button {
+  padding: 0 8px;
+  font: 700 13px var(--display);
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.region-grid button[aria-pressed="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
 }
 .sign-in button {
   white-space: nowrap;
@@ -551,13 +586,24 @@ footer {
   flex-direction: column;
   gap: 4px;
 }
-.roles-pick select {
-  flex: 1;
-  min-width: 110px;
-  background-color: rgb(12 13 18 / 0.8);
-  font: 700 15px var(--display);
+.roles-pick .segmented button {
+  padding: 0 10px;
+  font-size: 13px;
+}
+.roles-pick .segmented button[aria-pressed="false"] {
+  background: rgb(12 13 18 / 0.8);
+}
+.role-order {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  border: 1px solid var(--line);
+  border-right: 0;
+  background: rgb(12 13 18 / 0.8);
+  font: 700 12px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  color: var(--dim);
 }
 .session {
   display: flex;
@@ -794,30 +840,53 @@ footer {
   padding: 0;
   list-style: none;
 }
-.recent li {
+.recent li,
+.peek li {
+  border-top: 1px solid var(--line);
+}
+.recent-row,
+.peek-row {
   display: grid;
-  grid-template-columns: 28px 22px 1fr 64px 52px 64px;
   align-items: center;
   gap: 10px;
-  padding: 5px 0;
-  border-top: 1px solid var(--line);
+  width: 100%;
+  min-height: 0;
+  padding: 5px 6px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.recent-row {
+  grid-template-columns: 28px 22px 1fr 64px 52px 64px;
+}
+.peek-row {
+  grid-template-columns: 24px 28px 1fr auto;
+}
+.recent-row .name,
+.peek-row .name {
+  font-weight: 600;
 }
 .recent li.win,
 .recent li.loss {
   color: inherit;
 }
-.peek .link {
-  color: var(--text);
-  text-align: left;
-  font-weight: 600;
+button.third {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
-.peek li {
-  display: grid;
-  grid-template-columns: 24px 28px 1fr auto;
+button.third > span {
+  display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 0;
-  border-top: 1px solid var(--line);
+  gap: 6px;
+  transition: background 150ms var(--ease);
+}
+button.third:hover:not(:disabled) {
+  background: none;
+}
+button.third:hover:not(:disabled) > span {
+  background: var(--raise);
 }
 .features {
   display: grid;
@@ -1170,11 +1239,13 @@ tbody tr:hover {
   padding: 0;
   list-style: none;
 }
-.ban-picks li {
+.ban-picks button {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 0;
   padding: 4px 10px 4px 4px;
+  border: 0;
   background: var(--raise);
   font-variant-numeric: tabular-nums;
 }
@@ -1314,6 +1385,11 @@ tbody tr:hover {
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
+}
+.lane-plan h3 .pick {
+  font-weight: 700;
+  text-transform: inherit;
+  letter-spacing: inherit;
 }
 .item-times {
   width: auto;
@@ -2018,15 +2094,80 @@ tbody tr:hover {
   margin-top: 20px;
 }
 .patch-notes .note {
-  display: flex;
-  gap: 12px;
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
-.patch-notes .note .link {
-  color: var(--text);
+.note-head {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 12px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   font: 700 18px var(--display);
   text-transform: uppercase;
+  text-underline-offset: 3px;
+}
+.note-head:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.note-head img {
+  width: 32px;
+  height: 32px;
+}
+.note-head.item {
+  font: 600 14px var(--body);
+  text-transform: none;
+}
+.note .changes {
+  margin: 6px 0 0 44px;
+}
+.patch-effect ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.patch-effect li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+.earlier ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.earlier-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--bar);
+  font: 700 17px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+.earlier-patch.open .earlier-head {
+  background: var(--raise);
+}
+.earlier-body {
+  padding: 0 14px 4px;
+  background: var(--bar);
+}
+.earlier-body h3 {
+  font-size: 15px;
+  color: var(--dim);
 }
 .change {
   padding: 2px 0;

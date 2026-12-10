@@ -27,7 +27,15 @@ const team = (label: string) => within(screen.getByRole("list", { name: label })
 describe("LiveGamePanel", () => {
   test("shows both teams with each player's rank and recent record", async () => {
     const lookups = serve();
-    render(() => <LiveGamePanel players={loadingScreen()} region="EUW1" catalog={catalog} onOpenPlayer={() => {}} />);
+    render(() => (
+      <LiveGamePanel
+        players={loadingScreen()}
+        region="EUW1"
+        catalog={catalog}
+        onOpen={() => {}}
+        onOpenPlayer={() => {}}
+      />
+    ));
 
     expect(await team("Your team").findByText("Gold II · 54 LP")).toBeTruthy();
     expect(team("Your team").getByText("1W 1L recently")).toBeTruthy();
@@ -44,20 +52,35 @@ describe("LiveGamePanel", () => {
   test("says when a player is unranked", async () => {
     mockIPC(() => ({ ...caps(), ranked: [] }));
     render(() => (
-      <LiveGamePanel players={loadingScreen().slice(0, 1)} region="EUW1" catalog={catalog} onOpenPlayer={() => {}} />
+      <LiveGamePanel
+        players={loadingScreen().slice(0, 1)}
+        region="EUW1"
+        catalog={catalog}
+        onOpen={() => {}}
+        onOpenPlayer={() => {}}
+      />
     ));
     expect(await screen.findByText("Unranked")).toBeTruthy();
   });
 
-  test("opens a player's profile", async () => {
+  test("opens a player's profile and a champion's page", async () => {
     serve();
+    const onOpen = vi.fn();
     const onOpenPlayer = vi.fn();
     const user = userEvent.setup();
     render(() => (
-      <LiveGamePanel players={loadingScreen()} region="EUW1" catalog={catalog} onOpenPlayer={onOpenPlayer} />
+      <LiveGamePanel
+        players={loadingScreen()}
+        region="EUW1"
+        catalog={catalog}
+        onOpen={onOpen}
+        onOpenPlayer={onOpenPlayer}
+      />
     ));
 
     await user.click(screen.getByRole("button", { name: "Rekkles" }));
     expect(onOpenPlayer).toHaveBeenCalledWith("Rekkles#EUW");
+    await user.click(team("Enemy team").getByRole("button", { name: "Wukong" }));
+    expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
   });
 });

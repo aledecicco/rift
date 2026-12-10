@@ -1,5 +1,6 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchProfile } from "./api";
+import { REGION_LABEL } from "./PlayerSearch";
 import { rankLabel } from "./profile";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog, LivePlayer, Region } from "./types";
@@ -8,6 +9,8 @@ interface Props {
   players: LivePlayer[];
   region: Region;
   catalog: Catalog;
+  /** Opens a champion's page. */
+  onOpen: (slug: string) => void;
   /** Opens a player's profile by Riot ID. */
   onOpenPlayer: (riotId: string) => void;
 }
@@ -46,8 +49,10 @@ export function LiveGamePanel(props: Props) {
         {(player) => (
           <li class={{ me: player.is_me }}>
             <span class="dim position">{player.position ? ROLE_LABEL[player.position] : ""}</span>
-            <img src={championIcon(props.catalog.version, player.champion)} alt="" width="32" height="32" />
-            <span class="champion">{name(player.champion)}</span>
+            <button type="button" class="link pick" onClick={() => props.onOpen(player.champion)}>
+              <img src={championIcon(props.catalog.version, player.champion)} alt="" width="32" height="32" />
+              {name(player.champion)}
+            </button>
             <Show when={player.riot_id} fallback={<span class="dim">Bot</span>}>
               {(id) => (
                 <>
@@ -70,7 +75,7 @@ export function LiveGamePanel(props: Props) {
     <section class="live-game" aria-label="Live game">
       <header>
         <h2>Live game</h2>
-        <span class="meta">{props.region}</span>
+        <span class="meta">{REGION_LABEL[props.region]}</span>
       </header>
       <div class="teams">
         <Team players={props.players.filter((p) => p.ally)} label="Your team" />

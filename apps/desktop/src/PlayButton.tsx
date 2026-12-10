@@ -42,8 +42,11 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
   onCleanup(() => clearInterval(timer));
 
   const [roles, setRoles] = createSignal(savedRoles());
+  /** Puts `role` in slot `i`; a role already in the other slot trades places with it. */
   const pick = (i: 0 | 1, role: Role) => {
     const next: [Role, Role] = [...roles()];
+    const other = i === 0 ? 1 : 0;
+    if (next[other] === role) next[other] = next[i];
     next[i] = role;
     setRoles(next);
     localStorage.setItem(ROLES_KEY, JSON.stringify(next));
@@ -114,13 +117,22 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
             <div class="roles-pick">
               <For each={[0, 1] as const}>
                 {(i) => (
-                  <select
-                    aria-label={i === 0 ? "First role" : "Second role"}
-                    value={roles()[i]}
-                    onChange={(e) => pick(i, e.currentTarget.value as Role)}
-                  >
-                    <For each={ROLES}>{(r) => <option value={r}>{ROLE_LABEL[r]}</option>}</For>
-                  </select>
+                  <fieldset class="segmented" aria-label={i === 0 ? "First role" : "Second role"}>
+                    <span class="role-order" aria-hidden="true">
+                      {i === 0 ? "1st" : "2nd"}
+                    </span>
+                    <For each={ROLES}>
+                      {(r) => (
+                        <button
+                          type="button"
+                          aria-pressed={roles()[i] === r ? "true" : "false"}
+                          onClick={() => pick(i, r)}
+                        >
+                          {ROLE_LABEL[r]}
+                        </button>
+                      )}
+                    </For>
+                  </fieldset>
                 )}
               </For>
             </div>

@@ -54,8 +54,8 @@ export const fetchProfile = (region: Region, riotId: string) => invoke<ProfileVi
 export const fetchMatchDetail = (region: Region, riotId: string, matchId: string) =>
   invoke<MatchDetailView | null>("match_detail", { region, riotId, matchId });
 
-export const fetchPatchNotes = () => invoke<PatchNotes>("patch_notes");
-/** The champions the signed-in player plays lately, most recent first. Empty without a client. */
+/** What changed in `patch`, the current one when absent, since the patch before it. */
+export const fetchPatchNotes = (patch?: string) => invoke<PatchNotes>("patch_notes", { patch: patch ?? null });
 /** Records against lane opponents for each champion, in one role. */
 export const fetchMatchups = (champions: ChampionId[], role: Role, rank: RankFilter) =>
   invoke<Matchups[]>("matchups", { champions, role, rank });
@@ -63,6 +63,7 @@ export const fetchMatchups = (champions: ChampionId[], role: Role, rank: RankFil
 /** The signed-in player's Riot ID, level and Solo/Duo rank; null without a client. */
 export const fetchMe = () => invoke<Me | null>("me");
 
+/** The champions the signed-in player plays lately, most recent first. Empty without a client. */
 export const fetchMyChampions = () => invoke<ChampionId[]>("my_champions");
 
 export const fetchChampSelect = () => invoke<ChampSelect | null>("champ_select");

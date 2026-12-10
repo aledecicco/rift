@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { LanePlan } from "./LanePlan";
 import { catalog } from "./testing/fixtures";
 import { game } from "./testing/games";
@@ -49,10 +49,13 @@ describe("LanePlan", () => {
       if (cmd === "games") return [game({ opponent: "MonkeyKing", won: false, note: "He all-ins at 6." })];
       throw new Error(`unexpected ${cmd}`);
     });
-    render(() => <LanePlan players={players} catalog={catalog} rank="ALL" />);
+    const onOpen = vi.fn();
+    render(() => <LanePlan players={players} catalog={catalog} rank="ALL" onOpen={onOpen} />);
     const rate = (await screen.findByText("Lane win rate")).parentElement;
     expect(rate?.textContent).toBe("Lane win rate55.0%");
-    expect(rate?.nextElementSibling?.textContent).toBe("this patch · likely 50.1%–59.8% · 400 games");
+    expect(rate?.nextElementSibling?.textContent).toBe("this patch · 400 games");
+    screen.getByRole("button", { name: "Wukong" }).click();
+    expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
     const rows = within(screen.getByRole("table", { name: "Item times" })).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual(["Item times1st2nd", "You9:2015:20", "Wukong10:2016:20"]);
     expect(await screen.findByText("He all-ins at 6.")).toBeTruthy();
@@ -84,7 +87,7 @@ describe("LanePlan", () => {
       if (cmd === "games") return [];
       throw new Error(`unexpected ${cmd}`);
     });
-    render(() => <LanePlan players={players} catalog={catalog} rank="ALL" />);
+    render(() => <LanePlan players={players} catalog={catalog} rank="ALL" onOpen={() => {}} />);
     const table = await screen.findByRole("table", { name: "Item times" });
     expect(
       within(table)
@@ -95,7 +98,7 @@ describe("LanePlan", () => {
     cleanup();
 
     opponentTimes = false;
-    render(() => <LanePlan players={players} catalog={catalog} rank="ALL" />);
+    render(() => <LanePlan players={players} catalog={catalog} rank="ALL" onOpen={() => {}} />);
     expect(await screen.findByRole("region", { name: "Lane plan" })).toBeTruthy();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(screen.queryByRole("table")).toBeNull();
@@ -103,7 +106,9 @@ describe("LanePlan", () => {
 
   test("stays out of the way without a lane opponent", () => {
     mockIPC(() => null);
-    const { container } = render(() => <LanePlan players={players.slice(0, 1)} catalog={catalog} rank="ALL" />);
+    const { container } = render(() => (
+      <LanePlan players={players.slice(0, 1)} catalog={catalog} rank="ALL" onOpen={() => {}} />
+    ));
     expect(container.textContent).toBe("");
   });
 });

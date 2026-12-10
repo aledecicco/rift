@@ -2,8 +2,8 @@ import { createSignal, Show } from "solid-js";
 import { fetchAccount, signIn, signOut } from "./api";
 import type { Account } from "./types";
 
-/** Signing in with Riot, which puts the player's name on their places on the boards. */
-export function SignIn() {
+/** Signing in with Riot, for the player's places on the boards. Off while the boards are not open. */
+export function SignIn(props: { online?: boolean }) {
   const [account, setAccount] = createSignal<Account | null>(null);
   const [waiting, setWaiting] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -40,7 +40,8 @@ export function SignIn() {
             <button
               type="button"
               class="link"
-              title="Puts your name on your places on the boards"
+              disabled={props.online === false}
+              title={props.online === false ? "Not open yet" : undefined}
               onClick={() => void start()}
             >
               Sign in with Riot

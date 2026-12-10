@@ -19,6 +19,7 @@ mod timelines;
 mod updater;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use builds::BuildView;
@@ -27,7 +28,7 @@ use lcu::champ_select::ChampSelect;
 use lcu::import::Rest;
 use lcu::live::{LiveGame, LivePlayer};
 use overlay::Overlay;
-use rift_types::{ChampionId, GameClaim, Matchups, RankFilter, Region, RiotId, Role, StatsSnapshot};
+use rift_types::{ChampionId, GameClaim, Matchups, Patch, RankFilter, Region, RiotId, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
 use tauri::{Emitter, Manager};
@@ -83,7 +84,8 @@ struct AppState {
     stats: StatsSource,
     /// Where profiles come from: the Rift server, or the mock.
     profiles: StatsSource,
-    patch_notes: OnceCell<patch_notes::PatchNotes>,
+    /// Each patch's notes, fetched once.
+    patch_notes: Mutex<HashMap<Patch, Arc<OnceCell<patch_notes::PatchNotes>>>>,
     /// The build the overlay follows, chosen once per game.
     overlay_build: Mutex<Option<OverlayPlan>>,
 }
@@ -107,7 +109,7 @@ impl AppState {
             champions: Mutex::default(),
             stats,
             profiles: StatsSource::Mock,
-            patch_notes: OnceCell::new(),
+            patch_notes: Mutex::default(),
             overlay_build: Mutex::default(),
         }
     }
@@ -214,9 +216,14 @@ impl AppState {
         Ok(profiles::resolve(profile, data, self.profiles.is_mock()))
     }
 
-    async fn patch_notes(&self) -> Result<&patch_notes::PatchNotes, Error> {
-        let version = &self.catalog().await?.version;
-        self.patch_notes.get_or_try_init(|| patch_notes::fetch(&self.http, &self.ddragon_url, version)).await
+    /// What changed in `patch`, the catalog's when `None`.
+    async fn patch_notes(&self, patch: Option<Patch>) -> Result<patch_notes::PatchNotes, Error> {
+        let patch = match patch {
+            Some(patch) => patch,
+            None => self.catalog().await?.patch.clone(),
+        };
+        let notes = Arc::clone(self.patch_notes.lock().await.entry(patch.clone()).or_default());
+        notes.get_or_try_init(|| patch_notes::fetch(&self.http, &self.ddragon_url, &patch)).await.cloned()
     }
 
     /// Records against lane opponents for each of `champions` in `role`, for draft help.
@@ -652,9 +659,13 @@ fn set_goal(goals: tauri::State<'_, Goals>, goal: Option<goals::Goal>) -> Result
     Ok(goals.set(goal)?)
 }
 
+/// What changed in `patch`, the current one when absent, since the patch before it.
 #[tauri::command]
-async fn patch_notes(state: tauri::State<'_, AppState>) -> Result<patch_notes::PatchNotes, Error> {
-    state.patch_notes().await.cloned()
+async fn patch_notes(
+    state: tauri::State<'_, AppState>,
+    patch: Option<Patch>,
+) -> Result<patch_notes::PatchNotes, Error> {
+    state.patch_notes(patch).await
 }
 
 /// The signed-in player's Riot ID, level, icon and Solo/Duo rank. `None` without a client or before sign-in.
@@ -1050,9 +1061,11 @@ mod tests {
         patch_notes::tests::serve(&server).await;
         let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
 
-        let notes = state.patch_notes().await.unwrap();
+        let notes = state.patch_notes(None).await.unwrap();
         assert_eq!((notes.from.as_str(), notes.to.as_str()), ("16.22", "16.23"));
-        state.patch_notes().await.unwrap();
+        state.patch_notes(Patch::from_ddragon_version("16.23")).await.unwrap();
+        let older = state.patch_notes(Patch::from_ddragon_version("16.22")).await.unwrap_err();
+        assert!(older.to_string().contains("no earlier patch"), "{older}");
         let fetches = server.received_requests().await.unwrap();
         assert_eq!(fetches.iter().filter(|r| r.url.path().ends_with("championFull.json")).count(), 2, "once per patch");
     }

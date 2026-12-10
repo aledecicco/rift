@@ -101,7 +101,7 @@ function serve(
         case "goals":
           return { goal: null, results: [], streak: 0 };
         case "patch_notes":
-          return { from: "16.22", to: "16.23", champions: [], items: [] };
+          return { from: "16.22", to: "16.23", earlier: [], champions: [], items: [] };
         case "my_champions":
         case "matchups":
           return [];
@@ -175,6 +175,28 @@ describe("App", () => {
     expect(recent.getByText("3h ago")).toBeTruthy();
   });
 
+  test("opens the player's own profile on their region, and a recent game on the games page", async () => {
+    const games = [game({ ended_at: NOW - 3 * 3_600_000, player: { puuid: "puuid-me", region: "KR" } })];
+    serve({ games });
+    const user = userEvent.setup();
+    render(() => <App now={() => NOW} />);
+
+    await user.click(await screen.findByRole("button", { name: /^Fennec#EUW/ }));
+    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Fennec#EUW" });
+    expect(
+      within(screen.getByRole("form", { name: "Find a player" }))
+        .getByRole("button", { name: /^Region/ })
+        .textContent?.trim(),
+      "the search looks on the player's own region",
+    ).toBe("KR");
+
+    await user.click(tab("Home"));
+    const recent = within(await screen.findByRole("region", { name: "Recent games" }));
+    await user.click(recent.getByRole("button", { name: /Ahri/ }));
+    expect(tab("Games").getAttribute("aria-current")).toBe("page");
+  });
+
   test("asks for the client when it cannot tell who is playing", async () => {
     serve({ me: null });
     render(() => <App now={() => NOW} />);
@@ -205,16 +227,26 @@ describe("App", () => {
     expect(calls.find((c) => c.cmd === "stats")?.args).toEqual({ rank: "ALL" });
   });
 
-  test("labels mock data and hides the label for real data", async () => {
+  test("labels mock data and keeps what needs real numbers off, until they come in", async () => {
     serve();
+    const user = userEvent.setup();
     const { unmount } = render(() => <App />);
-    expect(await screen.findByText("Mock stats")).toBeTruthy();
+    const badge = await screen.findByText("Mock stats");
+    expect(badge.title).toBe("Made-up numbers, not real games");
+    const boards = tab("Boards") as HTMLButtonElement;
+    expect(boards.disabled).toBe(true);
+    expect(boards.title).toBe("Not open yet");
+    expect((screen.getByRole("button", { name: "Sign in with Riot" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(boards);
+    expect(boards.getAttribute("aria-current")).toBeNull();
     unmount();
 
     serve({ stats: (rank) => statsFor(rank, false) });
     render(() => <App />);
     await screen.findByRole("button", { name: "Patch 16.23" });
     expect(screen.queryByText("Mock stats")).toBeNull();
+    await expect.poll(() => (tab("Boards") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Sign in with Riot" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   test("filters by role and by search", async () => {
@@ -302,7 +334,8 @@ describe("App", () => {
       "an empty Riot ID looks nobody up",
     ).toBe(false);
 
-    await user.selectOptions(search.getByRole("combobox", { name: "Region" }), "KR");
+    await user.click(search.getByRole("button", { name: "Region: EUW" }));
+    await user.click(within(search.getByRole("group", { name: "Region" })).getByRole("button", { name: "KR" }));
     await user.type(search.getByRole("searchbox", { name: "Riot ID" }), " Caps#EUW {Enter}");
     expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Caps#EUW" });

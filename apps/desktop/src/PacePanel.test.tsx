@@ -39,7 +39,7 @@ describe("PacePanel", () => {
     serve(benchmark(30));
     panel();
 
-    expect(await screen.findByText(/The middle half of 4,210 games/)).toBeTruthy();
+    expect(await screen.findByText(/Usual range from 4,210 games/)).toBeTruthy();
     const rows = within(screen.getByRole("table"))
       .getAllByRole("row")
       .slice(1)
@@ -70,7 +70,7 @@ describe("PacePanel", () => {
   test("says when too few games are recorded, and when loading fails", async () => {
     serve(null);
     const { unmount } = panel();
-    expect(await screen.findByText("Too few games recorded to show a pace yet.")).toBeTruthy();
+    expect(await screen.findByText("No pace for this role yet.")).toBeTruthy();
     unmount();
 
     serve("network: offline");

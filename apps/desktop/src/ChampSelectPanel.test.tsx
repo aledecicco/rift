@@ -62,7 +62,8 @@ describe("ChampSelectPanel", () => {
 
     await user.click(screen.getByRole("button", { name: "Ahri build" }));
     await user.click(within(screen.getByRole("list", { name: "Enemy team" })).getByRole("button", { name: "Wukong" }));
-    expect(onOpen.mock.calls).toEqual([["Ahri"], ["MonkeyKing"]]);
+    await user.click(within(screen.getByRole("list", { name: "Enemy bans" })).getByRole("button", { name: "Ahri" }));
+    expect(onOpen.mock.calls).toEqual([["Ahri"], ["MonkeyKing"], ["Ahri"]]);
   });
 
   test("has no build shortcut before the player has a champion", () => {

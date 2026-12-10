@@ -46,7 +46,9 @@ const regions = () =>
 describe("GameNow", () => {
   test("puts the player's champion, goal and badge runs, their build and their lane above both teams", async () => {
     serve();
-    render(() => <GameNow players={players} catalog={catalog} rank="ALL" region="EUW1" onOpenPlayer={() => {}} />);
+    render(() => (
+      <GameNow players={players} catalog={catalog} rank="ALL" region="EUW1" onOpen={() => {}} onOpenPlayer={() => {}} />
+    ));
 
     const stage = within(screen.getByRole("region", { name: "Your game" }));
     expect(stage.getByRole("heading", { name: "Ahri" })).toBeTruthy();
@@ -62,7 +64,14 @@ describe("GameNow", () => {
   test("shows only the teams when the player is not among them", () => {
     serve();
     render(() => (
-      <GameNow players={players.slice(1)} catalog={catalog} rank="ALL" region="EUW1" onOpenPlayer={() => {}} />
+      <GameNow
+        players={players.slice(1)}
+        catalog={catalog}
+        rank="ALL"
+        region="EUW1"
+        onOpen={() => {}}
+        onOpenPlayer={() => {}}
+      />
     ));
     expect(regions()).toEqual(["Live game"]);
   });

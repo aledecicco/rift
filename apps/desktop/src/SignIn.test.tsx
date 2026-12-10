@@ -41,6 +41,16 @@ describe("SignIn", () => {
     expect(calls).toEqual(["account", "sign_in", "sign_out"]);
   });
 
+  test("stays off while the boards are not open", async () => {
+    const calls = serve({ account: () => null });
+    render(() => <SignIn online={false} />);
+    const button = (await screen.findByRole("button", { name: "Sign in with Riot" })) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.title).toBe("Not open yet");
+    fireEvent.click(button);
+    expect(calls).toEqual(["account"]);
+  });
+
   test("starts signed in, and says what went wrong", async () => {
     serve({
       account: () => caps,

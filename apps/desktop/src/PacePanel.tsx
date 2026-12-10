@@ -22,12 +22,12 @@ export function PacePanel(props: { slug: string; lane: Role; rank: RankFilter })
       <h3>Typical pace · {ROLE_LABEL[props.lane]}</h3>
       <Errored fallback={(err) => <p class="error">Could not load the pace. {String(err())}</p>}>
         <Loading fallback={<p class="meta">Loading…</p>}>
-          <Show when={benchmark()} fallback={<p class="meta">Too few games recorded to show a pace yet.</p>}>
+          <Show when={benchmark()} fallback={<p class="meta">No pace for this role yet.</p>}>
             {(b) => (
               <>
                 <p class="meta">
-                  The middle half of {b().games.toLocaleString("en-US")} games. The overlay compares your CS with this
-                  as you play.
+                  Usual range from {b().games.toLocaleString("en-US")} games. The overlay compares your CS with this as
+                  you play.
                 </p>
                 <table>
                   <thead>

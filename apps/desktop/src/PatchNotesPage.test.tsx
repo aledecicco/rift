@@ -15,6 +15,7 @@ afterEach(() => {
 const notes: PatchNotes = {
   from: "16.22",
   to: "16.23",
+  earlier: ["16.22", "16.21"],
   champions: [
     {
       id: 103,
@@ -45,9 +46,29 @@ const notes: PatchNotes = {
   ],
 };
 
+const older: PatchNotes = {
+  from: "16.21",
+  to: "16.22",
+  earlier: ["16.21"],
+  champions: [
+    {
+      id: 62,
+      slug: "MonkeyKing",
+      name: "Wukong",
+      new: false,
+      changes: [{ what: "E cooldown", before: "10", after: "9", verdict: "buff" }],
+    },
+  ],
+  items: [],
+};
+
 function serve(mine: number[] | string, games: GameRecord[] = []) {
-  mockIPC((cmd) => {
-    if (cmd === "patch_notes") return notes;
+  mockIPC((cmd, args) => {
+    if (cmd === "patch_notes") {
+      const patch = (args as { patch: string | null }).patch;
+      if (patch === "16.21") throw "Data Dragon did not answer";
+      return patch === "16.22" ? older : notes;
+    }
     if (cmd === "games") return [...games];
     if (cmd === "my_champions") {
       if (typeof mine === "string") throw mine;
@@ -123,7 +144,10 @@ describe("PatchNotesPage", () => {
       [
         ...played("16.22", [true, true, true, false, true], 80),
         ...played("16.23", [false, false, true, false, false], 70),
-        ...played("16.23", [true], 70).map((g) => ({ ...g, champion: "MonkeyKing" })),
+        ...[...played("16.22", [true], 70), ...played("16.23", [true], 70)].map((g) => ({
+          ...g,
+          champion: "MonkeyKing",
+        })),
       ],
     );
     page();
@@ -132,7 +156,38 @@ describe("PatchNotesPage", () => {
       within(effect)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["Ahri: win rate 80.0% → 20.0%, CS at 10 80 → 70 (5 games on 16.22, 5 on 16.23)"]);
+      "a game a side says nothing yet, so Wukong is left out",
+    ).toEqual(["AhriWin rate 80.0% → 20.0%CS at 10 80 → 705 games on 16.22 · 5 on 16.23"]);
+  });
+
+  test("lists earlier patches under this one, each opening its own changes", async () => {
+    serve([103]);
+    const onOpen = vi.fn();
+    const user = userEvent.setup();
+    page(onOpen);
+
+    const earlier = await screen.findByRole("region", { name: "Earlier patches" });
+    const heads = within(earlier).getAllByRole("button");
+    expect(heads.map((b) => b.textContent)).toEqual(["Patch 16.22", "Patch 16.21"]);
+    expect(heads[0]?.getAttribute("aria-expanded")).toBe("false");
+
+    await user.click(heads[0] as HTMLElement);
+    expect(heads[0]?.getAttribute("aria-expanded")).toBe("true");
+    const patch = within(await screen.findByRole("region", { name: "Patch 16.22" }));
+    expect((await patch.findByText("E cooldown", { exact: false })).textContent).toBe("Buff E cooldown: 10 → 9");
+    expect(patch.getByText("None of your recent champions changed.")).toBeTruthy();
+    await user.click(patch.getByRole("button", { name: "Wukong" }));
+    expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
+
+    await user.click(heads[1] as HTMLElement);
+    expect(
+      await within(await screen.findByRole("region", { name: "Patch 16.21" })).findByText(
+        "Could not compare patches. Data Dragon did not answer",
+      ),
+    ).toBeTruthy();
+
+    await user.click(heads[0] as HTMLElement);
+    expect(screen.queryByRole("region", { name: "Patch 16.22" })).toBeNull();
   });
 
   test("leaves the section out when the player has no games either side", async () => {

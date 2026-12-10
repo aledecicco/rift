@@ -23,7 +23,13 @@ interface Props {
   catalog: Catalog;
   games: GameRecord[];
   rows: TierRow[];
+  /** Whether real numbers come in; the boards need them. */
+  online: boolean;
   onOpen: (slug: string) => void;
+  /** Opens the games page on one game, by its `ended_at`. */
+  onOpenGame: (endedAt: number) => void;
+  /** Opens a player's profile by Riot ID. */
+  onOpenPlayer: (riotId: string) => void;
   onGo: (to: Destination) => void;
   now?: () => number;
 }
@@ -60,13 +66,17 @@ const ago = (ms: number) => {
   return hours < 48 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
 };
 
-/** The player's Riot ID and rank, as lower thirds on the stage. */
-function Rank(props: { me: Me | null }) {
+/** The player's Riot ID and rank, as lower thirds on the stage; the name opens their profile. */
+function Rank(props: { me: Me | null; onOpenPlayer: (riotId: string) => void }) {
   return (
     <Show when={props.me} fallback={<p class="meta">Open the League client to see your rank.</p>}>
       {(me) => (
         <div class="thirds">
-          <span class="third">
+          <button
+            type="button"
+            class="third me"
+            onClick={() => props.onOpenPlayer(`${me().riot_id.game_name}#${me().riot_id.tag_line}`)}
+          >
             <b>
               {me().riot_id.game_name}#{me().riot_id.tag_line}
             </b>
@@ -74,8 +84,9 @@ function Rank(props: { me: Me | null }) {
               <Show when={me().solo} fallback={<>Unranked · level {me().level}</>}>
                 {(solo) => <>{rankLabel(solo())}</>}
               </Show>
+              <Icon name="right" size={16} />
             </span>
-          </span>
+          </button>
           <Show when={me().solo}>
             {(solo) => (
               <span class="third record">
@@ -110,11 +121,11 @@ function TopChampion(props: { entry: PoolEntry; catalog: Catalog; onOpen: (slug:
   );
 }
 
-function LastGame(props: { game: GameRecord; catalog: Catalog; now: number; onGo: (to: Destination) => void }) {
+function LastGame(props: { game: GameRecord; catalog: Catalog; now: number; onOpenGame: (endedAt: number) => void }) {
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
   const cs = () => (props.game.cs.at(-1) ?? 0) / Math.max(1, props.game.seconds / 60);
   return (
-    <button type="button" class="rundown-row last-game" onClick={() => props.onGo("games")}>
+    <button type="button" class="rundown-row last-game" onClick={() => props.onOpenGame(props.game.ended_at)}>
       <span class="label">Last game</span>
       <img src={championIcon(props.catalog.version, props.game.champion)} alt="" width="36" height="36" />
       <span class="body">
@@ -196,7 +207,7 @@ export function Home(props: Props) {
           <div class="stage-body">
             <h1 class="stage-title">Queue up</h1>
             <Loading fallback={null}>
-              <Rank me={me()} />
+              <Rank me={me()} onOpenPlayer={props.onOpenPlayer} />
             </Loading>
             <PlayButton now={props.now} />
           </div>
@@ -204,7 +215,7 @@ export function Home(props: Props) {
         <aside class="rundown" aria-label="Rundown">
           <GoalCard />
           <Show when={props.games[0]}>
-            {(g) => <LastGame game={g()} catalog={props.catalog} now={now()} onGo={props.onGo} />}
+            {(g) => <LastGame game={g()} catalog={props.catalog} now={now()} onOpenGame={props.onOpenGame} />}
           </Show>
           <PatchForYou catalog={props.catalog} mine={mine().map((m) => m.slug)} onGo={props.onGo} />
           <Show when={mine()[0]}>
@@ -251,12 +262,14 @@ export function Home(props: Props) {
               <For each={props.games.slice(0, RECENT)}>
                 {(g) => (
                   <li class={g.won === null ? "" : g.won ? "win" : "loss"}>
-                    <img src={championIcon(props.catalog.version, g.champion)} alt="" width="28" height="28" />
-                    <span class="result">{g.won === null ? "–" : g.won ? "W" : "L"}</span>
-                    <span>{name(g.champion)}</span>
-                    <span class="dim">{g.role ? ROLE_LABEL[g.role] : ""}</span>
-                    <span class="num dim">{clock(g.seconds)}</span>
-                    <span class="num dim">{ago(now() - g.ended_at)}</span>
+                    <button type="button" class="recent-row" onClick={() => props.onOpenGame(g.ended_at)}>
+                      <img src={championIcon(props.catalog.version, g.champion)} alt="" width="28" height="28" />
+                      <span class="result">{g.won === null ? "–" : g.won ? "W" : "L"}</span>
+                      <span class="name">{name(g.champion)}</span>
+                      <span class="dim">{g.role ? ROLE_LABEL[g.role] : ""}</span>
+                      <span class="num dim">{clock(g.seconds)}</span>
+                      <span class="num dim">{ago(now() - g.ended_at)}</span>
+                    </button>
                   </li>
                 )}
               </For>
@@ -275,12 +288,12 @@ export function Home(props: Props) {
             <For each={peek()}>
               {(r) => (
                 <li>
-                  <span class={["tier", `tier-${r.tier}`]}>{r.tier}</span>
-                  <img src={championIcon(props.catalog.version, r.champion.slug)} alt="" width="28" height="28" />
-                  <button type="button" class="link" onClick={() => props.onOpen(r.champion.slug)}>
-                    {r.champion.name}
+                  <button type="button" class="peek-row" onClick={() => props.onOpen(r.champion.slug)}>
+                    <span class={["tier", `tier-${r.tier}`]}>{r.tier}</span>
+                    <img src={championIcon(props.catalog.version, r.champion.slug)} alt="" width="28" height="28" />
+                    <span class="name">{r.champion.name}</span>
+                    <span class={["num", verdictOf(r)]}>{percent(r.winRate)}</span>
                   </button>
-                  <span class={["num", verdictOf(r)]}>{percent(r.winRate)}</span>
                 </li>
               )}
             </For>
@@ -294,10 +307,10 @@ export function Home(props: Props) {
           <strong>Insights</strong>
           <span class="dim">What your wins have in common</span>
         </button>
-        <button type="button" onClick={() => props.onGo("boards")}>
+        <button type="button" disabled={!props.online} onClick={() => props.onGo("boards")}>
           <Icon name="trophy" size={20} />
           <strong>Boards</strong>
-          <span class="dim">Your best games against everyone's</span>
+          <span class="dim">{props.online ? "Your best games against everyone's" : "Not open yet"}</span>
         </button>
         <button type="button" onClick={() => props.onGo("games")}>
           <Icon name="film" size={20} />
