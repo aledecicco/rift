@@ -16,7 +16,7 @@ for attempt in 1 2 3 4; do
     || { echo "rebase of $branch conflicts"; git rebase --abort; exit 1; }
   upstream=
   cargo fmt --all -- --check >/dev/null || { echo "cargo fmt needed"; exit 1; }
-  (cd apps/desktop && pnpm -s exec biome check src >/dev/null 2>&1) || { echo "biome needed"; exit 1; }
+  (cd apps/desktop && pnpm -s lint >/dev/null 2>&1) || { echo "pnpm lint needed"; exit 1; }
   push || { echo "push failed"; exit 1; }
   T=$(tok)
   pr=$(GH_TOKEN=$T gh pr list -R $R --head "$branch" --json number --jq '.[0].number')
