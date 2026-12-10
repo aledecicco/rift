@@ -39,6 +39,18 @@ async fn fake_client(listener: TcpListener) -> (Option<String>, String) {
     socket.send(event("/lol-chat/v1/conversations", &json!({ "body": "private" }))).await.unwrap();
     socket.send(event("/lol-gameflow/v1/gameflow-phase", &json!("InProgress"))).await.unwrap();
     tokio::time::sleep(Duration::from_millis(400)).await;
+    socket
+        .send(event(
+            "/lol-end-of-game/v1/eog-stats-block",
+            &json!({
+                "gameId": 42,
+                "multiUserChatPassword": "chat-secret",
+                "mucJwtDto": { "jwt": "chat-token" },
+                "teams": [{ "players": [{ "puuid": "real-puuid", "riotIdGameName": "RealName", "championId": 103 }] }]
+            }),
+        ))
+        .await
+        .unwrap();
     socket.close(None).await.unwrap();
     (auth, subscription)
 }
@@ -71,13 +83,19 @@ async fn records_redacted_client_events_and_live_game_data() {
     let text = String::from_utf8(out).unwrap();
     assert!(!text.contains("RealName") && !text.contains("real-puuid"), "identities leaked: {text}");
     assert!(!text.contains("private"), "unrecorded URI was written: {text}");
+    assert!(!text.contains("chat-secret") && !text.contains("chat-token"), "the post-game chat's keys leaked: {text}");
 
     let lines: Vec<Value> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     let lcu: Vec<&Value> = lines.iter().filter(|l| l["source"] == "lcu").collect();
-    assert_eq!(lcu.len(), 3);
+    assert_eq!(lcu.len(), 4);
     assert_eq!(
         lcu[1]["event"]["data"]["myTeam"][0],
         json!({ "puuid": "player-2", "gameName": "player-1", "championId": 103 })
+    );
+    let stats = &lcu[3]["event"]["data"];
+    assert_eq!(
+        stats["teams"][0]["players"][0],
+        json!({ "puuid": "player-2", "riotIdGameName": "player-1", "championId": 103 })
     );
 
     let first_live = lines.iter().find(|l| l["source"] == "live").expect("no live game data recorded");

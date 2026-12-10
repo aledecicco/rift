@@ -14,9 +14,14 @@ use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::sync::watch;
 use tokio_tungstenite::tungstenite::Message;
 
-/// Event URIs worth keeping: game phase, champion select, and rune pages.
-pub const RECORDED_PREFIXES: &[&str] =
-    &["/lol-gameflow/v1/gameflow-phase", "/lol-gameflow/v1/session", "/lol-champ-select/v1/session", "/lol-perks/v1/"];
+/// Event URIs worth keeping: game phase, champion select, rune pages, and the end-of-game stats.
+pub const RECORDED_PREFIXES: &[&str] = &[
+    "/lol-gameflow/v1/gameflow-phase",
+    "/lol-gameflow/v1/session",
+    "/lol-champ-select/v1/session",
+    "/lol-perks/v1/",
+    "/lol-end-of-game/v1/eog-stats-block",
+];
 
 const PHASE_URI: &str = "/lol-gameflow/v1/gameflow-phase";
 const IN_GAME: &str = "InProgress";
