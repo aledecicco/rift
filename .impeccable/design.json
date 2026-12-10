@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-10T13:33:35+00:00",
+  "generatedAt": "2026-12-10T14:07:02+00:00",
   "title": "Design System: Rift",
   "extensions": {
     "colorMeta": {
@@ -268,6 +268,11 @@
         "purpose": "The Play button while in queue."
       },
       {
+        "name": "fresh",
+        "value": "a 40px band of Hot Red mixed 30% with white, skewed -45deg, crossing the button in the last 40% of a 4s cycle on the default ease",
+        "purpose": "The Play button while the session is fresh: the one idle motion of the live action."
+      },
+      {
         "name": "loading",
         "value": "red sweep across a 3px bar, 1.2s linear infinite",
         "purpose": "Page loading."
@@ -284,13 +289,13 @@
       },
       {
         "name": "answer",
-        "value": "box-shadow 0 0 0 6px rgb(76 141 255 / 0.35), 1s alternate infinite",
-        "purpose": "Drift, not a system device: the ready-check Play button pulses a blue ring, which conflicts with the Flat Bar Rule."
+        "value": "background Ally Blue to Ally Blue 72% over Ground, 1s alternate infinite",
+        "purpose": "The ready-check Play button: its blue steps a tone deeper and back, flat like every bar."
       },
       {
         "name": "reduced-motion",
         "value": "animations and transitions cut to 0.01ms",
-        "purpose": "prefers-reduced-motion: reduce stops every loop."
+        "purpose": "prefers-reduced-motion: reduce stops every loop, the fresh Play band and the ready-check pulse included."
       }
     ],
     "breakpoints": [
@@ -313,9 +318,9 @@
       "name": "Play Button",
       "kind": "button",
       "refersTo": "button-play",
-      "description": "The idle home's one action: queue up. On-Air Red, square, 72px tall.",
-      "html": "<button class=\"ds-play\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/></svg>PLAY</button>",
-      "css": ".ds-play { display: inline-flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 36px 0 28px; background: var(--live, #ff2d55); border: 0; border-radius: 0; color: #fff; font: 700 40px var(--display, 'Saira Condensed', sans-serif); text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-play:hover { background: var(--live-hot, #ff4d6d); } .ds-play:active { transform: translateY(1px); } .ds-play:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
+      "description": "The idle home's one action: queue up. On-Air Red, square, 72px tall. It wears the session's form while the player can queue: a light band crossing it when fresh, hazard tape around it when tired, never disabled.",
+      "html": "<button class=\"ds-play fresh\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/></svg>PLAY</button> <button class=\"ds-play tired\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/></svg>PLAY</button>",
+      "css": ".ds-play { position: relative; isolation: isolate; overflow: hidden; display: inline-flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 36px 0 28px; background: var(--live, #ff2d55); border: 0; border-radius: 0; color: #fff; font: 700 40px/1 var(--display, 'Saira Condensed', sans-serif); text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-play:hover { background: var(--live-hot, #ff4d6d); } .ds-play:active { transform: translateY(1px); } .ds-play:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } .ds-play.fresh::before { content: ''; position: absolute; inset: 0 auto 0 0; z-index: -1; width: 40px; background: color-mix(in srgb, #ff4d6d 70%, #fff); transform: translateX(-80px) skewX(-45deg); animation: ds-fresh 4s cubic-bezier(0.16, 1, 0.3, 1) infinite; } @keyframes ds-fresh { 0%, 60% { transform: translateX(-80px) skewX(-45deg); } 100% { transform: translateX(420px) skewX(-45deg); } } .ds-play.tired { padding: 0 30px 0 22px; border: 6px solid; border-image: repeating-linear-gradient(-45deg, #ff6b81 0 8px, #0c0d12 8px 16px) 6; } @media (prefers-reduced-motion: reduce) { .ds-play.fresh::before { animation: none; } }"
     },
     {
       "name": "Default Button",
@@ -326,20 +331,20 @@
       "css": ".ds-btn { min-height: 34px; padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover { background: #282b38; border-color: #3d4052; } .ds-btn:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } .ds-btn:disabled { opacity: 0.5; cursor: default; }"
     },
     {
-      "name": "Segmented Control",
+      "name": "Toolbar",
       "kind": "chip",
       "refersTo": "segmented-active",
-      "description": "Roles, ranks and tab sets; the only way to choose. The selected segment flips to Paper.",
-      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">ALL</button><button>TOP</button><button>JUNGLE</button><button>MID</button></div>",
-      "css": ".ds-seg { display: flex; } .ds-seg button { min-height: 34px; padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #9c9eae; font: 700 14px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; } .ds-seg button + button { border-left: 0; } .ds-seg button:hover { background: #282b38; color: #f4f4f6; } .ds-seg button[aria-pressed='true'] { background: #f4f4f6; border-color: #f4f4f6; color: #0c0d12; } .ds-seg button:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
+      "description": "Every group of choices is one joined control: Raise buttons 1px apart on a Line frame, only the outer corners at 2px, the selected one Paper. Roles carry their lane icon. Grids (regions, goal kinds) are the same toolbar in rows.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">ALL ROLES</button><button><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M4 16V4h12\"/><path d=\"M8 8h5v5H8z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M20 8v12H8\" opacity=\"0.4\"/></svg>TOP</button><button><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M12 21V10\"/><path d=\"M12 21C8 17 6 13 6 4c3 3 5 6 6 10M12 21c4-4 6-8 6-17-3 3-5 6-6 10\"/></svg>JUNGLE</button><button><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M6 18 18 6\"/><path d=\"M4 13V4h9M20 11v9h-9\" opacity=\"0.4\"/></svg>MID</button></div>",
+      "css": ".ds-seg { display: inline-flex; gap: 1px; border: 1px solid #2b2d3b; border-radius: 2px; background: #2b2d3b; } .ds-seg button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; background: #1e202b; border: 0; border-radius: 0; color: #9c9eae; font: 700 14px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; } .ds-seg button:not([aria-pressed='true']):hover { background: #282b38; color: #f4f4f6; } .ds-seg button[aria-pressed='true'] { background: #f4f4f6; color: #0c0d12; } .ds-seg button:focus-visible { position: relative; z-index: 1; outline: 2px solid #f4f4f6; outline-offset: 2px; }"
     },
     {
       "name": "Search Field",
       "kind": "input",
       "refersTo": "input-field",
-      "description": "Player search in the score bug: a region tag, Riot ID field and search button fused into one bar; the tag opens a region grid.",
+      "description": "Player search in the score bug: a region tag, Riot ID field and search button fused into one bar, square where they meet; the tag opens the region grid, a toolbar grid.",
       "html": "<div class=\"ds-search\"><button class=\"ds-region\" aria-expanded=\"true\">EUW<svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><path d=\"m6 9 6 6 6-6\"/></svg></button><input type=\"search\" placeholder=\"Name#TAG\"><button class=\"ds-go\" aria-label=\"Search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m15.5 15.5 5 5\"/></svg></button><div class=\"ds-regions\"><button>NA</button><button aria-pressed=\"true\">EUW</button><button>EUNE</button><button>KR</button><button>BR</button></div></div>",
-      "css": ".ds-search { position: relative; display: flex; padding-bottom: 60px; } .ds-search > button, .ds-search input { min-height: 34px; padding: 6px 12px; background: #0c0d12; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 14px 'Segoe UI Variable Text', 'Segoe UI', sans-serif; cursor: pointer; } .ds-search .ds-region { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 10px; border-right: 0; font: 700 13px 'Saira Condensed', sans-serif; letter-spacing: 0.06em; color: #9c9eae; } .ds-search .ds-region[aria-expanded='true'] { background: #1e202b; color: #f4f4f6; } .ds-search input { width: 150px; cursor: text; } .ds-search input::placeholder { color: #9c9eae; } .ds-search .ds-go { display: grid; place-items: center; padding: 0 10px; border-left: 0; background: #1e202b; } .ds-search .ds-go:hover { background: #282b38; } .ds-regions { position: absolute; top: 38px; left: 0; display: grid; grid-template-columns: repeat(5, minmax(52px, 1fr)); gap: 4px; padding: 8px; background: #16171f; border: 1px solid #2b2d3b; } .ds-regions button { min-height: 34px; padding: 0 8px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; font: 700 13px 'Saira Condensed', sans-serif; letter-spacing: 0.06em; color: #9c9eae; cursor: pointer; } .ds-regions button[aria-pressed='true'] { background: #f4f4f6; border-color: #f4f4f6; color: #0c0d12; } .ds-search :focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; caret-color: #ff2d55; }"
+      "css": ".ds-search { position: relative; display: flex; padding-bottom: 60px; } .ds-search > button, .ds-search input { min-height: 34px; padding: 6px 12px; background: #0c0d12; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 14px 'Segoe UI Variable Text', 'Segoe UI', sans-serif; cursor: pointer; } .ds-search .ds-region { border-radius: 2px 0 0 2px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 10px; border-right: 0; font: 700 13px 'Saira Condensed', sans-serif; letter-spacing: 0.06em; color: #9c9eae; } .ds-search .ds-region[aria-expanded='true'] { background: #1e202b; color: #f4f4f6; } .ds-search input { width: 150px; border-radius: 0; cursor: text; } .ds-search input::placeholder { color: #9c9eae; } .ds-search .ds-go { border-radius: 0 2px 2px 0; display: grid; place-items: center; padding: 0 10px; border-left: 0; background: #1e202b; } .ds-search .ds-go:hover { background: #282b38; } .ds-regions { position: absolute; top: 38px; left: 0; display: grid; grid-template-columns: repeat(5, minmax(52px, 1fr)); gap: 1px; background: #2b2d3b; border: 1px solid #2b2d3b; border-radius: 2px; } .ds-regions button { min-height: 32px; padding: 0 8px; background: #1e202b; border: 0; border-radius: 0; font: 700 13px 'Saira Condensed', sans-serif; letter-spacing: 0.06em; color: #9c9eae; cursor: pointer; } .ds-regions button[aria-pressed='true'] { background: #f4f4f6; color: #0c0d12; } .ds-search :focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; caret-color: #ff2d55; }"
     },
     {
       "name": "Score Bug",
@@ -424,7 +429,7 @@
   ],
   "narrative": {
     "northStar": "The Broadcast Booth",
-    "overview": "Rift is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. Everywhere else the app is standings graphics: flat, square bars stacked 2 to 4px apart on a near-black ground, each carrying a name plate and one big number, so the art and one red signal carry the energy.\n\nDensity is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a verdict tile reads 66% beside BETTER, a champion row reads S, a portrait, AHRI / MID and 52.4%. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a verdict's meaning, a patch line) and never runs longer than 72 characters. Choices are made by pressing what you see: segmented rows, grids and portrait pickers, never a dropdown.\n\nThe world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Rift leads with the moment, not the menu.",
+    "overview": "Rift is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. Everywhere else the app is standings graphics: flat, square bars stacked 2 to 4px apart on a near-black ground, each carrying a name plate and one big number, so the art and one red signal carry the energy.\n\nDensity is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a verdict tile reads 66% beside BETTER, a champion row reads S, a portrait, AHRI / MID and 52.4%. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a verdict's meaning, a patch line) and never runs longer than 72 characters. Choices are made by pressing what you see: toolbars, toolbar grids and portrait pickers, never a dropdown.\n\nThe world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Rift leads with the moment, not the menu.",
     "keyCharacteristics": [
       "A score-bug top bar with a red RIFT block and a live tally tab.",
       "Stages: champion splash art under a left-to-right ground scrim, with a display title and lower thirds.",
@@ -433,7 +438,8 @@
       "Saira Condensed caps for names, numbers and labels; Segoe for the rare sentence.",
       "Square corners, flat bars, no shadows.",
       "One on-air red, used for the live moment and nothing else; blue for ally, win and better, rose for enemy, loss and worse.",
-      "Segmented buttons, grids and portrait pickers instead of dropdowns."
+      "Toolbars (joined rows and grids of choices) and portrait pickers instead of dropdowns.",
+      "Lane icons drawn for Rift where a role is scanned, words where it is read."
     ],
     "rules": [
       {
@@ -474,13 +480,14 @@
       "Do use Saira Condensed caps for names, numbers and labels, and Segoe UI Variable for sentences.",
       "Do write labels and numbers instead of sentences; when a sentence is needed, keep it plain and under 72ch.",
       "Do pair every colour signal with a letter, arrow or word (W/L, tier letter, buff/nerf arrow, BETTER/WORSE).",
-      "Do offer choices as segmented rows, button grids or portrait pickers, with the selected one in Paper.",
+      "Do offer choices as toolbars, toolbar grids or portrait pickers, with the selected one in Paper.",
+      "Do use a lane icon where a role is scanned (role pickers and filters, lineups, a standings role line) and the word where it is read (headings, sentences, lower thirds); an icon alone carries the role's name.",
       "Do hold Saira number columns still with fixed column widths, since Saira has no tabular figures.",
       "Do keep corners square (2px on form controls only) and surfaces flat, stepping Ground, Bar, Raise for depth.",
       "Do draw icons as authored 24-grid SVGs with a 2px square-capped stroke.",
       "Do keep mock data badged in Mock Amber.",
       "Do disable a feature that cannot work yet at 50% opacity with no explanation.",
-      "Do honour reduced motion: the tally, calling pulse, search stripes and loading sweep stop."
+      "Do honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop."
     ],
     "donts": [
       "Don't use red on static pages, headings, chart marks, selected states or decoration.",
@@ -490,7 +497,8 @@
       "Don't add a sentence explaining why a feature is switched off.",
       "Don't use colour stripes down the side of cards, rows or callouts.",
       "Don't use gradient text.",
-      "Don't use glyph or emoji icons, or an icon font.",
+      "Don't use glyph or emoji icons, an icon font, or Riot's own position icons.",
+      "Don't round the buttons inside a toolbar; only its outer corners take the 2px.",
       "Don't add shadows or glows to lift a surface.",
       "Don't round bars, panels, lower thirds, plates or broadcast buttons.",
       "Don't set sentences in Saira caps or stats in Segoe.",
