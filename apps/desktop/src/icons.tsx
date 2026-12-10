@@ -43,6 +43,7 @@ const PATHS = {
     </>
   ),
   note: () => <path d="M5 4h14v12l-4 4H5zM15 20v-4h4" />,
+  alert: () => <path d="M12 3 2 20h20zM12 10v4M12 17v1" />,
   // The lanes. Top, Mid and Bot are the map: its corner or its diagonal drawn solid, the rest faint.
   top: () => (
     <>

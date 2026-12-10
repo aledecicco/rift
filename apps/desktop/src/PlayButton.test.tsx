@@ -55,6 +55,7 @@ describe("PlayButton", () => {
     const calls = serve("idle");
     render(() => <PlayButton games={[]} now={() => new Date(2026, 0, 5, 18).getTime()} pollMs={60_000} />);
     expect(await screen.findByText("Fresh")).toBeTruthy();
+    await waitFor(async () => expect((await button()).className).toBe("play-button idle fresh"));
 
     const first = within(screen.getByRole("group", { name: "First role" }));
     expect(first.getByRole("button", { name: "Mid" }).getAttribute("aria-pressed")).toBe("true");
@@ -65,6 +66,7 @@ describe("PlayButton", () => {
     expect(first.getByRole("button", { name: "Mid" }).getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(await button());
     await waitFor(async () => expect(await label()).toBe("Stop"));
+    expect((await button()).className, "the form shows only while ready to queue").toBe("play-button searching");
     expect(calls).toEqual([{ roles: ["JUNGLE", "TOP"] }]);
     expect(localStorage.getItem("rift.roles")).toBe('["JUNGLE","TOP"]');
 
@@ -124,6 +126,8 @@ describe("PlayButton", () => {
     expect(await screen.findByText("Game 4 · hard spot")).toBeTruthy();
     expect(screen.getByText(/After 2 or more losses in a row you win 0.0%/)).toBeTruthy();
     expect(document.querySelector(".session")?.className).toBe("session tired");
+    await waitFor(async () => expect((await button()).className).toBe("play-button idle tired"));
+    expect(((await button()) as HTMLButtonElement).disabled, "a warning, never a block").toBe(false);
   });
 
   test("waits for the client, and is idle during a game", async () => {

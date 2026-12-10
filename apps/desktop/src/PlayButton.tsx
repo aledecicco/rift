@@ -33,9 +33,9 @@ function detected(games: GameRecord[]): [Role, Role] {
 }
 
 /**
- * Queues the player from Rift, ringed by how their session stands: games played, and a warmer
- * colour when their own record says they do worse in their situation now. It describes the player,
- * never the match.
+ * Queues the player from Rift, dressed by how their session stands: inviting when it is fresh,
+ * hazard-framed when their own record says they do worse in their situation now. It describes the
+ * player, never the match, and never stops the click.
  */
 export function PlayButton(props: { games: GameRecord[]; now?: () => number; pollMs?: number }) {
   const now = () => (props.now ?? Date.now)();
@@ -92,8 +92,9 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
         return "Play";
     }
   };
-  const usable = () =>
-    phase() === "idle" || phase() === "lobby" || phase() === "searching" || phase() === "ready_check";
+  /** Ready to queue: the only time the button wears the session's form. */
+  const ready = () => phase() === "idle" || phase() === "lobby";
+  const usable = () => ready() || phase() === "searching" || phase() === "ready_check";
   const decline = () => {
     setError("");
     declineMatch().then(
@@ -107,11 +108,11 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
       <div class="play-row">
         <button
           type="button"
-          class={["play-button", phase() ?? "offline"]}
+          class={["play-button", phase() ?? "offline", { [form().form]: ready() }]}
           disabled={!usable()}
           onClick={() => void act()}
         >
-          <Show when={phase() === "idle" || phase() === "lobby"}>
+          <Show when={ready()}>
             <Icon name="play" size={28} />
           </Show>
           <span>{label()}</span>
@@ -148,7 +149,12 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
       </div>
       <div class={["session", form().form]}>
         <span class="third">
-          <b>Form</b>
+          <b>
+            <Show when={form().form === "tired"}>
+              <Icon name="alert" size={16} />
+            </Show>
+            Form
+          </b>
           <span class="form">{FORM_TEXT[form().form](form().played)}</span>
         </span>
       </div>
