@@ -334,7 +334,10 @@ mod tests {
         broken["allPlayers"][3]["team"] = 100.into();
         let plain = game(vec![]).await;
 
-        assert_eq!(poll(&http, &format!("http://{closed}")).await.unwrap_err(), Failure::Refused);
+        // Windows retries a connection to a closed port for about two seconds before it reports
+        // the refusal, so that case gets a client that waits longer than a poll does.
+        let patient = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().unwrap();
+        assert_eq!(poll(&patient, &format!("http://{closed}")).await.unwrap_err(), Failure::Refused);
         assert_eq!(failure(vec![answer(&fixture("early")).set_delay(SLOW)]).await, Failure::TimedOut);
         assert_eq!(failure(vec![silent()]).await, Failure::Status(404));
         let unreadable = failure(vec![ResponseTemplate::new(200).set_body_string("{")]).await;
