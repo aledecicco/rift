@@ -285,8 +285,10 @@ describe("App", () => {
     render(() => <App />);
     await openChampions(user);
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Rank" }), "DIAMOND");
+    const ranks = within(screen.getByRole("group", { name: "Rank" }));
+    await user.click(ranks.getByRole("button", { name: "Diamond" }));
     await expect.poll(championOrder).toEqual(["Wukong", "Ahri"]);
+    expect(ranks.getByRole("button", { name: "Diamond" }).getAttribute("aria-pressed")).toBe("true");
     expect(calls.filter((c) => c.cmd === "stats").map((c) => c.args)).toContainEqual({ rank: "DIAMOND" });
   });
 

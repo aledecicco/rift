@@ -46,13 +46,6 @@ export function TierList(props: Props) {
             )}
           </For>
         </fieldset>
-        <select
-          aria-label="Rank"
-          value={props.rank}
-          onChange={(e) => props.onRank(e.currentTarget.value as RankFilter)}
-        >
-          <For each={RANKS}>{(r) => <option value={r}>{r === "ALL" ? "All ranks" : titleCase(r)}</option>}</For>
-        </select>
         <input
           type="search"
           aria-label="Search champion"
@@ -60,6 +53,15 @@ export function TierList(props: Props) {
           value={query()}
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
+        <fieldset class="segmented rank-filter" aria-label="Rank">
+          <For each={RANKS}>
+            {(r) => (
+              <button type="button" aria-pressed={props.rank === r ? "true" : "false"} onClick={() => props.onRank(r)}>
+                {r === "ALL" ? "All ranks" : titleCase(r)}
+              </button>
+            )}
+          </For>
+        </fieldset>
       </nav>
       <table>
         <thead>

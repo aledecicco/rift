@@ -1010,12 +1010,15 @@ tbody tr:hover {
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px 8px;
   margin-bottom: 12px;
 }
 .toolbar input[type="search"] {
   margin-left: auto;
   width: 220px;
+}
+.toolbar .rank-filter {
+  flex-basis: 100%;
 }
 .segmented {
   display: flex;

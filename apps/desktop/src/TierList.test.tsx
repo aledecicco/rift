@@ -85,6 +85,27 @@ describe("TierList", () => {
     expect(screen.queryByText(/±/)).toBeNull();
   });
 
+  test("picks a rank in one click, with every rank on screen", async () => {
+    const { user, onRank } = show();
+    const ranks = within(screen.getByRole("group", { name: "Rank" }));
+    expect(ranks.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "All ranks",
+      "Iron",
+      "Bronze",
+      "Silver",
+      "Gold",
+      "Platinum",
+      "Emerald",
+      "Diamond",
+      "Master",
+      "Grandmaster",
+      "Challenger",
+    ]);
+    expect(ranks.getByRole("button", { name: "All ranks" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(ranks.getByRole("button", { name: "Grandmaster" }));
+    expect(onRank).toHaveBeenCalledWith("GRANDMASTER");
+  });
+
   test("opens a champion", async () => {
     const { user, onOpen } = show();
     await user.click(screen.getByRole("button", { name: "Wukong" }));
