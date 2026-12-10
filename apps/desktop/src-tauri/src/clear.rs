@@ -152,6 +152,43 @@ mod tests {
         assert_eq!(timer.camps(), Vec::<f64>::new(), "no clear after the window");
     }
 
+    /// The readings of a recorded game, cut by `scripts/clear-fixture.sh`: game time, gold in hand,
+    /// deaths, and kills plus assists, about once a second.
+    fn recorded(name: &str) -> Vec<LiveGame> {
+        let path = format!("{}/fixtures/clear/{name}.jsonl", env!("CARGO_MANIFEST_DIR"));
+        let mut me = lcu::scoreboard::Line { me: true, ..crate::history::tests::line("Viego", 0) };
+        std::fs::read_to_string(path)
+            .unwrap()
+            .lines()
+            .map(|line| {
+                let (time, gold, deaths, takedowns): (f64, f64, u32, u16) = serde_json::from_str(line).unwrap();
+                (me.kills, me.assists) = (takedowns, 0);
+                let mut game = at(time, 0);
+                #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "gold in hand is small")]
+                let gold = gold as u32;
+                (game.current_gold, game.deaths) = (gold, deaths);
+                game.teams[0].players.push(me.clone());
+                game
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_recorded_full_clear_from_red_is_six_camps_and_nothing_after() {
+        let mut timer = ClearTimer::default();
+        for game in recorded("red-start") {
+            timer.update(&game);
+        }
+        // Red, krugs, raptors, wolves, blue and gromp, each at the reading where its last gold showed.
+        // After them come an assist at 3:42, a back at 4:11, a second clear and a kill at 5:22.
+        let last_gold_seen = [91.34, 118.67, 145.08, 169.40, 190.70, 203.84];
+        let camps = timer.camps();
+        assert_eq!(camps.len(), last_gold_seen.len(), "{camps:?}");
+        for (camp, seen) in camps.iter().zip(last_gold_seen) {
+            assert!(seen - 1.1 < *camp && *camp <= seen, "{camp} against {seen}");
+        }
+    }
+
     #[test]
     fn splits_against_the_fastest_clear() {
         let fastest = [100.0, 120.0, 140.0];
