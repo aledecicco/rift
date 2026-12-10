@@ -9,6 +9,8 @@ interface Props {
   rank: RankFilter;
   /** Roles the champion is played in, most played first. Must not be empty. */
   roles: Role[];
+  /** Hears the role picked from the tabs, for what follows the build's role. */
+  onRole?: (role: Role) => void;
   /** True during champion select, the only time the player imports. */
   canImport: boolean;
 }
@@ -61,6 +63,7 @@ export function BuildPanel(props: Props) {
                   class={{ active: role() === r }}
                   onClick={() => {
                     setChosen(r);
+                    props.onRole?.(r);
                     setStatus(null);
                   }}
                 >

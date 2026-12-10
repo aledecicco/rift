@@ -2391,6 +2391,17 @@ tbody tr:hover {
   letter-spacing: 0.06em;
   color: var(--dim);
 }
+.pace-panel .you {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pace-panel .you.ahead {
+  color: var(--blue-ink);
+}
+.pace-panel .you.behind {
+  color: var(--rose);
+}
 .curves {
   margin: 0;
   padding: 0;

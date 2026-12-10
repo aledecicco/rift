@@ -819,7 +819,7 @@ export async function installPreview() {
             patch: catalog.patch,
             rank: a.rank,
             games: 3200,
-            cs: Array.from({ length: 30 }, (_, m) => ({ low: (m + 1) * 5.4, mid: (m + 1) * 6.3, high: (m + 1) * 7.2 })),
+            cs: Array.from({ length: 30 }, (_, m) => ({ low: (m + 1) * 5.6, mid: (m + 1) * 6.1, high: (m + 1) * 6.5 })),
             gold: Array.from({ length: 30 }, (_, m) => ({
               low: 500 + m * 330,
               mid: 500 + m * 380,

@@ -99,7 +99,20 @@ function serve(response: ChampionDetail | string) {
   mockIPC((cmd, args) => {
     asked.push({ cmd, ...(args as object) });
     if (cmd === "build") return ahriBuild();
-    if (cmd === "benchmark") return null;
+    if (cmd === "games") return [];
+    if (cmd === "benchmark") {
+      const cs = Array.from({ length: 20 }, (_, i) => ({ low: i * 6, mid: (i + 1) * 7, high: i * 8 }));
+      return {
+        champion: 103,
+        role: "MIDDLE",
+        patch: "16.23",
+        rank: "ALL",
+        games: 900,
+        cs,
+        gold: [],
+        core_item_times: [],
+      };
+    }
     if (cmd !== "champion") throw new Error(`unexpected command ${cmd}`);
     if (typeof response === "string") throw response;
     return response;
@@ -175,8 +188,9 @@ describe("ChampionPage", () => {
     expect(shown()).toBe("RSpirit Rush");
   });
 
-  test("lists roles by games played and builds the most played", async () => {
+  test("lists roles by games played, and builds and paces the most played until another is picked", async () => {
     const asked = serve(ahri);
+    const user = userEvent.setup();
     render(() => (
       <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={() => {}} />
     ));
@@ -191,8 +205,13 @@ describe("ChampionPage", () => {
     expect(within(table).getByText("52.3%")).toBeTruthy();
     expect(await screen.findByText("Q › E › W")).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
-    expect(await screen.findByText("Typical pace · Mid")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Pace · Mid" })).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "benchmark", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
+
+    await user.click(screen.getByRole("button", { name: "Support" }));
+    expect(await screen.findByRole("heading", { name: "Pace · Support" })).toBeTruthy();
+    expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "UTILITY", rank: "ALL" });
+    expect(asked).toContainEqual({ cmd: "benchmark", slug: "Ahri", role: "UTILITY", rank: "ALL" });
   });
 
   test("offers imports only during champion select", async () => {
