@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { matchLine, matchOf, ownLines, profileLines, recordLine } from "./gameline";
 import { caps, catalog } from "./testing/fixtures";
-import { death, game } from "./testing/games";
+import { death, game, scoreboard } from "./testing/games";
 import { events, minute, timeline } from "./testing/timelines";
 
 const NOW = 1_700_000_000_000;
@@ -51,6 +51,13 @@ describe("recordLine", () => {
     expect(recordLine(game(), t, null, catalog)).toMatchObject({ level: 16, kills: 2, assists: 3, badges: [penta] });
     expect(recordLine(game(), timeline({ badges: null }), null, catalog).badges).toEqual([]);
     expect(recordLine(game({ skin: 7 }), null, null, catalog).skin, "the skin the player wore").toBe(7);
+  });
+
+  test("takes the score and level from the scoreboard the game showed at its end", () => {
+    const t = timeline({ me: [{ ...minute(14), level: 12 }], events: events("kill", 3, 1) });
+    const line = recordLine(game({ teams: scoreboard(), deaths: [death()] }), t, null, catalog);
+    expect(line).toMatchObject({ kills: 5, deaths: 2, assists: 9, level: 16, cs: 211 });
+    expect(line.items, "the build comes with names, from the stats server").toBeNull();
   });
 
   test("takes Riot's score and build from the player's profile, and keeps the record", () => {

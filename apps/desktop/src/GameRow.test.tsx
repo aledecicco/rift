@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Detail, GameRow } from "./GameRow";
 import { type GameLine, matchLine, recordLine } from "./gameline";
 import { caps, capsGame, catalog } from "./testing/fixtures";
-import { death, game } from "./testing/games";
+import { death, game, scoreboard, scoreboardTeams } from "./testing/games";
 import { minute, timeline } from "./testing/timelines";
 
 afterEach(async () => {
@@ -19,7 +19,7 @@ const HOUR = 3_600_000;
 const [ahri, aram] = caps(NOW).matches;
 if (!ahri || !aram) throw new Error("fixture");
 
-/** Answers the teams of a game, and counts the asks. */
+/** Answers the teams of a game, from Riot's record or the player's own, and counts the asks. */
 function serve() {
   const asked: unknown[] = [];
   mockIPC(
@@ -27,6 +27,10 @@ function serve() {
       if (cmd === "match_detail") {
         asked.push(args);
         return capsGame();
+      }
+      if (cmd === "recorded_teams") {
+        asked.push(args);
+        return scoreboardTeams();
       }
       if (cmd === "benchmark") return null;
       throw new Error(`unexpected ${cmd}`);
@@ -138,7 +142,7 @@ describe("GameRow", () => {
     const asked = serve();
     const user = userEvent.setup();
     const mine = recordLine(game({ game_id: 7_200_000_014 }), null, ahri, catalog);
-    row(mine);
+    row(mine, { detail: detail({ online: true }) });
     const name = within(bar()).getByRole("button", { name: "Ahri" });
     const panel = document.getElementById(name.getAttribute("aria-controls") ?? "") as HTMLElement;
     expect(panel.hidden).toBe(true);
@@ -155,6 +159,43 @@ describe("GameRow", () => {
     expect(panel.hidden).toBe(true);
     await user.click(name);
     expect(asked, "asked once").toHaveLength(1);
+  });
+
+  test("opens a recorded game on the scoreboard it kept, the same without the stats server", async () => {
+    const asked = serve();
+    row(recordLine(game({ teams: scoreboard(), deaths: [death()] }), null, null, catalog), { open: true });
+    const shown = within(bar());
+    expect(shown.getByText("5 / 2 / 9"), "the score the game showed, not the deaths alone").toBeTruthy();
+    expect(shown.getByTitle("Champion level").textContent).toBe("16");
+
+    const panel = document.querySelector(".game-detail") as HTMLElement;
+    expect(within(panel).getByRole("region", { name: "Game review" })).toBeTruthy();
+    const [ours, theirs] = (await within(panel).findAllByRole("table")) as HTMLElement[];
+    expect(asked).toEqual([{ endedAt: 1_700_000_000_000 }]);
+    expect(within(ours as HTMLElement).getByText("Victory"), "the player's team first").toBeTruthy();
+    expect(within(theirs as HTMLElement).getByText("Defeat")).toBeTruthy();
+    const me = (ours as HTMLElement).querySelector('tr[aria-current="true"]') as HTMLElement;
+    expect(me.querySelector(".portrait img")?.getAttribute("src"), "in the skin they wore").toBe(
+      "https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/Ahri_14.jpg",
+    );
+    const headers = within(ours as HTMLElement)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(headers, "no gold or damage, which the live game shows no one").toEqual([
+      "Player",
+      "K / D / A",
+      "CS",
+      "Items",
+    ]);
+  });
+
+  test("leaves Riot's record of the player's own game to the stats server", () => {
+    const asked = serve();
+    row(recordLine(game({ game_id: 7_200_000_014 }), null, ahri, catalog), { open: true });
+    const panel = document.querySelector(".game-detail") as HTMLElement;
+    expect(within(panel).getByRole("region", { name: "Game review" })).toBeTruthy();
+    expect(within(panel).queryByRole("table")).toBeNull();
+    expect(asked).toEqual([]);
   });
 
   test("starts open when asked, and leaves the teams out without a Riot ID to ask with", async () => {

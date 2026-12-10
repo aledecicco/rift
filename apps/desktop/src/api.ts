@@ -29,6 +29,7 @@ import type {
   Role,
   StatsResponse,
   Submitted,
+  Teams,
   Timelines,
 } from "./types";
 
@@ -87,6 +88,8 @@ export const onLiveGame = (callback: (players: LivePlayer[] | null) => void) =>
 
 /** The player's games recorded on this computer, newest first. */
 export const fetchGames = () => invoke<GameRecord[]>("games");
+/** Both teams of one of the player's recorded games, as the game showed them; null for a game recorded without them. */
+export const fetchRecordedTeams = (endedAt: number) => invoke<Teams | null>("recorded_teams", { endedAt });
 /** Calls back when a game ends and has been recorded. Resolves to the function that stops listening. */
 export const onGames = (callback: () => void) => listen("games", () => callback());
 /** Opens the game's replay and films its highlights, one video each; progress comes through `onClips`. */

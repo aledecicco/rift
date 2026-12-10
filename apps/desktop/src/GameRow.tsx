@@ -5,7 +5,7 @@ import type { Rarity } from "./badges";
 import { GameReview } from "./GameReview";
 import type { GameLine } from "./gameline";
 import { Icon, LANE_ICON } from "./icons";
-import { Teams } from "./MatchDetails";
+import { Teams, type TeamsSource } from "./MatchDetails";
 import { ago, duration, kda, queueLabel } from "./profile";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog } from "./types";
@@ -14,6 +14,7 @@ import type { Catalog } from "./types";
 export interface Detail {
   /** The Riot ID Riot's record of the game is asked with, their line marked; null when the teams cannot be asked for. */
   owner: string | null;
+  /** The stats server answers, which Riot's record of the player's own games needs. */
   online: boolean;
   /** How rare each badge is, by id; empty without the stats server. */
   rarity: Map<string, Rarity>;
@@ -60,10 +61,14 @@ export function GameRow(props: Props) {
     const { kills, deaths, assists } = l();
     return kills !== null && assists !== null ? { kills, deaths, assists } : null;
   };
-  const teams = () => {
-    const match = l().match;
-    const owner = "detail" in props ? props.detail.owner : null;
-    return match && owner ? { ...match, owner } : null;
+  /** The player's own record of the game when it holds both teams, else Riot's. */
+  const teams = (): TeamsSource | null => {
+    if (!("detail" in props)) return null;
+    const { record, match } = l();
+    if (record?.teams) return { kind: "recorded", endedAt: record.ended_at };
+    const owner = props.detail.owner;
+    if (!match || !owner || (record && !props.detail.online)) return null;
+    return { kind: "riot", region: match.region, owner, matchId: match.id };
   };
 
   return (
@@ -191,11 +196,9 @@ export function GameRow(props: Props) {
                 )}
               </Show>
               <Show when={teams()}>
-                {(t) => (
+                {(source) => (
                   <Teams
-                    region={t().region}
-                    owner={t().owner}
-                    matchId={t().id}
+                    source={source()}
                     catalog={props.catalog}
                     onOpenPlayer={detail().onOpenPlayer}
                     onOpenChampion={detail().onOpenChampion}

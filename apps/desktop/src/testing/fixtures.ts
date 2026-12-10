@@ -215,6 +215,7 @@ export function capsGame(): MatchDetailView {
     owner: false,
     riot_id: null,
     champion: 999,
+    skin: null,
     role: null,
     champion_level: 9,
     kills: 0,

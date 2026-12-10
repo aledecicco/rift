@@ -320,31 +320,39 @@ export interface MatchView {
   summoner_spells: SummonerSpell[];
 }
 
-/** One player's line in a game. */
+/** One player's line in a game, from Riot's record of it or the player's own. */
 export interface PlayerView {
-  /** The player whose profile the game was opened from. */
+  /** The player whose game it is. */
   owner: boolean;
   /** `null` for bots. */
   riot_id: RiotId | null;
+  /** 0 for a champion this patch does not have. */
   champion: ChampionId;
+  /** The skin worn, by Data Dragon skin number; null for the default, as in Riot's records. */
+  skin: number | null;
   role: Role | null;
   champion_level: number;
   kills: number;
   deaths: number;
   assists: number;
   creep_score: number;
-  gold: number;
-  /** Damage dealt to champions. */
-  damage: number;
+  /** Null when the game did not show it. */
+  gold: number | null;
+  /** Damage dealt to champions; null when the game did not show it. */
+  damage: number | null;
   items: Item[];
   trinket: Item | null;
   summoner_spells: SummonerSpell[];
 }
 
 export interface TeamView {
-  win: boolean;
+  /** Null when the game's end was not seen. */
+  win: boolean | null;
   players: PlayerView[];
 }
+
+/** Both teams of a game, blue side first. */
+export type Teams = [TeamView, TeamView];
 
 /** Both teams of one game. */
 export interface MatchDetailView {
@@ -455,6 +463,41 @@ export interface GameRecord {
   clear: number[];
   /** Who played it, to ask Riot for the game; null when the client could not say. */
   player: { puuid: string; region: Region } | null;
+  /**
+   * Both teams as the game showed them at its end, blue side first; null for games recorded
+   * before Rift kept them.
+   */
+  teams: [ScoreTeam, ScoreTeam] | null;
+}
+
+/** One side of a recorded game's scoreboard, top to support. */
+export interface ScoreTeam {
+  /** Null when the game's end was not seen. */
+  won: boolean | null;
+  players: ScoreLine[];
+}
+
+/** One player's line on a recorded game's scoreboard, by ids; the `recorded_teams` command resolves it for display. */
+export interface ScoreLine {
+  /** Null for bots. */
+  riot_id: RiotId | null;
+  /** Data Dragon id. */
+  champion: string;
+  role: Role | null;
+  level: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  /** Null when only the live game was seen, which shows no one's gold or damage. */
+  gold: number | null;
+  damage: number | null;
+  /** Six slots and the trinket, 0 for an empty slot. */
+  items: number[];
+  spells: [number, number] | null;
+  skin: number | null;
+  /** The player who recorded the game. */
+  me: boolean;
 }
 
 export interface Death {
