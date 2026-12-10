@@ -7,15 +7,46 @@ on:
   pull_request:
 
 jobs:
+  # What a pull request touches, so each job below runs only when the change can affect it. Pushes
+  # to main and tags always run everything, so what ships is always fully checked.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.diff.outputs.frontend }}
+      rust: ${{ steps.diff.outputs.rust }}
+      server: ${{ steps.diff.outputs.server }}
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Cheap and about what ships, so they run on every change.
+      - run: scripts/check-policy.sh
+      - run: scripts/check-paths.sh
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            for out in frontend rust server app; do echo "$out=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          files=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          echo "$files"
+          has() { echo "$files" | grep -Eq "$1" && echo true || echo false; }
+          ci='^(\.github/workflows/|scripts/)'
+          echo "frontend=$(has "$ci|^apps/desktop/(src/|e2e/|public/|index\.html|package\.json|pnpm-lock\.yaml|[^/]*\.(ts|json|js)$)")" >> "$GITHUB_OUTPUT"
+          echo "rust=$(has "$ci|\.rs$|Cargo\.(toml|lock)$|^crates/|^apps/server/|^apps/desktop/src-tauri/|^tools/")" >> "$GITHUB_OUTPUT"
+          echo "server=$(has "$ci|^apps/server/|^crates/rift-types/|Cargo\.(toml|lock)$")" >> "$GITHUB_OUTPUT"
+          echo "app=$(has "$ci|^apps/desktop/|^crates/|Cargo\.(toml|lock)$|^tools/")" >> "$GITHUB_OUTPUT"
+
   frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v7
-      - run: ../../scripts/check-policy.sh
-      - run: ../../scripts/check-paths.sh
       - uses: pnpm/action-setup@v6
         with:
           version: 12.26.0
@@ -29,6 +60,8 @@ jobs:
       - run: pnpm coverage
 
   server-image:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,6 +74,8 @@ jobs:
           exit 1
 
   rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -57,6 +92,8 @@ jobs:
       - run: cargo llvm-cov --workspace --locked --fail-under-lines 90
 
   build:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -116,6 +153,8 @@ jobs:
           path: target/release/bundle/nsis/*.exe
 
   e2e:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
