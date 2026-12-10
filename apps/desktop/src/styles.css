@@ -2535,15 +2535,18 @@ tbody tr:hover {
   font-variant-numeric: tabular-nums;
 }
 .plate-body {
-  display: grid;
-  align-content: space-between;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px 14px 12px;
   background: var(--bar);
   color: var(--dim);
   font-size: 13px;
 }
+/* Runs sit at the foot of the plate, level across a shelf row. */
 .plate-runs {
+  margin-top: auto;
+  padding-top: 2px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2556,6 +2559,76 @@ tbody tr:hover {
   padding: 3px 7px;
   background: var(--blue);
   color: #fff;
+}
+/* Rarity: the tier steps up in tone, a Dim outline to a Paper block, beside how often it is earned. */
+.rarity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font: 700 13px / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.rarity-tier {
+  justify-self: start;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  font: 700 13px / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.rarity-tier.rare {
+  background: var(--line);
+  color: var(--text);
+}
+.rarity-tier.epic {
+  border-color: var(--text);
+  color: var(--text);
+}
+.rarity-tier.legendary {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--ground);
+}
+/* Badges still to earn: unlit, a Bar row per tier with its label once, then the badges in Dim. */
+.your-badges h4 {
+  margin-top: 14px;
+}
+.to-earn {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.to-earn-tier {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bar);
+}
+.to-earn-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.to-earn-badge {
+  font: 700 15px / 1.5 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--dim);
+}
+.to-earn-share {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
 }
 .game-badges {
   margin: 0 0 14px;

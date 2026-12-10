@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
 import {
   championIcon,
+  fetchBadgeRarity,
   fetchGames,
   fetchTimelines,
   makeClips,
@@ -10,7 +11,7 @@ import {
   submitGame,
   watchMoment,
 } from "./api";
-import { badgesByGame, type Tally, tally } from "./badges";
+import { badgesByGame, type Rarity, rarities, type Tally, type Tier, tally, toEarn } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
 import { fullClear, preciseClock } from "./clear";
 import { OneThing } from "./OneThing";
@@ -60,6 +61,11 @@ export function GamesPage(props: Props) {
   });
   const badges = createMemo(() => badgesByGame(owned()));
   const badgesOf = (g: GameRecord) => badges().get(g.ended_at) ?? [];
+  // How rare each badge is comes from the Rift stats server too; without it plates show no rarity.
+  const [rarity, setRarity] = createSignal(new Map<string, Rarity>());
+  fetchBadgeRarity()
+    .then((found) => setRarity(rarities(found)))
+    .catch(() => undefined);
 
   return (
     <article class="games-page">
@@ -102,11 +108,12 @@ export function GamesPage(props: Props) {
                   game={shown()}
                   name={name}
                   badges={badgesOf(shown())}
+                  rarity={rarity()}
                   online={props.online}
                   onChange={() => setVersion((v) => v + 1)}
                 />
                 <Patterns games={games()} />
-                <YourBadges games={owned()} />
+                <YourBadges games={owned()} rarity={rarity()} />
                 <YourChampions
                   games={games()}
                   catalog={props.catalog}
@@ -146,9 +153,10 @@ function BadgeChips(props: { badges: Badge[]; max: number }) {
 
 /**
  * One badge as a plate: a lower third stood on end, its title on the light block and what it took
- * on the dark one. With a tally it also carries how often the player earned it and their runs.
+ * on the dark one. With a tally it also carries how often the player earned it and their runs, and
+ * with a rarity how rare it is in ranked games.
  */
-function BadgePlate(props: { badge: Badge; tally?: Tally }) {
+function BadgePlate(props: { badge: Badge; tally?: Tally; rarity?: Rarity }) {
   const runs = () => {
     const t = props.tally;
     return t && (t.streak > 1 || t.best > 1) ? t : null;
@@ -160,6 +168,14 @@ function BadgePlate(props: { badge: Badge; tally?: Tally }) {
         <Show when={props.tally}>{(t) => <span class="plate-count">×{t().games}</span>}</Show>
       </span>
       <span class="plate-body">
+        <Show when={props.rarity}>
+          {(r) => (
+            <span class="rarity">
+              <b class={`rarity-tier ${r().tier}`}>{r().tier}</b>
+              <span>{r().text}</span>
+            </span>
+          )}
+        </Show>
         <span>{props.badge.description}</span>
         <Show when={runs()}>
           {(t) => (
@@ -178,17 +194,50 @@ function BadgePlate(props: { badge: Badge; tally?: Tally }) {
   );
 }
 
-/** Every badge the player earned, as a shelf of plates: how often, and their runs of games in a row. */
-function YourBadges(props: { games: OwnGame[] }) {
+/**
+ * Every badge the player earned, as a shelf of plates: how often, their runs of games in a row, and
+ * how rare. Below them, the badges still to earn.
+ */
+function YourBadges(props: { games: OwnGame[]; rarity: Map<string, Rarity> }) {
   const found = () => tally(props.games);
   return (
     <Show when={found().length > 0}>
       <section class="your-badges" aria-label="Your badges">
         <h3>Your badges</h3>
         <ul class="shelf">
-          <For each={found()}>{(t) => <BadgePlate badge={t.badge} tally={t} />}</For>
+          <For each={found()}>
+            {(t) => <BadgePlate badge={t.badge} tally={t} rarity={props.rarity.get(t.badge.id)} />}
+          </For>
         </ul>
+        <BadgesToEarn tiers={toEarn(props.rarity, found())} />
       </section>
+    </Show>
+  );
+}
+
+/** The badges the player has yet to earn, unlit, a row per tier: goals, the most often earned first. */
+function BadgesToEarn(props: { tiers: [Tier, Rarity[]][] }) {
+  return (
+    <Show when={props.tiers.length > 0}>
+      <h4>Still to earn</h4>
+      <ul class="to-earn" aria-label="Badges still to earn">
+        <For each={props.tiers}>
+          {([tier, badges]) => (
+            <li class="to-earn-tier">
+              <b class={`rarity-tier ${tier}`}>{tier}</b>
+              <ul class="to-earn-badges">
+                <For each={badges}>
+                  {(r) => (
+                    <li class="to-earn-badge" title={r.badge.description}>
+                      {r.badge.title} <span class="to-earn-share">{r.text}</span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </li>
+          )}
+        </For>
+      </ul>
     </Show>
   );
 }
@@ -236,6 +285,8 @@ export function GameReview(props: {
   onChange: () => void;
   /** Badges earned in the game, shown first as the game's highlights. */
   badges?: Badge[];
+  /** How rare each badge is, by id. */
+  rarity?: Map<string, Rarity>;
   /** Whether the Rift stats server answers: the boards and usual numbers need it. */
   online?: boolean;
 }) {
@@ -260,7 +311,7 @@ export function GameReview(props: {
       </h3>
       <Show when={(props.badges ?? []).length > 0}>
         <ul class="shelf game-badges" aria-label="Badges in this game">
-          <For each={props.badges}>{(b) => <BadgePlate badge={b} />}</For>
+          <For each={props.badges}>{(b) => <BadgePlate badge={b} rarity={props.rarity?.get(b.id)} />}</For>
         </ul>
       </Show>
       <Show when={props.game.clear.length > 0}>
