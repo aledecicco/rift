@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { against, lines, timeline } from "./livescreen";
+import { against, lines, timeline } from "./liveMoments";
 import { liveView } from "./testing/fixtures";
 import type { LiveTrack, Objective } from "./types";
 

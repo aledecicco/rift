@@ -3,7 +3,7 @@ import { championArt, itemIcon } from "./api";
 import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { Icon, type IconName } from "./icons";
-import { type Against, against, type Entry, lines, OBJECTIVE_ICON, timeline } from "./livescreen";
+import { type Against, against, type Entry, lines, OBJECTIVE_ICON, timeline } from "./liveMoments";
 import { clock } from "./PacePanel";
 import { causes } from "./review";
 import type { LiveTrack, LiveView } from "./types";
