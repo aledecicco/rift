@@ -21,6 +21,29 @@ export const REGION_LABEL: Record<Region, string> = {
   VN2: "VN",
 };
 
+/** The tag Riot gives a new Riot ID on each platform; most players keep it. */
+export const DEFAULT_TAG: Record<Region, string> = {
+  BR1: "BR1",
+  EUN1: "EUNE",
+  EUW1: "EUW",
+  JP1: "JP1",
+  KR: "KR1",
+  LA1: "LAN",
+  LA2: "LAS",
+  ME1: "ME1",
+  NA1: "NA1",
+  OC1: "OCE",
+  RU: "RU",
+  SG2: "SG2",
+  TR1: "TR1",
+  TW2: "TW2",
+  VN2: "VN2",
+};
+
+/** A Riot ID as typed: a name alone takes the platform's default tag. */
+export const withTag = (typed: string, region: Region) =>
+  typed.includes("#") ? typed : `${typed}#${DEFAULT_TAG[region]}`;
+
 /**
  * Finds a player by Riot ID. It looks on the player's own region until they pick another from the
  * tag in the field, which shows every region at once.
@@ -35,7 +58,7 @@ export function PlayerSearch(props: { region: Region; onFind: (region: Region, r
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
     const id = riotId().trim();
-    if (id) props.onFind(region(), id);
+    if (id) props.onFind(region(), withTag(id, region()));
   };
   const pick = (r: Region) => {
     setChosen(r);

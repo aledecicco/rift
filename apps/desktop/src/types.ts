@@ -773,4 +773,6 @@ export interface Me {
   profile_icon: number;
   /** Null while unranked in Solo/Duo this season. */
   solo: Omit<RankedEntry, "queue"> | null;
+  /** The platform the client is signed in to; null when it does not say. */
+  region?: Region | null;
 }

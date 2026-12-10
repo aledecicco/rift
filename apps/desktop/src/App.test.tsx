@@ -80,6 +80,7 @@ function serve(
     games?: GameRecord[];
     me?: Me | null;
     queue?: QueuePhase | null;
+    profile?: (riotId: string) => unknown;
   } = {},
 ) {
   mockIPC(
@@ -110,7 +111,7 @@ function serve(
         case "me":
           return handlers.me === undefined ? fennec : handlers.me;
         case "profile":
-          return caps();
+          return handlers.profile ? handlers.profile((args as { riotId: string }).riotId) : caps();
         case "match_detail":
           return capsGame();
         case "goals":
@@ -193,6 +194,18 @@ describe("App", () => {
     const recent = screen.getByRole("region", { name: "Recent games" });
     expect(recent.querySelectorAll(".game-row")).toHaveLength(3);
     expect(within(recent).getByText("3 h ago")).toBeTruthy();
+  });
+
+  test("looks the player up on the platform the client is signed in to, over their games' region", async () => {
+    const games = [game({ ended_at: NOW - 3_600_000, game_id: 7_200_000_014 })];
+    serve({ games, me: { ...fennec, region: "LA2" }, stats: (rank) => statsFor(rank, false) });
+    render(() => <App now={() => NOW} />);
+    await expect
+      .poll(() => calls.find((c) => c.cmd === "profile")?.args)
+      .toEqual({
+        region: "LA2",
+        riotId: "Fennec#EUW",
+      });
   });
 
   test("fills the player's games in from their profile once real numbers come in, and opens both teams", async () => {
@@ -405,6 +418,20 @@ describe("App", () => {
 
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByRole("table")).toBeTruthy();
+  });
+
+  test("opens the next player at once, on its loading state, not on the last player's page", async () => {
+    serve({ profile: (id) => (id === "Caps#EUW" ? caps() : new Promise(() => {})) });
+    const user = userEvent.setup();
+    render(() => <App />);
+    const search = await screen.findByRole("searchbox", { name: "Riot ID" });
+    await user.type(search, "Caps#EUW{Enter}");
+    expect(await screen.findByRole("heading", { name: /Caps/ })).toBeTruthy();
+
+    await user.clear(search);
+    await user.type(search, "Faker#KR1{Enter}");
+    expect(await screen.findByText("Loading…")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Caps/ }), "the last player's page is gone").toBeNull();
   });
 
   test("finds a player by Riot ID and region, and opens a champion from their games", async () => {
