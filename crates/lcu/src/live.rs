@@ -422,8 +422,8 @@ const CHAMPION_PREFIX: &str = "game_character_displayname_";
 const SKIN_PREFIX: &str = "game_character_skin_displayname_";
 
 /// Why a snapshot, or a part of one, could not be read: where in the payload, and what was wrong
-/// there, as in ``allPlayers[3]: missing field `team` ``. Never holds a string from the payload, as
-/// one may be a player's name.
+/// there, as in ``allPlayers[3]: missing field `team` ``. Never holds a player's name: of the
+/// payload's strings, it holds only a champion's raw name that Rift could not read.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{path}: {message}")]
 pub struct ParseError {
@@ -453,7 +453,8 @@ impl ParseError {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
     pub game: LiveGame,
-    /// Kill feed events of an unexpected shape, which the overlay goes on without.
+    /// Other players whose champion the game names in a way Rift cannot read, and kill feed events
+    /// of an unexpected shape, which the overlay goes on without.
     pub skipped: Vec<ParseError>,
 }
 
@@ -480,27 +481,39 @@ pub fn read(data: &Value) -> Result<Snapshot, ParseError> {
         .find(|(_, p)| p.riot_id == mine)
         .ok_or_else(|| ParseError::at("activePlayer.riotId".into(), "not among allPlayers"))?;
     let champion_of = |i: usize, p: &RawPlayer| {
-        champion(p).ok_or_else(|| ParseError::at(format!("allPlayers[{i}].rawChampionName"), "names no champion"))
+        champion(p).ok_or_else(|| {
+            let raw = &p.raw_champion_name;
+            // A champion's raw name is no player's; anything else in its place is left out.
+            let shown =
+                if raw.len() <= 64 && raw.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') { raw } else { "…" };
+            ParseError::at(format!("allPlayers[{i}].rawChampionName"), &format!("names no champion: {shown}"))
+        })
     };
-    let mut players = raw
+    // The overlay is the player's own champion's, so without it there is nothing to show.
+    let my_champion = champion_of(at, me)?;
+    let mut skipped = Vec::new();
+    let mut players: Vec<LivePlayer> = raw
         .all_players
         .iter()
         .enumerate()
-        .map(|(i, p)| {
-            Ok(LivePlayer {
+        .filter_map(|(i, p)| match champion_of(i, p) {
+            Ok(champion) => Some(LivePlayer {
                 riot_id: if p.is_bot { None } else { RiotId::parse(&p.riot_id) },
-                champion: champion_of(i, p)?,
+                champion,
                 position: role(&p.position),
                 ally: p.team == me.team,
                 is_me: p.riot_id == mine,
                 skin: skin(p),
-            })
+            }),
+            Err(error) => {
+                skipped.push(error);
+                None
+            }
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect();
     // The API lists players in no fixed order, so each team goes top to support.
     players.sort_by_key(|p| (!p.ally, p.position.map_or(Role::ALL.len(), |r| r as usize)));
     let mut events = Vec::new();
-    let mut skipped = Vec::new();
     for (i, event) in raw.events.events.iter().enumerate() {
         match serde_path_to_error::deserialize(event) {
             Ok(RawEvent::Other) => {}
@@ -522,7 +535,7 @@ pub fn read(data: &Value) -> Result<Snapshot, ParseError> {
     let abilities = raw.active_player.abilities;
     let game = LiveGame {
         game_time: raw.game_data.game_time,
-        champion: champion_of(at, me)?,
+        champion: my_champion,
         position: role(&me.position),
         level: raw.active_player.level,
         ranks: [abilities.q, abilities.w, abilities.e, abilities.r].map(|a| a.ability_level),
@@ -1361,7 +1374,7 @@ mod tests {
             ),
             (
                 |d| d["allPlayers"][6]["rawChampionName"] = "Viego".into(),
-                "allPlayers[6].rawChampionName: names no champion",
+                "allPlayers[6].rawChampionName: names no champion: Viego",
             ),
         ];
         for (break_it, why) in cases {
@@ -1387,6 +1400,29 @@ mod tests {
             "unknown variant `…`, expected one of `…`; missing field `team`; integer `-3`, \"…\"",
             "a field Rift reads and a number stay"
         );
+    }
+
+    #[test]
+    fn another_player_whose_champion_has_no_name_rift_reads_is_left_out_not_the_snapshot() {
+        let mut data = fixture("mid");
+        data["allPlayers"][0]["rawChampionName"] = "Character_Zed".into();
+        data["allPlayers"][3]["rawChampionName"] = "Player3#RIFT".into();
+
+        let snapshot = read(&data).unwrap();
+
+        assert_eq!(
+            snapshot.skipped.iter().map(ToString::to_string).take(2).collect::<Vec<_>>(),
+            [
+                "allPlayers[0].rawChampionName: names no champion: Character_Zed",
+                "allPlayers[3].rawChampionName: names no champion: …",
+            ],
+            "the raw name, unless it may be something else than a champion's"
+        );
+        let expected = parse(&fixture("mid")).unwrap();
+        let others = |game: &LiveGame| game.players.iter().filter(|p| p.riot_id.is_some()).count();
+        assert_eq!(others(&snapshot.game), others(&expected) - 2);
+        assert_eq!(snapshot.game.champion, expected.champion);
+        assert_eq!(snapshot.game.teams.iter().map(|t| t.players.len()).sum::<usize>(), 8);
     }
 
     #[test]

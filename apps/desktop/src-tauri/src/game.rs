@@ -64,8 +64,8 @@ pub async fn watch<C: Future<Output = Option<Rest>>>(
     loop {
         let game = match poll(&http, &url).await {
             Ok(Snapshot { game, skipped }) => {
-                for event in skipped {
-                    throttle.warn(&format!("live client: skipped an event: {event}"));
+                for part in skipped {
+                    throttle.warn(&format!("live client: left out {part}"));
                 }
                 Some(game)
             }
@@ -128,7 +128,7 @@ async fn has_ended<C: Future<Output = Option<Rest>>>(
     }
 }
 
-/// Why the game gave no snapshot. Never holds a payload: a snapshot's error holds no string from it.
+/// Why the game gave no snapshot. Never holds the payload or a player's name.
 #[derive(Debug, PartialEq, thiserror::Error)]
 enum Failure {
     #[error("live client: connection refused")]
