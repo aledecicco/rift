@@ -6,6 +6,7 @@
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type {
+  Badge,
   BuildView,
   Catalog,
   ChampionDetail,
@@ -323,6 +324,48 @@ function badgeBoards() {
       yours: { rank: 12, games: 1, name: player("Fennec") },
     },
   ];
+}
+
+/**
+ * How often ranked players earn each of the server's badges, made up for the preview with
+ * `?online=1`: one in this many games, across every tier.
+ */
+function badgeRarity() {
+  const of = 48_000;
+  const badge = (id: string, title: string, description: string): Badge => ({ id, title, description });
+  const every: [Badge, number][] = [
+    [BADGES.penta, 1_400],
+    [BADGES.hp, 14],
+    [BADGES.main, 70],
+    [badge("unstoppable", "Unstoppable", "Lived through three crowd control effects in one fight"), 45],
+    [BADGES.immortal, 30],
+    [badge("gray-screen", "Gray Screen Enjoyer", "Spent a quarter of the game dead"), 8],
+    [BADGES.matrix, 6],
+    [badge("one-button", "One Button", "A multikill with a single spell"), 120],
+    [badge("flash-forward", "Flash Forward", "A multikill right after an aggressive Flash"), 160],
+    [badge("delivery", "Delivery Service", "Knocked an enemy into your team, and they died"), 18],
+    [badge("one-v-x", "1vX", "Three kills while outnumbered"), 95],
+    [badge("level-1", "Level 1 Menace", "A takedown before the jungle camps spawned"), 40],
+    [badge("fountain", "Fountain Diver", "A takedown in the enemy fountain"), 900],
+    [badge("smiteless", "Smiteless", "Stole an epic monster without Smite"), 2_400],
+    [badge("solo-baron", "Solo Baron", "Killed Baron alone"), 6_000],
+    [badge("backdoor", "Backdoor", "Killed the Nexus while outnumbered"), 3_100],
+    [badge("open-nexus", "Open Nexus, Still Won", "Won after your Nexus was open"), 220],
+    [badge("kill-deficit", "Down 15, Still Won", "Won after trailing by 15 kills"), 380],
+    [badge("lost-inhibitor", "Lost an Inhibitor, Still Won", "Won after losing an inhibitor"), 11],
+    [badge("four-v-five", "4v5 Victory", "Won with a teammate away"), 120],
+    [badge("dance", "Dance Partner", "Danced with the Rift Herald"), 260],
+    [BADGES.ninja, 9],
+    [BADGES.yeet, 22],
+    [badge("wave-eater", "Wave Eater", "Killed 20 minions in 3 seconds"), 600],
+    [badge("turret-hugger", "Turret Hugger", "Three kills under your own turret"), 75],
+    [badge("thief", "Thief", "Stole two enemy buffs"), 28],
+    [badge("mejais", "Full Mejai's", "Fully stacked Mejai's Soulstealer in time"), 700],
+    [badge("assist-machine", "Assist Machine", "12 assists in a row without dying"), 330],
+    [badge("sweeper", "Sweeper", "Cleared three wards with one Oracle Lens sweep"), 150],
+    [badge("ping-spammer", "Ping Spammer", "Pinged 150 times"), 12],
+  ];
+  return every.map(([b, n]) => ({ badge: b, games: Math.round(of / n), of }));
 }
 
 function build(role: Role): BuildView {
@@ -779,6 +822,8 @@ export async function installPreview() {
           return online ? boards(a.role as Role, catalog) : [];
         case "badge_boards":
           return online ? badgeBoards() : [];
+        case "badge_rarity":
+          return online ? badgeRarity() : [];
         case "plugin:event|listen":
         case "plugin:event|unlisten":
           return 0;

@@ -215,6 +215,24 @@ components:
     textColor: "{colors.ground}"
     typography: "{typography.label}"
     padding: "1px 6px"
+  rarity-common:
+    textColor: "{colors.dim}"
+    typography: "{typography.label}"
+    padding: "3px 7px"
+  rarity-rare:
+    backgroundColor: "{colors.line}"
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
+    padding: "3px 7px"
+  rarity-epic:
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
+    padding: "3px 7px"
+  rarity-legendary:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.ground}"
+    typography: "{typography.label}"
+    padding: "3px 7px"
   earlier-patch-head:
     backgroundColor: "{colors.bar}"
     typography: "{typography.third}"
@@ -271,9 +289,9 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 - **Bar** (`bar`): every panel, section, standings row, tile and rundown row, the score bug, the value half of a lower third, a badge plate's body.
 - **Raise** (`raise`): controls, slots, chips, kit stat values and suggestion rows sitting on a bar; a row's hover.
 - **Raise Hover** (`raise-hover`) and **Line Hover** (`line-hover`): the default control's hover fill and border.
-- **Line** (`line`): 1px rules between rows and around controls.
-- **Paper** (`text`): primary text, the label half of a lower third, a badge plate's title, the active tab underline, every selected segment, kit key or portrait, the focus ring.
-- **Dim** (`dim`): inactive tabs and segments, labels, table headers, meta lines, a badge plate's description.
+- **Line** (`line`): 1px rules between rows and around controls; the Rare rarity block and the Common rarity outline.
+- **Paper** (`text`): primary text, the label half of a lower third, a badge plate's title, the Legendary rarity block and the Epic outline, the active tab underline, every selected segment, kit key or portrait, the focus ring.
+- **Dim** (`dim`): inactive tabs and segments, labels, table headers, meta lines, a badge plate's description, the badges still to earn.
 - **Mock Amber** (`mock-amber`): the MOCK STATS badge only, so placeholder data is never mistaken for real numbers.
 
 ### Named Rules
@@ -365,7 +383,9 @@ Five keys in a five-across grid, 4px apart, one tab each (P, Q, W, E, R) in a `t
 One finding per Bar tile, auto-filled at 220px: a Dim label, the win rate as a 52px hero (Ally Blue Ink when better, Rose when worse), a call chip beside it (BETTER on blue with an up arrow, WORSE on rose with a down arrow, SAME on Raise in Dim), a Dim label with the rate it is measured against, then one plain sentence on what it means. Used for Your patterns on Games and for Insights.
 
 ### Badge Plates
-A lower third stood on end, collected on a shelf (auto-filled at 190px, 4px apart, rows aligned by subgrid). The title block is Paper with Ground Saira 28px caps and a ×count; the body below is Bar with a Dim 13px description and the running-streak chip (Ally Blue, white Saira 13px caps, N IN A ROW). Inside a game they shrink to a 22px title over a Raise body. In game lists they appear as small Paper badge chips (12px caps).
+A lower third stood on end, collected on a shelf (auto-filled at 190px, 4px apart, rows aligned by subgrid). The title block is Paper with Ground Saira 28px caps and a ×count; the body below is Bar with the rarity label, a Dim 13px description and, at its foot, the running-streak chip (Ally Blue, white Saira 13px caps, N IN A ROW). Inside a game they shrink to a 22px title over a Raise body. In game lists they appear as small Paper badge chips (12px caps).
+- **Rarity label:** the first line of the body, only when the rarity is known. The tier is a 13px Saira caps label, beside how often ranked players earn the badge as a plain figure: 1 IN 1,400 GAMES, or a percentage from 1 in 3 up. Rarity steps up in tone, never in colour: Common is Dim text in a Line outline, Rare a Line block with Paper text, Epic Paper text in a Paper outline, Legendary a Paper block with Ground text. The word always names the tier.
+- **Still to earn:** under the shelf, the badges the player has not earned sit unlit. Each tier gets one Bar row with its rarity label once, then each badge's name in 15px Dim Saira caps with its share at 13px, the most often earned first. The name's tooltip says what the badge takes.
 
 ### Rundown Rows
 Bar rows at least 64px tall: a vertical Saira label in Dim reading bottom-up behind a 1px rule, a portrait, a bold name with a result chip, a meta line, and a chevron.
@@ -437,3 +457,4 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Don't** set sentences in Saira caps or stats in Segoe.
 - **Don't** rely on `tabular-nums` to align Saira numbers.
 - **Don't** return to the navy-and-gold sidebar look this system replaced.
+- **Don't** colour rarity the loot way (gold, purple, blue): tiers step from Dim to Paper so blue keeps meaning your side.

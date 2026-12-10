@@ -88,6 +88,8 @@ struct AppState {
     patch_notes: Mutex<HashMap<Patch, Arc<OnceCell<patch_notes::PatchNotes>>>>,
     /// The build the overlay follows, chosen once per game.
     overlay_build: Mutex<Option<OverlayPlan>>,
+    /// How often each badge is earned this patch, asked once a session.
+    badge_rarity: OnceCell<Vec<rift_types::BadgeRarity>>,
 }
 
 /// What the overlay follows for one champion and role: its build, and pace when known.
@@ -111,6 +113,7 @@ impl AppState {
             profiles: StatsSource::Mock,
             patch_notes: Mutex::default(),
             overlay_build: Mutex::default(),
+            badge_rarity: OnceCell::new(),
         }
     }
 
@@ -235,6 +238,13 @@ impl AppState {
             all.push(self.stats.matchups(&self.http, champion, role, &catalog.patch, rank, &ids).await?);
         }
         Ok(all)
+    }
+
+    /// How often each badge is earned in ranked games of the current patch, of every rank. Empty
+    /// without the stats server.
+    async fn badge_rarity(&self) -> Result<&[rift_types::BadgeRarity], Error> {
+        let patch = &self.catalog().await?.patch;
+        Ok(self.badge_rarity.get_or_try_init(|| self.stats.badge_rarity(&self.http, patch)).await?)
     }
 
     async fn stats(&self, rank: RankFilter) -> Result<StatsResponse, Error> {
@@ -470,6 +480,12 @@ async fn badge_boards(
     let puuid = log.history().games.iter().rev().find_map(|g| g.player.as_ref().map(|p| p.puuid.clone()));
     let token = accounts.token();
     state.profiles.badge_boards(&state.http, champion, puuid.as_deref(), token.as_deref()).await
+}
+
+/// How often each badge is earned in ranked games this patch; empty without the stats server.
+#[tauri::command]
+async fn badge_rarity(state: tauri::State<'_, AppState>) -> Result<Vec<rift_types::BadgeRarity>, Error> {
+    state.badge_rarity().await.map(<[_]>::to_vec)
 }
 
 /// The Riot account signed in to Rift, if any.
@@ -966,6 +982,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             submit_game,
             boards,
             badge_boards,
+            badge_rarity,
             account,
             sign_in,
             sign_out,
@@ -1094,6 +1111,29 @@ mod tests {
             .filter(|r| r.url.path().ends_with("champion.json"))
             .count();
         assert_eq!(catalog_hits, 1);
+    }
+
+    #[tokio::test]
+    async fn badge_rarity_is_asked_once_a_session_and_empty_offline() {
+        use wiremock::matchers::{path, query_param};
+        use wiremock::{Mock, ResponseTemplate};
+
+        let server = ddragon::tests::fake_ddragon().await;
+        let penta = rift_types::Badge { id: "penta".into(), title: "Penta".into(), description: String::new() };
+        let rarity = rift_types::BadgeRarity { badge: penta, games: 2, of: 3_000 };
+        Mock::given(path(rift_types::routes::BADGE_RARITY))
+            .and(query_param("patch", "16.23"))
+            .respond_with(ResponseTemplate::new(200).set_body_json([&rarity]))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let online =
+            AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Remote { base_url: server.uri() });
+        assert_eq!(online.badge_rarity().await.unwrap(), std::slice::from_ref(&rarity));
+        assert_eq!(online.badge_rarity().await.unwrap(), [rarity], "asked once");
+
+        let offline = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+        assert_eq!(offline.badge_rarity().await.unwrap(), []);
     }
 
     #[tokio::test]

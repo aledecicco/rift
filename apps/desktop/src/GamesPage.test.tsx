@@ -16,6 +16,7 @@ afterEach(async () => {
 
 let submitted: unknown = null;
 let timelines: unknown = { available: false, games: [], missing: 0 };
+let rarity: unknown = [];
 
 function serve(served: GameRecord[], opened: ReplayOpened = "watching", clips: ReplayOpened | Error = "watching") {
   const games = [...served];
@@ -37,6 +38,10 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching", clips: R
       }
       if (cmd === "submit_game") return submitted;
       if (cmd === "timelines") return timelines;
+      if (cmd === "badge_rarity") {
+        if (rarity instanceof Error) throw rarity.message;
+        return rarity;
+      }
       if (cmd === "make_clips") {
         if (clips instanceof Error) throw clips.message;
         return clips;
@@ -301,6 +306,59 @@ describe("GamesPage", () => {
       expect(screen.getByRole("list", { name: "Badges in this game" }).textContent).toContain("Thief happened"),
     );
     timelines = { available: false, games: [], missing: 0 };
+  });
+
+  test("names how rare each badge is, and the ones still to earn by tier", async () => {
+    const badge = (id: string, title: string) => ({ id, title, description: `${title} happened` });
+    const [penta, dance, thief, baron] = [
+      badge("penta", "Penta"),
+      badge("dance", "Dance Partner"),
+      badge("thief", "Thief"),
+      badge("solo-baron", "Solo Baron"),
+    ];
+    timelines = { available: true, missing: 0, games: [own(1, { badges: [dance] }), own(2, { badges: [penta] })] };
+    rarity = [
+      { badge: penta, games: 8, of: 12_000 },
+      { badge: dance, games: 60, of: 12_000 },
+      { badge: thief, games: 400, of: 12_000 },
+      { badge: baron, games: 2, of: 12_000 },
+    ];
+    serve([game({ ended_at: 2 }), game({ ended_at: 1 })]);
+    page();
+
+    const yours = await screen.findByRole("region", { name: "Your badges" });
+    await waitFor(() => expect(within(yours).getAllByText(/games$/).length).toBeGreaterThan(0));
+    const shelf = within(yours).getAllByRole("list")[0] as HTMLElement;
+    expect(
+      within(shelf)
+        .getAllByRole("listitem")
+        .map((li) => li.querySelector(".rarity")?.textContent),
+    ).toEqual(["epic1 in 200 games", "legendary1 in 1,500 games"]);
+    const here = screen.getByRole("list", { name: "Badges in this game" });
+    expect(here.querySelector(".rarity")?.textContent).toBe("legendary1 in 1,500 games");
+
+    const toEarn = within(yours).getByRole("list", { name: "Badges still to earn" });
+    expect([...toEarn.children].map((tier) => tier.textContent)).toEqual([
+      "rareThief 1 in 30 games",
+      "legendarySolo Baron 1 in 6,000 games",
+    ]);
+    expect(toEarn.querySelector(".to-earn-badge")?.getAttribute("title")).toBe("Thief happened");
+    timelines = { available: false, games: [], missing: 0 };
+    rarity = [];
+  });
+
+  test("shows no rarity when the stats server does not answer", async () => {
+    const penta = { id: "penta", title: "Penta", description: "A pentakill" };
+    timelines = { available: true, missing: 0, games: [own(1, { badges: [penta] })] };
+    rarity = new Error("no server");
+    serve([game({ ended_at: 1 })]);
+    page();
+    const yours = await screen.findByRole("region", { name: "Your badges" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(yours.querySelector(".rarity")).toBeNull();
+    expect(within(yours).queryByRole("list", { name: "Badges still to earn" })).toBeNull();
+    timelines = { available: false, games: [], missing: 0 };
+    rarity = [];
   });
 
   test("shows a best run that has ended", async () => {

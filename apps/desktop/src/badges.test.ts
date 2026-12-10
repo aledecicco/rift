@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { badgesByGame, tally } from "./badges";
+import { badgesByGame, FEWEST_GAMES, rarities, tally } from "./badges";
 import { own } from "./testing/timelines";
 import type { Badge } from "./types";
 
@@ -37,5 +37,32 @@ describe("badges", () => {
       ["b", 0, 2],
       ["a", 1, 1],
     ]);
+  });
+});
+
+describe("rarities", () => {
+  const ranked = (games: number, of = 10_000) => {
+    const found = rarities([{ badge: badge("x"), games, of }]).get("x");
+    return found && [found.tier, found.text];
+  };
+
+  test("names a tier from the number shown, in plain words", () => {
+    expect(ranked(6_000)).toEqual(["common", "60% of games"]);
+    expect(ranked(3_500)).toEqual(["common", "1 in 3 games"]);
+    expect(ranked(1_000)).toEqual(["common", "1 in 10 games"]);
+    expect(ranked(960)).toEqual(["common", "1 in 10 games"]);
+    expect(ranked(900)).toEqual(["rare", "1 in 11 games"]);
+    expect(ranked(200)).toEqual(["rare", "1 in 50 games"]);
+    expect(ranked(196)).toEqual(["epic", "1 in 51 games"]);
+    expect(ranked(20)).toEqual(["epic", "1 in 500 games"]);
+    expect(ranked(19)).toEqual(["legendary", "1 in 530 games"]);
+    expect(ranked(7, 100_000)).toEqual(["legendary", "1 in 14,000 games"]);
+    expect(ranked(0)).toEqual(["legendary", "None in 10,000 games"]);
+  });
+
+  test("shows no rarity from too few games, and keeps the share to order by", () => {
+    expect(ranked(1, FEWEST_GAMES - 1)).toBeUndefined();
+    expect(ranked(1, FEWEST_GAMES)).toEqual(["legendary", "1 in 1,000 games"]);
+    expect(rarities([{ badge: badge("x"), games: 25, of: 1_000 }]).get("x")?.share).toBe(0.025);
   });
 });
