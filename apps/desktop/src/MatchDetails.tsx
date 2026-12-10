@@ -29,6 +29,25 @@ interface Props {
 const thousands = (n: number) => `${(n / 1000).toFixed(1)}K`;
 const sum = (players: PlayerView[], of: (p: PlayerView) => number) => players.reduce((total, p) => total + of(p), 0);
 const RESULT = { true: "Victory", false: "Defeat", null: "Score" } as const;
+const count = (n: number | null) => (n === null ? null : String(n));
+const big = (n: number | null) => (n === null ? null : thousands(n));
+
+/**
+ * The numbers a scoreboard may carry after the score and farm, in order. A column shows when the
+ * game showed it for anyone: the live game shows no one's gold, damage or wards.
+ */
+const COLUMNS: { label: string; title: string; value: (p: PlayerView) => string | null }[] = [
+  { label: "Gold", title: "Gold earned", value: (p) => big(p.gold) },
+  { label: "Damage", title: "Damage to champions", value: (p) => big(p.damage) },
+  { label: "Taken", title: "Damage taken", value: (p) => big(p.damage_taken) },
+  { label: "Vision", title: "Vision score", value: (p) => count(p.vision) },
+  {
+    label: "Wards",
+    title: "Wards placed / destroyed",
+    value: (p) => (p.wards_placed === null ? null : `${p.wards_placed} / ${p.wards_killed ?? 0}`),
+  },
+];
+type Column = (typeof COLUMNS)[number];
 
 /** The owner's team first, tinted as theirs, the other as the opponents'. */
 function sides(teams: Sides): { team: TeamView; side: "ally" | "enemy" | null }[] {
@@ -41,14 +60,14 @@ function sides(teams: Sides): { team: TeamView; side: "ally" | "enemy" | null }[
 }
 
 /**
- * Both teams of one game, as two scoreboards. A number the game did not show, such as gold before
- * the client's end-of-game stats, leaves its column out.
+ * Both teams of one game, as two scoreboards. A number the game did not show, such as gold in the
+ * live game's last scoreboard, leaves its column out.
  */
 export function Teams(props: Props) {
   const teams = createMemo(() => load(props.source));
   const champion = (id: number) => props.catalog.champions.find((c) => c.id === id);
 
-  const Player = (p: PlayerView, shown: () => { gold: boolean; damage: boolean }) => (
+  const Player = (p: PlayerView, shown: () => Column[]) => (
     <tr aria-current={p.owner ? "true" : undefined}>
       <th scope="row">
         <div class="lineup-player">
@@ -97,12 +116,7 @@ export function Teams(props: Props) {
         {p.kills} / {p.deaths} / {p.assists}
       </td>
       <td class="num">{p.creep_score}</td>
-      <Show when={shown().gold}>
-        <td class="num">{p.gold === null ? "" : thousands(p.gold)}</td>
-      </Show>
-      <Show when={shown().damage}>
-        <td class="num">{p.damage === null ? "" : thousands(p.damage)}</td>
-      </Show>
+      <For each={shown()}>{(column) => <td class="num">{column.value(p) ?? ""}</td>}</For>
       <td>
         <ul class="items" aria-label="Items">
           <For each={p.items}>
@@ -136,10 +150,8 @@ export function Teams(props: Props) {
         >
           {(t) => {
             const players = () => t().flatMap((team) => team.players);
-            const shown = () => ({
-              gold: players().some((p) => p.gold !== null),
-              damage: players().some((p) => p.damage !== null),
-            });
+            const shown = () => COLUMNS.filter((column) => players().some((p) => column.value(p) !== null));
+            const gold = () => players().some((p) => p.gold !== null);
             return (
               <div class="lineups">
                 <For each={sides(t())}>
@@ -153,7 +165,7 @@ export function Teams(props: Props) {
                             {sum(team.players, (p) => p.assists)}
                           </span>
                         </span>
-                        <Show when={shown().gold}>
+                        <Show when={gold()}>
                           <span class="third">
                             <b>Gold</b>
                             <span>{thousands(sum(team.players, (p) => p.gold ?? 0))}</span>
@@ -169,16 +181,13 @@ export function Teams(props: Props) {
                           <th scope="col" class="num">
                             CS
                           </th>
-                          <Show when={shown().gold}>
-                            <th scope="col" class="num">
-                              Gold
-                            </th>
-                          </Show>
-                          <Show when={shown().damage}>
-                            <th scope="col" class="num">
-                              Damage
-                            </th>
-                          </Show>
+                          <For each={shown()}>
+                            {(column) => (
+                              <th scope="col" class="num" title={column.title}>
+                                {column.label}
+                              </th>
+                            )}
+                          </For>
                           <th scope="col">Items</th>
                         </tr>
                       </thead>

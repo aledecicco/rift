@@ -660,6 +660,10 @@ function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: num
       creep_score: Math.round(minutes * ((role === "UTILITY" ? 1 : role === "JUNGLE" ? 5 : 6) + noise(seed + 6) * 2)),
       gold: Math.round(minutes * 390 + kills * 300),
       damage: Math.round(minutes * (500 + noise(seed + 5) * 700)),
+      damage_taken: Math.round(minutes * (550 + noise(seed + 8) * 500)),
+      vision: Math.round(minutes * (role === "UTILITY" ? 2.1 : role === "JUNGLE" ? 1.2 : 0.7) + noise(seed + 9) * 8),
+      wards_placed: Math.round(minutes * (role === "UTILITY" ? 0.8 : 0.3) + noise(seed + 10) * 4),
+      wards_killed: Math.round(minutes * (role === "UTILITY" ? 0.25 : 0.1) + noise(seed + 11) * 3),
       items,
       trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
       summoner_spells: [{ id: 4, name: "Flash", image: "SummonerFlash.png" }, ROLE_SPELL[role]],
@@ -709,7 +713,9 @@ function recordedTeams(r: GameRecord, catalog: Catalog, now: number): Teams | nu
     players: team.players.map((p) => ({
       ...p,
       skin: p.owner ? r.skin : null,
-      ...(live ? { gold: null, damage: null, summoner_spells: [] } : {}),
+      ...(live
+        ? { gold: null, damage: null, damage_taken: null, wards_placed: null, wards_killed: null, summoner_spells: [] }
+        : {}),
     })),
   });
   return [side(detail.teams[0]), side(detail.teams[1])];
@@ -732,6 +738,10 @@ function kept(teams: Teams, catalog: Catalog): [ScoreTeam, ScoreTeam] {
         cs: p.creep_score,
         gold: p.gold,
         damage: p.damage,
+        damage_taken: p.damage_taken,
+        vision: p.vision,
+        wards_placed: p.wards_placed,
+        wards_killed: p.wards_killed,
         items: [...Array.from({ length: 6 }, (_, i) => p.items[i]?.id ?? 0), p.trinket?.id ?? 0],
         spells: one && two ? [one.id, two.id] : null,
         skin: p.skin,

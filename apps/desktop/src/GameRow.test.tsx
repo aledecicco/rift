@@ -181,10 +181,11 @@ describe("GameRow", () => {
     const headers = within(ours as HTMLElement)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    expect(headers, "no gold or damage, which the live game shows no one").toEqual([
+    expect(headers, "no gold, damage or wards, which the live game shows no one").toEqual([
       "Player",
       "K / D / A",
       "CS",
+      "Vision",
       "Items",
     ]);
   });

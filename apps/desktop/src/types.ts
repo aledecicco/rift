@@ -356,8 +356,13 @@ export interface PlayerView {
   creep_score: number;
   /** Null when the game did not show it. */
   gold: number | null;
-  /** Damage dealt to champions; null when the game did not show it. */
+  /** Damage dealt to champions; null when the game did not show it, as for the ones below. */
   damage: number | null;
+  damage_taken: number | null;
+  vision: number | null;
+  wards_placed: number | null;
+  /** Enemy wards destroyed. */
+  wards_killed: number | null;
   items: Item[];
   trinket: Item | null;
   summoner_spells: SummonerSpell[];
@@ -510,9 +515,14 @@ export interface ScoreLine {
   deaths: number;
   assists: number;
   cs: number;
-  /** Null when only the live game was seen, which shows no one's gold or damage. */
+  /** Null when only the live game was seen, which shows no one's gold, damage or wards. */
   gold: number | null;
   damage: number | null;
+  damage_taken: number | null;
+  /** Null for games recorded before Rift kept it. */
+  vision: number | null;
+  wards_placed: number | null;
+  wards_killed: number | null;
   /** Six slots and the trinket, 0 for an empty slot. */
   items: number[];
   spells: [number, number] | null;

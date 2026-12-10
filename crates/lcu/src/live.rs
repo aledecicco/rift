@@ -218,6 +218,9 @@ struct RawScores {
     deaths: u32,
     #[serde(default)]
     assists: u16,
+    /// The vision score, which the game keeps with decimals.
+    #[serde(default)]
+    ward_score: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -290,7 +293,7 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
     })
 }
 
-/// A player's line on the live scoreboard, which shows no one's gold or damage.
+/// A player's line on the live scoreboard, which shows no one's gold, damage or wards.
 fn line(player: &RawPlayer, mine: &str) -> Option<Line> {
     let mut items = [0; 7];
     for (i, item) in player.items.iter().enumerate() {
@@ -309,6 +312,15 @@ fn line(player: &RawPlayer, mine: &str) -> Option<Line> {
         cs: player.scores.creep_score,
         gold: None,
         damage: None,
+        damage_taken: None,
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a vision score is small and positive"
+        )]
+        vision: player.scores.ward_score.map(|score| score.max(0.0).floor() as u32),
+        wards_placed: None,
+        wards_killed: None,
         items,
         spells: None,
         skin: skin(player),
@@ -599,12 +611,12 @@ mod tests {
     }
 
     #[test]
-    fn a_line_holds_the_score_items_by_slot_and_skin_but_no_gold_damage_or_spells() {
+    fn a_line_holds_the_score_items_by_slot_vision_and_skin_but_no_gold_damage_wards_or_spells() {
         let player = |riot_id: &str, champion: &str, team: &str, bot: bool| {
             serde_json::json!({
                 "riotId": riot_id, "isBot": bot, "team": team, "position": "", "level": 11, "skinID": 3,
                 "rawChampionName": format!("game_character_displayname_{champion}"),
-                "scores": { "kills": 4, "deaths": 2, "assists": 7, "creepScore": 130 },
+                "scores": { "kills": 4, "deaths": 2, "assists": 7, "creepScore": 130, "wardScore": 17.83 },
                 "items": [{ "itemID": 3340, "slot": 6 }, { "itemID": 1055, "slot": 0 }, { "itemID": 3006, "slot": 3 }]
             })
         };
@@ -629,6 +641,10 @@ mod tests {
                 cs: 130,
                 gold: None,
                 damage: None,
+                damage_taken: None,
+                vision: Some(17),
+                wards_placed: None,
+                wards_killed: None,
                 items: [1055, 0, 0, 3006, 0, 0, 3340],
                 spells: None,
                 skin: Some(3),

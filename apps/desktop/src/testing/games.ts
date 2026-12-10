@@ -22,6 +22,10 @@ const scoreLine = (overrides: Partial<ScoreLine>): ScoreLine => ({
   cs: 40,
   gold: null,
   damage: null,
+  damage_taken: null,
+  vision: null,
+  wards_placed: null,
+  wards_killed: null,
   items: [0, 0, 0, 0, 0, 0, 0],
   spells: null,
   skin: null,
@@ -31,7 +35,7 @@ const scoreLine = (overrides: Partial<ScoreLine>): ScoreLine => ({
 
 /**
  * The scoreboard Caps kept of the game they won on Ahri in skin 14, from the red side, against
- * Someone's Wukong: the live game's last, which shows no gold, damage or spells.
+ * Someone's Wukong: the live game's last, which shows vision but no gold, damage, wards or spells.
  */
 export const scoreboard = (): [ScoreTeam, ScoreTeam] => [
   {
@@ -53,6 +57,7 @@ export const scoreboard = (): [ScoreTeam, ScoreTeam] => [
         deaths: 2,
         assists: 9,
         cs: 211,
+        vision: 21,
         items: [3089, 0, 0, 0, 0, 0, 3340],
         skin: 14,
         me: true,
@@ -70,6 +75,9 @@ export const scoreboardTeams = (): Teams => {
       skin: p.owner ? 14 : null,
       gold: null,
       damage: null,
+      damage_taken: null,
+      wards_placed: null,
+      wards_killed: null,
       summoner_spells: [],
     })),
   });

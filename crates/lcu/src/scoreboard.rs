@@ -34,6 +34,18 @@ pub struct Line {
     pub gold: Option<u32>,
     /// Damage dealt to champions. `None` from the live game, which shows no one's.
     pub damage: Option<u32>,
+    /// Damage taken. `None` from the live game, which shows no one's.
+    #[serde(default)]
+    pub damage_taken: Option<u32>,
+    /// Vision score. `None` in games recorded before Rift kept it.
+    #[serde(default)]
+    pub vision: Option<u32>,
+    /// Wards placed. `None` from the live game, which shows no one's.
+    #[serde(default)]
+    pub wards_placed: Option<u32>,
+    /// Enemy wards destroyed. `None` from the live game, which shows no one's.
+    #[serde(default)]
+    pub wards_killed: Option<u32>,
     /// Six slots and the trinket, 0 for an empty slot.
     pub items: [u32; 7],
     /// Summoner spells by id. `None` from the live game, which names them otherwise.

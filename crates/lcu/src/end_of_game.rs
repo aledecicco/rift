@@ -137,6 +137,10 @@ fn line(player: &RawPlayer, slug: impl Fn(ChampionId) -> Option<String>) -> Opti
         cs: stat("MINIONS_KILLED")? + stat("NEUTRAL_MINIONS_KILLED")?,
         gold: stat("GOLD_EARNED"),
         damage: stat("TOTAL_DAMAGE_DEALT_TO_CHAMPIONS"),
+        damage_taken: stat("TOTAL_DAMAGE_TAKEN"),
+        vision: stat("VISION_SCORE"),
+        wards_placed: stat("WARD_PLACED"),
+        wards_killed: stat("WARD_KILLED"),
         items,
         spells: (spells != [0, 0]).then_some(spells),
         skin: skin_in(&player.skin_tile_path, player.champion_id)
@@ -191,7 +195,8 @@ mod tests {
         json!({
             "CHAMPIONS_KILLED": kills, "NUM_DEATHS": deaths, "ASSISTS": 9, "LEVEL": 16,
             "MINIONS_KILLED": 180, "NEUTRAL_MINIONS_KILLED": 24, "GOLD_EARNED": 12_345,
-            "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS": 23_874, "VISION_SCORE": 21,
+            "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS": 23_874, "TOTAL_DAMAGE_TAKEN": 18_220, "VISION_SCORE": 21,
+            "WARD_PLACED": 11, "WARD_KILLED": 3,
         })
     }
 
@@ -235,6 +240,10 @@ mod tests {
                 cs: 204,
                 gold: Some(12_345),
                 damage: Some(23_874),
+                damage_taken: Some(18_220),
+                vision: Some(21),
+                wards_placed: Some(11),
+                wards_killed: Some(3),
                 items: [3089, 3020, 0, 0, 0, 0, 3340],
                 spells: Some([4, 14]),
                 skin: Some(14),
@@ -250,7 +259,9 @@ mod tests {
     fn leaves_out_what_the_block_does_not_say() {
         let mut data = block();
         let ahri = &mut data["teams"][0]["players"][1];
-        for key in ["GOLD_EARNED", "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS"] {
+        for key in
+            ["GOLD_EARNED", "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS", "TOTAL_DAMAGE_TAKEN", "VISION_SCORE", "WARD_PLACED"]
+        {
             ahri["stats"].as_object_mut().unwrap().remove(key);
         }
         ahri["spell1Id"] = 0.into();
@@ -262,6 +273,7 @@ mod tests {
         ahri["stats"]["CHAMPIONS_KILLED"] = "6".into();
         let line = &teams(&data, slug).unwrap()[1].players[0];
         assert_eq!((line.gold, line.damage, line.spells, line.skin), (None, None, None, None));
+        assert_eq!((line.damage_taken, line.vision, line.wards_placed, line.wards_killed), (None, None, None, Some(3)));
         assert_eq!((line.items, line.role, line.kills), ([1055, 0, 0, 0, 0, 0, 0], Some(Role::Middle), 6));
     }
 
