@@ -271,7 +271,7 @@ The world rejects the category default it replaced: a navy sidebar app with gold
 
 **Key Characteristics:**
 - A score-bug top bar with a red RIFT block and a live tally tab.
-- Stages: champion splash art under a left-to-right ground scrim, with a display title and lower thirds.
+- Stages: champion splash art in the player's own skin under a left-to-right ground scrim, with a display title and lower thirds.
 - Two-tone lower thirds (light label block plus dark value block) as the signature device, also stood on end as badge plates and set as the champion kit's stat captions.
 - Standings rows: a tier block, a portrait name plate and a hero number per row, 2px apart.
 - Saira Condensed caps for names, numbers and labels; Segoe for the rare sentence.
@@ -381,7 +381,7 @@ The broadcast caption. A light Paper label block in Ground caps beside a Bar val
 A full-width Bar strip under the score bug with a 2px Ally Blue bottom rule: the red tally, MATCH FOUND in Saira 20px caps, a square Ally Blue ACCEPT in 17px caps and a DECLINE. Once accepted it reads as a dim meta line.
 
 ### Stages
-Splash art cropped at 70% 20% behind the ground scrim, content bottom-aligned with 32px padding (24px below 1180px): display title, lower thirds, then the action. The loading stage holds 240px; the in-game stage 150px with a 64px title, the goal third and running badge chips; the after-game result stage 300px with the title in the outcome colour.
+Splash art cropped at 70% 20% behind the ground scrim, content bottom-aligned with 32px padding (24px below 1180px): display title, lower thirds, then the action. The art is the player's champion in a skin: the one they wear now, or in place of the default the one they wore in the most of their recorded games (the latest on a tie). A chroma has no art of its own, so it shows as the skin it colours. The loading stage holds 240px; the in-game stage 150px with a 64px title, the goal third and running badge chips; the after-game result stage 300px with the title in the outcome colour.
 
 ### Standings (Champions list)
 One bar per champion and role, 48px tall, 2px apart, Saira 17px. Columns: a Dim place number, a 48px square tier block carrying a 28px letter, a name plate (a 40px portrait beside the 20px bold name over a 12px Dim role led by its 14px lane icon; the whole plate opens the champion, the name underlines on hover), the hero win rate at 26px bold (Ally Blue Ink when above even, Rose when below, Dim when the row has no tier), then pick, ban and games. Row hover steps every cell but the tier block to Raise. Number headers are sort buttons: a 14px arrow before the label, hidden at rest, half-visible on hover, solid when active; pressing the active one flips its direction. The header cell carries `aria-sort`.
@@ -404,10 +404,10 @@ Bar rows at least 64px tall: a vertical Saira label in Dim reading bottom-up beh
 A Bar card padded 12px 14px. Editing shows the goal kinds as a two-across segmented grid in Saira 14px caps and a 72px number field; set, it reads FOCUS GOAL with the goal, a blue N IN A ROW streak and a strip of 24 by 8px result pips (Ally Blue when met, Raise when missed).
 
 ### Match Scoreboard
-A match row expands in place: the two teams drop below it as Bar tables tinted blue or rose on a Ground well, each captioned by two lower thirds (VICTORY or DEFEAT / K / D / A, GOLD / total). Rows are Saira 15px caps: a portrait with its level tag, spells, the name as a link, items as 22px slots. The searched player's row carries the Paper outline.
+A match row expands in place: the two teams drop below it as Bar tables tinted blue or rose on a Ground well, each captioned by two lower thirds (VICTORY or DEFEAT / K / D / A, GOLD / total). Rows are Saira 15px caps: a portrait with its level tag, spells, the name as a link, items as 22px slots. The searched player's row carries the Paper outline. Riot's match history carries no skins, so these portraits stay the default.
 
 ### Lineups
-Champion select and the in-game teams list one row per player; each row opens with the player's lane as a 20px lane icon in the team's colour, named for the role, where the game shows it.
+Champion select and the in-game teams list one row per player, at least 46px tall with a 1px Line top rule on a 7% blue or rose tint. Each row opens with the player's lane as a 20px lane icon in the team's colour, named for the role, where the game shows it; then a 32px square skin tile beside the champion name, then the pick state or the player's name and rank. The tile is the skin each player wears: teammates' chosen skins in champion select (enemies show the default there, as the client hides their skins until the game loads), every player's skin in game. The lane plan's opponent takes the same tile at 28px.
 
 ### Earlier Patches
 A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a chevron; an open head steps to Raise and its notes sit under it on Bar.
@@ -418,7 +418,7 @@ A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a che
 - **Shadow Strategy:** none (see Elevation & Depth).
 - **Border:** none on panels; rows separate with 1px Line top rules.
 - **Internal Padding:** 14px for home sections and tiles, 16px for live panels, 12px 14px for the goal card.
-- **Champion cards:** full-bleed portrait art, 24px Saira name over a fade to ground, a Ground stat strip; the art scales 4% on hover.
+- **Champion cards:** full-bleed portrait art in the skin the player wears most on that champion, 24px Saira name over a fade to ground, a Ground stat strip; the art scales 4% on hover.
 
 ### Chips and Tiers
 - **Result chip:** a square Saira letter, W in Ally Blue with white, L in Rose with Ground.
@@ -456,6 +456,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Do** keep mock data badged in Mock Amber.
 - **Do** disable a feature that cannot work yet at 50% opacity with no explanation.
 - **Do** honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop.
+- **Do** show each champion in the skin its player wears, and the player's own champion in the skin they wear most in place of the default.
 
 ### Don't:
 - **Don't** use red on static pages, headings, chart marks, selected states or decoration.
