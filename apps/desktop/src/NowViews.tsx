@@ -1,4 +1,5 @@
 import { Show } from "solid-js";
+import { championArt } from "./api";
 import { BuildPanel } from "./BuildPanel";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
@@ -11,8 +12,6 @@ import { LiveGamePanel } from "./LiveGamePanel";
 import { clock } from "./PacePanel";
 import type { TierRow } from "./tier";
 import type { Catalog, ChampSelect, GameRecord, LivePlayer, RankFilter, Region, Role, StatsSnapshot } from "./types";
-
-const splash = (slug: string) => `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${slug}_0.jpg`;
 
 /** Champion select: both teams, the player's build ready to import, and picks from their pool. */
 export function DraftNow(props: {
@@ -58,7 +57,7 @@ export function DraftNow(props: {
           {(c) => (
             <>
               <section class="my-pick" aria-label="Your pick">
-                <img class="stage-art" src={splash(c().slug)} alt="" />
+                <img class="stage-art" src={championArt("splash", c().slug)} alt="" />
                 <h2>{c().name}</h2>
               </section>
               <BuildPanel
@@ -103,7 +102,7 @@ export function GameNow(props: {
         {(m) => (
           <>
             <section class="stage game-stage" aria-label="Your game">
-              <img class="stage-art" src={splash(m().champion)} alt="" />
+              <img class="stage-art" src={championArt("splash", m().champion)} alt="" />
               <div class="stage-body">
                 <h2 class="stage-title">{name(m().champion)}</h2>
                 <FocusGoal />
@@ -151,7 +150,7 @@ export function AfterNow(props: {
         class={["result-stage", props.game.won ? "win" : props.game.won === false ? "loss" : ""]}
         aria-label="Result"
       >
-        <img class="stage-art" src={splash(props.game.champion)} alt="" />
+        <img class="stage-art" src={championArt("splash", props.game.champion)} alt="" />
         <div class="stage-body">
           <h1 class="stage-title">{result()}</h1>
           <div class="thirds">

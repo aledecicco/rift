@@ -139,3 +139,12 @@ export const passiveIcon = (version: string, file: string) => `${DDRAGON}/${vers
 export const itemIcon = (version: string, id: number) => `${DDRAGON}/${version}/img/item/${id}.png`;
 export const profileIcon = (version: string, id: number) => `${DDRAGON}/${version}/img/profileicon/${id}.png`;
 export const runeIcon = (path: string) => `${DDRAGON}/img/${path}`;
+
+/** Data Dragon's art of a champion skin: the stage art, the portrait card and the square tile. */
+export type ArtKind = "splash" | "loading" | "tiles";
+/**
+ * A champion's art in one skin, by its skin number; the default skin when `skin` is null. A chroma
+ * has no art of its own, so Rift reads every skin as the one a chroma colours.
+ */
+export const championArt = (kind: ArtKind, slug: string, skin: number | null = null) =>
+  `${DDRAGON}/img/champion/${kind}/${slug}_${skin ?? 0}.jpg`;
