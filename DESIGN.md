@@ -305,7 +305,7 @@ The world rejects the category default it replaced: a navy sidebar app with gold
 A near-black broadcast ground, three stepped bar tones, one on-air red and a blue/rose pair for sides and outcomes.
 
 ### Primary
-- **On-Air Red** (`on-air-red`): the tally light. The RIFT brand block, the Play button (and the light band that crosses it while the session is fresh, Hot Red mixed with white), the Next game button, the Now tab's tally dot and its calling pulse, the ready-check tally, the player-acting slot in champ select, the first import action (shown only during champion select), the overlay's top rule and next-skill key, the skill glow's ring on League's own button, the loading sweep, and the one thing after a game. Hover deepens to **Hot Red** (`on-air-red-hot`), and the searching Play button stripes between the two.
+- **On-Air Red** (`on-air-red`): the tally light. The RIFT brand block, the Play button, the Next game button, the Now tab's tally dot and its calling pulse, the ready-check tally, the player-acting slot in champ select, the first import action (shown only during champion select), the overlay's top rule and next-skill key, the skill glow's ring on League's own button, the loading sweep, and the one thing after a game. Hover deepens to **Hot Red** (`on-air-red-hot`), and the searching Play button stripes between the two.
 
 ### Secondary
 - **Ally Blue** (`ally-blue`): fills for your side and good outcomes: a win result chip, an S tier, a buff verdict, a BETTER call, a running-streak chip on a badge plate or the goal's tile, a met goal pip, a MET call, a taken skill rank, the ready-check Play (its tone stepping a shade deeper and back) and Accept, the ready-check bar's bottom rule, the update banner, sparkline strokes.
@@ -376,7 +376,7 @@ Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and c
 ### Buttons
 Blunt and loud when live, quiet otherwise.
 - **Shape:** square for broadcast actions (0px); default controls at 2px.
-- **Play:** On-Air Red, white Saira 40px caps, 72px tall, a filled play triangle. Hover goes Hot Red, press nudges down 1px. While the player can queue it wears the session's form: fresh, a 40px light band crosses it every 4s at the stripes' angle; steady, plain red; tired, the same red framed in 6px Rose and Ground hazard tape taken out of its padding, never disabled. Searching animates diagonal red stripes; ready check turns Ally Blue, stepping a tone deeper and back each second, with a Decline beside it. Two role rows stack beside it, 4px apart: each a toolbar of a 1ST or 2ND tag and the five lane icons (named and titled with the role) over an 80% ground backing. With nothing saved they start on the player's main and second role.
+- **Play:** On-Air Red, white Saira 40px caps, 72px tall, a filled play triangle. Hover goes Hot Red, press nudges down 1px. While the player can queue it wears the session's form as a 14px light down its left edge, like a broadcast console's: Ally Blue when fresh, Paper when steady, Rose when tired; never disabled. It is the one block on a side in the app: the button is a control, not a card, and the light is its state. Searching animates diagonal red stripes; ready check turns Ally Blue, stepping a tone deeper and back each second, with a Decline beside it. Two role rows stack beside it, 4px apart: each a toolbar of a 1ST or 2ND tag and the five lane icons (named and titled with the role) over an 80% ground backing. With nothing saved they start on the player's main and second role.
 - **Next game:** the after-game Play: On-Air Red, Saira 20px caps, 10px 20px.
 - **Default:** Raise fill, 1px Line border, 34px tall, Segoe body text; hover steps to Raise Hover and Line Hover over 150ms.
 - **Link:** Ally Blue Ink text, underline on hover. A lower third that opens something (the player's name on the home stage) is a link too: its value block steps to Raise on hover.
@@ -505,7 +505,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Do** draw icons as authored 24-grid SVGs with a 2px square-capped stroke; lanes are the exception, Riot's own position icons filled in currentColor.
 - **Do** keep mock data badged in Mock Amber.
 - **Do** disable a feature that cannot work yet at 50% opacity with no explanation.
-- **Do** honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.
+- **Do** honour reduced motion: the tally, calling pulse, search stripes, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.
 - **Do** show each champion in the skin its player wears, and the player's own champion in the skin they wear most in place of the default.
 
 ### Don't:
@@ -514,7 +514,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Don't** use statistics jargon (ranges, intervals, "likely", sample sizes, "not enough games").
 - **Don't** mention the stats server, environment variables, or name hiding anywhere in the interface.
 - **Don't** add a sentence explaining why a feature is switched off.
-- **Don't** use colour stripes down the side of cards, rows or callouts.
+- **Don't** use colour stripes down the side of cards, rows or callouts. The Play button's form light is the one exception: a control's state, not decoration.
 - **Don't** use gradient text.
 - **Don't** use glyph or emoji icons, an icon font, or a lane icon of Rift's own drawing: lanes are Riot's.
 - **Don't** round the buttons inside a toolbar; only its outer corners take the 2px.
