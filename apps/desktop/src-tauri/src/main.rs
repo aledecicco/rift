@@ -29,6 +29,7 @@ use futures_util::future::join_all;
 use lcu::champ_select::ChampSelect;
 use lcu::import::Rest;
 use lcu::live::{LiveGame, LivePlayer};
+use lcu::scoreboard::Teams;
 use overlay::Overlay;
 use rift_types::{ChampionId, GameClaim, Matchups, Patch, RankFilter, Region, RiotId, Role, StatsSnapshot};
 use serde::Serialize;
@@ -255,6 +256,24 @@ impl AppState {
         }
     }
 
+    /// A recorded game's teams for display, each player in the skin whose art shows theirs.
+    async fn show_teams(&self, mut teams: Teams) -> Result<[profiles::TeamView; 2], Error> {
+        let lines: Vec<_> = teams.iter_mut().flat_map(|t| &mut t.players).collect();
+        let shown = join_all(lines.iter().map(|l| self.skin_art(Some(&l.champion), l.skin))).await;
+        for (line, skin) in lines.into_iter().zip(shown) {
+            line.skin = skin;
+        }
+        Ok(profiles::resolve_teams(teams, self.catalog().await?, self.game_data().await?))
+    }
+
+    /// Both teams of game `game_id` as the client's end-of-game screen shows them, once it does.
+    /// `None` when the client never shows them, or names a champion the catalog lacks.
+    async fn end_of_game(&self, rest: &Rest, game_id: u64, poll: Duration, wait: Duration) -> Option<Teams> {
+        let stats = lcu::end_of_game::wait_for_stats(rest, game_id, poll, wait).await.ok()??;
+        let catalog = self.catalog().await.ok()?;
+        lcu::end_of_game::teams(&stats, |id| catalog.champions.iter().find(|c| c.id == id).map(|c| c.slug.clone()))
+    }
+
     async fn profile(&self, region: Region, riot_id: &str) -> Result<profiles::ProfileView, Error> {
         let id = RiotId::parse(riot_id).ok_or(Error::InvalidRiotId)?;
         let champions: Vec<ChampionId> = self.catalog().await?.champions.iter().map(|c| c.id).collect();
@@ -415,6 +434,35 @@ impl GameLog {
         history.record(game);
         history.save(&self.path)
     }
+
+    /// Keeps `teams` with the recorded game `game_id`. `false` when that game was not kept.
+    fn keep_teams(&self, game_id: u64, teams: Teams) -> std::io::Result<bool> {
+        let mut history = self.history();
+        if !history.keep_teams(game_id, teams) {
+            return Ok(false);
+        }
+        history.save(&self.path)?;
+        Ok(true)
+    }
+}
+
+/// How long the client may take to show a game's end, and how often it is asked.
+const END_OF_GAME_WAIT: Duration = Duration::from_mins(3);
+const END_OF_GAME_POLL: Duration = Duration::from_secs(1);
+
+/// Keeps the client's end-of-game scoreboard with the game just recorded, once the client shows
+/// it, in place of the live game's, which shows no gold, damage or spells.
+async fn keep_end_of_game(handle: tauri::AppHandle, game_id: u64) {
+    let Ok(rest) = client_rest().await else { return };
+    let state = handle.state::<AppState>();
+    let Some(teams) = state.end_of_game(&rest, game_id, END_OF_GAME_POLL, END_OF_GAME_WAIT).await else { return };
+    match handle.state::<GameLog>().keep_teams(game_id, teams) {
+        Ok(true) => {
+            let _ = handle.emit_to("main", "games", ());
+        }
+        Ok(false) => {}
+        Err(e) => eprintln!("could not save the game's scoreboard: {e}"),
+    }
 }
 
 /// Unix time in milliseconds.
@@ -453,6 +501,9 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
         let patch = handle.state::<AppState>().catalog().await.ok().map(|c| c.patch.as_str().to_owned());
         if let Err(e) = log.finish_game(history::Ended { at: now_millis(), game_id, patch, player }) {
             eprintln!("could not save the game: {e}");
+        }
+        if let Some(game_id) = game_id {
+            tauri::async_runtime::spawn(keep_end_of_game(handle.clone(), game_id));
         }
         let _ = handle.emit_to("main", "goals", goals.summary());
         let _ = handle.emit_to("main", "games", ());
@@ -699,6 +750,21 @@ async fn film_all(handle: tauri::AppHandle, game_id: u64, shots: Vec<lcu::direct
     }
     progress.done = true;
     send(&progress);
+}
+
+/// Both teams of one of the player's recorded games, as the game showed them at its end. `None`
+/// for a game recorded without them.
+#[tauri::command]
+async fn recorded_teams(
+    state: tauri::State<'_, AppState>,
+    log: tauri::State<'_, GameLog>,
+    ended_at: i64,
+) -> Result<Option<[profiles::TeamView; 2]>, Error> {
+    let teams = log.history().games.iter().find(|g| g.ended_at == ended_at).and_then(|g| g.teams.clone());
+    match teams {
+        Some(teams) => Ok(Some(state.show_teams(teams).await?)),
+        None => Ok(None),
+    }
 }
 
 /// The player's recorded games, newest first.
@@ -1108,6 +1174,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             import_items,
             profile,
             match_detail,
+            recorded_teams,
             goals,
             set_goal,
             patch_notes,
@@ -1148,6 +1215,56 @@ mod tests {
         assert_eq!((games[0].ended_at, games[0].won, games[0].deaths.len()), (7, Some(true), 5));
         let ghost = reopened.follow(&read("mid")).0.unwrap();
         assert_eq!((ghost.cs, ghost.best_played_at), (60, 7));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_end_of_game_scoreboard_is_kept_with_its_game_and_shown_in_skins_with_art() {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, ResponseTemplate};
+
+        let dir = std::env::temp_dir().join(format!("rift-app-teams-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (state, server) = state_with_ahri().await;
+        ddragon::tests::serve_game_data(&server).await;
+        let lcu = wiremock::MockServer::start().await;
+        let line = |champion: u32, local: bool, skin: &str| {
+            serde_json::json!({
+                "championId": champion, "isLocalPlayer": local, "riotIdGameName": "Someone", "riotIdTagLine": "EUW",
+                "items": [3089, 0, 0, 0, 0, 0, 3340], "spell1Id": 4, "spell2Id": 14, "detectedTeamPosition": "MIDDLE",
+                "skinTilePath": skin, "stats": { "CHAMPIONS_KILLED": 5, "NUM_DEATHS": 2, "ASSISTS": 9, "LEVEL": 16,
+                    "MINIONS_KILLED": 190, "NEUTRAL_MINIONS_KILLED": 8, "GOLD_EARNED": 12_000,
+                    "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS": 23_874 }
+            })
+        };
+        let block = serde_json::json!({ "gameId": 42, "teams": [
+            { "teamId": 100, "isWinningTeam": true, "players": [line(103, true, "/v1/champion-tiles/103/103008.jpg")] },
+            { "teamId": 200, "isWinningTeam": false, "players": [line(62, false, "")] }
+        ] });
+        Mock::given(path("/lol-gameflow/v1/gameflow-phase"))
+            .respond_with(ResponseTemplate::new(200).set_body_json("EndOfGame"))
+            .mount(&lcu)
+            .await;
+        Mock::given(path(lcu::end_of_game::STATS_URI))
+            .respond_with(ResponseTemplate::new(200).set_body_json(block))
+            .mount(&lcu)
+            .await;
+        let rest = Rest::new(lcu.uri(), "Basic x".into()).unwrap();
+        let log = GameLog::open(history::history_path(&dir));
+        log.history().record(history::tests::played(20, 7));
+
+        let wait = Duration::from_millis(50);
+        let teams = state.end_of_game(&rest, 42, Duration::from_millis(1), wait).await.unwrap();
+        assert!(log.keep_teams(42, teams.clone()).unwrap());
+        assert!(!log.keep_teams(7, teams).unwrap(), "no such game");
+        assert_eq!(state.end_of_game(&rest, 7, Duration::from_millis(1), wait).await, None, "another game's stats");
+
+        let kept = GameLog::open(history::history_path(&dir)).history().games[0].teams.clone().unwrap();
+        let [blue, red] = state.show_teams(kept).await.unwrap();
+        let ahri = &blue.players[0];
+        assert_eq!((ahri.owner, ahri.champion, ahri.skin, ahri.gold), (true, ChampionId(103), Some(4), Some(12_000)));
+        assert_eq!((ahri.creep_score, ahri.summoner_spells.len(), blue.win), (198, 2, Some(true)));
+        assert_eq!((red.players[0].champion, red.players[0].skin), (ChampionId(62), None), "no art asked for");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

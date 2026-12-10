@@ -4,13 +4,16 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-/// Keys whose values identify a real player, in LCU and Live Client payloads.
+/// Keys whose values identify a real player, or open their post-game chat, in LCU and Live Client
+/// payloads.
 const IDENTIFYING_KEYS: &[&str] = &[
     "accountId",
     "Assisters",
     "gameName",
     "internalName",
+    "jwt",
     "KillerName",
+    "multiUserChatPassword",
     "obfuscatedPuuid",
     "obfuscatedSummonerId",
     "playerId",

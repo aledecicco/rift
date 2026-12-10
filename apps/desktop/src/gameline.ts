@@ -88,7 +88,8 @@ export function matchLine(m: MatchView, region: Region, catalog: Catalog): GameL
 
 /**
  * One of the player's recorded games. Riot's numbers from their profile win where the profile has the
- * game; its timeline adds the level, the takedowns and the badges.
+ * game; else the game's own scoreboard at its end gives the score, or its timeline the takedowns.
+ * The timeline adds the badges.
  */
 export function recordLine(
   r: GameRecord,
@@ -97,9 +98,10 @@ export function recordLine(
   catalog: Catalog,
 ): GameLine {
   const count = (kind: "kill" | "assist") => timeline?.events.filter((e) => e.kind === kind).length ?? null;
+  const mine = r.teams?.flatMap((t) => t.players).find((p) => p.me) ?? null;
   const known = {
     skin: r.skin,
-    level: timeline?.me.at(-1)?.level ?? null,
+    level: mine?.level ?? timeline?.me.at(-1)?.level ?? null,
     badges: timeline?.badges ?? [],
     record: r,
     endedAt: r.ended_at,
@@ -112,10 +114,10 @@ export function recordLine(
     won: r.won,
     remake: false,
     queue: null,
-    kills: count("kill"),
-    deaths: r.deaths.length,
-    assists: count("assist"),
-    cs: r.cs.at(-1) ?? null,
+    kills: mine?.kills ?? count("kill"),
+    deaths: mine?.deaths ?? r.deaths.length,
+    assists: mine?.assists ?? count("assist"),
+    cs: mine?.cs ?? r.cs.at(-1) ?? null,
     seconds: r.seconds,
     items: null,
     trinket: null,

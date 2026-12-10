@@ -27,7 +27,9 @@ import type {
   PlayerView,
   ProfileView,
   Role,
+  ScoreTeam,
   StatsSnapshot,
+  Teams,
 } from "../types";
 import { ROLES } from "../types";
 
@@ -128,6 +130,7 @@ function games(now: number, justEnded: boolean): GameRecord[] {
       patch: "16.23",
       clear: jungle ? [92, 118, 141, 168, 195, 221] : [],
       player: { puuid: "puuid-me", region: "EUW1" },
+      teams: null,
     });
   }
   return out;
@@ -201,6 +204,7 @@ function history(now: number): GameRecord[] {
           patch: "16.23",
           clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
           player: { puuid: "puuid-me", region: "EUW1" },
+          teams: null,
         };
         start = game.ended_at + 5 * 60_000;
         return game;
@@ -641,6 +645,7 @@ function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: num
       owner: false,
       riot_id: { game_name: DETAIL_NAMES[k] ?? "Bramble", tag_line: "EUW" },
       champion: catalog.champions[(n * 13 + k * 17) % catalog.champions.length]?.id ?? 0,
+      skin: null,
       role,
       champion_level: Math.min(18, Math.round(7 + minutes / 5 + noise(seed + 2) * 3)),
       kills,
@@ -681,6 +686,54 @@ function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: num
     duration_seconds: m.duration_seconds,
     teams: [team(0), team(1)],
   };
+}
+
+/**
+ * The scoreboard one of the player's recent games showed at its end: the same teams as Riot's
+ * record of it, the player in the skin they wore. Every fourth game the client never showed its
+ * end-of-game stats, so the scoreboard is the live game's last, without gold, damage or spells.
+ * Older games were recorded before Rift kept scoreboards.
+ */
+function recordedTeams(r: GameRecord, catalog: Catalog, now: number): Teams | null {
+  const detail = matchDetail("Fennec#EUW", `EUW1_${r.game_id}`, catalog, now);
+  if (!detail) return null;
+  const live = (r.game_id ?? 0) % 4 === 3;
+  const side = (team: Teams[number]) => ({
+    win: team.win,
+    players: team.players.map((p) => ({
+      ...p,
+      skin: p.owner ? r.skin : null,
+      ...(live ? { gold: null, damage: null, summoner_spells: [] } : {}),
+    })),
+  });
+  return [side(detail.teams[0]), side(detail.teams[1])];
+}
+
+/** A scoreboard as the player's record keeps it, by ids. */
+function kept(teams: Teams, catalog: Catalog): [ScoreTeam, ScoreTeam] {
+  const side = (team: Teams[number]): ScoreTeam => ({
+    won: team.win,
+    players: team.players.map((p) => {
+      const [one, two] = p.summoner_spells;
+      return {
+        riot_id: p.riot_id,
+        champion: catalog.champions.find((c) => c.id === p.champion)?.slug ?? "",
+        role: p.role,
+        level: p.champion_level,
+        kills: p.kills,
+        deaths: p.deaths,
+        assists: p.assists,
+        cs: p.creep_score,
+        gold: p.gold,
+        damage: p.damage,
+        items: [...Array.from({ length: 6 }, (_, i) => p.items[i]?.id ?? 0), p.trinket?.id ?? 0],
+        spells: one && two ? [one.id, two.id] : null,
+        skin: p.skin,
+        me: p.owner,
+      };
+    }),
+  });
+  return [side(teams[0]), side(teams[1])];
 }
 
 /** The patch before `patch`: `16.23` before `16.24`, `15.24` before `16.1`. */
@@ -751,8 +804,13 @@ export async function installPreview() {
   const { catalog } = await loadCatalog();
   // The Rift server answers, with stats, boards and the games put on them, unless `?online=0`.
   const online = params.get("online") !== "0";
+  const withTeams = (records: GameRecord[]) =>
+    records.map((r) => {
+      const teams = recordedTeams(r, catalog, now);
+      return { ...r, teams: teams && kept(teams, catalog) };
+    });
   const older = history(now);
-  let records = [...games(now, phase === "after"), ...older];
+  let records = withTeams([...games(now, phase === "after"), ...older]);
   // Steady after one game won; tired after two lost, which these games say goes worse.
   const form = params.get("form");
   if (form === "steady" || form === "tired")
@@ -860,6 +918,10 @@ export async function installPreview() {
           return phase === "game" ? live() : null;
         case "games":
           return records;
+        case "recorded_teams": {
+          const r = records.find((g) => g.ended_at === a.endedAt);
+          return r?.teams ? recordedTeams(r, catalog, now) : null;
+        }
         case "timelines":
           return { available: true, games: timelines(catalog, records), missing: 1 };
         case "goals":
@@ -905,7 +967,7 @@ export async function installPreview() {
 
   const setPhase = async (next: Phase) => {
     phase = next;
-    if (next === "after") records = [...games(Date.now(), true), ...older];
+    if (next === "after") records = withTeams([...games(Date.now(), true), ...older]);
     await emit("champ-select", next === "draft" ? draft(catalog) : null);
     await emit("live-game", next === "game" ? live() : null);
     if (next === "after") await emit("games", null);

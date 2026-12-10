@@ -401,7 +401,7 @@ export function App(props: { now?: () => number }) {
                   catalog={catalog()}
                   games={lines()}
                   detail={{
-                    owner: online() ? meId() : null,
+                    owner: meId(),
                     online: online(),
                     rarity: rarity(),
                     onChange: loadGames,
