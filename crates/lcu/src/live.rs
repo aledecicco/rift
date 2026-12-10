@@ -6,6 +6,8 @@ use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::scoreboard::{self, Line, Team, Teams, role};
+
 pub const ALL_GAME_DATA_URL: &str = "https://127.0.0.1:2999/liveclientdata/allgamedata";
 
 /// What the overlay knows about the local player at one moment.
@@ -30,6 +32,8 @@ pub struct LiveGame {
     pub won: Option<bool>,
     /// All ten players, the local player's team first, each team from top to support.
     pub players: Vec<LivePlayer>,
+    /// The scoreboard as the game shows it now, blue side first.
+    pub teams: Teams,
 }
 
 /// One death of the local player, as the scoreboard showed it.
@@ -169,7 +173,11 @@ struct RawPlayer {
 struct RawScores {
     creep_score: u32,
     #[serde(default)]
+    kills: u16,
+    #[serde(default)]
     deaths: u32,
+    #[serde(default)]
+    assists: u16,
 }
 
 #[derive(Deserialize)]
@@ -177,6 +185,9 @@ struct RawScores {
 struct RawItem {
     #[serde(rename = "itemID")]
     item_id: u32,
+    /// 0 to 5, then 6 for the trinket.
+    #[serde(default)]
+    slot: Option<usize>,
 }
 
 const CHAMPION_PREFIX: &str = "game_character_displayname_";
@@ -206,6 +217,10 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
     // The API lists players in no fixed order, so each team goes top to support.
     players.sort_by_key(|p| (!p.ally, p.position.map_or(Role::ALL.len(), |r| r as usize)));
     let events: Vec<RawEvent> = raw.events.events.iter().filter_map(|e| RawEvent::deserialize(e).ok()).collect();
+    let won = events.iter().find_map(|e| match e {
+        RawEvent::GameEnd { result } => Some(result == "Win"),
+        RawEvent::ChampionKill { .. } => None,
+    });
     let abilities = raw.active_player.abilities;
     Some(LiveGame {
         game_time: raw.game_data.game_time,
@@ -223,11 +238,40 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
         )]
         current_gold: raw.active_player.current_gold.max(0.0) as u32,
         my_deaths: my_deaths(&events, &raw.all_players, me),
-        won: events.iter().find_map(|e| match e {
-            RawEvent::GameEnd { result } => Some(result == "Win"),
-            RawEvent::ChampionKill { .. } => None,
-        }),
+        won,
         players,
+        teams: ["ORDER", "CHAOS"].map(|side| {
+            let mut players: Vec<Line> =
+                raw.all_players.iter().filter(|p| p.team == side).filter_map(|p| line(p, &mine)).collect();
+            scoreboard::by_role(&mut players);
+            Team { won: won.map(|won| won == (side == me.team)), players }
+        }),
+    })
+}
+
+/// A player's line on the live scoreboard, which shows no one's gold or damage.
+fn line(player: &RawPlayer, mine: &str) -> Option<Line> {
+    let mut items = [0; 7];
+    for (i, item) in player.items.iter().enumerate() {
+        if let Some(slot) = items.get_mut(item.slot.unwrap_or(i)) {
+            *slot = item.item_id;
+        }
+    }
+    Some(Line {
+        riot_id: if player.is_bot { None } else { RiotId::parse(&player.riot_id) },
+        champion: champion(player)?,
+        role: role(&player.position),
+        level: player.level,
+        kills: player.scores.kills,
+        deaths: u16::try_from(player.scores.deaths).unwrap_or(u16::MAX),
+        assists: player.scores.assists,
+        cs: player.scores.creep_score,
+        gold: None,
+        damage: None,
+        items,
+        spells: None,
+        skin: skin(player),
+        me: player.riot_id == mine,
     })
 }
 
@@ -288,17 +332,6 @@ fn skin(player: &RawPlayer) -> Option<u16> {
         None => name.strip_prefix(CHAMPION_PREFIX),
     };
     (owner == player.raw_champion_name.strip_prefix(CHAMPION_PREFIX)).then_some(skin)
-}
-
-fn role(position: &str) -> Option<Role> {
-    match position {
-        "TOP" => Some(Role::Top),
-        "JUNGLE" => Some(Role::Jungle),
-        "MIDDLE" => Some(Role::Middle),
-        "BOTTOM" => Some(Role::Bottom),
-        "UTILITY" => Some(Role::Utility),
-        _ => None,
-    }
 }
 
 #[cfg(test)]
@@ -433,6 +466,58 @@ mod tests {
         data["allPlayers"][0]["isBot"] = true.into();
         let game = parse(&data).unwrap();
         assert_eq!(game.players.iter().filter(|p| p.riot_id.is_none()).count(), 1);
+    }
+
+    #[test]
+    fn keeps_both_teams_scoreboard_blue_side_first_with_the_result() {
+        let game = parse(&fixture("ended")).unwrap();
+        let champions = |t: &Team| t.players.iter().map(|p| p.champion.clone()).collect::<Vec<_>>();
+        assert_eq!(champions(&game.teams[0]), ["Pantheon", "Jax", "Akali", "Caitlyn", "Lux"]);
+        assert_eq!(champions(&game.teams[1]), ["Ahri", "Viego", "Jayce", "Lissandra", "Brand"]);
+        assert_eq!(game.teams.each_ref().map(|t| t.won), [Some(false), Some(true)], "the player won on red");
+        let me: Vec<_> = game.teams.iter().flat_map(|t| &t.players).filter(|p| p.me).collect();
+        assert_eq!((me.len(), me[0].champion.as_str(), me[0].level, me[0].deaths, me[0].cs), (1, "Viego", 16, 5, 200));
+        assert!(parse(&fixture("mid")).unwrap().teams.iter().all(|t| t.won.is_none()), "before the end");
+    }
+
+    #[test]
+    fn a_line_holds_the_score_items_by_slot_and_skin_but_no_gold_damage_or_spells() {
+        let player = |riot_id: &str, champion: &str, team: &str, bot: bool| {
+            serde_json::json!({
+                "riotId": riot_id, "isBot": bot, "team": team, "position": "", "level": 11, "skinID": 3,
+                "rawChampionName": format!("game_character_displayname_{champion}"),
+                "scores": { "kills": 4, "deaths": 2, "assists": 7, "creepScore": 130 },
+                "items": [{ "itemID": 3340, "slot": 6 }, { "itemID": 1055, "slot": 0 }, { "itemID": 3006, "slot": 3 }]
+            })
+        };
+        let data = serde_json::json!({
+            "gameData": { "gameTime": 900.0 },
+            "activePlayer": { "riotId": "Myself#RIFT", "level": 11, "abilities": {
+                "Q": { "abilityLevel": 5 }, "W": { "abilityLevel": 1 }, "E": { "abilityLevel": 2 }, "R": { "abilityLevel": 2 }
+            } },
+            "allPlayers": [player("Myself#RIFT", "Jinx", "ORDER", false), player("Jarvis", "Annie", "CHAOS", true)],
+        });
+        let game = parse(&data).unwrap();
+        assert_eq!(
+            game.teams[0].players,
+            [Line {
+                riot_id: RiotId::parse("Myself#RIFT"),
+                champion: "Jinx".into(),
+                role: None,
+                level: 11,
+                kills: 4,
+                deaths: 2,
+                assists: 7,
+                cs: 130,
+                gold: None,
+                damage: None,
+                items: [1055, 0, 0, 3006, 0, 0, 3340],
+                spells: None,
+                skin: Some(3),
+                me: true,
+            }]
+        );
+        assert_eq!(game.teams[1].players[0].riot_id, None, "a bot has no Riot ID");
     }
 
     #[test]
