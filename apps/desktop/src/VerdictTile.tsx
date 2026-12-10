@@ -10,6 +10,16 @@ const CALL: Record<Verdict, { word: string; icon: IconName | null }> = {
   same: { word: "Same", icon: null },
 };
 
+/** A verdict's call: a word, with an arrow when it goes one way, in the side colours. */
+export function Call(props: { verdict: Verdict }) {
+  return (
+    <span class={["call", props.verdict]}>
+      <Show when={CALL[props.verdict].icon}>{(icon) => <Icon name={icon()} size={14} />}</Show>
+      {CALL[props.verdict].word}
+    </span>
+  );
+}
+
 /**
  * One finding as a verdict: what it is, its win rate as the hero with the call in the side colours,
  * the rate it is measured against, and a line on what it means.
@@ -29,10 +39,7 @@ export function VerdictTile(props: {
       <span class="tile-label">{props.label}</span>
       <span class="tile-hero">
         <strong>{whole(props.rate)}</strong>
-        <span class="call">
-          <Show when={CALL[props.verdict].icon}>{(icon) => <Icon name={icon()} size={14} />}</Show>
-          {CALL[props.verdict].word}
-        </span>
+        <Call verdict={props.verdict} />
       </span>
       <span class="tile-label">
         {whole(props.other)} {props.against}

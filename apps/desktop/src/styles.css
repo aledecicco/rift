@@ -2224,17 +2224,112 @@ tbody tr:hover {
 }
 
 .insights section {
-  margin: 20px 0;
+  margin: 28px 0;
+}
+.off-air {
+  display: grid;
+  gap: 4px;
+  max-width: 480px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.off-air li {
+  padding: 14px;
+  background: var(--bar);
+  color: var(--dim);
+  font: 700 18px / 1.05 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  opacity: 0.5;
 }
 .fingerprint {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 32px;
 }
 .fingerprint svg {
-  width: 200px;
-  height: 200px;
+  width: 240px;
+  height: 240px;
   flex: none;
+}
+.axes {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.axes li {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--bar);
+}
+.axes strong {
+  font: 700 40px / 0.85 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.throws {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.throws li {
+  display: grid;
+  grid-template-columns: 40px minmax(110px, auto) minmax(150px, auto) 1fr auto;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 12px 14px;
+  background: var(--bar);
+}
+.throw-name,
+.throw-drop {
+  display: grid;
+  gap: 4px;
+}
+.throw-name b {
+  font: 700 20px / 1 var(--display);
+  text-transform: uppercase;
+}
+.throw-drop strong {
+  font: 700 36px / 0.85 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--rose);
+}
+.throw-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.throws li > p {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 14px 0 8px;
+}
+.picker button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px 3px 3px;
+  font: 700 14px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+}
+.picker button[aria-pressed="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
 }
 .fingerprint .ring {
   fill: none;
@@ -2246,18 +2341,28 @@ tbody tr:hover {
   stroke-width: 2;
 }
 .experiment {
-  padding: 10px 14px;
-  margin: 8px 0;
+  display: grid;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 14px;
   background: var(--bar);
 }
 .experiment h4 {
   display: flex;
   justify-content: space-between;
   margin: 0;
+  font-size: 18px;
+  color: var(--text);
 }
-.experiment-start {
-  display: flex;
-  gap: 8px;
+.experiment p,
+.strayed {
+  margin: 0;
+}
+.experiment .thirds {
+  align-items: center;
+}
+.experiment .third > span {
+  background: var(--raise);
 }
 .year-cards {
   display: grid;
@@ -2358,11 +2463,11 @@ tbody tr:hover {
   background: var(--raise);
   color: var(--dim);
 }
-.better .call {
+.call.better {
   background: var(--blue);
   color: #fff;
 }
-.worse .call {
+.call.worse {
   background: var(--rose);
   color: var(--ground);
 }

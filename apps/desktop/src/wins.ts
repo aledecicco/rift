@@ -18,6 +18,8 @@ export const before = (t: PlayerTimeline, kind: TimelineEvent["kind"], minutes: 
  */
 export interface Metric {
   id: string;
+  /** The metric as a label: "CS lead at 10". */
+  title: string;
   /** Reads naturally after "With" and before "above 70": "With CS at 10 above 70". */
   label: string;
   /** `null` when the game cannot tell, as without a lane opponent. */
@@ -35,34 +37,45 @@ const diff = (t: PlayerTimeline, minute: number, field: "cs" | "gold" | "xp") =>
 
 /** The metrics Rift studies, curated for being early and in the player's hands. */
 export const METRICS: Metric[] = [
-  { id: "cs_10", label: "CS at 10", read: (t) => at(t, 10)?.cs ?? null, higherIsBetter: true },
+  { id: "cs_10", title: "CS at 10", label: "CS at 10", read: (t) => at(t, 10)?.cs ?? null, higherIsBetter: true },
   {
     id: "cs_diff_10",
+    title: "CS lead at 10",
     label: "a CS lead over your lane opponent at 10",
     read: (t) => diff(t, 10, "cs"),
     higherIsBetter: true,
   },
-  { id: "xp_diff_10", label: "an experience lead at 10", read: (t) => diff(t, 10, "xp"), higherIsBetter: true },
+  {
+    id: "xp_diff_10",
+    title: "XP lead at 10",
+    label: "an experience lead at 10",
+    read: (t) => diff(t, 10, "xp"),
+    higherIsBetter: true,
+  },
   {
     id: "gold_diff_15",
+    title: "Gold lead at 15",
     label: "a gold lead over your lane opponent at 15",
     read: (t) => diff(t, 15, "gold"),
     higherIsBetter: true,
   },
   {
     id: "deaths_15",
+    title: "Deaths before 15",
     label: "deaths before 15",
     read: (t) => (t.duration >= 15 * 60 ? before(t, "death", 15) : null),
     higherIsBetter: false,
   },
   {
     id: "wards_15",
+    title: "Wards before 15",
     label: "wards placed before 15",
     read: (t) => (t.duration >= 15 * 60 ? before(t, "ward", 15) : null),
     higherIsBetter: true,
   },
   {
     id: "takedowns_15",
+    title: "Takedowns before 15",
     label: "kills and assists before 15",
     read: (t) => (t.duration >= 15 * 60 ? before(t, "kill", 15) + before(t, "assist", 15) : null),
     higherIsBetter: true,

@@ -58,57 +58,113 @@ function serve(timelines: Timelines, failing = false) {
   return calls;
 }
 
-const page = () => render(() => <InsightsPage catalog={catalog} now={() => 5000} />);
+const page = (online = true) => render(() => <InsightsPage catalog={catalog} now={() => 5000} online={online} />);
 const region = (name: string) => within(screen.getByRole("region", { name }));
+const tiles = (name: string) =>
+  region(name)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+/** An experiment on Ahri mid, started at 1500, that buys Luden's Companion. */
+const ludens = (started = 1500) =>
+  localStorage.setItem(
+    "rift.experiments",
+    JSON.stringify([
+      {
+        id: "e",
+        champion: 103,
+        role: "MIDDLE",
+        started,
+        items: [{ id: 6655, name: "Luden's Companion" }],
+        maxOrder: [],
+        keystone: null,
+      },
+    ]),
+  );
 
 describe("InsightsPage", () => {
-  test("reads what wins, the costly habits, the fingerprint and the thrown game", async () => {
+  test("calls what wins, the costly habits, the fingerprint and the thrown game", async () => {
     const calls = serve({ available: true, games: history(), missing: 2 });
     page();
-    expect(await screen.findByText(/From 40 of your games/)).toBeTruthy();
-    expect(screen.getByText(/2 more arrive once Riot publishes them/)).toBeTruthy();
+    expect((await screen.findByText("Games")).parentElement?.textContent).toBe("Games40");
+    expect(screen.getByText("On the way").parentElement?.textContent).toBe("On the way2");
 
-    expect(region("What wins your games").getAllByRole("listitem")[0]?.textContent).toMatch(
-      /^With CS at 10 above 70, your usual, you win 100.0% \(likely .*, 20 games\); otherwise 0.0%/,
+    expect(tiles("What wins your games")[0]).toBe(
+      "CS at 10 over 70100%Better0% otherwiseWith CS at 10 above 70, your usual, you win more.",
     );
-    expect(region("Habits").getByText("You die in the first five minutes")).toBeTruthy();
+    expect(tiles("Habits")).toEqual([
+      "Death before 5:000%Worse100% without itRespect level 2 and 3 spikes, and play the first waves for farm, not kills.In 20 of 40 games",
+    ]);
     expect(region("Fingerprint").getByRole("img", { name: "Your play style" })).toBeTruthy();
-    expect(region("Fingerprint").getAllByRole("listitem")[0]?.textContent).toBe(
-      "Farming 70 / 100 · full: 10 CS a minute to 15",
-    );
+    expect(tiles("Fingerprint")[0]).toBe("Farming70100 is 10 CS a minute to 15");
 
     const thrown = region("Thrown games").getByRole("listitem");
     expect(thrown.textContent).toMatch(
-      /^Ahri, \w+ \d+: your team led by 2,400 at 4:00\. From 4:00 to 7:00 the lead fell 3,600 gold/,
+      /^Ahri[A-Z][a-z]{2} \d+−3,600gold, 4:00 to 7:00Led by 2,400 at 4:00Watch from 3:45$/,
     );
     fireEvent.click(within(thrown).getByRole("button", { name: "Watch from 3:45" }));
     expect(await within(thrown).findByText(/Opening the replay/)).toBeTruthy();
     expect(calls).toEqual([{ gameId: 101, at: 240 }]);
   });
 
-  test("runs an experiment from this patch's build, then ends it", async () => {
+  test("picks a champion and role inline, runs an experiment from this patch's build, then ends it", async () => {
     serve({ available: true, games: history(), missing: 0 });
     page();
-    fireEvent.click(await screen.findByRole("button", { name: "Start from this patch's build" }));
-    const exp = await waitFor(() => region("Experiments").getByText(/Luden's Companion · max Q > E > W · Electrocute/));
-    expect(exp).toBeTruthy();
-    expect(region("Experiments").getByText(/Kept the plan in 0 games\. Before: 50.0% over 40\./)).toBeTruthy();
+    const picker = within(await screen.findByRole("group", { name: "Champion and role" }));
+    expect(picker.getAllByRole("button").map((b) => b.textContent)).toEqual(["Ahri · Mid"]);
+    expect(picker.getByRole("button", { name: "Ahri · Mid" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(picker.getByRole("button", { name: "Ahri · Mid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start from this patch's build" }));
+    expect(await region("Experiments").findByText(/Luden's Companion · max Q > E > W · Electrocute/)).toBeTruthy();
+    const thirds = [...(screen.getByRole("region", { name: "Experiments" }).querySelectorAll(".third") ?? [])];
+    expect(thirds.map((t) => t.textContent)).toEqual(["Kept the plan0 games", "Before50%"]);
     expect(JSON.parse(localStorage.getItem("rift.experiments") ?? "[]")).toHaveLength(1);
     fireEvent.click(region("Experiments").getByRole("button", { name: "End" }));
     await waitFor(() => expect(region("Experiments").queryByText(/Luden's Companion/)).toBeNull());
   });
 
-  test("explains itself without a server, and with too few games", async () => {
+  test("calls an experiment once both sides have enough games", async () => {
+    const games = history();
+    for (let i = 0; i < 10; i++) {
+      games.push(own(2000 + i, { win: true, events: [{ kind: "bought", at: 400_000, item: 6655 }] }));
+    }
+    ludens();
+    serve({ available: true, games, missing: 0 });
+    page();
+    const exp = await screen.findByText("Kept the plan");
+    const row = exp.closest(".thirds") as HTMLElement;
+    expect(row.textContent).toBe("Kept the plan10 gamesWon100%Before50%Better");
+  });
+
+  test("offline, names its blocks switched off and asks for nothing", async () => {
+    mockIPC((cmd) => {
+      throw new Error(`unexpected ${cmd}`);
+    });
+    page(false);
+    const off = within(screen.getByRole("list", { name: "Insights" }));
+    expect(off.getAllByRole("listitem").map((li) => [li.textContent, li.getAttribute("aria-disabled")])).toEqual([
+      ["What wins your games", "true"],
+      ["Habits that cost you", "true"],
+      ["How you play", "true"],
+      ["Where the lead slipped", "true"],
+      ["Experiments", "true"],
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  test("switches off without timelines, and leaves out blocks with too few games", async () => {
     serve({ available: false, games: [], missing: 0 });
     const { unmount } = page();
-    expect(await screen.findByText(/which this build does not reach/)).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "Insights" })).toBeTruthy();
     unmount();
 
     serve({ available: true, games: [own(1)], missing: 0 });
     page();
-    expect(await screen.findByText(/Needs 30 games with a clear difference/)).toBeTruthy();
-    expect(screen.getByText("Needs ten games.")).toBeTruthy();
-    expect(screen.getByText(/No lost game where your team led/)).toBeTruthy();
+    expect((await screen.findByText("Games")).parentElement?.textContent).toBe("Games1");
+    for (const name of ["What wins your games", "Habits", "Fingerprint", "Thrown games"]) {
+      expect(screen.queryByRole("region", { name })).toBeNull();
+    }
+    expect(screen.getByRole("region", { name: "Experiments" })).toBeTruthy();
+    expect(screen.queryByText(/Needs|games needed|likely|chance/)).toBeNull();
   });
 
   test("follows a running experiment game by game, and owns up to failures", async () => {
@@ -125,36 +181,26 @@ describe("InsightsPage", () => {
       late(1, { win: true, events: [{ kind: "bought", at: 400_000, item: 6655 }] }),
       late(2, { win: false, gold_lead: lead, events: [...twoDeaths, ...objectives] }),
       late(3, { win: false, gold_lead: [0, 1600, 1700, 1650, 1600, 1550], match_id: "nonsense" }),
+      late(4, {
+        win: false,
+        gold_lead: lead,
+        events: [...events("death", 4.5), objectives[0] as OwnGame["timeline"]["events"][number]],
+      }),
     );
-    localStorage.setItem(
-      "rift.experiments",
-      JSON.stringify([
-        {
-          id: "e",
-          champion: 103,
-          role: "MIDDLE",
-          started: 1500,
-          items: [{ id: 6655, name: "Luden's Companion" }],
-          maxOrder: [],
-          keystone: null,
-        },
-      ]),
-    );
+    ludens();
     serve({ available: true, games, missing: 0 }, true);
     page();
 
-    const exp = await screen.findByText(/Kept the plan in 1 game, winning 100.0%\./);
-    expect(exp).toBeTruthy();
-    expect(region("Experiments").getAllByText("Loss: never bought Luden's Companion")).toHaveLength(2);
+    const kept = await screen.findByText("Kept the plan");
+    expect(kept.closest(".thirds")?.textContent).toBe("Kept the plan1 gameWon100%Before50%");
+    expect(region("Experiments").getAllByText("Loss: never bought Luden's Companion")).toHaveLength(3);
 
     const thrown = region("Thrown games")
       .getAllByRole("listitem")
-      .map((li) => li.textContent ?? "");
-    expect(thrown[1]).toMatch(/with 2 deaths of yours and 2 objectives lost\./);
-    expect(
-      thrown.some((t) => /lead fell 150 gold\. $/.test(t)),
-      "no deaths, no replay",
-    ).toBe(true);
+      .map((li) => li.querySelector(".throw-facts")?.textContent ?? "");
+    expect(thrown).toContain("Led by 2,200 at 4:002 deaths2 objectives lost");
+    expect(thrown).toContain("Led by 2,200 at 4:001 death1 objective lost");
+    expect(thrown).toContain("Led by 1,700 at 3:00");
     fireEvent.click(region("Thrown games").getAllByRole("button", { name: "Watch from 3:45" })[0] as HTMLElement);
     expect(await screen.findByText("Could not open the replay. the client is closed")).toBeTruthy();
 
