@@ -19,6 +19,7 @@ const NOW = new Date(2026, 0, 5, 18).getTime();
 const notes: PatchNotes = {
   from: "16.22",
   to: "16.23",
+  earlier: [],
   champions: [
     {
       id: 103,

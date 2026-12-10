@@ -417,20 +417,52 @@ function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: num
   };
 }
 
-function notes(catalog: Catalog): PatchNotes {
+/** The patch before `patch`: `16.23` before `16.24`, `15.24` before `16.1`. */
+const patchBefore = (patch: string) => {
+  const [major = 16, minor = 1] = patch.split(".").map(Number);
+  return minor > 1 ? `${major}.${minor - 1}` : `${major - 1}.24`;
+};
+
+function notes(catalog: Catalog, patch: string): PatchNotes {
   const c = (slug: string) => catalog.champions.find((x) => x.slug === slug);
   const entry = (slug: string, changes: PatchNotes["champions"][number]["changes"]) => {
     const ch = c(slug);
     return { id: ch?.id ?? 0, slug, name: ch?.name ?? slug, new: false, changes };
   };
+  const earlier = [patchBefore(patch)];
+  while (earlier.length < 10) earlier.push(patchBefore(earlier.at(-1) ?? patch));
+  if (patch !== catalog.patch) {
+    // An older patch: a handful of champions, picked by the patch number.
+    const seed = Number(patch.replace(".", ""));
+    const picked = catalog.champions.filter((_, i) => noise(seed + i) > 0.93).slice(0, 7);
+    return {
+      from: patchBefore(patch),
+      to: patch,
+      earlier,
+      champions: picked.map((ch, i) => {
+        const up = noise(seed * 3 + i) > 0.5;
+        const base = 20 + Math.round(noise(seed + i * 7) * 40);
+        return entry(ch.slug, [
+          {
+            what: "Base armor",
+            before: String(base),
+            after: String(base + (up ? 2 : -2)),
+            verdict: up ? "buff" : "nerf",
+          },
+        ]);
+      }),
+      items: [],
+    };
+  }
   return {
-    from: "16.22",
-    to: catalog.patch,
+    from: patchBefore(patch),
+    to: patch,
+    earlier,
     champions: [
       entry("LeeSin", [{ what: "Q cooldown", before: "11/10/9/8/7", after: "10/9/8/7/6", verdict: "buff" }]),
       entry("Ahri", [
         { what: "Base attack damage", before: "53", after: "51", verdict: "nerf" },
-        { what: "W description", before: null, after: null, verdict: "changed" },
+        { what: "W text", before: null, after: null, verdict: "changed" },
       ]),
       entry("Zed", [{ what: "E cost", before: "50", after: "40", verdict: "buff" }]),
       entry("Jinx", [{ what: "Base armor", before: "26", after: "28", verdict: "buff" }]),
@@ -545,7 +577,7 @@ export async function installPreview() {
         case "match_detail":
           return matchDetail(String(a.riotId), String(a.matchId), catalog, now);
         case "patch_notes":
-          return notes(catalog);
+          return notes(catalog, typeof a.patch === "string" ? a.patch : catalog.patch);
         case "champ_select":
           if (phase !== "draft") return null;
           return params.get("stage") === "bans" ? bans(catalog) : draft(catalog);

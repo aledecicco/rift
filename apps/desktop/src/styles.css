@@ -2018,15 +2018,80 @@ tbody tr:hover {
   margin-top: 20px;
 }
 .patch-notes .note {
-  display: flex;
-  gap: 12px;
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
-.patch-notes .note .link {
-  color: var(--text);
+.note-head {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 12px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   font: 700 18px var(--display);
   text-transform: uppercase;
+  text-underline-offset: 3px;
+}
+.note-head:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.note-head img {
+  width: 32px;
+  height: 32px;
+}
+.note-head.item {
+  font: 600 14px var(--body);
+  text-transform: none;
+}
+.note .changes {
+  margin: 6px 0 0 44px;
+}
+.patch-effect ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.patch-effect li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+.earlier ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.earlier-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--bar);
+  font: 700 17px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+.earlier-patch.open .earlier-head {
+  background: var(--raise);
+}
+.earlier-body {
+  padding: 0 14px 4px;
+  background: var(--bar);
+}
+.earlier-body h3 {
+  font-size: 15px;
+  color: var(--dim);
 }
 .change {
   padding: 2px 0;

@@ -101,7 +101,7 @@ function serve(
         case "goals":
           return { goal: null, results: [], streak: 0 };
         case "patch_notes":
-          return { from: "16.22", to: "16.23", champions: [], items: [] };
+          return { from: "16.22", to: "16.23", earlier: [], champions: [], items: [] };
         case "my_champions":
         case "matchups":
           return [];
