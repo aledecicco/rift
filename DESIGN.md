@@ -181,7 +181,13 @@ components:
     height: "48px"
   tier-block:
     typography: "{typography.figure}"
-    size: "48px"
+    size: "32px"
+  game-row:
+    backgroundColor: "{colors.bar}"
+    typography: "{typography.third}"
+    rounded: "{rounded.square}"
+    padding: "8px 12px"
+    height: "56px"
   kit-key:
     backgroundColor: "{colors.raise}"
     textColor: "{colors.text}"
@@ -274,6 +280,7 @@ The world rejects the category default it replaced: a navy sidebar app with gold
 - Stages: champion splash art in the player's own skin under a left-to-right ground scrim, with a display title and lower thirds.
 - Two-tone lower thirds (light label block plus dark value block) as the signature device, also stood on end as badge plates and set as the champion kit's stat captions.
 - Standings rows: a tier block, a portrait name plate and a hero number per row, 2px apart.
+- One game row everywhere a game is listed, opening one game detail under it.
 - Saira Condensed caps for names, numbers and labels; Segoe for the rare sentence.
 - Square corners, flat bars, no shadows.
 - One on-air red, used for the live moment and nothing else; blue for ally, win and better, rose for enemy, loss and worse.
@@ -295,7 +302,7 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 - **Enemy Rose** (`enemy-rose`): the enemy side, losses, nerfs, D and C tiers, a WORSE call and its hero number, behind-pace goals, warnings, errors, a DEFEAT title, a tired session form and the hazard tape around a tired Play button, the enemy's lane icons. Rose fills carry Ground text; Blue fills carry white.
 
 ### Neutral
-- **Broadcast Ground** (`ground`): the page, table header backing, the search field and region tag, the scoreboard well under a match row, the inked text on light label blocks.
+- **Broadcast Ground** (`ground`): the page, table header backing, the search field and region tag, the detail well under an opened game row, the inked text on light label blocks.
 - **Bar** (`bar`): every panel, section, standings row, tile and rundown row, the score bug, the value half of a lower third, a badge plate's body.
 - **Raise** (`raise`): controls, toolbar buttons, slots, chips, kit stat values and suggestion rows sitting on a bar; a row's hover.
 - **Raise Hover** (`raise-hover`) and **Line Hover** (`line-hover`): the default control's hover fill and border.
@@ -320,7 +327,7 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 
 ### Hierarchy
 - **Display** (700, clamp(56px, 8vw, 96px), 0.85): stage titles only: QUEUE UP, the picked champion, VICTORY or DEFEAT. The Play button sets its label at 40px, a picked champion at 56px and the in-game stage at 64px from the same face.
-- **Figure** (700, 52px, 0.85): the hero number of a verdict tile. The same role runs smaller as the standings win rate (26px), the kit key letter (30px), fingerprint axes (40px) and throw drops (36px).
+- **Figure** (700, 52px, 0.85): the hero number of a verdict tile. The same role runs smaller as the standings win rate (22px), the kit key letter (30px), fingerprint axes (40px) and throw drops (36px).
 - **Headline** (700, 24px, 1.05, caps): page and panel headings; a champion page title runs at 44px.
 - **Title** (700, 18px, 1.05, caps): section headings such as YOUR CHAMPIONS; pool card names run at 24px, badge plate titles at 28px (22px inside a game).
 - **Third** (17px, 1, caps): lower-third text, standings rows (400) and earlier-patch heads. The label block tracks at 0.04em; the value block is bold.
@@ -334,11 +341,11 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 
 ## Layout
 
-The window defaults to 1100 by 720 and the main column caps at 1440px, padded 20px top and 24px sides. A 20px gap separates major blocks; bars inside a cluster sit 4px apart, like stacked broadcast graphics, and standings, game lists and match rows stack 2px apart. Tile grids (verdicts at 220px minimum, badge plates at 190px, boards at 260px) auto-fill with 4px gutters.
+The window defaults to 1100 by 720 and the main column caps at 1440px, padded 20px top and 24px sides. A 20px gap separates major blocks; bars inside a cluster sit 4px apart, like stacked broadcast graphics, and standings and game rows stack 2px apart. Tile grids (verdicts at 220px minimum, badge plates at 190px, boards at 260px) auto-fill with 4px gutters.
 
-Home splits 2:1: the QUEUE UP stage (at least 360px tall) on the left, the rundown column (goal, last game, patch for you, main champion) on the right with 8px between rows. Below sit five portrait champion cards (210px tall), then recent games and the tier peek at 3:2, then four feature tiles. Champ select splits roughly 1:1.25, the draft beside the picked-champion stage and its panels. Games is a 280px list beside the review. The champion page caps at 980px.
+Home splits 2:1: the QUEUE UP stage (at least 360px tall) on the left, the rundown column (goal, last game, patch for you, main champion) on the right with 8px between rows. Below sit five portrait champion cards (210px tall), then the five latest game rows and the tier peek at 3:2, then four feature tiles. Champ select splits roughly 1:1.25, the draft beside the picked-champion stage and its panels. Games is the full list of game rows, the chosen game (or the latest) open under its row. A profile is its header and ranks, then, on the player's own profile, Your year, Your badges, Your champions and Your patterns, then the game rows. The champion page caps at 980px.
 
-Responsive steps: at 1180px the home split narrows to 1.7:1, the lower columns stack and the features go two across; at 1000px the stage takes the full width, the rundown becomes a two-column grid and Games stacks; at 900px champ select and the in-game body stack with the picked champion first. Table headers stick under the 52px score bug.
+Responsive steps: at 1180px the home split narrows to 1.7:1, the lower columns stack and the features go two across; at 1000px the stage takes the full width, the rundown becomes a two-column grid; at 900px champ select and the in-game body stack with the picked champion first. Table headers stick under the 52px score bug.
 
 ## Elevation & Depth
 
@@ -349,7 +356,7 @@ Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: 
 
 ## Shapes
 
-Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup, the chosen game and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor. The five lane icons follow the same hand: Top, Mid and Bot are the map with their corner or diagonal solid and the rest at 40%, Jungle a claw, Support a winged helm. Riot's position icons are never loaded.
+Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor. The five lane icons follow the same hand: Top, Mid and Bot are the map with their corner or diagonal solid and the rest at 40%, Jungle a claw, Support a winged helm. Riot's position icons are never loaded.
 
 ## Components
 
@@ -384,16 +391,16 @@ A full-width Bar strip under the score bug with a 2px Ally Blue bottom rule: the
 Splash art cropped at 70% 20% behind the ground scrim, content bottom-aligned with 32px padding (24px below 1180px): display title, lower thirds, then the action. The art is the player's champion in a skin: the one they wear now, or in place of the default the one they wore in the most of their recorded games (the latest on a tie). A chroma has no art of its own, so it shows as the skin it colours. The loading stage holds 240px; the in-game stage 150px with a 64px title, the goal third and running badge chips; the after-game result stage 300px with the title in the outcome colour.
 
 ### Standings (Champions list)
-One bar per champion and role, 48px tall, 2px apart, Saira 17px. Columns: a Dim place number, a 48px square tier block carrying a 28px letter, a name plate (a 40px portrait beside the 20px bold name over a 12px Dim role led by its 14px lane icon; the whole plate opens the champion, the name underlines on hover), the hero win rate at 26px bold (Ally Blue Ink when above even, Rose when below, Dim when the row has no tier), then pick, ban and games. Row hover steps every cell but the tier block to Raise. Number headers are sort buttons: a 14px arrow before the label, hidden at rest, half-visible on hover, solid when active; pressing the active one flips its direction. The header cell carries `aria-sort`.
+One bar per champion and role, 48px tall, 2px apart, Saira 17px. Columns: a Dim place number, a 32px square tier block carrying a 19px letter centred in a 48px column, a name plate (a 40px portrait beside the 20px bold name over a 12px Dim role led by its 14px lane icon, the pair centred on the portrait; the whole plate opens the champion, the name underlines on hover), the hero win rate at 22px bold (Ally Blue Ink when above even, Rose when below, Dim when the row has no tier), then pick and ban. No games column: pick already says how often a champion is played, and a raw count reads as a sample size. Row hover steps every cell to Raise. Number headers are sort buttons: a 14px arrow before the label, hidden at rest, half-visible on hover, solid when active; pressing the active one flips its direction. The header cell carries `aria-sort`.
 
 ### Champion Kit
 Five keys in a five-across grid, 4px apart, one tab each (P, Q, W, E, R) in a `tablist`: a 48px ability icon beside a 30px key letter over a 13px Dim ability name. The picked key flips to Paper. Under it, one Bar panel (the `tabpanel`): the icon at 88px, the heading as a Paper letter block beside the name at 30px, then Cooldown, Cost and Range as lower thirds whose value block is Raise with per-rank steps split by 1px Bar rules and a Dim unit, then the description in Segoe.
 
 ### Verdict Tiles
-One finding per Bar tile, auto-filled at 220px: a Dim label, the win rate as a 52px hero (Ally Blue Ink when better, Rose when worse), a call chip beside it (BETTER on blue with an up arrow, WORSE on rose with a down arrow, SAME on Raise in Dim), a Dim label with the rate it is measured against, then one plain sentence on what it means. Used for Your patterns on Games and for Insights.
+One finding per Bar tile, auto-filled at 220px: a Dim label, the win rate as a 52px hero (Ally Blue Ink when better, Rose when worse), a call chip beside it (BETTER on blue with an up arrow, WORSE on rose with a down arrow, SAME on Raise in Dim), a Dim label with the rate it is measured against, then one plain sentence on what it means. Used for Your patterns on the player's own profile and for Insights.
 
 ### Badge Plates
-A lower third stood on end, collected on a shelf (auto-filled at 190px, 4px apart, rows aligned by subgrid). The title block is Paper with Ground Saira 28px caps and a ×count; the body below is Bar with the rarity label, a Dim 13px description and, at its foot, the running-streak chip (Ally Blue, white Saira 13px caps, N IN A ROW). Inside a game they shrink to a 22px title over a Raise body. In game lists they appear as small Paper badge chips (12px caps).
+A lower third stood on end, collected on a shelf (auto-filled at 190px, 4px apart, rows aligned by subgrid). The title block is Paper with Ground Saira 28px caps and a ×count; the body below is Bar with the rarity label, a Dim 13px description and, at its foot, the running-streak chip (Ally Blue, white Saira 13px caps, N IN A ROW). Inside a game they shrink to a 22px title over a Raise body. In a game row they appear as small Paper badge chips (11px caps), two at most and a +count.
 - **Rarity label:** the first line of the body, only when the rarity is known. The tier is a 13px Saira caps label, beside how often ranked players earn the badge as a plain figure: 1 IN 1,400 GAMES, or a percentage from 1 in 3 up. Rarity steps up in tone, never in colour: Common is Dim text in a Line outline, Rare a Line block with Paper text, Epic Paper text in a Paper outline, Legendary a Paper block with Ground text. The word always names the tier.
 - **Still to earn:** under the shelf, the badges the player has not earned sit unlit. Each tier gets one Bar row with its rarity label once, then each badge's name in 15px Dim Saira caps with its share at 13px, the most often earned first. The name's tooltip says what the badge takes.
 
@@ -403,14 +410,16 @@ Bar rows at least 64px tall: a vertical Saira label in Dim reading bottom-up beh
 ### Goal Card
 A Bar card padded 12px 14px. Editing shows the goal kinds as a two-across segmented grid in Saira 14px caps and a 72px number field; set, it reads FOCUS GOAL with the goal, a blue N IN A ROW streak and a strip of 24 by 8px result pips (Ally Blue when met, Raise when missed).
 
-### Match Scoreboard
-A match row expands in place: the two teams drop below it as Bar tables tinted blue or rose on a Ground well, each captioned by two lower thirds (VICTORY or DEFEAT / K / D / A, GOLD / total). Rows are Saira 15px caps: a portrait with its level tag, spells, the name as a link, items as 22px slots. The searched player's row carries the Paper outline. Riot's match history carries no skins, so these portraits stay the default.
+### Game Rows and the Game Detail
+One row for every list of games (Home's recent games, the Games page, every profile's history), built from one shape that the player's records and a profile's matches both map into. A Bar bar at least 56px tall, 2px apart, tinted 9% blue on a win and rose on a loss, Saira caps throughout. Columns: the square W or L result chip (a dash for a remake or an unseen end; a remake fades to 60%), a 40px portrait with its level tag, the 17px bold champion name over a 12px Dim meta line (role, queue, badge chips), two 18px spells stacked, K / D / A at 16px over the KDA ratio, CS over CS a minute, six 22px item slots and the trinket, the length over how long ago, then a Dim chevron. A number Rift does not know is left out, not dashed: offline, a recorded game shows its deaths in place of the score and no build. Under 720px of list width the spells and items drop. The champion's name is the button and the whole bar presses it; hover lifts the bar 4% toward Paper and underlines the name.
+- **Detail:** pressing a row opens the detail under it, on a Ground well padded 12px 0 24px, and turns the chevron. The player's own recorded game shows its review (badge plates, clear splits, boards, the one thing, clips, note, deaths), then both teams when Riot can be asked for them. Home's rows open the Games page on that game instead, with a right chevron.
+- **Teams:** two Bar tables tinted blue or rose, the player's team first, each captioned by two lower thirds (VICTORY or DEFEAT / K / D / A, GOLD / total). Rows are Saira 15px caps: a portrait with its level tag, spells, the name as a link, the champion as a link, items as 22px slots. The player's row carries the Paper outline. Riot's match history carries no skins, so these portraits stay the default.
 
 ### Lineups
 Champion select and the in-game teams list one row per player, at least 46px tall with a 1px Line top rule on a 7% blue or rose tint. Each row opens with the player's lane as a 20px lane icon in the team's colour, named for the role, where the game shows it; then a 32px square skin tile beside the champion name, then the pick state or the player's name and rank. The tile is the skin each player wears: teammates' chosen skins in champion select (enemies show the default there, as the client hides their skins until the game loads), every player's skin in game. The lane plan's opponent takes the same tile at 28px.
 
 ### Earlier Patches
-A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a chevron; an open head steps to Raise and its notes sit under it on Bar.
+A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a chevron; an open head steps to Raise and its notes sit under it on the ground, lined up with the current patch's notes, 16px above the next head.
 
 ### Cards / Containers
 - **Corner Style:** square.
@@ -422,7 +431,7 @@ A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a che
 
 ### Chips and Tiers
 - **Result chip:** a square Saira letter, W in Ally Blue with white, L in Rose with Ground.
-- **Tier badge:** 24 by 22px Saira letter (48px square in the standings). S solid blue, A blue outline, B Raise, C rose outline, D solid rose; an unsure tier goes Dim.
+- **Tier badge:** 24 by 22px Saira letter (a 32px square with a 19px letter in the standings). S solid blue, A blue outline, B Raise, C rose outline, D solid rose; an unsure tier goes Dim.
 - **Patch chip:** Raise with a portrait and an up or down arrow, Ally Blue Ink for a buff, Rose for a nerf.
 - **Mock badge:** Mock Amber, Ground Saira 13px caps.
 
