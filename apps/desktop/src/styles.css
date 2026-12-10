@@ -678,6 +678,13 @@ footer {
 .session.tired .third .form {
   color: var(--rose);
 }
+/* Which game of the session the next one is: a fact beside the form, never its value. */
+.session-game {
+  font: 700 13px / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
 .pips {
   display: flex;
   gap: 4px;

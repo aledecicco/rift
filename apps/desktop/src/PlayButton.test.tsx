@@ -55,6 +55,7 @@ describe("PlayButton", () => {
     const calls = serve("idle");
     render(() => <PlayButton games={[]} now={() => new Date(2026, 0, 5, 18).getTime()} pollMs={60_000} />);
     expect(await screen.findByText("Fresh")).toBeTruthy();
+    expect(screen.getByText("Game 1 this session")).toBeTruthy();
     await waitFor(async () => expect((await button()).className).toBe("play-button idle fresh"));
 
     const first = within(screen.getByRole("group", { name: "First role" }));
@@ -114,6 +115,16 @@ describe("PlayButton", () => {
     expect(second.getByRole("button", { name: "Mid" }).getAttribute("aria-pressed")).toBe("true");
   });
 
+  test("reads steady once the session has a game, with the game count as its own label", async () => {
+    const won = evening(3, [true]);
+    serve("idle");
+    render(() => <PlayButton games={won} now={() => (won[0]?.ended_at ?? 0) + 60_000} pollMs={60_000} />);
+    const form = await screen.findByText("Steady");
+    expect(form.closest(".third")?.textContent).toBe("FormSteady");
+    expect(screen.getByText("Game 2 this session").closest(".third"), "never the form's value").toBeNull();
+    expect(document.querySelector(".session")?.className).toBe("session steady");
+  });
+
   test("turns tired, with the player's own record, in a situation where they do worse", async () => {
     const games = [
       ...Array.from({ length: 10 }, (_, d) => evening(d + 1, [true, false, false, false])).flat(),
@@ -123,7 +134,8 @@ describe("PlayButton", () => {
     render(() => (
       <PlayButton games={[...games].reverse()} now={() => (games.at(-1)?.ended_at ?? 0) + 60_000} pollMs={60_000} />
     ));
-    expect(await screen.findByText("Game 4 · hard spot")).toBeTruthy();
+    expect((await screen.findByText("Tired")).className, "a form word, not a game count").toBe("form");
+    expect(screen.getByText("Game 4 this session").className).toBe("session-game");
     expect(screen.getByText(/After 2 or more losses in a row you win 0.0%/)).toBeTruthy();
     expect(document.querySelector(".session")?.className).toBe("session tired");
     await waitFor(async () => expect((await button()).className).toBe("play-button idle tired"));
