@@ -5,7 +5,8 @@ import { poolDoctor } from "./pool";
 import { percent, ROLE_LABEL } from "./tier";
 import type { Catalog, GameRecord, StatsSnapshot } from "./types";
 
-function progressText(p: Progress): string {
+/** Where a champion's curve stands; nothing before it has one. */
+function progressText(p: Progress): string | null {
   switch (p.kind) {
     case "clicked":
       return `Clicked around game ${p.at}`;
@@ -14,7 +15,7 @@ function progressText(p: Progress): string {
     case "steady":
       return "Steady from the start";
     case "early":
-      return "Too few games for a curve";
+      return null;
   }
 }
 
@@ -55,7 +56,7 @@ export function YourChampions(props: { games: GameRecord[]; catalog: Catalog; sn
               <Show when={c.rolling.length > 1}>
                 <Sparkline values={c.rolling} />
               </Show>
-              <span class="progress">{progressText(c.progress)}</span>
+              <Show when={progressText(c.progress)}>{(text) => <span class="progress">{text()}</span>}</Show>
             </li>
           )}
         </For>

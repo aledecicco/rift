@@ -140,9 +140,8 @@ export function sessionForm(newestFirst: GameRecord[], now: number): SessionForm
 }
 
 /** A situation's record as a sentence. */
-export function line(t: Tally): string {
-  return `${SITUATION_TEXT[t.situation]} you win ${percent(t.wins / t.games)} of ${t.games} games, against ${percent(t.otherWins / t.otherGames)} otherwise.`;
-}
+export const line = (t: Tally) =>
+  `${SITUATION_TEXT[t.situation]} you win ${percent(t.wins / t.games)}, against ${percent(t.otherWins / t.otherGames)} otherwise.`;
 
 export type DayPart = "morning" | "afternoon" | "evening" | "night";
 

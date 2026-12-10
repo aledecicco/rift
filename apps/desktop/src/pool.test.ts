@@ -64,7 +64,7 @@ describe("poolDoctor", () => {
     ]);
     expect(advice?.suggestion).toEqual({
       slug: "Sylas",
-      reason: "A mage like Ahri, deals physical damage, and wins 52.0% as Mid this patch (likely 50.2%–53.8%).",
+      reason: "A mage like Ahri, deals physical damage, and wins 52.0% as Mid this patch.",
     });
   });
 
@@ -103,7 +103,7 @@ describe("poolDoctor", () => {
     ]);
     expect(advice?.suggestion).toEqual({
       slug: "Ahri",
-      reason: "An assassin like Talon, deals magic damage, and wins 50.0% as Mid this patch (likely 48.6%–51.4%).",
+      reason: "An assassin like Talon, deals magic damage, and wins 50.0% as Mid this patch.",
     });
   });
 
@@ -116,7 +116,7 @@ describe("poolDoctor", () => {
     const advice = poolDoctor(history, catalog, { ...snapshot, bans: [], rows });
     expect(advice?.suggestion).toEqual({
       slug: "Talon",
-      reason: "Deals physical damage, and wins 51.0% as Mid this patch (likely 49.5%–52.5%).",
+      reason: "Deals physical damage, and wins 51.0% as Mid this patch.",
     });
   });
 });

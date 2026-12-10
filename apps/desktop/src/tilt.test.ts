@@ -77,8 +77,8 @@ describe("sessionForm", () => {
     const form = sessionForm(rough, (rough[0]?.ended_at ?? 0) + 60_000);
     expect(form).toMatchObject({ form: "tired", played: 3, losses: 2 });
     expect(form.warnings.map(line)).toEqual([
-      "After 2 or more losses in a row you win 0.0% of 10 games, against 33.3% otherwise.",
-      "From game 4 of a session you win 0.0% of 10 games, against 33.3% otherwise.",
+      "After 2 or more losses in a row you win 0.0%, against 33.3% otherwise.",
+      "From game 4 of a session you win 0.0%, against 33.3% otherwise.",
     ]);
   });
 });
