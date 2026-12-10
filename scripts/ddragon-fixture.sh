@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Regenerates the Data Dragon test fixtures from a live patch, trimmed to the fields Rift reads.
+# Regenerates the Data Dragon test fixtures from a live patch, trimmed to the fields Rift reads
+# (of an item's description, only its stat block).
 # Usage: scripts/ddragon-fixture.sh [version]   (default: latest)
 set -euo pipefail
 
@@ -18,7 +19,7 @@ curl -fsS "$data/item.json" |
   jq '{data: (.data | with_entries(select(
         (.value.maps["11"] and .value.gold.purchasable and (.key | tonumber) < 10000)
         or .key == "323003" or .value.requiredChampion != null
-      )) | map_values({name, gold: {total: .gold.total, purchasable: .gold.purchasable}, tags,
+      )) | map_values({name, description: ((.description | capture("(?<stats><stats>.*?</stats>)").stats) // null), gold: {total: .gold.total, purchasable: .gold.purchasable}, tags,
         maps: {"11": .maps["11"]}, from, into, depth, requiredChampion, requiredAlly, inStore}
         | with_entries(select(.value != null))))}' >"$out/item.json"
 

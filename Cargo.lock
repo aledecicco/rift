@@ -3254,6 +3254,7 @@ dependencies = [
  "futures-util",
  "lcu",
  "reqwest",
+ "rift-model",
  "rift-types",
  "serde",
  "serde_json",

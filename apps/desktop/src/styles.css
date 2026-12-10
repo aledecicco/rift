@@ -1396,6 +1396,7 @@ tbody tr:hover {
 }
 .live-timeline,
 .live-items,
+.live-against,
 .live-deaths {
   padding: 16px;
   background: var(--bar);
@@ -1534,6 +1535,50 @@ tbody tr:hover {
   outline: 1px solid var(--rose);
   outline-offset: -1px;
   color: var(--rose);
+}
+/* Against their five: one row an item, its icon, name and price, then what it changes as a label
+   and numbers a line. The numbers are Paper with tabular figures; the labels Dim. */
+.live-against > p {
+  margin: -6px 0 12px;
+}
+.against-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.against-options > li {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  background: var(--raise);
+}
+.against-options .name {
+  font: 700 16px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.against-options dl {
+  grid-column: 2 / -1;
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.against-options dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.against-options dt {
+  color: var(--dim);
+}
+.against-options dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .live-path {
   display: flex;

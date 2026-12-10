@@ -518,6 +518,35 @@ export interface LiveView {
   next: NextItem | null;
   /** The runes the player wears, as the game names them; null when it does not say. */
   runes: WornRunes | null;
+  /** What the build's items the player does not hold change against the enemy team as it stands. */
+  against?: Against | null;
+}
+
+/** A number before and after one more item. */
+export interface Moved {
+  before: number;
+  after: number;
+}
+
+/** What one more item changes for the player against the enemy team; null where it changes nothing. */
+export interface ItemEffect {
+  /** The player's attack damage as it lands after each enemy's armor, averaged over their team. */
+  physical_dealt: Moved | null;
+  /** The player's ability power as it lands after each enemy's magic resist, averaged. */
+  magic_dealt: Moved | null;
+  /** The enemy team's attack damage as it lands on the player, summed. */
+  physical_taken: Moved | null;
+  /** The enemy team's ability power as it lands on the player, summed. */
+  magic_taken: Moved | null;
+  health: Moved | null;
+}
+
+export interface Against {
+  /** The enemy team's armor and magic resist from level and items, averaged. */
+  armor: number;
+  magic_resist: number;
+  /** The build's items the player does not hold, the main build's first, then its alternatives'. */
+  options: { item: Item; effect: ItemEffect }[];
 }
 
 /** The runes a player wears in a game: the keystone first in `primary`. */

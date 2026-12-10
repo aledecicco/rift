@@ -746,6 +746,27 @@ function liveView(at: number): LiveView {
     next: next ? { gold: GOLD_TO_GO[next.item.id] ?? 0, parts: NEXT_PARTS[next.item.id] ?? [] } : null,
     // The player took the build's second page into the game, not its main one.
     runes: worn(build("JUNGLE").alternatives[0] ?? build("JUNGLE")),
+    // Their five grow tougher as the game runs, so each item lands on more armor.
+    against: {
+      armor: Math.round(38 + t / 30),
+      magic_resist: Math.round(32 + t / 60),
+      options: path
+        .filter((s) => !s.owned)
+        .slice(0, 4)
+        .map((s, i) => {
+          const landed = 90 + t / 20;
+          return {
+            item: s.item,
+            effect: {
+              physical_dealt: i % 2 === 0 ? { before: landed, after: landed * (1.14 + i * 0.03) } : null,
+              magic_dealt: null,
+              physical_taken: i % 2 === 1 ? { before: 420, after: 420 * 0.86 } : null,
+              magic_taken: i === 3 ? { before: 310, after: 310 * 0.8 } : null,
+              health: i % 2 === 1 ? { before: 1_400 + t, after: 1_850 + t } : null,
+            },
+          };
+        }),
+    },
   };
 }
 

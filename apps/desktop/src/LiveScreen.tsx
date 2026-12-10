@@ -1,4 +1,5 @@
 import { For, Show } from "solid-js";
+import { effectLines } from "./against";
 import { championArt, itemIcon } from "./api";
 import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
@@ -259,6 +260,49 @@ export function LiveBadges(props: { view: LiveView; rarity: Map<string, Rarity> 
  * The live screen, for a second monitor beside the game: pace across the top, the timeline down one
  * side, and the badges, items and deaths down the other.
  */
+/**
+ * The build's items the player does not hold, each with what it changes against the enemy team as
+ * it stands: the player's attack damage and ability power after their armor and magic resist, theirs
+ * after the player's, and health. Worked out from every player's level and items as the Tab
+ * scoreboard shows them. Facts beside each choice, in the build's order; never one to buy.
+ */
+export function LiveAgainst(props: { view: LiveView; version: string }) {
+  return (
+    <Show when={props.view.against}>
+      {(against) => (
+        <section class="live-against" aria-label="Against their five">
+          <h3>Against their five</h3>
+          <p class="dim">
+            Their five have {against().armor} armor and {against().magic_resist} magic resist each, from level and
+            items.
+          </p>
+          <ul class="against-options">
+            <For each={against().options} keyed={(o) => o.item.id}>
+              {(option) => (
+                <li>
+                  <img src={itemIcon(props.version, option().item.id)} alt="" width="40" height="40" />
+                  <span class="name">{option().item.name}</span>
+                  <span class="dim">{whole(option().item.gold)} gold</span>
+                  <dl>
+                    <For each={effectLines(option().effect)}>
+                      {(line) => (
+                        <div class={line.kind}>
+                          <dt>{line.label}</dt>
+                          <dd>{line.text}</dd>
+                        </div>
+                      )}
+                    </For>
+                  </dl>
+                </li>
+              )}
+            </For>
+          </ul>
+        </section>
+      )}
+    </Show>
+  );
+}
+
 export function LiveBoard(props: {
   view: LiveView;
   version: string;
@@ -273,6 +317,7 @@ export function LiveBoard(props: {
       <div class="live-side">
         <LiveBadges view={props.view} rarity={props.rarity} />
         <LiveItems view={props.view} version={props.version} />
+        <LiveAgainst view={props.view} version={props.version} />
         <LiveDeaths view={props.view} name={props.name} />
       </div>
     </div>
