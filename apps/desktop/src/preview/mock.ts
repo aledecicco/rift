@@ -45,6 +45,7 @@ import type {
   Spread,
   StatsSnapshot,
   Teams,
+  WornRunes,
 } from "../types";
 import { ROLES } from "../types";
 
@@ -665,6 +666,8 @@ const NEXT_PARTS: Record<number, NextItem["parts"]> = {
 };
 
 /** The made-up game at `at` seconds, as the live screen gets it. `?at=` starts it elsewhere. */
+const worn = ({ primary, secondary, shards }: BuildChoice): WornRunes => ({ primary, secondary, shards });
+
 function liveView(at: number): LiveView {
   const t = Math.min(Math.max(0, Math.round(at)), GAME_LENGTH);
   const feed = SCRIPT.filter((m) => m.at <= t);
@@ -725,6 +728,8 @@ function liveView(at: number): LiveView {
     badges: t >= 1170 ? [{ id: "penta", title: "Penta", description: "A pentakill" }] : [],
     path,
     next: next ? { gold: GOLD_TO_GO[next.item.id] ?? 0, parts: NEXT_PARTS[next.item.id] ?? [] } : null,
+    // The player took the build's second page into the game, not its main one.
+    runes: worn(build("JUNGLE").alternatives[0] ?? build("JUNGLE")),
   };
 }
 
@@ -1237,6 +1242,8 @@ export async function installPreview() {
           version: catalog.version,
           champion: "LeeSin",
           role: "JUNGLE",
+          // 3:33, ten seconds after the first clear: the first camp is back in 40 seconds.
+          time: 213,
           cs_per_minute: 5.8,
           next_skill: { ability: "Q", now: true },
           skill_order: ["Q", "W", "E", "Q", "Q", "R", "Q", "W", "Q", "W", "R", "W", "W", "E", "E", "R", "E", "E"],

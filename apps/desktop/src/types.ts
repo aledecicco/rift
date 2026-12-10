@@ -175,6 +175,8 @@ export interface Overlay {
   version: string;
   champion: string;
   role: Role;
+  /** Whole seconds since the game started. */
+  time: number;
   cs_per_minute: number;
   next_skill: { ability: Ability; now: boolean } | null;
   /** The build's skill points, level by level. */
@@ -504,6 +506,15 @@ export interface LiveView {
   path: { item: Item; owned: boolean; at: number | null }[];
   /** The path's next item, as the shop prices it for the player. */
   next: NextItem | null;
+  /** The runes the player wears, as the game names them; null when it does not say. */
+  runes: WornRunes | null;
+}
+
+/** The runes a player wears in a game: the keystone first in `primary`. */
+export interface WornRunes {
+  primary: RuneStyleView;
+  secondary: RuneStyleView;
+  shards: Rune[];
 }
 
 export type Verdict = "buff" | "nerf" | "changed";

@@ -2,14 +2,17 @@ import { createMemo, Errored, For, Loading } from "solid-js";
 import { fetchBuild, runeIcon } from "./api";
 import { maxOrder } from "./BuildPanel";
 import { ROLE_LABEL } from "./tier";
-import type { RankFilter, Role, Rune } from "./types";
+import type { RankFilter, Role, Rune, WornRunes } from "./types";
 
 /**
- * The build for the champion and position in the running game: the skill max order and the rune page.
- * Read-only, since the game has started; the live screen's items follow its path as the overlay does.
+ * The build for the champion and position in the running game: the skill max order, and the runes
+ * the player wears as the game names them. Until the game says, the build's own page stands in,
+ * named as the build's. Read-only, since the game has started; the live screen's items follow the
+ * build's path as the overlay does.
  */
-export function GameBuild(props: { slug: string; position: Role; rank: RankFilter }) {
+export function GameBuild(props: { slug: string; position: Role; rank: RankFilter; worn: WornRunes | null }) {
   const build = createMemo(() => fetchBuild(props.slug, props.position, props.rank));
+  const runes = (): WornRunes => props.worn ?? build();
   return (
     <section class="game-build" aria-label="Build">
       <Errored fallback={<p class="meta">No build for this champion in this role.</p>}>
@@ -23,9 +26,9 @@ export function GameBuild(props: { slug: string; position: Role; rank: RankFilte
           <dl class="build-rows">
             <dt>Max</dt>
             <dd class="max-order">{maxOrder(build().skill_order).join(" › ")}</dd>
-            <dt>Runes</dt>
+            <dt>{props.worn ? "Your runes" : "Build runes"}</dt>
             <dd class="rune-row">
-              <For each={build().primary.runes.slice(0, 1)}>
+              <For each={runes().primary.runes.slice(0, 1)}>
                 {(keystone) => (
                   <>
                     <img src={runeIcon(keystone.icon)} alt="" width="32" height="32" />
@@ -33,11 +36,11 @@ export function GameBuild(props: { slug: string; position: Role; rank: RankFilte
                   </>
                 )}
               </For>
-              <Runes runes={build().primary.runes.slice(1)} size={24} />
+              <Runes runes={runes().primary.runes.slice(1)} size={24} />
               <span class="split" />
-              <Runes runes={build().secondary.runes} size={24} />
+              <Runes runes={runes().secondary.runes} size={24} />
               <span class="split" />
-              <Runes runes={build().shards} size={18} />
+              <Runes runes={runes().shards} size={18} />
             </dd>
           </dl>
         </Loading>

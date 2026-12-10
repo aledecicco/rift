@@ -18,7 +18,7 @@ describe("LiveThirds", () => {
   test("sets the player's numbers now as lower thirds, the respawn countdown first while dead", () => {
     render(() => <LiveThirds view={liveView()} />);
     const thirds = () => [...screen.getByRole("region", { name: "Your numbers" }).children].map((t) => t.textContent);
-    expect(thirds()).toEqual(["Time10:10", "K / D / A3 / 2 / 1", "CS72", "Gold4,630", "Vision11", "Level9"]);
+    expect(thirds()).toEqual(["K / D / A3 / 2 / 1", "CS72", "Gold4,630", "Vision11", "Level9"]);
 
     cleanup();
     render(() => <LiveThirds view={liveView({ respawn: 12 })} />);

@@ -337,6 +337,7 @@ export function liveView(overrides: Partial<LiveView> = {}): LiveView {
         { item: { id: 1052, name: "Amplifying Tome", gold: 400 }, price: null, affordable: false },
       ],
     },
+    runes: null,
     ...overrides,
   };
 }

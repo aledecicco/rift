@@ -18,6 +18,8 @@ pub struct Overlay {
     pub version: String,
     pub champion: String,
     pub role: Role,
+    /// Whole seconds since the game started, for the countdowns to `respawns`.
+    pub time: u32,
     pub cs_per_minute: f64,
     pub next_skill: Option<NextSkill>,
     /// The build's skill points, level by level.
@@ -257,20 +259,18 @@ pub fn derive(
     benchmark: Option<&Benchmark>,
 ) -> Overlay {
     let main = &build.main;
-    let next_item = main.core_items.iter().find(|item| !game.items.contains(&item.id));
+    let items = path(&main.core_items, &game.items, store);
+    let next_item = items.iter().find(|step| !step.owned).and_then(|step| priced(step.item.id, game, store));
     Overlay {
         version: version.to_owned(),
         champion: champion.to_owned(),
         role: build.role,
+        time: crate::live_view::whole(game.game_time),
         cs_per_minute: game.cs_per_minute(),
         next_skill: next_skill(&main.skill_order, game.ranks, game.level),
         skill_order: main.skill_order.clone(),
-        items: main
-            .core_items
-            .iter()
-            .map(|item| BuildItem { item: item.clone(), owned: game.items.contains(&item.id) })
-            .collect(),
-        next_item: next_item.and_then(|item| priced(item.id, game, store)),
+        items,
+        next_item,
         goal: None,
         clear: None,
         respawns: Vec::new(),
@@ -280,6 +280,21 @@ pub fn derive(
         opponent: None,
         dead: None,
     }
+}
+
+/// The build's items as the player follows them. The player wears one pair of boots, so whichever
+/// pair they upgraded to takes the place of the build's: another pair is their answer to this
+/// game, not a step still to buy. The first pair, which every pair is built from, takes no place.
+fn path(core: &[Item], held: &[u32], store: &BTreeMap<u32, Item>) -> Vec<BuildItem> {
+    let worn = held.iter().filter_map(|id| store.get(id)).find(|item| item.has_tag("Boots") && !item.from.is_empty());
+    core.iter()
+        .map(|item| match worn {
+            Some(boots) if item.has_tag("Boots") && !held.contains(&item.id) => {
+                BuildItem { item: boots.clone(), owned: true }
+            }
+            _ => BuildItem { item: item.clone(), owned: held.contains(&item.id) },
+        })
+        .collect()
 }
 
 /// Item `id` as the shop prices it for the player in `game`, part by part. `None` when a part of
@@ -437,6 +452,27 @@ mod tests {
         assert_eq!(overlay.role, Role::Middle);
         assert!((overlay.cs_per_minute - 7.5).abs() < 1e-9);
         assert_eq!(overlay.skill_order, build.main.skill_order);
+    }
+
+    #[tokio::test]
+    async fn another_pair_of_boots_takes_the_place_of_the_builds() {
+        let store = ddragon::tests::game_data().await.items;
+        let mut build = build().await;
+        // Luden's Echo, Sorcerer's Shoes, Rabadon's Deathcap; the player buys Mercury's Treads.
+        build.main.core_items = [6655, 3020, 3089].map(|id| store[&id].clone()).to_vec();
+        let path = |items: &[u32]| {
+            let overlay = derive(&game(9, [5, 1, 3, 0], items), "16.23.1", "Ahri", &build, &store, None);
+            let next = overlay.items.iter().find(|i| !i.owned).map(|i| i.item.id);
+            (overlay.items.iter().map(|i| (i.item.id, i.owned)).collect::<Vec<_>>(), next)
+        };
+
+        assert_eq!(path(&[6655, 3111]), (vec![(6655, true), (3111, true), (3089, false)], Some(3089)));
+        assert_eq!(path(&[6655, 3020]).0[1], (3020, true), "the build's own pair stays itself");
+        assert_eq!(
+            path(&[6655, 1001]),
+            (vec![(6655, true), (3020, false), (3089, false)], Some(3020)),
+            "the first pair is a part of the build's, not another pair"
+        );
     }
 
     #[tokio::test]
