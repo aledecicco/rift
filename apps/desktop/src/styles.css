@@ -1388,7 +1388,6 @@ tbody tr:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
 }
 .ban-picks ol {
   display: flex;
@@ -1516,22 +1515,96 @@ tbody tr:hover {
   border-color: var(--live);
   color: #fff;
 }
+/* Draft help, each part its own panel. The picks are a short standings list: a portrait, the name
+   over what its win rate is measured against, then the win rate, which stays Paper as a choice. */
 .draft-help h3 {
-  margin-top: 0;
+  margin: 0 0 12px;
+}
+.help-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+.help-head h3 {
+  margin: 0;
+}
+.help-head .label {
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
 }
 .suggestions {
   display: grid;
-  gap: 6px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.draft-help .suggestions li {
-  display: flex;
+.suggestions li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  column-gap: 12px;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
+  padding: 6px 14px 6px 6px;
   background: var(--raise);
+  font-family: var(--display);
+  text-transform: uppercase;
+  line-height: 1;
+  transition: background 150ms var(--ease);
+}
+.suggestions li:hover {
+  background: #282b38;
+}
+.suggestions img {
+  grid-row: span 2;
+  background: var(--bar);
+}
+.suggestions .name {
+  align-self: end;
+  justify-self: start;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: left;
+  text-transform: inherit;
+  text-underline-offset: 3px;
+}
+/* The whole row opens the champion; the button alone names it. */
+.suggestions .name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.suggestions .name:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.suggestions .why {
+  grid-column: 2;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.suggestions .rate {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  font-size: 22px;
 }
 .lane-plan .thirds {
   align-items: center;
@@ -1578,13 +1651,16 @@ tbody tr:hover {
   color: var(--rose);
 }
 .comp-read {
-  margin: 0 0 8px;
+  display: grid;
+  gap: 6px;
+  margin: 0;
   padding-left: 16px;
 }
 .tag {
+  padding: 2px 5px;
   border: 1px solid var(--blue);
-  padding: 0 6px;
-  font-size: 12px;
+  color: var(--blue-ink);
+  font-size: 11px;
 }
 
 .after-now .result-stage {
@@ -2220,8 +2296,7 @@ tbody tr:hover {
   margin: 0;
   padding-left: 18px;
 }
-.lane-plan .opponent-notes,
-.draft-help .opponent-notes {
+.lane-plan .opponent-notes {
   padding: 0;
   margin-top: 10px;
 }

@@ -3,7 +3,8 @@
 //
 // `?phase=home|draft|game|after` picks where the client is. `window.rift.phase(...)` moves it live.
 // It answers as the Rift server would, so every screen has its numbers; `?online=0` shows Rift
-// without its server. `?form=steady|tired` sets the session the Play button reads.
+// without its server. `?form=steady|tired` sets the session the Play button reads. In the draft,
+// `?stage=bans|pick|locked` shows the ban phase, the player still to pick, or their pick locked in.
 
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
@@ -70,11 +71,13 @@ const MAIN_ROLE: Record<string, Role> = {
   Marksman: "BOTTOM",
   Support: "UTILITY",
 };
+/** Champions the preview plays in the jungle, so the draft has picks and a lane opponent there. */
+const JUNGLERS = ["LeeSin", "Viego", "Kindred", "Sylas", "Briar"];
 
 function snapshot(catalog: Catalog, rank: string): StatsSnapshot {
   const rows = catalog.champions.flatMap((c) => {
     const main = MAIN_ROLE[c.tags[0] ?? ""] ?? "TOP";
-    const roles: Role[] = noise(c.id) > 0.8 ? [main, "JUNGLE"] : [main];
+    const roles: Role[] = JUNGLERS.includes(c.slug) ? ["JUNGLE"] : noise(c.id) > 0.8 ? [main, "JUNGLE"] : [main];
     return roles.map((role, i) => {
       const games = Math.round(300 + noise(c.id * 7 + i) ** 2 * 9000);
       const rate = 0.45 + noise(c.id * 3 + i + rank.length) * 0.1;
@@ -500,7 +503,8 @@ function bans(catalog: Catalog): ChampSelect {
   return { ...select, allies: all(select.allies), enemies: all(select.enemies), ally_bans: [], enemy_bans: [] };
 }
 
-function draft(catalog: Catalog): ChampSelect {
+/** The draft as the player picks: their champion hovered, or with `stage` still to pick or locked in. */
+function draft(catalog: Catalog, stage: string | null = null): ChampSelect {
   const p = (cell_id: number, o: Partial<ChampSelect["allies"][number]>) => ({
     cell_id,
     position: null,
@@ -521,10 +525,10 @@ function draft(catalog: Catalog): ChampSelect {
       p(0, { position: "TOP", champion: c("Darius"), pick: "locked", skin: 15 }),
       p(1, {
         position: "JUNGLE",
-        champion: c("LeeSin"),
-        pick: "hovering",
+        champion: stage === "pick" ? null : c("LeeSin"),
+        pick: stage === "pick" ? "none" : stage === "locked" ? "locked" : "hovering",
         is_me: true,
-        acting: "pick",
+        acting: stage === "locked" ? null : "pick",
         summoner_spells: [4, 11],
         skin: 31,
       }),
@@ -913,7 +917,7 @@ export async function installPreview() {
           return notes(catalog, typeof a.patch === "string" ? a.patch : catalog.patch);
         case "champ_select":
           if (phase !== "draft") return null;
-          return params.get("stage") === "bans" ? bans(catalog) : draft(catalog);
+          return params.get("stage") === "bans" ? bans(catalog) : draft(catalog, params.get("stage"));
         case "live_game":
           return phase === "game" ? live() : null;
         case "games":

@@ -434,6 +434,9 @@ One row for every list of games (Home's recent games, the Games page, every prof
 ### Lineups
 Champion select and the in-game teams list one row per player, at least 46px tall with a 1px Line top rule on a 7% blue or rose tint. Each row opens with the player's lane as a 20px lane icon in the team's colour, named for the role, where the game shows it; then a 32px square skin tile beside the champion name, then the pick state or the player's name and rank. The tile is the skin each player wears: teammates' chosen skins in champion select (enemies show the default there, as the client hides their skins until the game loads), every player's skin in game. The lane plan's opponent takes the same tile at 28px.
 
+### Draft Help
+Under the build in champion select (alone in its column until the player has a champion), each part its own Bar panel, 12px apart. While the player bans: a BAN / lane lower third beside up to three ban chips. Until the player locks their champion in: PICKS FOR YOU, its heading beside a Dim FROM YOUR CHAMPIONS · lane label, then up to three Raise rows 2px apart, a short standings list: a 40px portrait, the 20px name over a 12px Dim label saying what the number is measured against (WIN RATE VS WUKONG, or WIN RATE AS TOP with no lane opponent) and, when it applies, a BALANCES YOUR DAMAGE chip outlined in Ally Blue, then the win rate at 22px. The win rate stays Paper: a pick is a choice, not a verdict. The whole row opens the champion and lifts to Raise Hover. Once the player locks in, the picks go; their notes against the likely lane opponent and TEAM SHAPES, short sentences in Segoe, stay.
+
 ### Earlier Patches
 A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a chevron; an open head steps to Raise and its notes sit under it on the ground, lined up with the current patch's notes, 16px above the next head.
 
