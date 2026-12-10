@@ -55,6 +55,7 @@ fn router(app: Arc<App>) -> Router {
         .route(routes::BOARDS, post(post_board_game))
         .route(&format!("{}/{{role}}", routes::BOARDS), get(get_boards))
         .route(routes::BADGES, get(get_badges))
+        .route(routes::BADGE_RARITY, get(get_badge_rarity))
         .route(routes::SIGN_IN, post(post_sign_in))
         .route(routes::SIGN_IN_CALLBACK, get(get_sign_in_callback))
         .route(routes::SIGN_IN_FINISH, post(post_sign_in_finish))
@@ -136,6 +137,13 @@ async fn get_badges(
     let puuid = signed_in(&app, &headers).map(|a| a.puuid).or(q.puuid);
     let champion = q.champion.map(ChampionId);
     Json(badges::RULES.iter().map(|rule| app.store.badge_board(rule, champion, puuid.as_deref())).collect())
+}
+
+async fn get_badge_rarity(
+    State(app): State<Arc<App>>,
+    Query(q): Query<StatsQuery>,
+) -> Json<Vec<rift_types::BadgeRarity>> {
+    Json(app.store.badge_rarity(&q.patch, q.rank))
 }
 
 /// The account whose session token the request carries.
@@ -661,6 +669,10 @@ mod tests {
         let (_, _, body) = call_with(&riot, Arc::clone(&store), "/v1/stats?patch=16.23").await;
         let snapshot: rift_types::StatsSnapshot = serde_json::from_str(&body).unwrap();
         assert_eq!(snapshot.total_matches, 3, "no rank means every rank");
+
+        let (_, _, body) = call_with(&riot, Arc::clone(&store), "/v1/badges/rarity?patch=16.23").await;
+        let rarity: Vec<rift_types::BadgeRarity> = serde_json::from_str(&body).unwrap();
+        assert_eq!((rarity[0].badge.id.as_str(), rarity[0].games, rarity[0].of), ("penta", 1, 30));
 
         let (status, _, body) =
             call_with(&riot, Arc::clone(&store), "/v1/builds/103/MIDDLE?patch=16.23&rank=ALL").await;
