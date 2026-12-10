@@ -10,7 +10,7 @@ import { LanePlan } from "./LanePlan";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { clock } from "./PacePanel";
 import type { TierRow } from "./tier";
-import type { Catalog, ChampSelect, GameRecord, LivePlayer, RankFilter, Region, StatsSnapshot } from "./types";
+import type { Catalog, ChampSelect, GameRecord, LivePlayer, RankFilter, Region, Role, StatsSnapshot } from "./types";
 
 const splash = (slug: string) => `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${slug}_0.jpg`;
 
@@ -20,6 +20,8 @@ export function DraftNow(props: {
   catalog: Catalog;
   snapshot: StatsSnapshot;
   rows: TierRow[];
+  /** The player's main and second role, from their games. */
+  mainRoles: Role[];
   rank: RankFilter;
   onOpen: (slug: string) => void;
 }) {
@@ -27,11 +29,15 @@ export function DraftNow(props: {
     const id = props.select.allies.find((p) => p.is_me)?.champion ?? null;
     return props.catalog.champions.find((c) => c.id === id);
   };
-  const roles = (slug: string) => {
+  /**
+   * The build's roles in order: the lane the client assigned, then the player's own roles the
+   * champion is played in, then its other roles.
+   */
+  const roles = (slug: string): Role[] => {
     const own = props.select.allies.find((p) => p.is_me)?.position;
     const played = props.rows.filter((r) => r.champion.slug === slug).map((r) => r.role);
-    const all = own ? [own, ...played.filter((r) => r !== own)] : played;
-    return all.length > 0 ? all : (["MIDDLE"] as const).slice();
+    const all = [...new Set([...(own ? [own] : []), ...props.mainRoles.filter((r) => played.includes(r)), ...played])];
+    return all.length > 0 ? all : [props.mainRoles[0] ?? "MIDDLE"];
   };
   return (
     <article class="now draft-now">

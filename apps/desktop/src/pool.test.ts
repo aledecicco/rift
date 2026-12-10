@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { poolDoctor } from "./pool";
+import { mainRoles, poolDoctor } from "./pool";
 import { game } from "./testing/games";
 import type { Catalog, ChampionSummary, GameRecord, StatsSnapshot } from "./types";
 
@@ -118,5 +118,22 @@ describe("poolDoctor", () => {
       slug: "Talon",
       reason: "Deals physical damage, and wins 51.0% as Mid this patch.",
     });
+  });
+});
+
+describe("mainRoles", () => {
+  test("names the player's main and second role from their games, the one played last first on a tie", () => {
+    const games = [
+      game({ role: "TOP" }),
+      game({ role: "UTILITY" }),
+      game({ role: null }),
+      game({ role: null }),
+      game({ role: "UTILITY" }),
+      game({ role: "TOP" }),
+      game({ role: "MIDDLE" }),
+    ];
+    expect(mainRoles(games)).toEqual(["TOP", "UTILITY"]);
+    expect(mainRoles([game({ role: "JUNGLE" }), game({ role: null })])).toEqual(["JUNGLE"]);
+    expect(mainRoles([])).toEqual([]);
   });
 });

@@ -31,11 +31,12 @@ import { PatchNotesPage } from "./PatchNotesPage";
 import { PlayerSearch } from "./PlayerSearch";
 import { ProfilePage } from "./ProfilePage";
 import { type LivePhase, livePhase, PHASE_LABEL } from "./phase";
+import { mainRoles } from "./pool";
 import { ReadyCheck } from "./ReadyCheck";
 import { SignIn } from "./SignIn";
 import { TierList } from "./TierList";
 import { tierRows } from "./tier";
-import type { ChampSelect, GameRecord, LivePlayer, QueuePhase, RankFilter, Region } from "./types";
+import type { ChampSelect, GameRecord, LivePlayer, QueuePhase, RankFilter, Region, Role } from "./types";
 import { UpdateBanner } from "./UpdateBanner";
 
 type View =
@@ -125,6 +126,14 @@ export function App(props: { now?: () => number }) {
   );
   /** The region the player plays on, as the client recorded it with their games. */
   const ownRegion = (): Region => games().find((g) => g.player)?.player?.region ?? "EUW1";
+  /** The player's main and second role, as their games show them. */
+  const roles = createMemo(() => mainRoles(games()));
+  /** The Champions list's role: the player's main role until they choose one (null is every role). */
+  const [chosenRole, setChosenRole] = createSignal<Role | null | undefined>(undefined);
+  const listRole = () => {
+    const chosen = chosenRole();
+    return chosen === undefined ? (roles()[0] ?? null) : chosen;
+  };
   const rows = createMemo(() => tierRows(catalog(), stats().snapshot));
 
   const [movedOnFrom, setMovedOnFrom] = createSignal<number | null>(null);
@@ -253,6 +262,7 @@ export function App(props: { now?: () => number }) {
                     catalog={catalog()}
                     snapshot={stats().snapshot}
                     rows={rows()}
+                    mainRoles={roles()}
                     rank={rank()}
                     onOpen={openChampion}
                   />
@@ -302,7 +312,15 @@ export function App(props: { now?: () => number }) {
                 />
               </Match>
               <Match when={view().kind === "champions"}>
-                <TierList catalog={catalog()} rows={rows()} rank={rank()} onRank={setRank} onOpen={openChampion} />
+                <TierList
+                  catalog={catalog()}
+                  rows={rows()}
+                  role={listRole()}
+                  onRole={setChosenRole}
+                  rank={rank()}
+                  onRank={setRank}
+                  onOpen={openChampion}
+                />
               </Match>
               <Match when={view().kind === "games"}>
                 <GamesPage

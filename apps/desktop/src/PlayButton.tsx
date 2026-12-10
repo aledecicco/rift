@@ -1,9 +1,10 @@
-import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
-import { acceptMatch, declineMatch, fetchGames, play, queuePhase, stopQueue } from "./api";
+import { createSignal, For, onCleanup, Show } from "solid-js";
+import { acceptMatch, declineMatch, play, queuePhase, stopQueue } from "./api";
 import { Icon, LANE_ICON } from "./icons";
+import { mainRoles } from "./pool";
 import { ROLE_LABEL } from "./tier";
 import { type Form, line, sessionForm } from "./tilt";
-import { type QueuePhase, ROLES, type Role } from "./types";
+import { type GameRecord, type QueuePhase, ROLES, type Role } from "./types";
 
 const ROLES_KEY = "rift.roles";
 
@@ -13,15 +14,22 @@ const FORM_TEXT: Record<Form, (played: number) => string> = {
   tired: (played) => `Game ${played + 1} · hard spot`,
 };
 
-function savedRoles(): [Role, Role] {
+/** The two roles the player last queued for from Rift, if any. */
+function savedRoles(): [Role, Role] | null {
   try {
     const saved = JSON.parse(localStorage.getItem(ROLES_KEY) ?? "null");
     if (Array.isArray(saved) && saved.length === 2 && saved.every((r) => ROLES.includes(r)))
       return saved as [Role, Role];
   } catch {
-    // A damaged entry falls back to the default.
+    // A damaged entry is as good as none.
   }
-  return ["MIDDLE", "TOP"];
+  return null;
+}
+
+/** The player's main and second role from their games, topped up with Mid and Top. */
+function detected(games: GameRecord[]): [Role, Role] {
+  const [first = "MIDDLE", second = first === "TOP" ? "MIDDLE" : "TOP"] = mainRoles(games);
+  return [first, second];
 }
 
 /**
@@ -29,10 +37,9 @@ function savedRoles(): [Role, Role] {
  * colour when their own record says they do worse in their situation now. It describes the player,
  * never the match.
  */
-export function PlayButton(props: { now?: () => number; pollMs?: number }) {
+export function PlayButton(props: { games: GameRecord[]; now?: () => number; pollMs?: number }) {
   const now = () => (props.now ?? Date.now)();
-  const games = createMemo(() => fetchGames());
-  const form = () => sessionForm(games(), now());
+  const form = () => sessionForm(props.games, now());
 
   const [phase, setPhase] = createSignal<QueuePhase | null | undefined>(undefined);
   const [error, setError] = createSignal("");
@@ -41,14 +48,16 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
   const timer = setInterval(() => void refresh(), props.pollMs ?? 2000);
   onCleanup(() => clearInterval(timer));
 
-  const [roles, setRoles] = createSignal(savedRoles());
+  const [saved, setSaved] = createSignal(savedRoles());
+  /** The player's own choice once they made one; their main roles until then. */
+  const roles = () => saved() ?? detected(props.games);
   /** Puts `role` in slot `i`; a role already in the other slot trades places with it. */
   const pick = (i: 0 | 1, role: Role) => {
     const next: [Role, Role] = [...roles()];
     const other = i === 0 ? 1 : 0;
     if (next[other] === role) next[other] = next[i];
     next[i] = role;
-    setRoles(next);
+    setSaved(next);
     localStorage.setItem(ROLES_KEY, JSON.stringify(next));
   };
 
@@ -95,71 +104,67 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
 
   return (
     <section class="play" aria-label="Play">
-      <Errored fallback={null}>
-        <Loading fallback={null}>
-          <div class="play-row">
-            <button
-              type="button"
-              class={["play-button", phase() ?? "offline"]}
-              disabled={!usable()}
-              onClick={() => void act()}
-            >
-              <Show when={phase() === "idle" || phase() === "lobby"}>
-                <Icon name="play" size={28} />
-              </Show>
-              <span>{label()}</span>
-            </button>
-            <Show when={phase() === "ready_check"}>
-              <button type="button" class="decline" onClick={decline}>
-                Decline
-              </button>
-            </Show>
-            <div class="roles-pick">
-              <For each={[0, 1] as const}>
-                {(i) => (
-                  <fieldset class="segmented" aria-label={i === 0 ? "First role" : "Second role"}>
-                    <span class="role-order" aria-hidden="true">
-                      {i === 0 ? "1st" : "2nd"}
-                    </span>
-                    <For each={ROLES}>
-                      {(r) => (
-                        <button
-                          type="button"
-                          aria-label={ROLE_LABEL[r]}
-                          title={ROLE_LABEL[r]}
-                          aria-pressed={roles()[i] === r ? "true" : "false"}
-                          onClick={() => pick(i, r)}
-                        >
-                          <Icon name={LANE_ICON[r]} size={18} />
-                        </button>
-                      )}
-                    </For>
-                  </fieldset>
-                )}
-              </For>
-            </div>
-          </div>
-          <div class={["session", form().form]}>
-            <span class="third">
-              <b>Form</b>
-              <span class="form">{FORM_TEXT[form().form](form().played)}</span>
-            </span>
-          </div>
-          <Show when={form().warnings.length > 0}>
-            <ul class="warnings">
-              <For each={form().warnings}>{(t) => <li>{line(t)}</li>}</For>
-            </ul>
+      <div class="play-row">
+        <button
+          type="button"
+          class={["play-button", phase() ?? "offline"]}
+          disabled={!usable()}
+          onClick={() => void act()}
+        >
+          <Show when={phase() === "idle" || phase() === "lobby"}>
+            <Icon name="play" size={28} />
           </Show>
-          <Show when={phase() === null}>
-            <p class="meta">Open the League client to queue.</p>
-          </Show>
-          <Show when={error()}>
-            <p class="error" role="alert">
-              {error()}
-            </p>
-          </Show>
-        </Loading>
-      </Errored>
+          <span>{label()}</span>
+        </button>
+        <Show when={phase() === "ready_check"}>
+          <button type="button" class="decline" onClick={decline}>
+            Decline
+          </button>
+        </Show>
+        <div class="roles-pick">
+          <For each={[0, 1] as const}>
+            {(i) => (
+              <fieldset class="segmented" aria-label={i === 0 ? "First role" : "Second role"}>
+                <span class="role-order" aria-hidden="true">
+                  {i === 0 ? "1st" : "2nd"}
+                </span>
+                <For each={ROLES}>
+                  {(r) => (
+                    <button
+                      type="button"
+                      aria-label={ROLE_LABEL[r]}
+                      title={ROLE_LABEL[r]}
+                      aria-pressed={roles()[i] === r ? "true" : "false"}
+                      onClick={() => pick(i, r)}
+                    >
+                      <Icon name={LANE_ICON[r]} size={18} />
+                    </button>
+                  )}
+                </For>
+              </fieldset>
+            )}
+          </For>
+        </div>
+      </div>
+      <div class={["session", form().form]}>
+        <span class="third">
+          <b>Form</b>
+          <span class="form">{FORM_TEXT[form().form](form().played)}</span>
+        </span>
+      </div>
+      <Show when={form().warnings.length > 0}>
+        <ul class="warnings">
+          <For each={form().warnings}>{(t) => <li>{line(t)}</li>}</For>
+        </ul>
+      </Show>
+      <Show when={phase() === null}>
+        <p class="meta">Open the League client to queue.</p>
+      </Show>
+      <Show when={error()}>
+        <p class="error" role="alert">
+          {error()}
+        </p>
+      </Show>
     </section>
   );
 }

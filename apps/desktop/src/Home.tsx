@@ -4,6 +4,7 @@ import { GoalCard } from "./GoalCard";
 import { Icon, type IconName } from "./icons";
 import { clock } from "./PacePanel";
 import { PlayButton } from "./PlayButton";
+import { mainRoles } from "./pool";
 import { rankLabel, winRate } from "./profile";
 import { percent, ROLE_LABEL, type TierRow } from "./tier";
 import type { Catalog, GameRecord, Me, Role, Verdict } from "./types";
@@ -50,13 +51,6 @@ export function pool(games: GameRecord[]): PoolEntry[] {
     by.set(g.champion, e);
   }
   return [...by.values()].sort((a, b) => b.games - a.games);
-}
-
-/** The role the player plays most, from their games. */
-export function mainRole(games: GameRecord[]): Role | null {
-  const count = new Map<Role, number>();
-  for (const g of games) if (g.role) count.set(g.role, (count.get(g.role) ?? 0) + 1);
-  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
 const ago = (ms: number) => {
@@ -189,12 +183,12 @@ export function Home(props: Props) {
   const now = () => (props.now ?? Date.now)();
   const me = createMemo(() => fetchMe().catch((): Me | null => null));
   const mine = () => pool(props.games).slice(0, POOL_SIZE);
-  const role = () => mainRole(props.games);
+  const role = () => mainRoles(props.games)[0];
   const art = () => mine()[0]?.slug ?? "Ahri";
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
   const peek = () =>
     props.rows
-      .filter((r) => r.tier !== null && (role() === null || r.role === role()))
+      .filter((r) => r.tier !== null && (role() === undefined || r.role === role()))
       .sort((a, b) => b.winLow - a.winLow)
       .slice(0, 5);
   const verdictOf = (row: TierRow) => (row.tier === "S" || row.tier === "A" ? "good" : "");
@@ -209,7 +203,7 @@ export function Home(props: Props) {
             <Loading fallback={null}>
               <Rank me={me()} onOpenPlayer={props.onOpenPlayer} />
             </Loading>
-            <PlayButton now={props.now} />
+            <PlayButton games={props.games} now={props.now} />
           </div>
         </section>
         <aside class="rundown" aria-label="Rundown">
