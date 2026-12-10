@@ -4,9 +4,9 @@ describe("Rift", () => {
   it("lists every champion with mock stats and the Riot notice", async () => {
     await expect($("span=Mock stats")).toBeDisplayed();
     await expect($(".play-button")).toBeDisplayed();
-    await expect($('nav[aria-label="Sections"] button*=Patch')).toHaveText(/^PATCH \d+\.\d+$/i);
+    await expect($("button.tab*=Patch")).toHaveText(/^PATCH \d+\.\d+$/i);
     await expect($("footer")).toHaveText(expect.stringContaining("isn't endorsed by Riot Games"));
-    await $('nav[aria-label="Sections"] button=Champions').click();
+    await $("button.tab=Champions").click();
     await browser.waitUntil(async () => (await $$("main tbody tr").length) > 150, {
       timeoutMsg: "the tier list never filled",
     });
