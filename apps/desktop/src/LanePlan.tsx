@@ -39,9 +39,9 @@ export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank:
         return (
           <section class="lane-plan" aria-label="Lane plan">
             <h3>
-              <img src={championIcon(props.catalog.version, p().me.champion)} alt="" width="28" height="28" />
-              {name(p().me.champion)} <span class="dim">against</span> {name(p().opponent.champion)}
+              <span class="dim">vs</span>
               <img src={championIcon(props.catalog.version, p().opponent.champion)} alt="" width="28" height="28" />
+              {name(p().opponent.champion)}
             </h3>
             <Errored fallback={null}>
               <Loading fallback={<p class="meta">Reading the matchup…</p>}>

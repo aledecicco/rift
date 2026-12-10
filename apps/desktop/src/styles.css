@@ -988,11 +988,79 @@ tbody tr:hover {
   margin: 0;
   font-size: 56px;
 }
+.game-stage .stage-body {
+  min-height: 150px;
+  gap: 12px;
+  padding: 24px 28px;
+}
+.game-stage .stage-title {
+  font-size: 64px;
+}
+.game-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.build-rows {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 0;
+}
+.build-rows dt {
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.build-rows dd {
+  margin: 0;
+}
+.core-items {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.core-items li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  width: 84px;
+  font: 700 12px / 1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+.rune-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font: 700 15px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.rune-row .keystone {
+  margin-right: 6px;
+  font-size: 17px;
+}
+.rune-row .split {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--line);
+}
 .champ-select,
 .live-game,
 .lane-plan,
 .draft-help,
 .build,
+.game-build,
 .game-review,
 .opponent-notes {
   padding: 16px;
@@ -1219,9 +1287,8 @@ tbody tr:hover {
 .lane-plan h3 {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 0 8px;
-  font-size: 26px;
+  gap: 8px;
+  margin: 0 0 12px;
 }
 .item-times {
   width: auto;
@@ -1236,12 +1303,12 @@ tbody tr:hover {
   padding: 4px 20px 4px 0;
 }
 .item-times th[scope="row"] {
-  padding: 6px 28px 6px 0;
+  padding: 4px 28px 4px 0;
   text-align: left;
   letter-spacing: 0.04em;
 }
 .item-times td {
-  padding: 6px 20px 6px 0;
+  padding: 4px 20px 4px 0;
 }
 .item-times tbody tr:hover {
   background: none;
@@ -1947,7 +2014,8 @@ tbody tr:hover {
 }
 
 @media (max-width: 900px) {
-  .draft-now {
+  .draft-now,
+  .game-body {
     grid-template-columns: 1fr;
   }
   .draft-center {

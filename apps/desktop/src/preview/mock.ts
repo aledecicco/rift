@@ -425,7 +425,7 @@ export async function installPreview() {
             role: a.role,
             patch: catalog.patch,
             rank: a.rank,
-            opponents: catalog.champions.slice(0, 40).map((o) => {
+            opponents: catalog.champions.map((o) => {
               const n = Math.round(80 + noise(o.id + champion) * 600);
               return { opponent: o.id, games: n, wins: Math.round(n * (0.44 + noise(o.id * champion) * 0.12)) };
             }),

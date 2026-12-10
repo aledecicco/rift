@@ -2,6 +2,7 @@ import { Show } from "solid-js";
 import { BuildPanel } from "./BuildPanel";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
+import { GameBuild } from "./GameBuild";
 import { GameReview } from "./GamesPage";
 import { Icon } from "./icons";
 import { LanePlan } from "./LanePlan";
@@ -69,7 +70,10 @@ export function DraftNow(props: {
   );
 }
 
-/** From the loading screen on: the lane plan, then both teams with their ranks. */
+/**
+ * From the loading screen on: the player's champion, the build to follow and the lane, then both
+ * teams with their ranks.
+ */
 export function GameNow(props: {
   players: LivePlayer[];
   catalog: Catalog;
@@ -77,9 +81,31 @@ export function GameNow(props: {
   region: Region;
   onOpenPlayer: (riotId: string) => void;
 }) {
+  const me = () => props.players.find((p) => p.is_me);
+  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
   return (
     <article class="now game-now">
-      <LanePlan players={props.players} catalog={props.catalog} rank={props.rank} />
+      <Show when={me()}>
+        {(m) => (
+          <>
+            <section class="stage game-stage" aria-label="Your game">
+              <img class="stage-art" src={splash(m().champion)} alt="" />
+              <div class="stage-body">
+                <h2 class="stage-title">{name(m().champion)}</h2>
+              </div>
+            </section>
+            <div class="game-body">
+              <GameBuild
+                slug={m().champion}
+                position={m().position ?? "MIDDLE"}
+                rank={props.rank}
+                version={props.catalog.version}
+              />
+              <LanePlan players={props.players} catalog={props.catalog} rank={props.rank} />
+            </div>
+          </>
+        )}
+      </Show>
       <LiveGamePanel
         players={props.players}
         region={props.region}
