@@ -7,14 +7,13 @@ import type { RankFilter, Role, Spread } from "./types";
 const MARKS = [10, 15, 20];
 const ORDINAL = ["First", "Second", "Third", "Fourth"];
 
-const range = (s: Spread, show: (n: number) => string) => `${show(s.low)}–${show(s.high)}`;
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 export const clock = (seconds: number) => {
   const s = Math.round(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** How games on this champion usually go, so a player can measure their own against it. */
+/** How games on this champion usually go, as the middle game: CS and gold by minute, and core item times. */
 export function PacePanel(props: { slug: string; lane: Role; rank: RankFilter }) {
   const benchmark = createMemo(() => fetchBenchmark(props.slug, props.lane, props.rank));
   return (
@@ -22,41 +21,35 @@ export function PacePanel(props: { slug: string; lane: Role; rank: RankFilter })
       <h3>Typical pace · {ROLE_LABEL[props.lane]}</h3>
       <Errored fallback={(err) => <p class="error">Could not load the pace. {String(err())}</p>}>
         <Loading fallback={<p class="meta">Loading…</p>}>
-          <Show when={benchmark()} fallback={<p class="meta">No pace for this role yet.</p>}>
+          <Show when={benchmark()} fallback={<p class="meta">No pace for this rank yet.</p>}>
             {(b) => (
               <>
-                <p class="meta">
-                  Usual range from {b().games.toLocaleString("en-US")} games. The overlay compares your CS with this as
-                  you play.
-                </p>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Minute</th>
-                      <th class="num">CS</th>
-                      <th class="num">Gold</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <For each={MARKS.filter((m) => b().cs[m - 1])}>
-                      {(minute) => (
-                        <tr>
-                          <td>{minute}</td>
-                          <td class="num">{range(b().cs[minute - 1] as Spread, whole)}</td>
-                          <td class="num">
-                            {b().gold[minute - 1] ? range(b().gold[minute - 1] as Spread, whole) : "–"}
-                          </td>
-                        </tr>
-                      )}
-                    </For>
-                  </tbody>
-                </table>
+                <ul class="thirds" aria-label="Pace by minute">
+                  <For each={MARKS.filter((m) => b().cs[m - 1])}>
+                    {(minute) => (
+                      <li class="third">
+                        <b>{minute} min</b>
+                        <span>
+                          <small>CS</small> {whole((b().cs[minute - 1] as Spread).mid)}
+                        </span>
+                        <Show when={b().gold[minute - 1]}>
+                          {(gold) => (
+                            <span>
+                              <small>Gold</small> {whole(gold().mid)}
+                            </span>
+                          )}
+                        </Show>
+                      </li>
+                    )}
+                  </For>
+                </ul>
                 <Show when={b().core_item_times.length > 0}>
-                  <ul class="item-times" aria-label="Core item timings">
+                  <ul class="thirds" aria-label="Core item timings">
                     <For each={b().core_item_times}>
                       {(time, i) => (
-                        <li>
-                          {ORDINAL[i()]} item by {clock(time.mid)} <span class="dim">({range(time, clock)})</span>
+                        <li class="third">
+                          <b>{ORDINAL[i()]} item</b>
+                          <span>{clock(time.mid)}</span>
                         </li>
                       )}
                     </For>

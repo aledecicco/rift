@@ -2180,8 +2180,19 @@ tbody tr:hover {
 .ghost.behind {
   color: var(--rose);
 }
-.item-times {
-  padding-left: 18px;
+.pace-panel .thirds {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.pace-panel .third > span + span {
+  border-left: 1px solid var(--ground);
+}
+.pace-panel small {
+  margin-right: 4px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
 }
 .curves {
   margin: 0;
