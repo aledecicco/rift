@@ -8,7 +8,8 @@ logged or saved. The server listens on 127.0.0.1 only, so no other computer can 
 Keep this window open while you play. Closing it, or Ctrl+C, stops the server.
 
 .PARAMETER Region
-The platform the server crawls for stats and builds, such as EUW1, NA1 or KR.
+The platform the server crawls for stats and builds, such as LA2, BR1, NA1 or EUW1. By default,
+the one the open League client is signed in to; without a client, the script asks.
 
 .PARAMETER Server
 The path to rift-server.exe. By default, the one next to this script.
@@ -17,14 +18,48 @@ The path to rift-server.exe. By default, the one next to this script.
 The path to Rift's program. By default, the installed Rift.
 #>
 param(
-    [string]$Region = 'EUW1',
+    [string]$Region,
     [string]$Server,
     [string]$Rift
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$Region = $Region.ToUpperInvariant()
+# The platform the League client is signed in to, such as LA2, from the client's own API. The
+# client's port and password are on its command line; it presents Riot's self-signed certificate.
+function Get-ClientRegion {
+    $client = Get-CimInstance Win32_Process -Filter "Name = 'LeagueClientUx.exe'" -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if (-not $client -or -not $client.CommandLine) { return $null }
+    $port = [regex]::Match($client.CommandLine, '--app-port=(\d+)').Groups[1].Value
+    $token = [regex]::Match($client.CommandLine, '--remoting-auth-token=([^\s"]+)').Groups[1].Value
+    if (-not $port -or -not $token) { return $null }
+    $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("riot:$token"))
+    $previous = [System.Net.ServicePointManager]::ServerCertificateValidationCallback
+    try {
+        [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+        $answer = Invoke-RestMethod "https://127.0.0.1:$port/lol-platform-config/v1/namespaces/LoginDataPacket/platformId" `
+            -Headers @{ Authorization = "Basic $auth" } -TimeoutSec 3
+        if ($answer -is [string] -and $answer) { return $answer.ToUpperInvariant() }
+        return $null
+    } catch {
+        return $null
+    } finally {
+        [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $previous
+    }
+}
+
+if (-not $Region) {
+    $Region = Get-ClientRegion
+    if ($Region) {
+        Write-Host "Your League client is on $Region."
+    } else {
+        $Region = Read-Host 'Your server (LA2 for LAS, LA1 for LAN, BR1, NA1, EUW1...)'
+    }
+}
+$Region = $Region.Trim().ToUpperInvariant()
+if (-not $Region) { throw 'No server given.' }
 $url = 'http://127.0.0.1:8787'
 $serverProcess = $null
 
