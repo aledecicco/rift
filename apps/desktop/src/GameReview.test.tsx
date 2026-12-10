@@ -113,14 +113,14 @@ describe("GameReview", () => {
 
   test("shows a jungler's clear, camp by camp, to the tenth", async () => {
     serve();
-    review(game({ champion: "MonkeyKing", role: "JUNGLE", clear: [103.3, 124.9, 141.1, 170, 181.6, 192.4, 230] }));
+    review(game({ champion: "MonkeyKing", role: "JUNGLE", first_clear: [103.3, 124.9, 141.1, 170, 181.6, 192.4] }));
     const shown = await screen.findByRole("region", { name: "Game review" });
     const camps = within(shown).getByRole("list", { name: "Clear" });
     expect(
       within(camps)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["11:43.3", "22:04.9", "32:21.1", "42:50.0", "53:01.6", "63:12.4", "73:50.0"]);
+    ).toEqual(["11:43.3", "22:04.9", "32:21.1", "42:50.0", "53:01.6", "63:12.4"]);
     expect(shown.querySelector(".clear-splits .third")?.textContent).toBe("Full clear3:12.4");
   });
 

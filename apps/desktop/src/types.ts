@@ -196,11 +196,14 @@ export interface Ghost {
   best_played_at: number;
 }
 
-/** Where a jungle clear stands against the player's fastest full clear on the champion. */
+/**
+ * Where the first jungle clear stands against the player's fastest full clear on the champion: while
+ * it runs, and for a while after its sixth camp.
+ */
 export interface ClearSplit {
-  /** Camps cleared so far. */
+  /** Camps cleared so far, six once the clear is done. */
   camp: number;
-  /** Seconds into the game the latest camp was done. */
+  /** Seconds into the game the latest camp was done: the full clear's time at the sixth. */
   at: number;
   /** When the same camp was done in the fastest full clear. */
   best: number | null;
@@ -459,8 +462,11 @@ export interface GameRecord {
   note: string | null;
   /** The patch the game was played on, e.g. "16.23"; null for games from before Rift kept it. */
   patch: string | null;
-  /** When each camp of a jungler's first clear was done, in seconds. Empty off the jungle. */
-  clear: number[];
+  /**
+   * When each camp of a jungler's first clear was done, in seconds: six for a full clear, fewer when
+   * it ended early. Empty off the jungle.
+   */
+  first_clear: number[];
   /** Who played it, to ask Riot for the game; null when the client could not say. */
   player: { puuid: string; region: Region } | null;
   /**

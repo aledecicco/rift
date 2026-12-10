@@ -2,8 +2,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { itemIcon, onOverlay, onOverlayHeld } from "./api";
 import { maxOrder } from "./BuildPanel";
-import { gap, preciseClock } from "./clear";
+import { FULL_CLEAR, preciseClock } from "./clear";
 import { progressText, STATE_LABEL } from "./goals";
+import { Icon } from "./icons";
 import type { Overlay as OverlayData } from "./types";
 
 /**
@@ -57,12 +58,15 @@ export function Overlay() {
           </Show>
           <Show when={o().clear}>
             {(split) => (
-              <p
-                class={["clear", split().at > (split().best ?? Number.POSITIVE_INFINITY) ? "behind" : "ahead"]}
-                title="Your jungle clear against your fastest full clear on this champion"
-              >
-                <span class="dim">Camp {split().camp}</span> {preciseClock(split().at)}
-                <Show when={split().best}>{(best) => <span class="dim"> · {gap(split().at - best())}</span>}</Show>
+              <p class="clear" title="Your first jungle clear against your fastest full clear on this champion">
+                <span class="dim">First clear</span>{" "}
+                <b>{split().camp < FULL_CLEAR ? `Camp ${split().camp}/${FULL_CLEAR}` : preciseClock(split().at)}</b>{" "}
+                <Show when={split().best}>
+                  {(best) => {
+                    const ahead = () => Math.round((best() - split().at) * 10) / 10;
+                    return <Gap by={ahead()} side={sideOf(ahead())} unit="s" />;
+                  }}
+                </Show>
               </p>
             )}
           </Show>
@@ -107,3 +111,28 @@ export function Overlay() {
 
 /** `+3`, `−2` or `even`. */
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "even");
+
+type Side = "ahead" | "behind" | "even";
+
+/** The side a gap falls on by its sign alone. */
+const sideOf = (by: number): Side => (by > 0 ? "ahead" : by < 0 ? "behind" : "even");
+
+/**
+ * How far the player is from a mark, `by` above it or below: ahead with an up arrow, behind with a
+ * down arrow, in the side colours; even signed and uncoloured, or "Even" when level. Colour is never
+ * the only signal.
+ */
+function Gap(props: { by: number; side: Side; unit?: "s" }) {
+  const amount = () => {
+    const n = Math.abs(props.by);
+    return props.unit === "s" ? `${n.toFixed(1)} s` : `${n}`;
+  };
+  return (
+    <b class={["gap", props.side]}>
+      <Show when={props.side !== "even"} fallback={props.by === 0 ? "Even" : `${props.by > 0 ? "+" : "−"}${amount()}`}>
+        <Icon name={props.side === "ahead" ? "up" : "down"} size={12} />
+        {amount()}
+      </Show>
+    </b>
+  );
+}

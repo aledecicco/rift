@@ -58,10 +58,10 @@ export function GameReview(props: {
           <For each={props.badges}>{(b) => <BadgePlate badge={b} rarity={props.rarity?.get(b.id)} />}</For>
         </ul>
       </Show>
-      <Show when={props.game.clear.length > 0}>
+      <Show when={props.game.first_clear.length > 0}>
         <div class="clear-splits">
           <ol aria-label="Clear">
-            <For each={props.game.clear}>
+            <For each={props.game.first_clear}>
               {(t, i) => (
                 <li>
                   <b>{i() + 1}</b>
@@ -70,7 +70,7 @@ export function GameReview(props: {
               )}
             </For>
           </ol>
-          <Show when={fullClear(props.game.clear)}>
+          <Show when={fullClear(props.game.first_clear)}>
             {(t) => (
               <span class="third">
                 <b>Full clear</b>

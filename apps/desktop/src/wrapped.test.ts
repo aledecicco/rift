@@ -28,7 +28,7 @@ describe("wrapped", () => {
           champion: "MonkeyKing",
           won: i !== 2,
           seconds: 1200,
-          clear: i === 4 ? [90, 110, 130, 150, 170, 190.5] : i === 5 ? [90, 110, 130, 150, 170, 201] : [],
+          first_clear: i === 4 ? [90, 110, 130, 150, 170, 190.5] : i === 5 ? [90, 110, 130, 150, 170, 201] : [],
         }),
       ),
       game({ ended_at: on(7, 1), champion: "Lux", won: false, seconds: 1800, opponent: null, deaths: [] }),
@@ -59,7 +59,7 @@ describe("wrapped", () => {
           won: i % 2 === 0,
           opponent: "Zed",
           deaths: [death({ killer: null })],
-          clear: [],
+          first_clear: [],
         }),
       );
     expect(wrapped(even(19), NOW)).toBeNull();

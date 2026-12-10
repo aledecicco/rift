@@ -3224,6 +3224,22 @@ tbody tr:hover {
 .overlay .cs {
   font: 700 22px var(--display);
 }
+/* A line's hero: the number to read, in Saira caps. */
+.overlay p > b {
+  font: 700 15px var(--display);
+  text-transform: uppercase;
+}
+.overlay .gap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.overlay .gap.ahead {
+  color: var(--blue-ink);
+}
+.overlay .gap.behind {
+  color: var(--rose);
+}
 .overlay .max {
   font: 700 14px var(--display);
 }

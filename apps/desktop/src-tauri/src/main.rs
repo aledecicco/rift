@@ -420,10 +420,10 @@ impl GameLog {
         let camps = {
             let mut tape = self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             tape.update(game);
-            tape.camps()
+            tape.clear_on_overlay()
         };
         let history = self.history();
-        (history.ghost(game), history.split(game, &camps))
+        (history.ghost(game), history.split(&game.champion, &camps))
     }
 
     /// Keeps the game that just ended, and starts a fresh tape.

@@ -78,7 +78,7 @@ export function wrapped(games: GameRecord[], now: number): Wrapped | null {
   const [killerName, deaths] = [...killedBy].sort(([, a], [, b]) => b - a)[0] ?? [];
 
   const clears = mine.flatMap((g) => {
-    const seconds = fullClear(g.clear);
+    const seconds = fullClear(g.first_clear);
     return seconds === null ? [] : [{ champion: g.champion, seconds }];
   });
 

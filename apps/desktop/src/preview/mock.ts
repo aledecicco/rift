@@ -131,7 +131,7 @@ function games(now: number, justEnded: boolean): GameRecord[] {
       deaths,
       note: i === 2 ? "Kindred invades level 3, ward the raptors." : null,
       patch: "16.23",
-      clear: jungle ? [92, 118, 141, 168, 195, 221] : [],
+      first_clear: jungle ? [92, 118, 141, 168, 195, 221] : [],
       player: { puuid: "puuid-me", region: "EUW1" },
       teams: null,
     });
@@ -205,7 +205,7 @@ function history(now: number): GameRecord[] {
           deaths,
           note: null,
           patch: "16.23",
-          clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
+          first_clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
           player: { puuid: "puuid-me", region: "EUW1" },
           teams: null,
         };
