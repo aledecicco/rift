@@ -86,7 +86,7 @@ The script starts the server, closes Rift if it is open, and opens Rift against 
 
 - The key stays in memory and goes only into the server's environment. Nothing shows, logs or saves it.
 - The server listens on `127.0.0.1:8787`, so no other computer can reach it.
-- The server crawls ranked games on EUW1. To crawl another platform, run `.\rift-dev.cmd -Region NA1` in a terminal in that folder.
+- The server crawls ranked games on the platform your League client is signed in to (it asks when League is closed). To pick one yourself, run `.\rift-dev.cmd -Region LA2` in a terminal in that folder.
 - Crawled games stay in `%LOCALAPPDATA%\Rift\dev\rift.db` between runs. Stats and builds fill in as the crawler stores games, at most about 1,000 an hour on a development key.
 - When the server's log says that Riot refused the key, the key expired. Regenerate it and run the script again.
 
