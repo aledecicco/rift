@@ -3280,6 +3280,37 @@ tbody tr:hover {
 .overlay .path li.next {
   border-color: var(--text);
 }
+/* The next item's parts, cheapest first: the ones the gold in hand covers in Paper, held ones faint. */
+.overlay .parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.overlay .parts li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font: 700 14px var(--display);
+  color: var(--dim);
+}
+.overlay .parts img {
+  border: 2px solid transparent;
+  background: var(--raise);
+  color: transparent;
+  font-size: 0;
+}
+.overlay .parts li.affordable {
+  color: var(--text);
+}
+.overlay .parts li.affordable img {
+  border-color: var(--text);
+}
+.overlay .parts li.held {
+  opacity: 0.35;
+}
 
 /* The skill glow: a faint red ring over League's own button for the skill a point waits for. Rift
    sizes its window to the button plus a quarter of it on each side (hud.rs), so the ring sits a

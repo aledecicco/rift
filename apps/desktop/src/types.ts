@@ -180,13 +180,27 @@ export interface Overlay {
   /** The build's skill points, level by level. */
   skill_order: Ability[];
   items: { item: Item; owned: boolean }[];
-  /** Gold still missing for the first item the player does not own, components they hold counted. */
-  next_item_gold: number | null;
+  /** The first item of `items` the player does not own; null once they own the whole path. */
+  next_item: NextItem | null;
   goal: GoalProgress | null;
   pace: Pace | null;
   clear: ClearSplit | null;
   /** When the first clear's camps come back, soonest first, once that clear is over. */
   respawns: Respawn[];
+}
+
+/** The build's next item, as the shop prices it for the player. */
+export interface NextItem {
+  /** Gold still missing for it, once the parts the player holds are counted. */
+  gold: number;
+  /** Its recipe's parts: those the player lacks, cheapest first, then those they hold. */
+  parts: {
+    item: Item;
+    /** What the shop asks for it, less its own parts the player holds; null when held. */
+    price: number | null;
+    /** The gold in hand covers the price. */
+    affordable: boolean;
+  }[];
 }
 
 /** When a camp the player cleared comes back. */

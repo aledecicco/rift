@@ -996,7 +996,15 @@ export async function installPreview() {
             item(3071, "Black Cleaver", false),
             item(6333, "Death's Dance", false),
           ],
-          next_item_gold: 1150,
+          // Black Cleaver, holding a Long Sword and the Kindlegem, with 800 gold in hand.
+          next_item: {
+            gold: 1050,
+            parts: [
+              { item: { id: 3044, name: "Phage", gold: 1100 }, price: 750, affordable: true },
+              { item: { id: 1037, name: "Pickaxe", gold: 875 }, price: 875, affordable: false },
+              { item: { id: 3067, name: "Kindlegem", gold: 800 }, price: null, affordable: false },
+            ],
+          },
           goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" },
           pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
           // `?camp=1` to `?camp=5` shows the first clear running; by default it is done, at 3:23.4,

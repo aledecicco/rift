@@ -27,7 +27,7 @@ function midGame(): OverlayData {
       { item: { id: 3020, name: "Sorcerer's Shoes", gold: 1100 }, owned: false },
       { item: { id: 4645, name: "Shadowflame", gold: 3200 }, owned: false },
     ],
-    next_item_gold: 338,
+    next_item: { gold: 338, parts: [] },
     goal: null,
     pace: null,
     clear: null,
@@ -86,14 +86,41 @@ describe("Overlay", () => {
     await update(midGame());
     expect(document.querySelector(".gold")?.textContent).toBe("Next item 338 gold to go");
 
-    await update({ ...midGame(), next_item_gold: 2338 });
+    await update({ ...midGame(), next_item: { gold: 2338, parts: [] } });
     expect(document.querySelector(".gold")?.textContent).toBe("Next item 2,338 gold to go");
+    expect(screen.queryByRole("list", { name: "Its parts" })).toBeNull();
 
-    await update({ ...midGame(), next_item_gold: 0 });
+    await update({ ...midGame(), next_item: { gold: 0, parts: [] } });
     expect(document.querySelector(".gold")?.textContent).toBe("Next item Gold in hand");
 
-    await update({ ...midGame(), next_item_gold: null });
+    await update({ ...midGame(), next_item: null });
     expect(document.querySelector(".gold")).toBeNull();
+  });
+
+  test("lists the next item's parts in order, those in reach outlined and those held faint", async () => {
+    render(() => <Overlay />);
+    const part = (id: number, name: string, price: number | null, affordable: boolean) => ({
+      item: { id, name, gold: 0 },
+      price,
+      affordable,
+    });
+    await update({
+      ...midGame(),
+      next_item: {
+        gold: 1050,
+        parts: [
+          part(3044, "Phage", 750, true),
+          part(1037, "Pickaxe", 875, false),
+          part(3067, "Kindlegem", null, false),
+        ],
+      },
+    });
+    const parts = within(screen.getByRole("list", { name: "Its parts" })).getAllByRole("listitem");
+    expect(parts.map((li) => [li.querySelector("img")?.alt, li.textContent, li.className])).toEqual([
+      ["Phage", "750", "affordable"],
+      ["Pickaxe", "875", ""],
+      ["Kindlegem", "", "held"],
+    ]);
   });
 
   test("tracks the focus goal with its pace, and shows nothing without one", async () => {

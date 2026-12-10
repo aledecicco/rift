@@ -938,8 +938,9 @@ fn overlay_window(
     browser_args: &str,
     kept: Option<tab::Placement>,
 ) -> tauri::Result<tauri::WebviewWindow> {
-    // Tall enough for every line at once: goal, pace, ghost, clear, skill, max, gold and path.
-    let window = over_game(app, "overlay", "Rift overlay", (220.0, 290.0), browser_args)?;
+    // Tall enough for every line at once, measured in the preview at 357px: CS per minute, goal, CS,
+    // clear, both respawn lines, skill, max, next item, its parts (room for a second row) and path.
+    let window = over_game(app, "overlay", "Rift overlay", (220.0, 390.0), browser_args)?;
     let on_screen =
         |p: &tab::Placement| matches!(window.monitor_from_point(f64::from(p.x), f64::from(p.y)), Ok(Some(_)));
     if let Some(p) = kept.filter(on_screen) {

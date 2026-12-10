@@ -115,16 +115,32 @@ export function Overlay() {
               </>
             )}
           </Show>
-          <Show when={o().next_item_gold != null}>
-            <Line class="gold" label="Next item">
-              {o().next_item_gold ? (
-                <>
-                  <b>{o().next_item_gold?.toLocaleString("en-US")}</b> <span class="dim">gold to go</span>
-                </>
-              ) : (
-                <b>Gold in hand</b>
-              )}
-            </Line>
+          <Show when={o().next_item}>
+            {(next) => (
+              <>
+                <Line class="gold" label="Next item">
+                  {next().gold ? (
+                    <>
+                      <b>{gold(next().gold)}</b> <span class="dim">gold to go</span>
+                    </>
+                  ) : (
+                    <b>Gold in hand</b>
+                  )}
+                </Line>
+                <Show when={next().parts.length > 0}>
+                  <ol class="parts" aria-label="Its parts">
+                    <For each={next().parts}>
+                      {(part) => (
+                        <li class={{ held: part.price === null, affordable: part.affordable }} title={part.item.name}>
+                          <img src={itemIcon(o().version, part.item.id)} alt={part.item.name} width="20" height="20" />
+                          <Show when={part.price}>{(price) => <b>{gold(price())}</b>}</Show>
+                        </li>
+                      )}
+                    </For>
+                  </ol>
+                </Show>
+              </>
+            )}
           </Show>
           <ol class="path" aria-label="Build path">
             <For each={o().items}>
@@ -140,6 +156,8 @@ export function Overlay() {
     </Show>
   );
 }
+
+const gold = (n: number) => n.toLocaleString("en-US");
 
 /** Respawns shown on each line. */
 const RESPAWNS_SHOWN = 3;
