@@ -762,8 +762,8 @@ fn live_game(live: tauri::State<'_, LiveGamePlayers>) -> Option<Vec<LivePlayer>>
 
 /// The in-game overlay: a small, transparent window over the game that the mouse passes through
 /// and that never takes focus from it. Hidden until a game runs.
-fn overlay_window(app: &tauri::App, browser_args: Option<&str>) -> tauri::Result<tauri::WebviewWindow> {
-    let mut builder = tauri::WebviewWindowBuilder::new(app, "overlay", tauri::WebviewUrl::default())
+fn overlay_window(app: &tauri::App, browser_args: &str) -> tauri::Result<tauri::WebviewWindow> {
+    let window = tauri::WebviewWindowBuilder::new(app, "overlay", tauri::WebviewUrl::default())
         .title("Rift overlay")
         .inner_size(220.0, 240.0)
         .decorations(false)
@@ -774,12 +774,10 @@ fn overlay_window(app: &tauri::App, browser_args: Option<&str>) -> tauri::Result
         .resizable(false)
         .focusable(false)
         .focused(false)
-        .visible(false);
-    // WebView2 refuses a second webview whose browser arguments differ from the first's.
-    if let Some(args) = browser_args {
-        builder = builder.additional_browser_args(args);
-    }
-    let window = builder.build()?;
+        .visible(false)
+        // WebView2 refuses a second webview whose browser arguments differ from the first's.
+        .additional_browser_args(browser_args)
+        .build()?;
     window.set_ignore_cursor_events(true)?;
     if let Some(monitor) = window.primary_monitor()? {
         let right = f64::from(monitor.size().width) / monitor.scale_factor();
@@ -810,14 +808,21 @@ async fn install_update(pending: tauri::State<'_, updater::PendingUpdate>) -> Re
     updater::install(&pending).await
 }
 
-/// The arguments wry passes to `WebView2` when a window sets none.
-const WRY_DEFAULT_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+/// The `WebView2` arguments for every window. Chromium stops painting a window it finds covered and
+/// slows the timers of a page it thinks is hidden; over a full-screen game the overlay's numbers
+/// froze. Chromium reads only the last `--disable-features`, so the features wry disables by
+/// default (`msWebOOUI`, `msPdfOOUI`, `msSmartScreenProtection`) share the one switch.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
+     --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling";
 
-/// `WebView2` lets `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` add browser arguments, but the arguments
-/// wry always passes replace it. msedgedriver opens its `DevTools` port through that variable, so
-/// without this `WebDriver` cannot attach. Keeps wry's defaults and appends the variable's value.
-fn browser_args(from_env: Option<&str>) -> Option<String> {
-    from_env.map(str::trim).filter(|args| !args.is_empty()).map(|args| format!("{WRY_DEFAULT_BROWSER_ARGS} {args}"))
+/// `WebView2` lets `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` add browser arguments, but the arguments a
+/// window sets replace it. msedgedriver opens its `DevTools` port through that variable, so its value
+/// is appended for `WebDriver` to attach.
+fn browser_args(from_env: Option<&str>) -> String {
+    match from_env.map(str::trim).filter(|args| !args.is_empty()) {
+        Some(args) => format!("{BROWSER_ARGS} {args}"),
+        None => BROWSER_ARGS.to_owned(),
+    }
 }
 
 /// Keeps the current champion select and emits `champ-select` on each change, for the app's life.
@@ -838,10 +843,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut context = tauri::generate_context!();
     let args = browser_args(std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok().as_deref());
-    if let Some(args) = &args {
-        for window in &mut context.config_mut().app.windows {
-            window.additional_browser_args = Some(args.clone());
-        }
+    for window in &mut context.config_mut().app.windows {
+        window.additional_browser_args = Some(args.clone());
     }
 
     tauri::Builder::default()
@@ -859,7 +862,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             app.manage(GameLog::open(history::history_path(&data_dir)));
             app.manage(timelines::Store::new(&data_dir));
             app.manage(account::Accounts::open(account::account_path(&data_dir)));
-            let window = overlay_window(app, args.as_deref())?;
+            let window = overlay_window(app, &args)?;
             let (games, mut snapshots) = tokio::sync::watch::channel(None);
             tauri::async_runtime::spawn(game::watch(
                 lcu::live::ALL_GAME_DATA_URL.to_owned(),
@@ -1216,13 +1219,13 @@ mod tests {
     }
 
     #[test]
-    fn webview2_arguments_from_the_environment_keep_wry_defaults() {
-        assert_eq!(browser_args(None), None);
-        assert_eq!(browser_args(Some("  ")), None);
-        assert_eq!(
-            browser_args(Some("--remote-debugging-port=0")).as_deref(),
-            Some("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=0")
-        );
+    fn webview2_keeps_painting_when_covered_and_takes_arguments_from_the_environment() {
+        let always = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
+                      --disable-backgrounding-occluded-windows --disable-renderer-backgrounding \
+                      --disable-background-timer-throttling";
+        assert_eq!(browser_args(None), always);
+        assert_eq!(browser_args(Some("  ")), always);
+        assert_eq!(browser_args(Some("--remote-debugging-port=0")), format!("{always} --remote-debugging-port=0"));
     }
 
     #[test]
