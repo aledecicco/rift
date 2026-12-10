@@ -27,11 +27,11 @@ function midGame(): OverlayData {
       { item: { id: 3020, name: "Sorcerer's Shoes", gold: 1100 }, owned: false },
       { item: { id: 4645, name: "Shadowflame", gold: 3200 }, owned: false },
     ],
-    next_item_gold: 338,
+    next_item: { gold: 338, parts: [] },
     goal: null,
     pace: null,
-    ghost: null,
     clear: null,
+    respawns: [],
   };
 }
 
@@ -86,14 +86,41 @@ describe("Overlay", () => {
     await update(midGame());
     expect(document.querySelector(".gold")?.textContent).toBe("Next item 338 gold to go");
 
-    await update({ ...midGame(), next_item_gold: 2338 });
+    await update({ ...midGame(), next_item: { gold: 2338, parts: [] } });
     expect(document.querySelector(".gold")?.textContent).toBe("Next item 2,338 gold to go");
+    expect(screen.queryByRole("list", { name: "Its parts" })).toBeNull();
 
-    await update({ ...midGame(), next_item_gold: 0 });
-    expect(document.querySelector(".gold")?.textContent).toBe("Next item gold in hand");
+    await update({ ...midGame(), next_item: { gold: 0, parts: [] } });
+    expect(document.querySelector(".gold")?.textContent).toBe("Next item Gold in hand");
 
-    await update({ ...midGame(), next_item_gold: null });
+    await update({ ...midGame(), next_item: null });
     expect(document.querySelector(".gold")).toBeNull();
+  });
+
+  test("lists the next item's parts in order, those in reach outlined and those held faint", async () => {
+    render(() => <Overlay />);
+    const part = (id: number, name: string, price: number | null, affordable: boolean) => ({
+      item: { id, name, gold: 0 },
+      price,
+      affordable,
+    });
+    await update({
+      ...midGame(),
+      next_item: {
+        gold: 1050,
+        parts: [
+          part(3044, "Phage", 750, true),
+          part(1037, "Pickaxe", 875, false),
+          part(3067, "Kindlegem", null, false),
+        ],
+      },
+    });
+    const parts = within(screen.getByRole("list", { name: "Its parts" })).getAllByRole("listitem");
+    expect(parts.map((li) => [li.querySelector("img")?.alt, li.textContent, li.className])).toEqual([
+      ["Phage", "750", "affordable"],
+      ["Pickaxe", "875", ""],
+      ["Kindlegem", "", "held"],
+    ]);
   });
 
   test("tracks the focus goal with its pace, and shows nothing without one", async () => {
@@ -106,50 +133,73 @@ describe("Overlay", () => {
       goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 38, pace: 75.6, state: "on_track" },
     });
     const goal = document.querySelector(".goal");
-    expect(goal?.textContent).toBe("On track 38 CS, on pace for 76 / 70");
+    expect(goal?.textContent).toBe("On track 76 / 70 CS by 10:00");
     expect(goal?.className).toBe("goal on_track");
 
     await update({ ...midGame(), goal: { goal: { kind: "deaths", max: 3 }, value: 4, pace: null, state: "missed" } });
     expect(document.querySelector(".goal")?.textContent).toBe("Missed 4 / 3 deaths");
   });
 
-  test("shows CS against the usual range, coloured by where it stands", async () => {
+  test("puts CS against the expected, the gap coloured with an arrow only outside the usual", async () => {
     render(() => <Overlay />);
     await update(midGame());
     expect(document.querySelector(".pace")).toBeNull();
 
-    await update({ ...midGame(), pace: { cs: 81, typical: { low: 61.6, mid: 70, high: 78.4 }, standing: "ahead" } });
-    const pace = document.querySelector(".pace");
-    expect(pace?.textContent).toBe("Pace 81 CS · usually 70");
-    expect(pace?.className).toBe("pace ahead");
+    const typical = { low: 61.6, mid: 70.2, high: 78.4 };
+    const pace = () => document.querySelector(".pace");
+    const gap = () => pace()?.querySelector(".gap");
+    await update({ ...midGame(), pace: { cs: 81, typical, standing: "ahead" } });
+    expect(pace()?.textContent).toBe("CS 81 11 expected 70");
+    expect(gap()?.className).toBe("gap ahead");
+    expect(within(gap() as HTMLElement).getByRole("img", { name: "ahead" })).toBeTruthy();
+
+    await update({ ...midGame(), pace: { cs: 50, typical, standing: "behind" } });
+    expect(pace()?.textContent).toBe("CS 50 20 expected 70");
+    expect(gap()?.className).toBe("gap behind");
+
+    await update({ ...midGame(), pace: { cs: 66, typical, standing: "even" } });
+    expect(pace()?.textContent).toBe("CS 66 −4 expected 70");
+    expect(gap()?.className).toBe("gap even");
+    expect(gap()?.querySelector("svg")).toBeNull();
+
+    await update({ ...midGame(), pace: { cs: 70, typical, standing: "even" } });
+    expect(gap()?.textContent).toBe("Even");
   });
 
-  test("races the player's best game on the champion", async () => {
-    render(() => <Overlay />);
-    await update(midGame());
-    expect(document.querySelector(".ghost")).toBeNull();
-
-    await update({ ...midGame(), ghost: { cs: 58, best: 61, best_played_at: 1_700_000_000_000 } });
-    const ghost = document.querySelector(".ghost");
-    expect(ghost?.textContent).toBe("Your best 61 CS · −3");
-    expect(ghost?.className).toBe("ghost behind");
-
-    await update({ ...midGame(), ghost: { cs: 61, best: 61, best_played_at: 1_700_000_000_000 } });
-    expect(document.querySelector(".ghost")?.textContent).toBe("Your best 61 CS · even");
-  });
-
-  test("splits a jungle clear against the player's fastest, to the tenth", async () => {
+  test("counts the first clear's camps out of six against the fastest, then shows its time", async () => {
     render(() => <Overlay />);
     await update({ ...midGame(), clear: { camp: 3, at: 141.06, best: 142.3 } });
-    const clear = document.querySelector(".clear");
-    expect(clear?.textContent).toBe("Camp 3 2:21.1 · −1.2 s");
-    expect(clear?.className).toBe("clear ahead");
+    const clear = () => document.querySelector(".clear");
+    expect(clear()?.textContent).toBe("First clear Camp 3/6 1.2 s");
+    expect(clear()?.querySelector(".gap")?.className).toBe("gap ahead");
 
     await update({ ...midGame(), clear: { camp: 4, at: 170.5, best: 168 } });
-    expect(document.querySelector(".clear")?.className).toBe("clear behind");
+    expect(clear()?.textContent).toBe("First clear Camp 4/6 2.5 s");
+    expect(clear()?.querySelector(".gap")?.className).toBe("gap behind");
 
     await update({ ...midGame(), clear: { camp: 1, at: 103.3, best: null } });
-    expect(document.querySelector(".clear")?.textContent).toBe("Camp 1 1:43.3");
+    expect(clear()?.textContent).toBe("First clear Camp 1/6");
+
+    await update({ ...midGame(), clear: { camp: 6, at: 203.4, best: 203.4 } });
+    expect(clear()?.textContent).toBe("First clear 3:23.4 Even");
+
+    await update({ ...midGame(), clear: null });
+    expect(clear()).toBeNull();
+  });
+
+  test("says when the cleared camps come back, small camps and buffs on lines of their own", async () => {
+    render(() => <Overlay />);
+    const lines = () => [...document.querySelectorAll(".respawns")].map((p) => p.textContent);
+    await update(midGame());
+    expect(lines()).toEqual([]);
+
+    const camp = (at: number) => ({ at, buff: false });
+    const buff = (at: number) => ({ at, buff: true });
+    await update({ ...midGame(), respawns: [camp(253), camp(280), camp(304), camp(338), buff(391), buff(490)] });
+    expect(lines()).toEqual(["Camps up 4:13 · 4:40 · 5:04", "Buffs up 6:31 · 8:10"]);
+
+    await update({ ...midGame(), respawns: [buff(391), buff(490)] });
+    expect(lines()).toEqual(["Buffs up 6:31 · 8:10"]);
   });
 
   test("stays faint and still until Tab holds it forward, then drags with the mouse", async () => {

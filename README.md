@@ -19,11 +19,10 @@ And what no other app has:
 
 - **Honest numbers.** Every win rate shows its margin, and tiers rank by what the games prove, not by lucky small samples.
 - **Patch notes for your champions.** The exact changes this patch, with the champions you play first.
-- **Pace.** Your CS against players on the same champion and role, live in the overlay.
+- **Pace.** Your CS against what players on the same champion and role have by that second, live in the overlay.
 - **Draft help from your own pool.** Three picks from the champions you play, each with its reason.
 - **Focus goals.** One goal per game, tracked live, with a streak.
 - **Death review.** Each death explained after the game, with one click into the replay just before it.
-- **Ghost.** Race your own best game on the champion, live in the overlay.
 - **Matchup journal.** Your notes and record against a lane opponent, back in champ select when you meet them again.
 - **Tilt guard.** Your own record after losing streaks, in long sessions and late at night, shown before you queue when it matters.
 - **The one thing.** The biggest gap in each game, and one click to make it your next goal.

@@ -2640,14 +2640,6 @@ tbody tr:hover {
   background: var(--bar);
 }
 
-.pace.ahead,
-.ghost.ahead {
-  color: var(--blue-ink);
-}
-.pace.behind,
-.ghost.behind {
-  color: var(--rose);
-}
 .pace-panel .thirds {
   margin: 0 0 8px;
   padding: 0;
@@ -3211,8 +3203,8 @@ tbody tr:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.overlay p > .dim:first-child,
-.overlay .goal .state {
+/* Each line: a label in a fixed column, a hero in Saira caps, then a gap and a dim detail. */
+.overlay .label {
   display: inline-block;
   text-align: left;
   width: 72px;
@@ -3220,12 +3212,39 @@ tbody tr:hover {
   font: 700 12px var(--display);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  color: var(--dim);
 }
-.overlay .cs {
-  font: 700 22px var(--display);
+.overlay .goal.on_track .label,
+.overlay .goal.met .label {
+  color: var(--blue-ink);
 }
-.overlay .max {
-  font: 700 14px var(--display);
+.overlay .goal.behind .label,
+.overlay .goal.missed .label {
+  color: var(--rose);
+}
+.overlay p > b {
+  font: 700 15px var(--display);
+  text-transform: uppercase;
+}
+.overlay .cs > b {
+  font-size: 22px;
+}
+.overlay p > .dim {
+  font: 700 12px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.overlay .gap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  text-transform: none;
+}
+.overlay .gap.ahead {
+  color: var(--blue-ink);
+}
+.overlay .gap.behind {
+  color: var(--rose);
 }
 .overlay kbd {
   display: inline-block;
@@ -3261,6 +3280,37 @@ tbody tr:hover {
 .overlay .path li.next {
   border-color: var(--text);
 }
+/* The next item's parts, cheapest first: the ones the gold in hand covers in Paper, held ones faint. */
+.overlay .parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.overlay .parts li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font: 700 14px var(--display);
+  color: var(--dim);
+}
+.overlay .parts img {
+  border: 2px solid transparent;
+  background: var(--raise);
+  color: transparent;
+  font-size: 0;
+}
+.overlay .parts li.affordable {
+  color: var(--text);
+}
+.overlay .parts li.affordable img {
+  border-color: var(--text);
+}
+.overlay .parts li.held {
+  opacity: 0.35;
+}
 
 /* The skill glow: a faint red ring over League's own button for the skill a point waits for. Rift
    sizes its window to the button plus a quarter of it on each side (hud.rs), so the ring sits a
@@ -3284,18 +3334,6 @@ tbody tr:hover {
   50% {
     opacity: 0.25;
   }
-}
-.goal .state {
-  font: 700 12px var(--display);
-  text-transform: uppercase;
-}
-.goal.on_track .state,
-.goal.met .state {
-  color: var(--blue-ink);
-}
-.goal.behind .state,
-.goal.missed .state {
-  color: var(--rose);
 }
 
 @media (max-width: 1180px) {

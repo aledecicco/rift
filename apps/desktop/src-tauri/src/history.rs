@@ -1,7 +1,7 @@
 //! The player's own games, recorded on this computer from the Live Client Data API as they are
 //! played: CS at each minute, each death and what surrounded it, the result, and both teams'
-//! scoreboard at the end. Nothing here leaves the computer. Ghost, the race against the player's
-//! best game, reads from it.
+//! scoreboard at the end. Nothing here leaves the computer. The overlay races the jungle clear
+//! against the fastest one kept here.
 
 use std::path::{Path, PathBuf};
 
@@ -11,7 +11,7 @@ use lcu::scoreboard::Teams;
 use rift_types::Role;
 use serde::{Deserialize, Serialize};
 
-use crate::clear::{ClearTimer, Split, full_clear};
+use crate::clear::{ClearTimer, Respawn, Split, full_clear};
 
 /// Shorter games are remakes and are not kept.
 const SHORTEST_GAME: f64 = 5.0 * 60.0;
@@ -21,10 +21,6 @@ const MINUTES: usize = 60;
 const KEPT: usize = 500;
 /// Characters kept of a note: a line, not an essay.
 const NOTE_LENGTH: usize = 280;
-/// Ghost waits until the lane has settled.
-const GHOST_FROM: f64 = 3.0 * 60.0;
-/// Ghost races the best game by CS at this minute.
-const BEST_AT_MINUTE: usize = 10;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameRecord {
@@ -54,9 +50,11 @@ pub struct GameRecord {
     /// The patch the game was played on, e.g. `16.23`. `None` for games recorded before Rift kept it.
     #[serde(default)]
     pub patch: Option<String>,
-    /// When each camp of a jungler's first clear was done, in seconds. Empty off the jungle.
+    /// When each camp of a jungler's first clear was done, in seconds: six for a full clear, fewer
+    /// when it ended early. Empty off the jungle. Games recorded before Rift timed only the first
+    /// clear kept every gold jump until 6:00 as `clear`, which is no longer read.
     #[serde(default)]
-    pub clear: Vec<f64>,
+    pub first_clear: Vec<f64>,
     /// Who played it, to ask Riot for the game. `None` when the client could not say.
     #[serde(default)]
     pub player: Option<Identity>,
@@ -108,10 +106,16 @@ pub struct Tape {
 }
 
 impl Tape {
-    /// The camps of the clear so far.
+    /// The camps the overlay races at the latest snapshot, as `ClearTimer::on_overlay` says.
     #[must_use]
-    pub fn camps(&self) -> Vec<f64> {
-        self.clear.camps()
+    pub fn clear_on_overlay(&self) -> Vec<f64> {
+        self.clear.on_overlay(self.seconds)
+    }
+
+    /// When the first clear's camps come back after the latest snapshot, as `ClearTimer::respawns` says.
+    #[must_use]
+    pub fn respawns(&self) -> Vec<Respawn> {
+        self.clear.respawns(self.seconds)
     }
 
     pub fn update(&mut self, game: &LiveGame) {
@@ -168,21 +172,11 @@ impl Tape {
             deaths: self.deaths,
             note: None,
             patch: ended.patch,
-            clear: self.clear.camps(),
+            first_clear: self.clear.camps(),
             player: ended.player,
             teams: self.teams,
         })
     }
-}
-
-/// The player's best game on the champion, at the same point of the game.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct Ghost {
-    pub cs: u32,
-    /// CS in the best game at this moment.
-    pub best: u32,
-    /// When the best game was played, Unix time in milliseconds.
-    pub best_played_at: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -233,54 +227,19 @@ impl History {
         true
     }
 
-    /// The game on `champion` with the most CS at ten minutes; the earlier one on a tie.
-    #[must_use]
-    pub fn best(&self, champion: &str) -> Option<&GameRecord> {
-        self.games
-            .iter()
-            .filter(|g| g.champion == champion && g.cs.len() >= BEST_AT_MINUTE)
-            .rev()
-            .max_by_key(|g| g.cs[BEST_AT_MINUTE - 1])
-    }
-
     /// The player's fastest full clear on the champion.
     #[must_use]
     pub fn fastest_clear(&self, champion: &str) -> Option<&GameRecord> {
-        self.games
-            .iter()
-            .filter(|g| g.champion == champion && full_clear(&g.clear).is_some())
-            .min_by(|a, b| full_clear(&a.clear).partial_cmp(&full_clear(&b.clear)).unwrap_or(std::cmp::Ordering::Equal))
+        self.games.iter().filter(|g| g.champion == champion && full_clear(&g.first_clear).is_some()).min_by(|a, b| {
+            full_clear(&a.first_clear).partial_cmp(&full_clear(&b.first_clear)).unwrap_or(std::cmp::Ordering::Equal)
+        })
     }
 
-    /// Where the running clear stands against the fastest one, while a clear runs.
+    /// Where the overlay's `camps` stand against the fastest full clear on `champion`.
     #[must_use]
-    pub fn split(&self, game: &LiveGame, camps: &[f64]) -> Option<Split> {
-        if !crate::clear::needs_precision(game) {
-            return None;
-        }
-        Split::of(camps, self.fastest_clear(&game.champion).map(|g| g.clear.as_slice()))
+    pub fn split(&self, champion: &str, camps: &[f64]) -> Option<Split> {
+        Split::of(camps, self.fastest_clear(champion).map(|g| g.first_clear.as_slice()))
     }
-
-    /// `None` early in the game, without a past game on the champion, or past the end of the best one.
-    #[must_use]
-    pub fn ghost(&self, game: &LiveGame) -> Option<Ghost> {
-        if game.game_time < GHOST_FROM {
-            return None;
-        }
-        let best = self.best(&game.champion)?;
-        Some(Ghost { cs: game.creep_score, best: cs_at(&best.cs, game.game_time)?, best_played_at: best.ended_at })
-    }
-}
-
-/// CS at `seconds` into a game, between the minutes on either side.
-fn cs_at(cs: &[u32], seconds: f64) -> Option<u32> {
-    let minutes = seconds / 60.0;
-    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "minutes are positive and small")]
-    let whole = minutes.floor() as usize;
-    let before = if whole == 0 { 0.0 } else { f64::from(*cs.get(whole - 1)?) };
-    let after = f64::from(*cs.get(whole)?);
-    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "CS is positive and small")]
-    Some((before + (after - before) * minutes.fract()).round() as u32)
 }
 
 #[must_use]
@@ -437,20 +396,6 @@ pub mod tests {
     }
 
     #[test]
-    fn ghost_races_the_best_game_on_the_champion() {
-        let mut history = History::default();
-        history.record(played(25, 6));
-        history.record(GameRecord { ended_at: 2_000, ..played(25, 8) });
-        history.record(GameRecord { ended_at: 3_000, champion: "Zed".into(), ..played(25, 10) });
-
-        let now = snapshot(330.0, 37, vec![]);
-        assert_eq!(history.ghost(&now), Some(Ghost { cs: 37, best: 44, best_played_at: 2_000 }), "8 a minute for 5:30");
-        assert_eq!(history.ghost(&snapshot(120.0, 10, vec![])), None, "too early to compare");
-        assert_eq!(history.ghost(&snapshot(26.0 * 60.0, 150, vec![])), None, "past the end of the best game");
-        assert_eq!(History::default().ghost(&now), None);
-    }
-
-    #[test]
     fn notes_are_kept_trimmed_and_removed_when_emptied() {
         let mut history = History::default();
         history.record(played(20, 7));
@@ -485,23 +430,26 @@ pub mod tests {
         let cleared = |ended_at, champion: &str, offset: f64| GameRecord {
             ended_at,
             champion: champion.into(),
-            clear: (1..=6).map(|i| 90.0 + f64::from(i) * 20.0 + offset).collect(),
+            first_clear: (1..=6).map(|i| 90.0 + f64::from(i) * 20.0 + offset).collect(),
             ..played(20, 6)
         };
         history.record(cleared(1, "LeeSin", 5.0));
         history.record(cleared(2, "LeeSin", -3.0));
         history.record(cleared(3, "Vi", -30.0));
-        history.record(GameRecord { ended_at: 4, champion: "LeeSin".into(), clear: vec![50.0], ..played(20, 6) });
+        history.record(GameRecord { ended_at: 4, champion: "LeeSin".into(), first_clear: vec![50.0], ..played(20, 6) });
         assert_eq!(history.fastest_clear("LeeSin").map(|g| g.ended_at), Some(2));
 
-        let game = LiveGame {
-            champion: "LeeSin".into(),
-            position: Some(Role::Jungle),
-            game_time: 130.0,
-            ..LiveGame::default()
-        };
-        assert_eq!(history.split(&game, &[108.0, 128.5]), Some(Split { camp: 2, at: 128.5, best: Some(127.0) }));
-        let late = LiveGame { game_time: 400.0, ..game };
-        assert_eq!(history.split(&late, &[108.0]), None, "the clear is over");
+        assert_eq!(history.split("LeeSin", &[108.0, 128.5]), Some(Split { camp: 2, at: 128.5, best: Some(127.0) }));
+        assert_eq!(history.split("LeeSin", &[]), None, "nothing on the overlay");
+    }
+
+    #[test]
+    fn a_clear_kept_before_only_the_first_counted_is_not_read() {
+        let json = serde_json::to_value(played(20, 6)).unwrap();
+        let mut old = json.as_object().unwrap().clone();
+        old.remove("first_clear");
+        old.insert("clear".into(), serde_json::json!([0.6, 90.8, 111.1, 118.2, 144.6, 164.8, 168.9]));
+        let game: GameRecord = serde_json::from_value(old.into()).unwrap();
+        assert_eq!(game.first_clear, Vec::<f64>::new());
     }
 }

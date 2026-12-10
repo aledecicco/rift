@@ -91,7 +91,7 @@ export const game = (overrides: Partial<GameRecord> = {}): GameRecord => ({
   deaths: [],
   note: null,
   patch: "16.23",
-  clear: [],
+  first_clear: [],
   player: { puuid: "puuid-me", region: "EUW1" },
   teams: null,
   ...overrides,

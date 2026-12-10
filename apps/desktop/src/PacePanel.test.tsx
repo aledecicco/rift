@@ -41,7 +41,7 @@ function game(champion: string, role: Role, [at10, at15, at20]: number[], minute
     deaths: [],
     note: null,
     patch: "16.23",
-    clear: [],
+    first_clear: [],
     player: null,
     teams: null,
   };

@@ -131,7 +131,7 @@ function games(now: number, justEnded: boolean): GameRecord[] {
       deaths,
       note: i === 2 ? "Kindred invades level 3, ward the raptors." : null,
       patch: "16.23",
-      clear: jungle ? [92, 118, 141, 168, 195, 221] : [],
+      first_clear: jungle ? [92, 118, 141, 168, 195, 221] : [],
       player: { puuid: "puuid-me", region: "EUW1" },
       teams: null,
     });
@@ -205,7 +205,7 @@ function history(now: number): GameRecord[] {
           deaths,
           note: null,
           patch: "16.23",
-          clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
+          first_clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
           player: { puuid: "puuid-me", region: "EUW1" },
           teams: null,
         };
@@ -980,6 +980,7 @@ export async function installPreview() {
 
   if (params.get("window") === "overlay") {
     const item = (id: number, name: string, owned: boolean) => ({ item: { id, name, gold: 0 }, owned });
+    const camp = Number(params.get("camp") ?? 6);
     setTimeout(
       () =>
         void emit("overlay", {
@@ -995,11 +996,32 @@ export async function installPreview() {
             item(3071, "Black Cleaver", false),
             item(6333, "Death's Dance", false),
           ],
-          next_item_gold: 1150,
-          goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 52, pace: 68, state: "behind" },
-          pace: { cs: 52, typical: { low: 48, mid: 56, high: 63 }, standing: "even" },
-          ghost: { cs: 52, best: 49, best_played_at: now - 86_400_000 },
-          clear: { camp: 6, at: 203.4, best: 199.8 },
+          // Black Cleaver, holding a Long Sword and the Kindlegem, with 800 gold in hand.
+          next_item: {
+            gold: 1050,
+            parts: [
+              { item: { id: 3044, name: "Phage", gold: 1100 }, price: 750, affordable: true },
+              { item: { id: 1037, name: "Pickaxe", gold: 875 }, price: 875, affordable: false },
+              { item: { id: 3067, name: "Kindlegem", gold: 800 }, price: null, affordable: false },
+            ],
+          },
+          goal: { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" },
+          pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
+          // `?camp=1` to `?camp=5` shows the first clear running; by default it is done, at 3:23.4,
+          // and its camps' respawns show, as they do from eight seconds after the sixth camp.
+          ...(camp < 6
+            ? { clear: { camp, at: [91, 118, 145, 169.4, 190.7][camp - 1] ?? 0, best: 168.9 }, respawns: [] }
+            : {
+                clear: { camp: 6, at: 203.4, best: 205.1 },
+                respawns: [
+                  { at: 253, buff: false },
+                  { at: 280, buff: false },
+                  { at: 304, buff: false },
+                  { at: 338, buff: false },
+                  { at: 391, buff: true },
+                  { at: 490, buff: true },
+                ],
+              }),
         }),
       300,
     );

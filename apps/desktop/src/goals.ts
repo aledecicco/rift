@@ -41,18 +41,18 @@ export function describeGoal(goal: Goal): string {
 
 export const STATE_LABEL = { on_track: "On track", behind: "Behind", met: "Done", missed: "Missed" } as const;
 
-/** The overlay's line: where the number stands, and where it is heading. */
-export function progressText(progress: GoalProgress): string {
+/** The overlay's line: where the number stands against the goal, or for CS by ten, where it is heading. */
+export function progressParts(progress: GoalProgress): { value: string; detail: string | null } {
   const { goal, value, pace } = progress;
   switch (goal.kind) {
     case "cs_at_ten":
       return pace === null
-        ? `${value} / ${goal.target} CS`
-        : `${value} CS, on pace for ${Math.round(pace)} / ${goal.target}`;
+        ? { value: `${value} / ${goal.target} CS`, detail: null }
+        : { value: `${Math.round(pace)} / ${goal.target} CS`, detail: "by 10:00" };
     case "cs_per_minute":
-      return `${value.toFixed(1)} / ${goal.target} CS per minute`;
+      return { value: `${value.toFixed(1)} / ${goal.target} CS/min`, detail: null };
     case "deaths_before_ten":
     case "deaths":
-      return `${value} / ${goal.max} deaths`;
+      return { value: `${value} / ${goal.max} deaths`, detail: null };
   }
 }

@@ -21,18 +21,17 @@ pub struct Overlay {
     /// The build's skill points, level by level.
     pub skill_order: Vec<Ability>,
     pub items: Vec<BuildItem>,
-    /// Gold still missing for the first item of `items` the player does not own, at the price the
-    /// shop asks once the components they hold are counted. `None` once they own the whole path, or
+    /// The first item of `items` the player does not own. `None` once they own the whole path, or
     /// when the store data cannot price it.
-    pub next_item_gold: Option<u32>,
+    pub next_item: Option<NextItem>,
     /// The player's focus goal, filled in by the caller.
     pub goal: Option<crate::goals::Progress>,
     /// The player's CS against players on the same champion, role and patch at this minute.
     pub pace: Option<Pace>,
-    /// The player's CS against their own best game on the champion, filled in by the caller.
-    pub ghost: Option<crate::history::Ghost>,
     /// The jungle clear against the player's fastest, filled in by the caller.
     pub clear: Option<crate::clear::Split>,
+    /// When the jungle clear's camps come back, soonest first, filled in by the caller.
+    pub respawns: Vec<crate::clear::Respawn>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -103,6 +102,24 @@ pub struct BuildItem {
     pub owned: bool,
 }
 
+/// The build's next item, as the shop prices it for the player.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct NextItem {
+    /// Gold still missing for it, once the parts the player holds are counted.
+    pub gold: u32,
+    /// Its recipe's parts: those the player lacks, cheapest first, then those they hold.
+    pub parts: Vec<Part>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Part {
+    pub item: Item,
+    /// What the shop asks for it, less any of its own parts the player holds. `None` when held.
+    pub price: Option<u32>,
+    /// The gold in hand covers `price`.
+    pub affordable: bool,
+}
+
 /// `store` is every item in the shop, by ID, to price the next item's components.
 #[must_use]
 pub fn derive(
@@ -127,14 +144,36 @@ pub fn derive(
             .iter()
             .map(|item| BuildItem { item: item.clone(), owned: game.items.contains(&item.id) })
             .collect(),
-        next_item_gold: next_item
-            .and_then(|item| shop_price(item.id, &mut game.items.clone(), store))
-            .map(|price| price.saturating_sub(game.current_gold)),
+        next_item: next_item.and_then(|item| priced(item.id, game, store)),
         goal: None,
-        ghost: None,
         clear: None,
+        respawns: Vec::new(),
         pace: benchmark.and_then(|b| pace(game, b)),
     }
+}
+
+/// Item `id` as the shop prices it for the player in `game`, part by part. `None` when a part of
+/// its recipe is not in `store`.
+fn priced(id: u32, game: &LiveGame, store: &BTreeMap<u32, Item>) -> Option<NextItem> {
+    let mut held = game.items.clone();
+    let mut parts = store
+        .get(&id)?
+        .from
+        .iter()
+        .map(|&part| {
+            let price = if let Some(at) = held.iter().position(|&h| h == part) {
+                held.swap_remove(at);
+                None
+            } else {
+                Some(shop_price(part, &mut held, store)?)
+            };
+            let affordable = price.is_some_and(|p| p <= game.current_gold);
+            Some(Part { item: store.get(&part)?.clone(), price, affordable })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    parts.sort_by_key(|p| p.price.map_or((true, 0), |price| (false, price)));
+    let gold = shop_price(id, &mut game.items.clone(), store)?.saturating_sub(game.current_gold);
+    Some(NextItem { gold, parts })
 }
 
 /// What the shop asks for item `id` from a player holding `held`: its full price less each
@@ -278,7 +317,7 @@ mod tests {
         build.main.core_items = [6655, 3020, 3089].map(|id| store[&id].clone()).to_vec();
         let gold_for = |items: &[u32], gold: u32| {
             let game = LiveGame { current_gold: gold, ..game(9, [5, 1, 3, 0], items) };
-            derive(&game, "16.23.1", "Ahri", &build, &store, None).next_item_gold
+            derive(&game, "16.23.1", "Ahri", &build, &store, None).next_item.map(|next| next.gold)
         };
 
         assert_eq!(gold_for(&[3340], 412), Some(2750 - 412), "nothing of it built yet");
@@ -291,7 +330,31 @@ mod tests {
 
         // Bloodsong upgrades a support item the shop does not sell.
         build.main.core_items = vec![store[&3877].clone()];
-        assert_eq!(derive(&game(9, [5, 1, 3, 0], &[]), "16.23.1", "Ahri", &build, &store, None).next_item_gold, None);
+        assert_eq!(derive(&game(9, [5, 1, 3, 0], &[]), "16.23.1", "Ahri", &build, &store, None).next_item, None);
+    }
+
+    #[tokio::test]
+    async fn lists_the_next_item_s_parts_cheapest_first_marking_those_in_reach_and_those_held() {
+        let store = ddragon::tests::game_data().await.items;
+        let mut build = build().await;
+        // Black Cleaver: Phage (Ruby Crystal, Long Sword), Kindlegem, Pickaxe.
+        build.main.core_items = vec![store[&3071].clone()];
+        let parts_for = |items: &[u32], gold: u32| {
+            let game = LiveGame { current_gold: gold, ..game(9, [5, 1, 3, 0], items) };
+            let next = derive(&game, "16.23.1", "Ahri", &build, &store, None).next_item.unwrap();
+            next.parts.into_iter().map(|p| (p.item.id, p.price, p.affordable)).collect::<Vec<_>>()
+        };
+
+        assert_eq!(
+            parts_for(&[], 850),
+            [(3067, Some(800), true), (1037, Some(875), false), (3044, Some(1100), false)],
+            "cheapest first, and only Kindlegem in reach"
+        );
+        assert_eq!(
+            parts_for(&[1036, 3067], 700),
+            [(3044, Some(750), false), (1037, Some(875), false), (3067, None, false)],
+            "Phage less the Long Sword held, and the Kindlegem held last"
+        );
     }
 
     #[tokio::test]

@@ -18,7 +18,7 @@ describe("YourYear", () => {
         seconds: 1800,
         opponent: "Zed",
         deaths: [death({ killer: "Zed" })],
-        clear: i === 0 ? [1, 2, 3, 4, 5, 191.2] : [],
+        first_clear: i === 0 ? [1, 2, 3, 4, 5, 191.2] : [],
       }),
     );
     render(() => <YourYear games={games} name={name} now={NOW} />);

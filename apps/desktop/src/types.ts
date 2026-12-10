@@ -180,27 +180,45 @@ export interface Overlay {
   /** The build's skill points, level by level. */
   skill_order: Ability[];
   items: { item: Item; owned: boolean }[];
-  /** Gold still missing for the first item the player does not own, components they hold counted. */
-  next_item_gold: number | null;
+  /** The first item of `items` the player does not own; null once they own the whole path. */
+  next_item: NextItem | null;
   goal: GoalProgress | null;
   pace: Pace | null;
-  ghost: Ghost | null;
   clear: ClearSplit | null;
+  /** When the first clear's camps come back, soonest first, once that clear is over. */
+  respawns: Respawn[];
 }
 
-/** The player's CS against their own best game on the champion, at the same moment. */
-export interface Ghost {
-  cs: number;
-  best: number;
-  /** Unix time in milliseconds. */
-  best_played_at: number;
+/** The build's next item, as the shop prices it for the player. */
+export interface NextItem {
+  /** Gold still missing for it, once the parts the player holds are counted. */
+  gold: number;
+  /** Its recipe's parts: those the player lacks, cheapest first, then those they hold. */
+  parts: {
+    item: Item;
+    /** What the shop asks for it, less its own parts the player holds; null when held. */
+    price: number | null;
+    /** The gold in hand covers the price. */
+    affordable: boolean;
+  }[];
 }
 
-/** Where a jungle clear stands against the player's fastest full clear on the champion. */
+/** When a camp the player cleared comes back. */
+export interface Respawn {
+  /** Game time in whole seconds. */
+  at: number;
+  /** Blue or red buff; any other camp otherwise. */
+  buff: boolean;
+}
+
+/**
+ * Where the first jungle clear stands against the player's fastest full clear on the champion: while
+ * it runs, and for a while after its sixth camp.
+ */
 export interface ClearSplit {
-  /** Camps cleared so far. */
+  /** Camps cleared so far, six once the clear is done. */
   camp: number;
-  /** Seconds into the game the latest camp was done. */
+  /** Seconds into the game the latest camp was done: the full clear's time at the sixth. */
   at: number;
   /** When the same camp was done in the fastest full clear. */
   best: number | null;
@@ -459,8 +477,11 @@ export interface GameRecord {
   note: string | null;
   /** The patch the game was played on, e.g. "16.23"; null for games from before Rift kept it. */
   patch: string | null;
-  /** When each camp of a jungler's first clear was done, in seconds. Empty off the jungle. */
-  clear: number[];
+  /**
+   * When each camp of a jungler's first clear was done, in seconds: six for a full clear, fewer when
+   * it ended early. Empty off the jungle.
+   */
+  first_clear: number[];
   /** Who played it, to ask Riot for the game; null when the client could not say. */
   player: { puuid: string; region: Region } | null;
   /**
