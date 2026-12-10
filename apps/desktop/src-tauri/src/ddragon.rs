@@ -285,6 +285,9 @@ pub struct Item {
     pub finished: bool,
     #[serde(skip)]
     pub depth: u8,
+    /// The components the recipe combines, a repeated one once for each copy.
+    #[serde(skip)]
+    pub from: Vec<u32>,
 }
 
 impl Item {
@@ -366,6 +369,8 @@ struct RawItem {
     tags: Vec<String>,
     #[serde(default)]
     maps: HashMap<String, bool>,
+    #[serde(default)]
+    from: Vec<String>,
     into: Option<Vec<String>>,
     depth: Option<u8>,
     required_champion: Option<String>,
@@ -442,6 +447,7 @@ pub async fn fetch_game_data(http: &reqwest::Client, base_url: &str, version: &s
         .into_iter()
         .filter_map(|(id, raw)| {
             let id: u32 = id.parse().ok().filter(|&id| id <= LAST_BASE_ITEM_ID)?;
+            let from = raw.from.iter().map(|part| part.parse().ok()).collect::<Option<_>>()?;
             raw.in_rift_store().then(|| Item {
                 id,
                 name: raw.name,
@@ -449,6 +455,7 @@ pub async fn fetch_game_data(http: &reqwest::Client, base_url: &str, version: &s
                 tags: raw.tags,
                 finished: raw.into.is_none_or(|into| into.is_empty()),
                 depth: raw.depth.unwrap_or(1),
+                from,
             })
         })
         .map(|item| (item.id, item))
@@ -692,6 +699,8 @@ pub mod tests {
         assert_eq!(data.items[&3089].name, "Rabadon's Deathcap");
         assert!(data.items[&3089].finished);
         assert!(!data.items[&1001].finished, "Boots build into other boots");
+        assert_eq!(data.items[&3089].from, [1058, 1058], "two Needlessly Large Rods");
+        assert_eq!(data.items[&3020].from, [1001]);
         assert!(!data.items.contains_key(&323_003), "Arena copies are left out");
         assert!(data.items.keys().all(|&id| id <= LAST_BASE_ITEM_ID));
 
@@ -707,6 +716,7 @@ pub mod tests {
             gold: RawGold { total: 0, purchasable: true },
             tags: vec![],
             maps: HashMap::from([(SUMMONERS_RIFT.to_owned(), maps)]),
+            from: vec![],
             into: None,
             depth: None,
             required_champion: champion.map(str::to_owned),

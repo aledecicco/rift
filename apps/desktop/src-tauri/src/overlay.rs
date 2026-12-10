@@ -1,6 +1,8 @@
 //! What the in-game overlay shows: the build chosen before the game, checked against the player's
 //! levels and items. It repeats the build's own plan and adds nothing the game does not show.
 
+use std::collections::BTreeMap;
+
 use lcu::live::LiveGame;
 use rift_types::{Ability, Benchmark, Role, Spread};
 use serde::Serialize;
@@ -16,7 +18,13 @@ pub struct Overlay {
     pub role: Role,
     pub cs_per_minute: f64,
     pub next_skill: Option<NextSkill>,
+    /// The build's skill points, level by level.
+    pub skill_order: Vec<Ability>,
     pub items: Vec<BuildItem>,
+    /// Gold still missing for the first item of `items` the player does not own, at the price the
+    /// shop asks once the components they hold are counted. `None` once they own the whole path, or
+    /// when the store data cannot price it.
+    pub next_item_gold: Option<u32>,
     /// The player's focus goal, filled in by the caller.
     pub goal: Option<crate::goals::Progress>,
     /// The player's CS against players on the same champion, role and patch at this minute.
@@ -95,30 +103,54 @@ pub struct BuildItem {
     pub owned: bool,
 }
 
+/// `store` is every item in the shop, by ID, to price the next item's components.
 #[must_use]
 pub fn derive(
     game: &LiveGame,
     version: &str,
     champion: &str,
     build: &BuildView,
+    store: &BTreeMap<u32, Item>,
     benchmark: Option<&Benchmark>,
 ) -> Overlay {
+    let next_item = build.core_items.iter().find(|item| !game.items.contains(&item.id));
     Overlay {
         version: version.to_owned(),
         champion: champion.to_owned(),
         role: build.role,
         cs_per_minute: game.cs_per_minute(),
         next_skill: next_skill(&build.skill_order, game.ranks, game.level),
+        skill_order: build.skill_order.clone(),
         items: build
             .core_items
             .iter()
             .map(|item| BuildItem { item: item.clone(), owned: game.items.contains(&item.id) })
             .collect(),
+        next_item_gold: next_item
+            .and_then(|item| shop_price(item.id, &mut game.items.clone(), store))
+            .map(|price| price.saturating_sub(game.current_gold)),
         goal: None,
         ghost: None,
         clear: None,
         pace: benchmark.and_then(|b| pace(game, b)),
     }
+}
+
+/// What the shop asks for item `id` from a player holding `held`: its full price less each
+/// component in `held`, which buying it uses up. A part not held is priced the same way from its
+/// own parts. `None` when a part of the recipe is not in `store`.
+fn shop_price(id: u32, held: &mut Vec<u32>, store: &BTreeMap<u32, Item>) -> Option<u32> {
+    let item = store.get(&id)?;
+    item.from.iter().try_fold(item.gold, |price, &part| {
+        let full = store.get(&part)?.gold;
+        let paid = if let Some(at) = held.iter().position(|&h| h == part) {
+            held.swap_remove(at);
+            full
+        } else {
+            full.checked_sub(shop_price(part, held, store)?)?
+        };
+        price.checked_sub(paid)
+    })
 }
 
 /// The first point of `order` the player has not spent. A player who strays from the order keeps
@@ -224,25 +256,52 @@ mod tests {
     #[tokio::test]
     async fn checks_off_the_core_items_the_player_owns() {
         let build = build().await;
+        let store = ddragon::tests::game_data().await.items;
         let first = build.core_items[0].id;
 
-        let overlay = derive(&game(9, [5, 1, 3, 0], &[first, 1055, 3340]), "16.23.1", "Ahri", &build, None);
+        let overlay = derive(&game(9, [5, 1, 3, 0], &[first, 1055, 3340]), "16.23.1", "Ahri", &build, &store, None);
 
         assert_eq!(overlay.items.len(), build.core_items.len());
         assert!(overlay.items[0].owned);
         assert!(overlay.items[1..].iter().all(|i| !i.owned));
         assert_eq!(overlay.role, Role::Middle);
         assert!((overlay.cs_per_minute - 7.5).abs() < 1e-9);
+        assert_eq!(overlay.skill_order, build.skill_order);
+    }
+
+    #[tokio::test]
+    async fn prices_the_next_item_with_the_components_the_player_holds() {
+        let store = ddragon::tests::game_data().await.items;
+        let mut build = build().await;
+        // Luden's Echo, Sorcerer's Shoes, Rabadon's Deathcap.
+        build.core_items = [6655, 3020, 3089].map(|id| store[&id].clone()).to_vec();
+        let gold_for = |items: &[u32], gold: u32| {
+            let game = LiveGame { current_gold: gold, ..game(9, [5, 1, 3, 0], items) };
+            derive(&game, "16.23.1", "Ahri", &build, &store, None).next_item_gold
+        };
+
+        assert_eq!(gold_for(&[3340], 412), Some(2750 - 412), "nothing of it built yet");
+        // Lost Chapter, and Hextech Alternator's two Amplifying Tomes: 2750 - 1200 - 2 * 400 - 412.
+        assert_eq!(gold_for(&[3802, 1052, 1052, 3340], 412), Some(338));
+        assert_eq!(gold_for(&[6655, 1001], 500), Some(1100 - 300 - 500), "Sorcerer's Shoes over the Boots");
+        assert_eq!(gold_for(&[6655, 1001], 900), Some(0), "the gold is there");
+        assert_eq!(gold_for(&[6655, 3020, 1058], 0), Some(3500 - 1200), "one of the two rods held");
+        assert_eq!(gold_for(&[6655, 3020, 3089], 0), None, "the path is done");
+
+        // Bloodsong upgrades a support item the shop does not sell.
+        build.core_items = vec![store[&3877].clone()];
+        assert_eq!(derive(&game(9, [5, 1, 3, 0], &[]), "16.23.1", "Ahri", &build, &store, None).next_item_gold, None);
     }
 
     #[tokio::test]
     async fn the_recorded_game_has_a_skill_to_level_at_every_snapshot_until_the_order_ends() {
         let build = build().await;
+        let store = ddragon::tests::game_data().await.items;
         for name in ["early", "mid", "late"] {
             let path = format!("{}/../../../crates/lcu/fixtures/live/{name}.json", env!("CARGO_MANIFEST_DIR"));
             let data = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
             let game = lcu::live::parse(&data).unwrap();
-            let overlay = derive(&game, "16.23.1", "Viego", &build, None);
+            let overlay = derive(&game, "16.23.1", "Viego", &build, &store, None);
             if game.level < 18 {
                 assert!(overlay.next_skill.is_some(), "{name}");
             }

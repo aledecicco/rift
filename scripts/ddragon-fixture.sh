@@ -19,7 +19,7 @@ curl -fsS "$data/item.json" |
         (.value.maps["11"] and .value.gold.purchasable and (.key | tonumber) < 10000)
         or .key == "323003" or .value.requiredChampion != null
       )) | map_values({name, gold: {total: .gold.total, purchasable: .gold.purchasable}, tags,
-        maps: {"11": .maps["11"]}, into, depth, requiredChampion, requiredAlly, inStore}
+        maps: {"11": .maps["11"]}, from, into, depth, requiredChampion, requiredAlly, inStore}
         | with_entries(select(.value != null))))}' >"$out/item.json"
 
 curl -fsS "$data/summoner.json" |

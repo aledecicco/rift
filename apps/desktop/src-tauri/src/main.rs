@@ -174,9 +174,10 @@ impl AppState {
         }
         let name = self.champion(&game.champion).await?.name;
         let version = &self.catalog().await?.version;
+        let store = &self.game_data().await?.items;
         Ok(cached
             .as_ref()
-            .map(|(_, _, build, benchmark)| overlay::derive(game, version, &name, build, benchmark.as_ref())))
+            .map(|(_, _, build, benchmark)| overlay::derive(game, version, &name, build, store, benchmark.as_ref())))
     }
 
     async fn benchmark(
