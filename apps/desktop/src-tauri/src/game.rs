@@ -5,21 +5,23 @@ use std::time::Duration;
 use lcu::live::{self, LiveGame};
 
 /// Asks the game for its state every `interval`, or faster while a jungle clear can run, for the
-/// life of the app. Reports each snapshot
-/// while a game runs, and `None` once when it ends.
+/// life of the app. Reports each snapshot while a game runs, as the player's own through Viego's
+/// possessions, and `None` once when it ends.
 pub async fn watch(url: String, interval: Duration, mut on_change: impl FnMut(Option<LiveGame>)) {
     // The game presents Riot's self-signed certificate, on 127.0.0.1 only.
     let Ok(http) = reqwest::Client::builder().danger_accept_invalid_certs(true).timeout(interval).build() else {
         return;
     };
-    let mut in_game = false;
+    // `Some` while a game runs.
+    let mut own: Option<live::Own> = None;
     loop {
         let game = poll(&http, &url).await;
         let wait =
             if game.as_ref().is_some_and(crate::clear::needs_precision) { crate::clear::FAST_POLL } else { interval };
-        if game.is_some() || in_game {
-            in_game = game.is_some();
-            on_change(game);
+        match game {
+            Some(game) => on_change(Some(own.get_or_insert_default().follow(game))),
+            None if own.take().is_some() => on_change(None),
+            None => {}
         }
         tokio::time::sleep(wait).await;
     }
@@ -53,18 +55,19 @@ mod tests {
         server
     }
 
-    async fn levels(server: &MockServer, polls: usize) -> Vec<Option<u8>> {
+    /// What `read` finds in each snapshot reported until the game has been polled `polls` times.
+    async fn reported<T: Send + 'static>(server: &MockServer, polls: usize, read: fn(LiveGame) -> T) -> Vec<Option<T>> {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let task = tokio::spawn(watch(server.uri(), Duration::from_millis(5), move |g| {
-            let _ = tx.send(g.map(|g| g.level));
+            let _ = tx.send(g.map(read));
         }));
         while server.received_requests().await.unwrap().len() < polls {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
         task.abort();
         let mut seen = Vec::new();
-        while let Ok(level) = rx.try_recv() {
-            seen.push(level);
+        while let Ok(snapshot) = rx.try_recv() {
+            seen.push(snapshot);
         }
         seen
     }
@@ -78,13 +81,30 @@ mod tests {
         ])
         .await;
 
-        let seen = levels(&server, 8).await;
+        let seen = reported(&server, 8, |g| g.level).await;
 
         assert_eq!(seen, [Some(1), Some(7), None]);
     }
 
     #[tokio::test]
     async fn says_nothing_when_no_game_runs() {
-        assert_eq!(levels(&game(vec![]).await, 4).await, []);
+        assert_eq!(reported(&game(vec![]).await, 4, |g| g.level).await, []);
+    }
+
+    #[tokio::test]
+    async fn reports_the_players_own_champion_through_a_possession_and_afresh_each_game() {
+        let possessed = fixture("possessed");
+        let mut before = possessed.clone();
+        let me =
+            before["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#RIFT").unwrap();
+        me["rawChampionName"] = "game_character_displayname_Viego".into();
+        let answer = |body: &Value| ResponseTemplate::new(200).set_body_json(body);
+        let server =
+            game(vec![answer(&before), answer(&possessed), ResponseTemplate::new(404), answer(&possessed)]).await;
+
+        let seen = reported(&server, 7, |g| g.champion).await;
+
+        let named = |champion: &str| Some(champion.to_owned());
+        assert_eq!(seen, [named("Viego"), named("Viego"), None, named("Brand"), None]);
     }
 }
