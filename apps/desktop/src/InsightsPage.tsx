@@ -354,7 +354,7 @@ function Experiments(props: {
           }}
         </For>
         <Show when={played().length > 0}>
-          <div class="picker" role="group" aria-label="Champion and role">
+          <fieldset class="picker" aria-label="Champion and role">
             <For each={played()}>
               {(p, i) => (
                 <button type="button" aria-pressed={choice() === i() ? "true" : "false"} onClick={() => setChoice(i())}>
@@ -363,7 +363,7 @@ function Experiments(props: {
                 </button>
               )}
             </For>
-          </div>
+          </fieldset>
           <button type="button" onClick={() => void start()}>
             Start from this patch's build
           </button>

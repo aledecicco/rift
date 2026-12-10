@@ -112,7 +112,7 @@ function ChampionPicker(props: {
     setQuery("");
   };
   return (
-    <div class="picker board-champion" role="group" aria-label="Champion">
+    <fieldset class="picker board-champion" aria-label="Champion">
       <button type="button" aria-pressed={props.value === null ? "true" : "false"} onClick={() => pick(null)}>
         All champions
       </button>
@@ -131,7 +131,7 @@ function ChampionPicker(props: {
           </button>
         )}
       </For>
-    </div>
+    </fieldset>
   );
 }
 

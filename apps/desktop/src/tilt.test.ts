@@ -117,4 +117,26 @@ describe("patterns", () => {
     ]);
     expect(patterns(games.slice(0, 2).flat()), "too few games to say").toEqual([]);
   });
+
+  test("calls a time of day better or worse than the rest", () => {
+    // Mornings win twice then lose twice; evenings win once then lose three times.
+    const games = Array.from({ length: 20 }, (_, i) =>
+      session(20 - i, i < 10 ? 9 : 18, i < 10 ? [true, true, false, false] : [true, false, false, false]),
+    );
+    expect(
+      patterns(games.flat()).map((p) => [
+        p.label,
+        whole(p.rate),
+        p.verdict,
+        `${whole(p.other)} ${p.against}`,
+        p.meaning,
+      ]),
+    ).toEqual([
+      ["First game of a session", "100%", "better", "17% otherwise", "You start sessions strong."],
+      ["Game 4 and later", "0%", "worse", "50% otherwise", "Long sessions cost you games."],
+      ["After 2 losses in a row", "0%", "worse", "43% otherwise", "Losses tend to bring more losses."],
+      ["Mornings (5–12)", "50%", "better", "25% other times", "Your mornings go better than the rest."],
+      ["Evenings (18–24)", "25%", "worse", "50% other times", "Your evenings go worse than the rest."],
+    ]);
+  });
 });

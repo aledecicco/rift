@@ -75,7 +75,7 @@ export function GoalCard() {
             save(makeGoal(kind(), n()));
           }}
         >
-          <div class="goal-kinds" role="group" aria-label="Goal">
+          <fieldset class="goal-kinds" aria-label="Goal">
             <For each={GOAL_KINDS}>
               {(k) => (
                 <button
@@ -90,7 +90,7 @@ export function GoalCard() {
                 </button>
               )}
             </For>
-          </div>
+          </fieldset>
           <input
             type="number"
             aria-label={kind().startsWith("deaths") ? "At most" : "Target"}

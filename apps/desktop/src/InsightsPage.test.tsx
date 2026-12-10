@@ -151,6 +151,14 @@ describe("InsightsPage", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
+  test("owns up when the games cannot be read", async () => {
+    mockIPC(() => {
+      throw "network down";
+    });
+    page();
+    expect(await screen.findByText("Could not read your games. network down")).toBeTruthy();
+  });
+
   test("switches off without timelines, and leaves out blocks with too few games", async () => {
     serve({ available: false, games: [], missing: 0 });
     const { unmount } = page();

@@ -89,7 +89,7 @@ describe("GamesPage", () => {
 
   test("offers the game's one thing as the next focus goal", async () => {
     const { goals } = serve([game({ deaths: [death({ at: 190 }), death({ at: 560 })] })]);
-    page();
+    page({ online: true });
     const card = await screen.findByRole("region", { name: "The one thing" });
     expect(card.textContent).toContain("You died 2 times before 10:00, at 3:10, 9:20.");
     fireEvent.click(
