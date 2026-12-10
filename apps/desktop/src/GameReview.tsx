@@ -4,6 +4,7 @@ import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
 import { fullClear, preciseClock } from "./clear";
+import { GoalVerdict } from "./GoalCard";
 import { OneThing } from "./OneThing";
 import { clock } from "./PacePanel";
 import { LEAD, stepText, UNAVAILABLE, watchFrom } from "./replay";
@@ -18,14 +19,33 @@ function Result(props: { won: boolean | null }) {
   );
 }
 
+/**
+ * What the player earned in one of their games: how the focus goal went and the badges, side by
+ * side as plates. Nothing when it earned neither, as when the game holds no badge data.
+ */
+export function GameHighlights(props: {
+  game: GameRecord;
+  badges: Badge[];
+  /** How rare each badge is, by id. */
+  rarity?: Map<string, Rarity>;
+  /** Goals met in a row up to this game, when it is the latest. */
+  streak?: number;
+}) {
+  return (
+    <Show when={props.game.goal || props.badges.length > 0}>
+      <ul class="shelf game-highlights" aria-label="Goal and badges">
+        <Show when={props.game.goal}>{(goal) => <GoalVerdict result={goal()} streak={props.streak} />}</Show>
+        <For each={props.badges}>{(b) => <BadgePlate badge={b} rarity={props.rarity?.get(b.id)} />}</For>
+      </ul>
+    </Show>
+  );
+}
+
+/** One of the player's games looked back on: the clear, the boards, the one thing, clips, a note and each death. */
 export function GameReview(props: {
   game: GameRecord;
   name: (slug: string) => string;
   onChange: () => void;
-  /** Badges earned in the game, shown first as the game's highlights. */
-  badges?: Badge[];
-  /** How rare each badge is, by id. */
-  rarity?: Map<string, Rarity>;
   /** Whether the Rift stats server answers: the boards and usual numbers need it. */
   online?: boolean;
 }) {
@@ -47,11 +67,6 @@ export function GameReview(props: {
         <Show when={props.game.opponent}>{(o) => <span class="dim"> vs {props.name(o())}</span>}</Show>{" "}
         <Result won={props.game.won} /> <span class="dim">· {clock(props.game.seconds)}</span>
       </h3>
-      <Show when={(props.badges ?? []).length > 0}>
-        <ul class="shelf game-badges" aria-label="Badges in this game">
-          <For each={props.badges}>{(b) => <BadgePlate badge={b} rarity={props.rarity?.get(b.id)} />}</For>
-        </ul>
-      </Show>
       <Show when={props.game.first_clear.length > 0}>
         <div class="clear-splits">
           <ol aria-label="Clear">

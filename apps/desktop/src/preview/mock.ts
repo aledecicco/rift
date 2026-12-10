@@ -112,6 +112,7 @@ function games(now: number, justEnded: boolean): GameRecord[] {
     const jungle = champion === "LeeSin" || champion === "Viego";
     const perMin = 5.2 + noise(i) * 2.6;
     const seconds = 1500 + Math.round(noise(i + 40) * 900);
+    const won = noise(i + 3) > 0.45;
     const deaths = Array.from({ length: Math.round(noise(i + 9) * 7) }, (_, d) => ({
       at: 200 + d * 210 + Math.round(noise(i * d) * 100),
       killer: ["Zed", "Kindred", "Graves", null][d % 4] ?? null,
@@ -127,7 +128,7 @@ function games(now: number, justEnded: boolean): GameRecord[] {
       skin: skin(champion, i),
       role: jungle ? "JUNGLE" : champion === "Jinx" ? "BOTTOM" : "MIDDLE",
       opponent: ["Kindred", "Zed", "Graves", "Syndra", "Caitlyn"][i % 5] ?? null,
-      won: noise(i + 3) > 0.45,
+      won,
       seconds,
       cs: Array.from({ length: Math.floor(seconds / 60) }, (_, m) => Math.round((m + 1) * perMin)),
       deaths,
@@ -136,6 +137,10 @@ function games(now: number, justEnded: boolean): GameRecord[] {
       first_clear: jungle ? [92, 118, 141, 168, 195, 221] : [],
       player: { puuid: "puuid-me", region: "EUW1" },
       teams: null,
+      // What the game itself proved: the newest game was won after losing an inhibitor.
+      badges: i === 0 && won ? [BADGES.inhibitor] : [],
+      // The newest game met the CS goal, the third in a row, as the goal card says.
+      goal: i === 0 ? { goal: { kind: "cs_at_ten", target: 70 }, value: 75, met: true } : null,
     });
   }
   return out;
@@ -210,6 +215,9 @@ function history(now: number): GameRecord[] {
           first_clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
           player: { puuid: "puuid-me", region: "EUW1" },
           teams: null,
+          // Recorded before Rift read badges from the game or kept the goal with it.
+          badges: null,
+          goal: null,
         };
         start = game.ended_at + 5 * 60_000;
         return game;
@@ -225,6 +233,11 @@ const BADGES = {
   immortal: { id: "immortal", title: "Immortal", description: "Never died in a game of 20 minutes or more" },
   hp: { id: "one-hp", title: "1 HP Club", description: "Lived through a fight on single-digit health" },
   penta: { id: "penta", title: "Penta", description: "A pentakill" },
+  inhibitor: {
+    id: "lost-inhibitor",
+    title: "Lost an Inhibitor, Still Won",
+    description: "Won after losing an inhibitor",
+  },
   main: {
     id: "main-character",
     title: "Main Character",
@@ -660,6 +673,10 @@ function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: num
       creep_score: Math.round(minutes * ((role === "UTILITY" ? 1 : role === "JUNGLE" ? 5 : 6) + noise(seed + 6) * 2)),
       gold: Math.round(minutes * 390 + kills * 300),
       damage: Math.round(minutes * (500 + noise(seed + 5) * 700)),
+      damage_taken: Math.round(minutes * (550 + noise(seed + 8) * 500)),
+      vision: Math.round(minutes * (role === "UTILITY" ? 2.1 : role === "JUNGLE" ? 1.2 : 0.7) + noise(seed + 9) * 8),
+      wards_placed: Math.round(minutes * (role === "UTILITY" ? 0.8 : 0.3) + noise(seed + 10) * 4),
+      wards_killed: Math.round(minutes * (role === "UTILITY" ? 0.25 : 0.1) + noise(seed + 11) * 3),
       items,
       trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
       summoner_spells: [{ id: 4, name: "Flash", image: "SummonerFlash.png" }, ROLE_SPELL[role]],
@@ -709,7 +726,9 @@ function recordedTeams(r: GameRecord, catalog: Catalog, now: number): Teams | nu
     players: team.players.map((p) => ({
       ...p,
       skin: p.owner ? r.skin : null,
-      ...(live ? { gold: null, damage: null, summoner_spells: [] } : {}),
+      ...(live
+        ? { gold: null, damage: null, damage_taken: null, wards_placed: null, wards_killed: null, summoner_spells: [] }
+        : {}),
     })),
   });
   return [side(detail.teams[0]), side(detail.teams[1])];
@@ -732,6 +751,10 @@ function kept(teams: Teams, catalog: Catalog): [ScoreTeam, ScoreTeam] {
         cs: p.creep_score,
         gold: p.gold,
         damage: p.damage,
+        damage_taken: p.damage_taken,
+        vision: p.vision,
+        wards_placed: p.wards_placed,
+        wards_killed: p.wards_killed,
         items: [...Array.from({ length: 6 }, (_, i) => p.items[i]?.id ?? 0), p.trinket?.id ?? 0],
         spells: one && two ? [one.id, two.id] : null,
         skin: p.skin,
@@ -929,7 +952,10 @@ export async function installPreview() {
           return r?.teams ? recordedTeams(r, catalog, now) : null;
         }
         case "timelines":
-          return { available: true, games: timelines(catalog, records), missing: 1 };
+          // Riot's timelines come through the Rift server.
+          return online
+            ? { available: true, games: timelines(catalog, records), missing: 1 }
+            : { available: false, games: [], missing: 0 };
         case "goals":
           return goals;
         case "set_goal":

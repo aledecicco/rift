@@ -2,7 +2,7 @@ import { createSignal, For, Show, untrack } from "solid-js";
 import { championArt, itemIcon, spellIcon } from "./api";
 import { BadgeChips } from "./BadgePlates";
 import type { Rarity } from "./badges";
-import { GameReview } from "./GameReview";
+import { GameHighlights, GameReview } from "./GameReview";
 import type { GameLine } from "./gameline";
 import { Icon, LaneIcon } from "./icons";
 import { Teams, type TeamsSource } from "./MatchDetails";
@@ -184,16 +184,7 @@ export function GameRow(props: Props) {
           <div class="game-detail" id={panel()} hidden={!open()}>
             <Show when={asked()}>
               <Show when={l().record}>
-                {(record) => (
-                  <GameReview
-                    game={record()}
-                    name={name}
-                    badges={l().badges}
-                    rarity={detail().rarity}
-                    online={detail().online}
-                    onChange={detail().onChange}
-                  />
-                )}
+                {(record) => <GameHighlights game={record()} badges={l().badges} rarity={detail().rarity} />}
               </Show>
               <Show when={teams()}>
                 {(source) => (
@@ -203,6 +194,11 @@ export function GameRow(props: Props) {
                     onOpenPlayer={detail().onOpenPlayer}
                     onOpenChampion={detail().onOpenChampion}
                   />
+                )}
+              </Show>
+              <Show when={l().record}>
+                {(record) => (
+                  <GameReview game={record()} name={name} online={detail().online} onChange={detail().onChange} />
                 )}
               </Show>
             </Show>

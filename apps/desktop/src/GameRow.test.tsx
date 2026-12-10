@@ -181,12 +181,35 @@ describe("GameRow", () => {
     const headers = within(ours as HTMLElement)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    expect(headers, "no gold or damage, which the live game shows no one").toEqual([
+    expect(headers, "no gold, damage or wards, which the live game shows no one").toEqual([
       "Player",
       "K / D / A",
       "CS",
+      "Vision",
       "Items",
     ]);
+  });
+
+  test("opens on what the game earned, then both teams, then the review", async () => {
+    serve();
+    const immortal = { id: "immortal", title: "Immortal", description: "Never died in a game of 20 minutes or more" };
+    const goal = { goal: { kind: "deaths", max: 2 }, value: 0, met: true } as const;
+    row(recordLine(game({ teams: scoreboard(), badges: [immortal], goal }), null, null, catalog), { open: true });
+
+    const panel = document.querySelector(".game-detail") as HTMLElement;
+    const [ours] = await within(panel).findAllByRole("table");
+    const shown = [
+      within(panel).getByRole("list", { name: "Goal and badges" }),
+      ours as HTMLElement,
+      within(panel).getByRole("region", { name: "Game review" }),
+    ];
+    expect(shown.map((el) => [...panel.children].indexOf(el.closest(".game-detail > *") as Element))).toEqual([
+      0, 1, 2,
+    ]);
+    expect(within(shown[0] as HTMLElement).getByText("Immortal"), "the game's own badges, offline").toBeTruthy();
+    expect(within(shown[0] as HTMLElement).getByRole("listitem", { name: "Focus goal" }).textContent).not.toContain(
+      "in a row",
+    );
   });
 
   test("leaves Riot's record of the player's own game to the stats server", () => {

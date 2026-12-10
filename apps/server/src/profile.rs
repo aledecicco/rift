@@ -97,6 +97,14 @@ struct Participant {
     neutral_minions_killed: u32,
     gold_earned: u32,
     total_damage_dealt_to_champions: u32,
+    #[serde(default)]
+    total_damage_taken: Option<u32>,
+    #[serde(default)]
+    vision_score: Option<u32>,
+    #[serde(default)]
+    wards_placed: Option<u32>,
+    #[serde(default)]
+    wards_killed: Option<u32>,
     item0: u32,
     item1: u32,
     item2: u32,
@@ -252,6 +260,10 @@ fn to_player(p: &Participant) -> PlayerDetail {
         creep_score: p.total_minions_killed + p.neutral_minions_killed,
         gold: p.gold_earned,
         damage: p.total_damage_dealt_to_champions,
+        damage_taken: p.total_damage_taken,
+        vision: p.vision_score,
+        wards_placed: p.wards_placed,
+        wards_killed: p.wards_killed,
         items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6],
         summoner_spells: [p.summoner1_id, p.summoner2_id],
     }
@@ -471,6 +483,10 @@ pub mod tests {
             creep_score: 211,
             gold: 12_000,
             damage: 23_874,
+            damage_taken: Some(18_220),
+            vision: Some(21),
+            wards_placed: Some(11),
+            wards_killed: Some(3),
             items: [3089, 3020, 0, 6655, 0, 0, 3340],
             summoner_spells: [4, 14],
         };
@@ -485,6 +501,10 @@ pub mod tests {
             creep_score: 154,
             gold: 12_000,
             damage: 14_210,
+            damage_taken: None,
+            vision: None,
+            wards_placed: None,
+            wards_killed: None,
             items: [0; 7],
             summoner_spells: [4, 12],
         };

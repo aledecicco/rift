@@ -89,7 +89,7 @@ export function matchLine(m: MatchView, region: Region, catalog: Catalog): GameL
 /**
  * One of the player's recorded games. Riot's numbers from their profile win where the profile has the
  * game; else the game's own scoreboard at its end gives the score, or its timeline the takedowns.
- * The timeline adds the badges.
+ * The badges are Riot's from the timeline, else the few the game itself proved.
  */
 export function recordLine(
   r: GameRecord,
@@ -102,7 +102,7 @@ export function recordLine(
   const known = {
     skin: r.skin,
     level: mine?.level ?? timeline?.me.at(-1)?.level ?? null,
-    badges: timeline?.badges ?? [],
+    badges: timeline?.badges ?? r.badges ?? [],
     record: r,
     endedAt: r.ended_at,
   };

@@ -81,8 +81,12 @@ pub struct PlayerView {
     pub creep_score: u32,
     /// `None` when the game did not show it.
     pub gold: Option<u32>,
-    /// Damage dealt to champions; `None` when the game did not show it.
+    /// Damage dealt to champions; `None` when the game did not show it, as for the ones below.
     pub damage: Option<u32>,
+    pub damage_taken: Option<u32>,
+    pub vision: Option<u32>,
+    pub wards_placed: Option<u32>,
+    pub wards_killed: Option<u32>,
     /// The six slots in order, empty slots left out.
     pub items: Vec<Item>,
     pub trinket: Option<Item>,
@@ -159,6 +163,10 @@ pub fn resolve_detail(detail: MatchDetail, owner: &RiotId, data: &GameData) -> M
             creep_score: p.creep_score,
             gold: Some(p.gold),
             damage: Some(p.damage),
+            damage_taken: p.damage_taken,
+            vision: p.vision,
+            wards_placed: p.wards_placed,
+            wards_killed: p.wards_killed,
         }
     };
     MatchDetailView {
@@ -191,6 +199,10 @@ pub fn resolve_teams(teams: Teams, catalog: &Catalog, data: &GameData) -> [TeamV
             creep_score: l.cs,
             gold: l.gold,
             damage: l.damage,
+            damage_taken: l.damage_taken,
+            vision: l.vision,
+            wards_placed: l.wards_placed,
+            wards_killed: l.wards_killed,
             items,
             trinket,
             summoner_spells: l.spells.map_or_default(|s| resolve_spells(s, data)),
@@ -246,6 +258,15 @@ const fn cs_per_minute(role: Option<Role>) -> u32 {
         Some(Role::Jungle) => 5,
         None => 3,
         Some(_) => 6,
+    }
+}
+
+/// A made-up vision score a minute, in tenths: supports ward the most.
+const fn vision_per_minute(role: Option<Role>) -> u32 {
+    match role {
+        Some(Role::Utility) => 20,
+        Some(Role::Jungle) => 12,
+        _ => 7,
     }
 }
 
@@ -398,6 +419,10 @@ fn mock_player(
         creep_score: minutes * cs_per_minute(role) + next(u64::from(minutes) * 2) as u32,
         gold: minutes * 380 + u32::from(kills) * 300 + next(2_000) as u32,
         damage: minutes * 600 + next(u64::from(minutes) * 500) as u32,
+        damage_taken: Some(minutes * 700 + next(u64::from(minutes) * 400) as u32),
+        vision: Some(minutes * vision_per_minute(role) / 10 + next(10) as u32),
+        wards_placed: Some(minutes * vision_per_minute(role) / 25 + next(4) as u32),
+        wards_killed: Some(minutes * vision_per_minute(role) / 60 + next(3) as u32),
         items: mock_items(role, minutes, finished, next),
         summoner_spells: [FLASH, role_spell(role)],
     }
@@ -572,6 +597,7 @@ mod tests {
         assert_eq!(line.trinket.as_ref().map(|i| i.name.as_str()), Some("Stealth Ward"));
         assert_eq!(line.summoner_spells.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Flash"]);
         assert!(line.gold.is_some() && line.damage.is_some() && line.skin.is_none(), "Riot's record has no skins");
+        assert!(line.vision.is_some() && line.wards_placed.is_some() && line.damage_taken.is_some());
         assert_eq!(view.teams.map(|t| t.win.is_some()), [true, true]);
     }
 
@@ -586,6 +612,10 @@ mod tests {
         let end = Line {
             gold: Some(9_000),
             damage: Some(14_000),
+            damage_taken: Some(16_000),
+            vision: Some(24),
+            wards_placed: Some(9),
+            wards_killed: Some(2),
             spells: Some([FLASH, 999]),
             items: [3089, 0, 999_999, 0, 0, 0, STEALTH_WARD],
             ..crate::history::tests::line("Nobody", 1)
@@ -603,6 +633,10 @@ mod tests {
         let other = &theirs.players[0];
         assert_eq!((other.owner, other.champion), (false, ChampionId(0)), "a champion this patch lacks");
         assert_eq!((other.gold, other.damage), (Some(9_000), Some(14_000)));
+        assert_eq!(
+            (other.damage_taken, other.vision, other.wards_placed, other.wards_killed),
+            (Some(16_000), Some(24), Some(9), Some(2))
+        );
         assert_eq!(other.items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Rabadon's Deathcap"]);
         assert_eq!(other.trinket.as_ref().map(|i| i.name.as_str()), Some("Stealth Ward"));
         assert_eq!(other.summoner_spells.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Flash"]);

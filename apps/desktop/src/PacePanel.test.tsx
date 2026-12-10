@@ -44,6 +44,8 @@ function game(champion: string, role: Role, [at10, at15, at20]: number[], minute
     first_clear: [],
     player: null,
     teams: null,
+    badges: null,
+    goal: null,
   };
 }
 

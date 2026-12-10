@@ -1,6 +1,7 @@
 //! The game client's Live Client Data API on `https://127.0.0.1:2999`, which answers only while a
 //! game runs. Reads what the overlay needs about the local player.
 
+use rift_types::badges::{ASSISTS_IN_A_ROW, Feats};
 use rift_types::{Ability, RiotId, Role};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -35,6 +36,8 @@ pub struct LiveGame {
     pub players: Vec<LivePlayer>,
     /// The scoreboard as the game shows it now, blue side first.
     pub teams: Teams,
+    /// What the scoreboard and kill feed prove the local player did so far, for their badges.
+    pub feats: Feats,
 }
 
 /// One death of the local player, as the scoreboard showed it.
@@ -135,6 +138,7 @@ enum RawEvent {
         time: f64,
         #[serde(rename = "KillerName")]
         killer: String,
+        /// 2 for a double kill, up to 5 for a pentakill.
         #[serde(rename = "KillStreak")]
         streak: u8,
     },
@@ -145,10 +149,31 @@ enum RawEvent {
         #[serde(rename = "Acer")]
         acer: String,
     },
+    BaronKill(RawMonster),
+    /// Any other epic monster.
+    #[serde(alias = "HeraldKill")]
+    DragonKill(RawMonster),
+    InhibKilled {
+        /// Names the inhibitor's team: `Inhib_TChaos_L1_P1_...`.
+        #[serde(rename = "InhibKilled")]
+        inhibitor: String,
+    },
     GameEnd {
         #[serde(rename = "Result")]
         result: String,
     },
+}
+
+#[derive(Deserialize)]
+struct RawMonster {
+    #[serde(rename = "KillerName")]
+    killer: String,
+    /// `True` or `False`.
+    #[serde(rename = "Stolen", default)]
+    stolen: String,
+    /// The killer's teammates who helped.
+    #[serde(rename = "Assisters", default)]
+    assisters: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -206,6 +231,22 @@ struct RawPlayer {
     team: String,
     scores: RawScores,
     items: Vec<RawItem>,
+    #[serde(default)]
+    summoner_spells: RawSpells,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct RawSpells {
+    summoner_spell_one: Option<RawSpell>,
+    summoner_spell_two: Option<RawSpell>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawSpell {
+    /// Names the spell: `GeneratedTip_SummonerSpell_SummonerSmite_DisplayName`.
+    raw_display_name: String,
 }
 
 #[derive(Deserialize)]
@@ -218,6 +259,9 @@ struct RawScores {
     deaths: u32,
     #[serde(default)]
     assists: u16,
+    /// The vision score, which the game keeps with decimals.
+    #[serde(default)]
+    ward_score: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -279,6 +323,7 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
         current_gold: raw.active_player.current_gold.max(0.0) as u32,
         my_deaths: my_deaths(&events, &raw.all_players, me),
         my_kills: my_kills(&events, &raw.all_players, me),
+        feats: feats(&events, &raw.all_players, me, won, raw.game_data.game_time),
         won,
         players,
         teams: ["ORDER", "CHAOS"].map(|side| {
@@ -290,7 +335,7 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
     })
 }
 
-/// A player's line on the live scoreboard, which shows no one's gold or damage.
+/// A player's line on the live scoreboard, which shows no one's gold, damage or wards.
 fn line(player: &RawPlayer, mine: &str) -> Option<Line> {
     let mut items = [0; 7];
     for (i, item) in player.items.iter().enumerate() {
@@ -309,6 +354,15 @@ fn line(player: &RawPlayer, mine: &str) -> Option<Line> {
         cs: player.scores.creep_score,
         gold: None,
         damage: None,
+        damage_taken: None,
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a vision score is small and positive"
+        )]
+        vision: player.scores.ward_score.map(|score| score.max(0.0).floor() as u32),
+        wards_placed: None,
+        wards_killed: None,
         items,
         spells: None,
         skin: skin(player),
@@ -398,6 +452,69 @@ fn my_kills(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer) -> Kills
 /// The latest kill, when it happened at `time`.
 fn same_time(each: &mut [Kill], time: f64) -> Option<&mut Kill> {
     each.last_mut().filter(|kill| (kill.at - time).abs() < 1.0)
+}
+
+/// What the scoreboard and the kill feed so far prove the local player did. The feed starts over
+/// when the game is rejoined, so its counts only ever fall short.
+fn feats(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer, won: Option<bool>, game_time: f64) -> Feats {
+    let is_me = |name: &str| named(players, name).is_some_and(|p| p.riot_id == me.riot_id);
+    let kills = |ours: bool| -> u32 {
+        players.iter().filter(|p| (p.team == me.team) == ours).map(|p| u32::from(p.scores.kills)).sum()
+    };
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "game time is positive and small")]
+    let seconds = game_time.max(0.0) as u32;
+    let mut feats = Feats {
+        won: won == Some(true),
+        deaths: me.scores.deaths,
+        seconds,
+        kill_deficit: kills(false).saturating_sub(kills(true)),
+        ..Feats::default()
+    };
+    let without_smite = carries_smite(me) == Some(false);
+    let mut assists = 0;
+    for event in events {
+        match event {
+            RawEvent::ChampionKill { killer, victim, assisters, .. } => {
+                // Only assists count toward a run: the player's own kill or death ends it.
+                if is_me(killer) || is_me(victim) {
+                    assists = 0;
+                } else if assisters.iter().any(|a| is_me(a)) {
+                    assists += 1;
+                    if assists == ASSISTS_IN_A_ROW {
+                        feats.assist_runs += 1;
+                        assists = 0;
+                    }
+                }
+            }
+            RawEvent::Multikill { killer, streak, .. } if *streak >= 5 && is_me(killer) => feats.pentas += 1,
+            RawEvent::BaronKill(monster) | RawEvent::DragonKill(monster) if is_me(&monster.killer) => {
+                let stolen = monster.stolen.eq_ignore_ascii_case("true");
+                feats.smiteless_steals += u32::from(stolen && without_smite);
+                let baron = matches!(event, RawEvent::BaronKill(_));
+                feats.solo_barons += u32::from(baron && monster.assisters.is_empty());
+            }
+            RawEvent::InhibKilled { inhibitor } => feats.lost_inhibitor |= side_of(inhibitor) == Some(me.team.as_str()),
+            _ => {}
+        }
+    }
+    feats
+}
+
+/// Whether the player took Smite; `None` when the game does not name both spells.
+fn carries_smite(player: &RawPlayer) -> Option<bool> {
+    let spells = &player.summoner_spells;
+    let [one, two] = [&spells.summoner_spell_one, &spells.summoner_spell_two].map(Option::as_ref);
+    Some([one?, two?].iter().any(|s| s.raw_display_name.contains("SummonerSmite")))
+}
+
+/// The team a structure belongs to, by its name: `Inhib_TChaos_L1_P1_...`, or `Barracks_T2_L1` in
+/// older games, is CHAOS's.
+fn side_of(structure: &str) -> Option<&'static str> {
+    structure.split('_').find_map(|part| match part {
+        "TOrder" | "T1" => Some("ORDER"),
+        "TChaos" | "T2" => Some("CHAOS"),
+        _ => None,
+    })
 }
 
 fn champion(player: &RawPlayer) -> Option<String> {
@@ -599,12 +716,12 @@ mod tests {
     }
 
     #[test]
-    fn a_line_holds_the_score_items_by_slot_and_skin_but_no_gold_damage_or_spells() {
+    fn a_line_holds_the_score_items_by_slot_vision_and_skin_but_no_gold_damage_wards_or_spells() {
         let player = |riot_id: &str, champion: &str, team: &str, bot: bool| {
             serde_json::json!({
                 "riotId": riot_id, "isBot": bot, "team": team, "position": "", "level": 11, "skinID": 3,
                 "rawChampionName": format!("game_character_displayname_{champion}"),
-                "scores": { "kills": 4, "deaths": 2, "assists": 7, "creepScore": 130 },
+                "scores": { "kills": 4, "deaths": 2, "assists": 7, "creepScore": 130, "wardScore": 17.83 },
                 "items": [{ "itemID": 3340, "slot": 6 }, { "itemID": 1055, "slot": 0 }, { "itemID": 3006, "slot": 3 }]
             })
         };
@@ -629,6 +746,10 @@ mod tests {
                 cs: 130,
                 gold: None,
                 damage: None,
+                damage_taken: None,
+                vision: Some(17),
+                wards_placed: None,
+                wards_killed: None,
                 items: [1055, 0, 0, 3006, 0, 0, 3340],
                 spells: None,
                 skin: Some(3),
@@ -636,6 +757,93 @@ mod tests {
             }]
         );
         assert_eq!(game.teams[1].players[0].riot_id, None, "a bot has no Riot ID");
+    }
+
+    /// A game the player, `Myself` on blue without Smite, won after trailing 3 to 18, with
+    /// `events` in its kill feed.
+    fn feed(events: &[serde_json::Value]) -> serde_json::Value {
+        let player = |riot_id: &str, team: &str, kills: u16, spells: [&str; 2]| {
+            let spell =
+                |name: &str| json!({ "rawDisplayName": format!("GeneratedTip_SummonerSpell_{name}_DisplayName") });
+            json!({
+                "riotId": riot_id, "team": team, "level": 16, "position": "",
+                "rawChampionName": "game_character_displayname_Ahri",
+                "scores": { "kills": kills, "deaths": 0, "assists": 3, "creepScore": 200 }, "items": [],
+                "summonerSpells": { "summonerSpellOne": spell(spells[0]), "summonerSpellTwo": spell(spells[1]) }
+            })
+        };
+        let mut events = events.to_vec();
+        events.push(json!({ "EventName": "GameEnd", "Result": "Win" }));
+        json!({
+            "gameData": { "gameTime": 1_250.0 },
+            "activePlayer": { "riotId": "Myself#RIFT", "level": 16, "abilities": {
+                "Q": { "abilityLevel": 5 }, "W": { "abilityLevel": 5 }, "E": { "abilityLevel": 3 }, "R": { "abilityLevel": 3 }
+            } },
+            "allPlayers": [
+                player("Myself#RIFT", "ORDER", 2, ["SummonerFlash", "SummonerDot"]),
+                player("Friend#RIFT", "ORDER", 1, ["SummonerFlash", "SummonerSmite"]),
+                player("Foe#RIFT", "CHAOS", 18, ["SummonerFlash", "SummonerSmiteAvatarOffensive"]),
+            ],
+            "events": { "Events": events }
+        })
+    }
+
+    fn kill(killer: &str, victim: &str, assisters: &[&str]) -> serde_json::Value {
+        json!({ "EventName": "ChampionKill", "EventTime": 600.0, "KillerName": killer, "VictimName": victim, "Assisters": assisters })
+    }
+
+    fn monster(name: &str, killer: &str, stolen: bool, assisters: &[&str]) -> serde_json::Value {
+        let stolen = if stolen { "True" } else { "False" };
+        json!({ "EventName": name, "EventTime": 900.0, "KillerName": killer, "Stolen": stolen, "Assisters": assisters })
+    }
+
+    #[test]
+    fn an_ordinary_game_proves_its_length_deaths_result_and_deficit_and_nothing_else() {
+        let feats = parse(&feed(&[kill("Friend", "Foe", &["Myself"]), kill("Foe", "Myself", &[])])).unwrap().feats;
+        assert_eq!(
+            feats,
+            Feats { won: true, deaths: 0, seconds: 1250, kill_deficit: 15, ..Feats::default() },
+            "the deficit is the scoreboard's now"
+        );
+        assert!(!parse(&fixture("mid")).unwrap().feats.won);
+    }
+
+    #[test]
+    fn the_kill_feed_proves_pentas_steals_solo_barons_lost_inhibitors_and_runs_of_assists() {
+        let mut events = vec![
+            json!({ "EventName": "Multikill", "EventTime": 700.0, "KillerName": "Myself", "KillStreak": 5 }),
+            json!({ "EventName": "Multikill", "EventTime": 701.0, "KillerName": "Myself", "KillStreak": 4 }),
+            json!({ "EventName": "Multikill", "EventTime": 702.0, "KillerName": "Foe", "KillStreak": 5 }),
+            monster("BaronKill", "Myself", true, &[]),
+            monster("BaronKill", "Myself", false, &["Friend"]),
+            monster("HeraldKill", "Myself", true, &["Friend"]),
+            monster("DragonKill", "Friend", true, &["Myself"]),
+            json!({ "EventName": "InhibKilled", "EventTime": 1_000.0, "KillerName": "Foe", "InhibKilled": "Inhib_TChaos_L1_P1_1931666598_0_1073741882" }),
+        ];
+        // Eleven assists, a kill that ends the run, then twelve.
+        events.extend((0..11).map(|_| kill("Friend", "Foe", &["Myself"])));
+        events.push(kill("Myself", "Foe", &["Friend"]));
+        events.extend((0..12).map(|_| kill("Friend", "Foe", &["Friend", "Myself"])));
+        let feats = parse(&feed(&events)).unwrap().feats;
+        assert_eq!(
+            (feats.pentas, feats.smiteless_steals, feats.solo_barons, feats.assist_runs, feats.lost_inhibitor),
+            (1, 2, 1, 1, false),
+            "only the enemy's inhibitor fell"
+        );
+
+        events.push(json!({ "EventName": "InhibKilled", "EventTime": 1_100.0, "KillerName": "Foe", "InhibKilled": "Barracks_T1_L1" }));
+        assert!(parse(&feed(&events)).unwrap().feats.lost_inhibitor, "the older name of the player's own");
+    }
+
+    #[test]
+    fn a_steal_is_not_proven_without_smite_when_the_game_does_not_name_the_spells() {
+        let mut data = feed(&[monster("DragonKill", "Myself", true, &[])]);
+        data["allPlayers"][0].as_object_mut().unwrap().remove("summonerSpells");
+        assert_eq!(parse(&data).unwrap().feats.smiteless_steals, 0);
+        let mut data = feed(&[monster("DragonKill", "Myself", true, &[])]);
+        data["allPlayers"][0]["summonerSpells"]["summonerSpellTwo"]["rawDisplayName"] =
+            "GeneratedTip_SummonerSpell_SummonerSmite_DisplayName".into();
+        assert_eq!(parse(&data).unwrap().feats.smiteless_steals, 0, "a jungler's steal may be Smite's");
     }
 
     #[test]

@@ -176,7 +176,22 @@ describe("ProfilePage", () => {
       within(row)
         .getAllByRole("cell")
         .map((c) => c.textContent),
-    ).toEqual(["5 / 2 / 9", "211", "12.0K", "23.9K", ""]);
+    ).toEqual(["5 / 2 / 9", "211", "12.0K", "23.9K", "18.2K", "21", "11 / 3", ""]);
+    expect(
+      within(ours as HTMLElement)
+        .getAllByRole("columnheader")
+        .map((h) => h.getAttribute("title") ?? h.textContent),
+    ).toEqual([
+      "Player",
+      "K / D / A",
+      "CS",
+      "Gold earned",
+      "Damage to champions",
+      "Damage taken",
+      "Vision score",
+      "Wards placed / destroyed",
+      "Items",
+    ]);
     expect(within(row).getByText("Ahri · Mid")).toBeTruthy();
     expect(within(row).getByTitle("Champion level").textContent).toBe("16");
     expect(

@@ -1,0 +1,350 @@
+//! The client's own match history: both teams of a past game as Riot's match history keeps them,
+//! read through the client, so a game's scoreboard can be had without the end-of-game screen.
+//!
+//! The shape comes from the client's schema for patch 16.21 (`LolMatchHistoryMatchHistoryGame`)
+//! and has not yet been checked against a recording.
+
+use rift_types::{ChampionId, RiotId, Role};
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::import::{Error, Rest};
+use crate::scoreboard::{self, Line, Team, Teams};
+
+/// Where the client answers game `game_id` of its match history.
+#[must_use]
+pub fn uri(game_id: u64) -> String {
+    format!("/lol-match-history/v1/games/{game_id}")
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Raw {
+    participants: Vec<RawParticipant>,
+    #[serde(default)]
+    participant_identities: Vec<RawIdentity>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawParticipant {
+    participant_id: u32,
+    /// 100 for blue, 200 for red.
+    team_id: u16,
+    champion_id: u32,
+    #[serde(default)]
+    spell1_id: u32,
+    #[serde(default)]
+    spell2_id: u32,
+    stats: RawStats,
+    #[serde(default)]
+    timeline: RawTimeline,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawStats {
+    win: bool,
+    champ_level: u8,
+    kills: u16,
+    deaths: u16,
+    assists: u16,
+    total_minions_killed: u32,
+    neutral_minions_killed: u32,
+    gold_earned: Option<u32>,
+    total_damage_dealt_to_champions: Option<u32>,
+    total_damage_taken: Option<u32>,
+    vision_score: Option<u32>,
+    wards_placed: Option<u32>,
+    wards_killed: Option<u32>,
+    #[serde(default)]
+    item0: u32,
+    #[serde(default)]
+    item1: u32,
+    #[serde(default)]
+    item2: u32,
+    #[serde(default)]
+    item3: u32,
+    #[serde(default)]
+    item4: u32,
+    #[serde(default)]
+    item5: u32,
+    #[serde(default)]
+    item6: u32,
+}
+
+/// Where the history places a player: `lane` such as `MIDDLE` or `BOTTOM`, and `role` such as
+/// `SOLO` or `DUO_SUPPORT`, read from how they played rather than what they picked.
+#[derive(Deserialize, Default)]
+struct RawTimeline {
+    #[serde(default)]
+    lane: String,
+    #[serde(default)]
+    role: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawIdentity {
+    participant_id: u32,
+    player: RawPlayer,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawPlayer {
+    #[serde(default)]
+    puuid: String,
+    #[serde(default)]
+    game_name: String,
+    #[serde(default)]
+    tag_line: String,
+}
+
+/// Game `game_id` from the client's match history. `None` when the history does not have it,
+/// as for a game it has not filed yet.
+///
+/// # Errors
+/// When the client cannot be reached.
+pub async fn game(rest: &Rest, game_id: u64) -> Result<Option<Value>, Error> {
+    let response = rest.request(reqwest::Method::GET, &uri(game_id)).send().await?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    Ok(Some(response.json().await?))
+}
+
+/// Both teams of a game from the client's match history, blue side first, each from top to
+/// support as far as the history can place them, champions named by `slug`. `me(puuid, champion)`
+/// picks out the local player. `None` for a game of another shape, or naming a champion `slug` does
+/// not know.
+#[must_use]
+pub fn teams(
+    game: &Value,
+    slug: impl Fn(ChampionId) -> Option<String>,
+    me: impl Fn(&str, &str) -> bool,
+) -> Option<Teams> {
+    let raw = Raw::deserialize(game).ok()?;
+    let player = |id: u32| raw.participant_identities.iter().find(|i| i.participant_id == id).map(|i| &i.player);
+    let lines = raw
+        .participants
+        .iter()
+        .map(|p| Some((p.team_id, p.stats.win, line(p, player(p.participant_id), &slug, &me)?)))
+        .collect::<Option<Vec<_>>>()?;
+    let team = |side: u16| {
+        let mut players: Vec<Line> = lines.iter().filter(|(t, ..)| *t == side).map(|(.., l)| l.clone()).collect();
+        let won = lines.iter().find(|(t, ..)| *t == side).map(|(_, won, _)| *won)?;
+        scoreboard::by_role(&mut players);
+        Some(Team { won: Some(won), players })
+    };
+    Some([team(100)?, team(200)?])
+}
+
+fn line(
+    p: &RawParticipant,
+    player: Option<&RawPlayer>,
+    slug: impl Fn(ChampionId) -> Option<String>,
+    me: impl Fn(&str, &str) -> bool,
+) -> Option<Line> {
+    let champion = slug(ChampionId(p.champion_id))?;
+    let riot_id = player
+        .filter(|id| !id.game_name.is_empty() && !id.tag_line.is_empty())
+        .map(|id| RiotId { game_name: id.game_name.clone(), tag_line: id.tag_line.clone() });
+    let s = &p.stats;
+    let spells = [p.spell1_id, p.spell2_id];
+    Some(Line {
+        me: me(player.map_or("", |id| id.puuid.as_str()), &champion),
+        riot_id,
+        champion,
+        role: role(&p.timeline),
+        level: s.champ_level,
+        kills: s.kills,
+        deaths: s.deaths,
+        assists: s.assists,
+        cs: s.total_minions_killed + s.neutral_minions_killed,
+        gold: s.gold_earned,
+        damage: s.total_damage_dealt_to_champions,
+        damage_taken: s.total_damage_taken,
+        vision: s.vision_score,
+        wards_placed: s.wards_placed,
+        wards_killed: s.wards_killed,
+        items: [s.item0, s.item1, s.item2, s.item3, s.item4, s.item5, s.item6],
+        spells: (spells != [0, 0]).then_some(spells),
+        // The history keeps no skins.
+        skin: None,
+    })
+}
+
+/// The role the history's lane and role point to; `None` where it could not place the player.
+fn role(timeline: &RawTimeline) -> Option<Role> {
+    match timeline.lane.to_ascii_uppercase().as_str() {
+        "TOP" => Some(Role::Top),
+        "JUNGLE" => Some(Role::Jungle),
+        "MIDDLE" | "MID" => Some(Role::Middle),
+        "BOTTOM" | "BOT" if timeline.role.to_ascii_uppercase().contains("SUPPORT") => Some(Role::Utility),
+        "BOTTOM" | "BOT" => Some(Role::Bottom),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use wiremock::matchers::path;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+
+    const SLUGS: [(u32, &str); 4] = [(103, "Ahri"), (62, "MonkeyKing"), (222, "Jinx"), (412, "Thresh")];
+
+    fn slug(id: ChampionId) -> Option<String> {
+        SLUGS.iter().find(|(key, _)| *key == id.0).map(|(_, slug)| (*slug).to_owned())
+    }
+
+    fn participant(id: u32, team: u16, champion: u32, lane: &str, role: &str) -> Value {
+        json!({
+            "participantId": id, "teamId": team, "championId": champion, "spell1Id": 4, "spell2Id": 14,
+            "highestAchievedSeasonTier": "EMERALD",
+            "stats": {
+                "win": team == 200, "champLevel": 16, "kills": 5, "deaths": 2, "assists": 9,
+                "totalMinionsKilled": 180, "neutralMinionsKilled": 24, "goldEarned": 12_345,
+                "totalDamageDealtToChampions": 23_874, "totalDamageTaken": 18_220, "visionScore": 21,
+                "wardsPlaced": 11, "wardsKilled": 3, "item0": 3089, "item1": 3020, "item2": 0, "item3": 0,
+                "item4": 0, "item5": 0, "item6": 3340, "pentaKills": 0
+            },
+            "timeline": { "participantId": id, "lane": lane, "role": role }
+        })
+    }
+
+    fn identity(id: u32, puuid: &str, name: &str) -> Value {
+        json!({ "participantId": id, "player": {
+            "puuid": puuid, "gameName": name, "tagLine": if name.is_empty() { "" } else { "EUW" },
+            "summonerName": "", "accountId": 7, "summonerId": 8, "platformId": "EUW1", "profileIcon": 1
+        } })
+    }
+
+    /// A ranked game Ahri won on red: Wukong top and a bot Thresh on blue, Jinx and Ahri on red.
+    fn history() -> Value {
+        json!({
+            "gameId": 7_200_000_014_u64, "gameDuration": 1694, "queueId": 420,
+            "participants": [
+                participant(1, 100, 412, "BOTTOM", "DUO_SUPPORT"),
+                participant(2, 100, 62, "TOP", "SOLO"),
+                participant(3, 200, 222, "BOTTOM", "DUO_CARRY"),
+                participant(4, 200, 103, "MIDDLE", "SOLO"),
+            ],
+            "participantIdentities": [
+                identity(1, "", ""),
+                identity(2, "puuid-someone", "Someone"),
+                identity(3, "puuid-rekkles", "Rekkles"),
+                identity(4, "puuid-caps", "Caps"),
+            ],
+            "teams": [{ "teamId": 100, "win": "Fail" }, { "teamId": 200, "win": "Win" }]
+        })
+    }
+
+    #[test]
+    fn reads_both_teams_blue_side_first_with_every_number_the_history_keeps() {
+        let [blue, red] = teams(&history(), slug, |puuid, _| puuid == "puuid-caps").unwrap();
+        assert_eq!((blue.won, red.won), (Some(false), Some(true)));
+        let lines = |t: &Team| t.players.iter().map(|p| (p.champion.clone(), p.role)).collect::<Vec<_>>();
+        assert_eq!(lines(&blue), [("MonkeyKing".into(), Some(Role::Top)), ("Thresh".into(), Some(Role::Utility))]);
+        assert_eq!(lines(&red), [("Ahri".into(), Some(Role::Middle)), ("Jinx".into(), Some(Role::Bottom))]);
+        assert_eq!(
+            red.players[0],
+            Line {
+                riot_id: Some(RiotId { game_name: "Caps".into(), tag_line: "EUW".into() }),
+                champion: "Ahri".into(),
+                role: Some(Role::Middle),
+                level: 16,
+                kills: 5,
+                deaths: 2,
+                assists: 9,
+                cs: 204,
+                gold: Some(12_345),
+                damage: Some(23_874),
+                damage_taken: Some(18_220),
+                vision: Some(21),
+                wards_placed: Some(11),
+                wards_killed: Some(3),
+                items: [3089, 3020, 0, 0, 0, 0, 3340],
+                spells: Some([4, 14]),
+                skin: None,
+                me: true,
+            }
+        );
+        assert_eq!(blue.players[1].riot_id, None, "a bot has no Riot ID");
+        assert_eq!(blue.players.iter().chain(&red.players).filter(|p| p.me).count(), 1);
+    }
+
+    #[test]
+    fn finds_the_player_by_champion_when_the_record_knows_no_puuid() {
+        let [blue, red] = teams(&history(), slug, |_, champion| champion == "Ahri").unwrap();
+        assert!(red.players[0].me);
+        assert!(!blue.players.iter().chain(&red.players[1..]).any(|p| p.me));
+    }
+
+    #[test]
+    fn leaves_out_what_the_history_does_not_say() {
+        let mut data = history();
+        let ahri = &mut data["participants"][3];
+        for key in ["goldEarned", "totalDamageDealtToChampions", "visionScore", "wardsPlaced", "item1"] {
+            ahri["stats"].as_object_mut().unwrap().remove(key);
+        }
+        ahri["spell1Id"] = 0.into();
+        ahri["spell2Id"] = 0.into();
+        ahri.as_object_mut().unwrap().remove("timeline");
+        data.as_object_mut().unwrap().remove("participantIdentities");
+        let [_, red] = teams(&data, slug, |_, _| false).unwrap();
+        let line = red.players.iter().find(|p| p.champion == "Ahri").unwrap();
+        assert_eq!((line.gold, line.damage, line.vision, line.wards_placed), (None, None, None, None));
+        assert_eq!((line.spells, line.role, line.riot_id.as_ref()), (None, None, None));
+        assert_eq!(line.items, [3089, 0, 0, 0, 0, 0, 3340]);
+        assert_eq!(red.players.last().map(|p| p.champion.as_str()), Some("Ahri"), "a line without a role goes last");
+    }
+
+    #[test]
+    fn a_game_without_every_players_score_or_both_teams_is_none() {
+        let mut data = history();
+        data["participants"][1]["stats"].as_object_mut().unwrap().remove("deaths");
+        assert_eq!(teams(&data, slug, |_, _| false), None, "a line without deaths");
+        let mut data = history();
+        data["participants"][0]["championId"] = 950.into();
+        assert_eq!(teams(&data, slug, |_, _| false), None, "a champion the catalog lacks");
+        let mut data = history();
+        for p in data["participants"].as_array_mut().unwrap() {
+            p["teamId"] = 100.into();
+        }
+        assert_eq!(teams(&data, slug, |_, _| false), None, "one team");
+        assert_eq!(teams(&json!({ "errorCode": "RPC_ERROR" }), slug, |_, _| false), None);
+    }
+
+    #[test]
+    fn places_each_lane_and_role_the_history_names() {
+        let placed = |lane: &str, role: &str| super::role(&RawTimeline { lane: lane.into(), role: role.into() });
+        assert_eq!(placed("MID", "SOLO"), Some(Role::Middle));
+        assert_eq!(placed("BOT", "SUPPORT"), Some(Role::Utility));
+        assert_eq!(placed("bottom", "carry"), Some(Role::Bottom));
+        assert_eq!(placed("JUNGLE", "NONE"), Some(Role::Jungle));
+        assert_eq!(placed("NONE", "DUO"), None);
+    }
+
+    #[tokio::test]
+    async fn asks_the_client_for_one_game_and_takes_no_answer_as_none() {
+        let server = MockServer::start().await;
+        Mock::given(path("/lol-match-history/v1/games/7200000014"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(history()))
+            .mount(&server)
+            .await;
+        Mock::given(path("/lol-match-history/v1/games/1"))
+            .respond_with(ResponseTemplate::new(404).set_body_json(json!({ "errorCode": "RPC_ERROR" })))
+            .mount(&server)
+            .await;
+        let rest = Rest::new(server.uri(), "Basic x".into()).unwrap();
+
+        assert_eq!(game(&rest, 7_200_000_014).await.unwrap(), Some(history()));
+        assert_eq!(game(&rest, 1).await.unwrap(), None);
+        let gone = Rest::new("http://127.0.0.1:9".into(), "Basic x".into()).unwrap();
+        assert!(game(&gone, 1).await.is_err(), "no client");
+    }
+}

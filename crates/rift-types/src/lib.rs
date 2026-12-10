@@ -1,4 +1,6 @@
-//! Wire types shared by the desktop app and the stats server.
+//! Wire types shared by the desktop app and the stats server, and the badges both award.
+
+pub mod badges;
 
 use serde::{Deserialize, Serialize};
 
@@ -639,6 +641,15 @@ pub struct PlayerDetail {
     pub gold: u32,
     /// Damage dealt to champions.
     pub damage: u32,
+    /// `None` from a server that predates it, as for the ones below.
+    #[serde(default)]
+    pub damage_taken: Option<u32>,
+    #[serde(default)]
+    pub vision: Option<u32>,
+    #[serde(default)]
+    pub wards_placed: Option<u32>,
+    #[serde(default)]
+    pub wards_killed: Option<u32>,
     /// Six slots and the trinket, 0 for an empty slot.
     pub items: [u32; 7],
     pub summoner_spells: [u32; 2],

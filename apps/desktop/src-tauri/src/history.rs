@@ -8,10 +8,12 @@ use std::path::{Path, PathBuf};
 use lcu::identity::Identity;
 use lcu::live::{Kills, LiveGame};
 use lcu::scoreboard::Teams;
-use rift_types::Role;
+use rift_types::badges::{self, Feats};
+use rift_types::{Badge, Role};
 use serde::{Deserialize, Serialize};
 
 use crate::clear::{ClearTimer, Respawn, Split, full_clear};
+use crate::goals::GoalResult;
 
 /// Shorter games are remakes and are not kept.
 const SHORTEST_GAME: f64 = 5.0 * 60.0;
@@ -67,6 +69,34 @@ pub struct GameRecord {
     /// record of the game. `None` for games recorded before Rift kept them.
     #[serde(default)]
     pub kills: Option<Kills>,
+    /// The badges the game itself proved as it was played (`rift_types::badges::PROVABLE`), in the
+    /// order badges show. `None` for games recorded before Rift read them.
+    #[serde(default)]
+    pub badges: Option<Vec<Badge>>,
+    /// How the focus goal went in the game. `None` without a goal, in a game too short to count,
+    /// or in games recorded before Rift kept it.
+    #[serde(default)]
+    pub goal: Option<GoalResult>,
+}
+
+impl GameRecord {
+    /// Whether the client's match history could give the game a fuller scoreboard: it has none, or
+    /// only the live game's, which shows no one's gold.
+    #[must_use]
+    pub fn wants_scoreboard(&self) -> bool {
+        self.game_id.is_some()
+            && self.teams.as_ref().is_none_or(|teams| teams.iter().flat_map(|t| &t.players).all(|p| p.gold.is_none()))
+    }
+
+    /// Whether a scoreboard's line read from elsewhere is the player's own: by PUUID, or by
+    /// champion where the record or the line has none.
+    #[must_use]
+    pub fn is_mine(&self, puuid: &str, champion: &str) -> bool {
+        match &self.player {
+            Some(player) if !puuid.is_empty() => player.puuid == puuid,
+            _ => champion == self.champion,
+        }
+    }
 }
 
 /// What is known about a game only once it has ended.
@@ -77,6 +107,8 @@ pub struct Ended {
     pub game_id: Option<u64>,
     pub patch: Option<String>,
     pub player: Option<Identity>,
+    /// The focus goal's result, when the game counted for it.
+    pub goal: Option<GoalResult>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,6 +140,7 @@ pub struct Tape {
     clear: ClearTimer,
     teams: Option<Teams>,
     kills: Option<Kills>,
+    feats: Feats,
 }
 
 impl Tape {
@@ -155,6 +188,7 @@ impl Tape {
         self.won = game.won.or(self.won);
         self.teams = Some(game.teams.clone());
         self.kills = Some(game.my_kills.clone());
+        self.feats = fold(self.feats, game.feats);
     }
 
     /// The game as kept, or `None` for a remake or a tape that saw no game.
@@ -182,7 +216,25 @@ impl Tape {
             player: ended.player,
             teams: self.teams,
             kills: self.kills,
+            badges: Some(badges::proven(&Feats { won: self.won == Some(true), seconds, ..self.feats })),
+            goal: ended.goal,
         })
+    }
+}
+
+/// The game's feats so far with a later snapshot's. The kill feed starts over when the game is
+/// rejoined, so what it proved stays proved; the scoreboard's worst deficit stays the worst.
+fn fold(so_far: Feats, now: Feats) -> Feats {
+    Feats {
+        won: now.won,
+        deaths: now.deaths,
+        seconds: now.seconds,
+        pentas: so_far.pentas.max(now.pentas),
+        kill_deficit: so_far.kill_deficit.max(now.kill_deficit),
+        lost_inhibitor: so_far.lost_inhibitor || now.lost_inhibitor,
+        smiteless_steals: so_far.smiteless_steals.max(now.smiteless_steals),
+        solo_barons: so_far.solo_barons.max(now.solo_barons),
+        assist_runs: so_far.assist_runs.max(now.assist_runs),
     }
 }
 
@@ -234,6 +286,18 @@ impl History {
         true
     }
 
+    /// Keeps `teams` from the client's match history on the latest game with the client's id
+    /// `game_id`, when that game wants a scoreboard: never in place of the end-of-game one.
+    /// `false` when it is not kept.
+    pub fn fill_teams(&mut self, game_id: u64, teams: Teams) -> bool {
+        let Some(game) = self.games.iter_mut().rev().find(|g| g.game_id == Some(game_id)) else { return false };
+        if !game.wants_scoreboard() {
+            return false;
+        }
+        game.teams = Some(teams);
+        true
+    }
+
     /// The player's fastest full clear on the champion.
     #[must_use]
     pub fn fastest_clear(&self, champion: &str) -> Option<&GameRecord> {
@@ -273,6 +337,10 @@ pub mod tests {
             cs: 140,
             gold: None,
             damage: None,
+            damage_taken: None,
+            vision: None,
+            wards_placed: None,
+            wards_killed: None,
             items: [3157, 0, 0, 0, 0, 0, 3340],
             spells: None,
             skin: None,
@@ -292,13 +360,16 @@ pub mod tests {
     }
 
     fn snapshot(seconds: f64, cs: u32, deaths: Vec<DeathEvent>) -> LiveGame {
+        let died = u32::try_from(deaths.len()).unwrap();
         LiveGame {
             game_time: seconds,
             champion: "Ahri".into(),
             position: Some(Role::Middle),
             level: 9,
             creep_score: cs,
+            deaths: died,
             current_gold: 1450,
+            feats: Feats { deaths: died, ..Feats::default() },
             my_deaths: deaths,
             players: vec![
                 player("Ahri", Role::Middle, true),
@@ -324,7 +395,7 @@ pub mod tests {
         let mut last = snapshot(f64::from(minutes * 60) + 4.0, minutes * cs_per_minute, vec![death(420)]);
         last.won = Some(true);
         tape.update(&last);
-        tape.finish(Ended { at: 1_000, game_id: Some(42), patch: Some("16.23".into()), player: None }).unwrap()
+        tape.finish(Ended { at: 1_000, game_id: Some(42), patch: Some("16.23".into()), ..Ended::default() }).unwrap()
     }
 
     #[test]
@@ -362,6 +433,26 @@ pub mod tests {
         tape.update(&game);
 
         assert_eq!(tape.finish(Ended { at: 1, ..Ended::default() }).unwrap().skin, Some(14));
+    }
+
+    #[test]
+    fn a_tape_keeps_the_badges_the_game_proved_even_after_a_rejoin() {
+        assert_eq!(played(20, 7).badges, Some(vec![]), "a game that proved none");
+
+        let mut tape = Tape::default();
+        let mut game = snapshot(600.0, 60, vec![]);
+        game.feats = Feats { pentas: 1, kill_deficit: 16, ..Feats::default() };
+        tape.update(&game);
+        // Rejoined: the kill feed starts over, and the team has caught up.
+        game.game_time = 1_500.0;
+        game.feats = Feats { kill_deficit: 2, ..Feats::default() };
+        game.won = Some(true);
+        tape.update(&game);
+
+        let badges = tape.finish(Ended { at: 1, ..Ended::default() }).unwrap().badges.unwrap();
+        let ids: Vec<_> = badges.iter().map(|b| b.id.as_str()).collect();
+        assert_eq!(ids, ["penta", "immortal", "kill-deficit"]);
+        assert_eq!(badges[0].title, "Penta");
     }
 
     #[test]
@@ -412,6 +503,44 @@ pub mod tests {
         let mut older = saved;
         older.as_object_mut().unwrap().remove("kills");
         assert_eq!(serde_json::from_value::<GameRecord>(older).unwrap().kills, None, "a game kept before kills were");
+    }
+
+    #[test]
+    fn the_match_history_fills_a_missing_or_live_scoreboard_but_never_replaces_the_end_of_game_one() {
+        let mut history = History::default();
+        history.record(GameRecord { teams: None, ..played(20, 7) });
+        history.record(GameRecord { ended_at: 2_000, game_id: None, teams: None, ..played(20, 7) });
+        let mut found: Teams = Default::default();
+        found[0].players.push(Line { gold: Some(9_000), ..line("Ahri", 4) });
+
+        assert!(history.games[0].wants_scoreboard());
+        assert!(!history.games[1].wants_scoreboard(), "a game the client cannot be asked about");
+        assert!(history.fill_teams(42, found.clone()));
+        assert!(!history.games[0].wants_scoreboard());
+        assert!(!history.fill_teams(42, Teams::default()), "again, to the same end");
+        assert_eq!(history.games[0].teams, Some(found.clone()));
+        assert!(!history.fill_teams(7, found.clone()), "a game not kept");
+
+        let live = played(20, 7);
+        assert!(live.teams.is_some() && live.wants_scoreboard(), "the live game's shows no gold");
+        let mut ended = History::default();
+        ended.record(live);
+        assert!(ended.keep_teams(42, found.clone()));
+        let mut fuller = found.clone();
+        fuller[1].players.push(line("Zed", 2));
+        assert!(!ended.fill_teams(42, fuller), "the end-of-game scoreboard stays");
+        assert_eq!(ended.games[0].teams, Some(found));
+    }
+
+    #[test]
+    fn a_line_read_elsewhere_is_the_players_by_puuid_or_else_by_champion() {
+        let identity = |puuid: &str| Some(Identity { puuid: puuid.into(), region: rift_types::Region::Euw1 });
+        let game = GameRecord { player: identity("puuid-me"), ..played(20, 7) };
+        assert!(game.is_mine("puuid-me", "Zed"));
+        assert!(!game.is_mine("puuid-someone", "Ahri"));
+        assert!(game.is_mine("", "Ahri"), "a line without a PUUID");
+        let unknown = GameRecord { player: None, ..played(20, 7) };
+        assert!(unknown.is_mine("puuid-someone", "Ahri") && !unknown.is_mine("puuid-me", "Zed"));
     }
 
     #[test]

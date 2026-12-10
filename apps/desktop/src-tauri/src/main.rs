@@ -21,7 +21,7 @@ mod tab;
 mod timelines;
 mod updater;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -286,6 +286,16 @@ impl AppState {
         lcu::end_of_game::teams(&stats, |id| catalog.champions.iter().find(|c| c.id == id).map(|c| c.slug.clone()))
     }
 
+    /// Both teams of a recorded game from the client's match history. `None` when the history does
+    /// not have the game, as before it files it, or names a champion the catalog lacks.
+    async fn history_teams(&self, rest: &Rest, game: &history::GameRecord) -> Result<Option<Teams>, Error> {
+        let Some(game_id) = game.game_id else { return Ok(None) };
+        let Some(found) = lcu::match_history::game(rest, game_id).await? else { return Ok(None) };
+        let catalog = self.catalog().await?;
+        let slug = |id| catalog.champions.iter().find(|c| c.id == id).map(|c| c.slug.clone());
+        Ok(lcu::match_history::teams(&found, slug, |puuid, champion| game.is_mine(puuid, champion)))
+    }
+
     async fn profile(&self, region: Region, riot_id: &str) -> Result<profiles::ProfileView, Error> {
         let id = RiotId::parse(riot_id).ok_or(Error::InvalidRiotId)?;
         let champions: Vec<ChampionId> = self.catalog().await?.champions.iter().map(|c| c.id).collect();
@@ -391,13 +401,17 @@ impl Goals {
         tracker.progress(goal)
     }
 
-    /// Records the goal's result for the game that just ended, and starts afresh.
-    fn finish_game(&self) -> std::io::Result<()> {
+    /// Records the goal's result for the game that just ended, and starts afresh. The result, when
+    /// the game counted for the goal.
+    fn finish_game(&self) -> Option<goals::GoalResult> {
         let tracker = std::mem::take(&mut *self.tracker());
         let mut book = self.book();
-        let Some(result) = book.goal.and_then(|goal| tracker.finish(goal)) else { return Ok(()) };
+        let result = book.goal.and_then(|goal| tracker.finish(goal))?;
         book.record(result);
-        book.save(&self.path)
+        if let Err(e) = book.save(&self.path) {
+            eprintln!("could not save the goal's result: {e}");
+        }
+        Some(result)
     }
 
     fn set(&self, goal: Option<goals::Goal>) -> std::io::Result<goals::GoalSummary> {
@@ -456,24 +470,107 @@ impl GameLog {
         history.save(&self.path)?;
         Ok(true)
     }
+
+    /// Fills in from the client's match history the scoreboard of each recorded game that wants
+    /// one, newest first, skipping the games in `asked` and adding the ones it asks about. Saves
+    /// what it filled, even when the client stops answering partway. Returns how many it filled.
+    async fn fill_scoreboards(&self, state: &AppState, rest: &Rest, asked: &mut HashSet<u64>) -> Result<usize, Error> {
+        let wanted: Vec<_> = self
+            .history()
+            .games
+            .iter()
+            .rev()
+            .filter(|g| g.wants_scoreboard() && g.game_id.is_some_and(|id| !asked.contains(&id)))
+            .cloned()
+            .collect();
+        let mut filled = 0;
+        let mut outcome = Ok(());
+        for game in &wanted {
+            let Some(game_id) = game.game_id else { continue };
+            match state.history_teams(rest, game).await {
+                Ok(teams) => {
+                    asked.insert(game_id);
+                    filled += usize::from(teams.is_some_and(|teams| self.history().fill_teams(game_id, teams)));
+                }
+                Err(e) => {
+                    outcome = Err(e);
+                    break;
+                }
+            }
+        }
+        if filled > 0 {
+            self.history().save(&self.path)?;
+        }
+        outcome.map(|()| filled)
+    }
 }
 
 /// How long the client may take to show a game's end, and how often it is asked.
 const END_OF_GAME_WAIT: Duration = Duration::from_mins(3);
 const END_OF_GAME_POLL: Duration = Duration::from_secs(1);
+/// How long the client's match history may take to file a game that just ended, and how often it
+/// is asked; how often Rift looks for the client to fill in older games' scoreboards.
+const MATCH_HISTORY_WAIT: Duration = Duration::from_mins(10);
+const MATCH_HISTORY_POLL: Duration = Duration::from_secs(30);
 
 /// Keeps the client's end-of-game scoreboard with the game just recorded, once the client shows
-/// it, in place of the live game's, which shows no gold, damage or spells.
+/// it, in place of the live game's, which shows no gold, damage or spells. When the client never
+/// shows it, the game's scoreboard comes from the client's match history once it files the game.
 async fn keep_end_of_game(handle: tauri::AppHandle, game_id: u64) {
     let Ok(rest) = client_rest().await else { return };
     let state = handle.state::<AppState>();
-    let Some(teams) = state.end_of_game(&rest, game_id, END_OF_GAME_POLL, END_OF_GAME_WAIT).await else { return };
-    match handle.state::<GameLog>().keep_teams(game_id, teams) {
+    let log = handle.state::<GameLog>();
+    let kept = match state.end_of_game(&rest, game_id, END_OF_GAME_POLL, END_OF_GAME_WAIT).await {
+        Some(teams) => log.keep_teams(game_id, teams).map_err(Error::from),
+        None => fill_scoreboard_soon(&log, &state, &rest, game_id, MATCH_HISTORY_POLL, MATCH_HISTORY_WAIT).await,
+    };
+    match kept {
         Ok(true) => {
             let _ = handle.emit_to("main", "games", ());
         }
         Ok(false) => {}
-        Err(e) => eprintln!("could not save the game's scoreboard: {e}"),
+        Err(e) => eprintln!("could not keep the game's scoreboard: {e}"),
+    }
+}
+
+/// Fills in game `game_id`'s scoreboard from the client's match history, asking every `poll`
+/// until the history has filed the game or `wait` runs out. `false` when it never does.
+async fn fill_scoreboard_soon(
+    log: &GameLog,
+    state: &AppState,
+    rest: &Rest,
+    game_id: u64,
+    poll: Duration,
+    wait: Duration,
+) -> Result<bool, Error> {
+    let deadline = tokio::time::Instant::now() + wait;
+    while tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(poll).await;
+        let mut others: HashSet<u64> =
+            log.history().games.iter().filter_map(|g| g.game_id).filter(|&id| id != game_id).collect();
+        if log.fill_scoreboards(state, rest, &mut others).await? > 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Once the client runs, fills in from its match history the scoreboards of recorded games that
+/// have none, or only the live game's: once a session, once the client has answered for each.
+async fn backfill_scoreboards(handle: tauri::AppHandle) {
+    let mut asked = HashSet::new();
+    loop {
+        if let Ok(rest) = client_rest().await {
+            let filled =
+                handle.state::<GameLog>().fill_scoreboards(&handle.state::<AppState>(), &rest, &mut asked).await;
+            if filled.as_ref().is_ok_and(|&n| n > 0) {
+                let _ = handle.emit_to("main", "games", ());
+            }
+            if filled.is_ok() {
+                return;
+            }
+        }
+        tokio::time::sleep(MATCH_HISTORY_POLL).await;
     }
 }
 
@@ -500,9 +597,7 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
             o
         })
     } else {
-        if let Err(e) = goals.finish_game() {
-            eprintln!("could not save the goal's result: {e}");
-        }
+        let goal = goals.finish_game();
         let (game_id, player) = match client_rest().await {
             Ok(rest) => (
                 lcu::replay::current_game_id(&rest).await.ok().flatten(),
@@ -511,7 +606,7 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
             Err(_) => (None, None),
         };
         let patch = handle.state::<AppState>().catalog().await.ok().map(|c| c.patch.as_str().to_owned());
-        if let Err(e) = log.finish_game(history::Ended { at: now_millis(), game_id, patch, player }) {
+        if let Err(e) = log.finish_game(history::Ended { at: now_millis(), game_id, patch, player, goal }) {
             eprintln!("could not save the game: {e}");
         }
         if let Some(game_id) = game_id {
@@ -1103,6 +1198,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
         },
     ));
     tauri::async_runtime::spawn(follow_game(app.handle().clone(), window, glow, game_shown, snapshots));
+    tauri::async_runtime::spawn(backfill_scoreboards(app.handle().clone()));
     Ok(())
 }
 
@@ -1187,14 +1283,22 @@ mod tests {
         for name in ["early", "mid", "late", "ended"] {
             assert_eq!(log.follow(&read(name)), (None, vec![]), "no first clear on the overlay");
         }
-        log.finish_game(history::Ended { at: 7, game_id: Some(42), patch: Some("16.23".into()), player: None })
-            .unwrap();
+        let met = goals::GoalResult { goal: goals::Goal::Deaths { max: 5 }, value: 5.0, met: true };
+        let ended = history::Ended {
+            at: 7,
+            game_id: Some(42),
+            patch: Some("16.23".into()),
+            goal: Some(met),
+            ..Default::default()
+        };
+        log.finish_game(ended).unwrap();
         log.finish_game(history::Ended { at: 8, ..history::Ended::default() }).unwrap();
 
         let reopened = GameLog::open(path);
         let games = reopened.history().games.clone();
         assert_eq!(games.len(), 1, "one game, kept once");
         assert_eq!((games[0].ended_at, games[0].won, games[0].deaths.len()), (7, Some(true), 5));
+        assert_eq!(games[0].goal, Some(met), "with how the focus goal went");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1248,6 +1352,87 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A client whose match history files game 42 as Ahri's (the player's, by PUUID) against
+    /// Wukong, and has no other game.
+    async fn match_history() -> (wiremock::MockServer, Rest) {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, ResponseTemplate};
+
+        let lcu = wiremock::MockServer::start().await;
+        let player = |id: u32, team: u16, champion: u32| {
+            serde_json::json!({
+                "participantId": id, "teamId": team, "championId": champion, "spell1Id": 4, "spell2Id": 14,
+                "stats": { "win": team == 100, "champLevel": 16, "kills": 5, "deaths": 2, "assists": 9,
+                    "totalMinionsKilled": 190, "neutralMinionsKilled": 8, "goldEarned": 12_000,
+                    "totalDamageDealtToChampions": 23_874, "visionScore": 19 },
+                "timeline": { "lane": "MIDDLE", "role": "SOLO" }
+            })
+        };
+        let game = serde_json::json!({
+            "gameId": 42,
+            "participants": [player(1, 100, 103), player(2, 200, 62)],
+            "participantIdentities": [
+                { "participantId": 1, "player": { "puuid": "puuid-me", "gameName": "Me", "tagLine": "EUW" } },
+                { "participantId": 2, "player": { "puuid": "puuid-someone", "gameName": "Someone", "tagLine": "EUW" } }
+            ]
+        });
+        Mock::given(path(lcu::match_history::uri(42)))
+            .respond_with(ResponseTemplate::new(200).set_body_json(game))
+            .mount(&lcu)
+            .await;
+        let rest = Rest::new(lcu.uri(), "Basic x".into()).unwrap();
+        (lcu, rest)
+    }
+
+    #[tokio::test]
+    async fn recorded_games_without_a_full_scoreboard_take_the_client_match_historys() {
+        let dir = std::env::temp_dir().join(format!("rift-app-history-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (state, _server) = state_with_ahri().await;
+        let (_lcu, rest) = match_history().await;
+        let me = lcu::identity::Identity { puuid: "puuid-me".into(), region: Region::Euw1 };
+        let log = GameLog::open(history::history_path(&dir));
+        log.history().record(history::GameRecord { teams: None, player: Some(me), ..history::tests::played(20, 7) });
+        log.history().record(history::GameRecord {
+            ended_at: 2_000,
+            game_id: Some(44),
+            ..history::tests::played(20, 7)
+        });
+
+        let mut asked = HashSet::new();
+        assert_eq!(log.fill_scoreboards(&state, &rest, &mut asked).await.unwrap(), 1);
+        assert_eq!(asked, HashSet::from([42, 44]), "each asked once, the newest first");
+        assert_eq!(log.fill_scoreboards(&state, &rest, &mut asked).await.unwrap(), 0, "nothing asked again");
+
+        let games = GameLog::open(history::history_path(&dir)).history().games.clone();
+        let teams = games[0].teams.clone().expect("kept and saved");
+        let ahri = &teams[0].players[0];
+        assert_eq!((ahri.champion.as_str(), ahri.me, ahri.gold, ahri.vision), ("Ahri", true, Some(12_000), Some(19)));
+        assert!(!teams[1].players[0].me);
+        assert!(games[1].wants_scoreboard(), "a game the history does not have keeps the live game's");
+
+        let gone = Rest::new("http://127.0.0.1:9".into(), "Basic x".into()).unwrap();
+        assert!(log.fill_scoreboards(&state, &gone, &mut HashSet::new()).await.is_err(), "the client went away");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_game_the_client_never_showed_the_end_of_waits_for_its_match_history() {
+        let dir = std::env::temp_dir().join(format!("rift-app-soon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (state, _server) = state_with_ahri().await;
+        let (_lcu, rest) = match_history().await;
+        let log = GameLog::open(history::history_path(&dir));
+        log.history().record(history::GameRecord { ended_at: 1, game_id: Some(44), ..history::tests::played(20, 7) });
+        log.history().record(history::tests::played(20, 7));
+        let tick = Duration::from_millis(1);
+
+        assert!(fill_scoreboard_soon(&log, &state, &rest, 42, tick, Duration::from_millis(50)).await.unwrap());
+        assert!(log.history().games[0].wants_scoreboard(), "only the game that ended is asked about");
+        assert!(!fill_scoreboard_soon(&log, &state, &rest, 44, tick, Duration::from_millis(20)).await.unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn a_goal_is_followed_through_a_game_and_its_result_kept() {
         let dir = std::env::temp_dir().join(format!("rift-app-goals-{}", std::process::id()));
@@ -1266,8 +1451,9 @@ mod tests {
         let progress = app.follow(&ten_minutes).unwrap();
         assert_eq!((progress.value, progress.state), (60.0, goals::State::Met));
         app.follow(&late);
-        app.finish_game().unwrap();
-        app.finish_game().unwrap();
+        let met = app.finish_game().unwrap();
+        assert_eq!((met.goal, met.value, met.met), (goal, 60.0, true));
+        assert_eq!(app.finish_game(), None, "no game since");
 
         let reopened = Goals::open(path);
         let summary = reopened.summary();

@@ -8,11 +8,8 @@ import { type GameRecord, type QueuePhase, ROLES, type Role } from "./types";
 
 const ROLES_KEY = "rift.roles";
 
-const FORM_TEXT: Record<Form, (played: number) => string> = {
-  fresh: () => "Fresh",
-  steady: (played) => `Game ${played + 1}`,
-  tired: (played) => `Game ${played + 1} · hard spot`,
-};
+/** The form as a word: fresh before a session's first game, steady after, tired where the player's record says they do worse. */
+const FORM_TEXT: Record<Form, string> = { fresh: "Fresh", steady: "Steady", tired: "Tired" };
 
 /** The two roles the player last queued for from Rift, if any. */
 function savedRoles(): [Role, Role] | null {
@@ -155,8 +152,9 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
             </Show>
             Form
           </b>
-          <span class="form">{FORM_TEXT[form().form](form().played)}</span>
+          <span class="form">{FORM_TEXT[form().form]}</span>
         </span>
+        <span class="session-game">Game {form().played + 1} this session</span>
       </div>
       <Show when={form().warnings.length > 0}>
         <ul class="warnings">
