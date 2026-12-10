@@ -2748,9 +2748,9 @@ tbody tr:hover {
 .earlier-patch.open .earlier-head {
   background: var(--raise);
 }
+/* An opened patch's notes sit on the ground under its head, lined up with the current patch's. */
 .earlier-body {
-  padding: 0 14px 4px;
-  background: var(--bar);
+  padding-bottom: 16px;
 }
 .earlier-body h3 {
   font-size: 15px;
