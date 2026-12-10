@@ -2473,10 +2473,10 @@ tbody tr:hover {
   margin: 0;
 }
 .opponent-notes p {
-  margin: 0 0 6px;
+  margin: 0;
 }
 .opponent-notes ul {
-  margin: 0;
+  margin: 8px 0 0;
   padding-left: 18px;
 }
 .lane-plan .opponent-notes {
