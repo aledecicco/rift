@@ -42,6 +42,59 @@ pub struct LiveGame {
     pub teams: Teams,
     /// What the scoreboard and kill feed prove the local player did so far, for their badges.
     pub feats: Feats,
+    /// The kill feed's takedowns by the local player and every objective taken, oldest first.
+    pub feed: Vec<Moment>,
+}
+
+/// A line of the kill feed, from the local player's side. Their deaths are `LiveGame::my_deaths`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Moment {
+    /// The local player killed `victim`, a champion. `streak` is the multikill it made, from 2 for
+    /// a double kill to 5 for a pentakill, 1 for none; `ace` when it killed the last enemy standing.
+    Kill { at: u32, victim: String, streak: u8, ace: bool },
+    /// The local player helped kill `victim`.
+    Assist { at: u32, victim: String },
+    /// An epic monster or a structure taken, `ours` when by the local player's team. `count` is
+    /// how many voidgrubs one team took together, 1 for anything else.
+    Objective { at: u32, objective: Objective, ours: bool, stolen: bool, count: u8 },
+}
+
+/// What the kill feed says was taken: an epic monster, a tower or an inhibitor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Objective {
+    Tower,
+    Inhibitor,
+    Voidgrub,
+    Herald,
+    Baron,
+    CloudDragon,
+    InfernalDragon,
+    OceanDragon,
+    MountainDragon,
+    HextechDragon,
+    ChemtechDragon,
+    ElderDragon,
+    /// A dragon of an element Rift does not know by name.
+    Dragon,
+}
+
+impl Objective {
+    /// A dragon by the element the kill feed names: `Air`, `Fire`, `Water`, `Earth`, `Hextech`,
+    /// `Chemtech` or `Elder`.
+    fn dragon(element: &str) -> Self {
+        match element {
+            "Air" => Self::CloudDragon,
+            "Fire" => Self::InfernalDragon,
+            "Water" => Self::OceanDragon,
+            "Earth" => Self::MountainDragon,
+            "Hextech" => Self::HextechDragon,
+            "Chemtech" => Self::ChemtechDragon,
+            "Elder" => Self::ElderDragon,
+            _ => Self::Dragon,
+        }
+    }
 }
 
 /// One death of the local player, as the scoreboard showed it.
@@ -163,10 +216,20 @@ enum RawEvent {
         acer: String,
     },
     BaronKill(RawMonster),
-    /// Any other epic monster.
-    #[serde(alias = "HeraldKill")]
+    HeraldKill(RawMonster),
     DragonKill(RawMonster),
+    /// A voidgrub.
+    HordeKill(RawMonster),
+    TurretKilled {
+        #[serde(rename = "EventTime", default)]
+        time: f64,
+        /// Names the tower's team, as an inhibitor's name does.
+        #[serde(rename = "TurretKilled")]
+        turret: String,
+    },
     InhibKilled {
+        #[serde(rename = "EventTime", default)]
+        time: f64,
         /// Names the inhibitor's team: `Inhib_TChaos_L1_P1_...`.
         #[serde(rename = "InhibKilled")]
         inhibitor: String,
@@ -179,8 +242,13 @@ enum RawEvent {
 
 #[derive(Deserialize)]
 struct RawMonster {
+    #[serde(rename = "EventTime", default)]
+    time: f64,
     #[serde(rename = "KillerName")]
     killer: String,
+    /// A dragon's element: `Air`, `Fire`, `Water` and so on.
+    #[serde(rename = "DragonType", default)]
+    element: String,
     /// `True` or `False`.
     #[serde(rename = "Stolen", default)]
     stolen: String,
@@ -356,6 +424,7 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
         my_deaths: my_deaths(&events, &raw.all_players, me),
         my_kills: my_kills(&events, &raw.all_players, me),
         feats: feats(&events, &raw.all_players, me, won, raw.game_data.game_time),
+        feed: feed(&events, &raw.all_players, me),
         won,
         players,
         teams: ["ORDER", "CHAOS"].map(|side| {
@@ -433,14 +502,8 @@ fn my_deaths(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer) -> Vec<
                     .collect();
                 credited.sort_unstable();
                 credited.dedup();
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    clippy::cast_sign_loss,
-                    reason = "game time is positive and far below u32::MAX"
-                )]
-                let at = time.max(0.0) as u32;
                 Some(DeathEvent {
-                    at,
+                    at: whole(*time),
                     killer: killer.and_then(champion),
                     killer_level: killer.map(|k| k.level).filter(|&l| l > 0),
                     enemies: u8::try_from(credited.len()).unwrap_or(u8::MAX),
@@ -514,17 +577,98 @@ fn feats(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer, won: Option
                 }
             }
             RawEvent::Multikill { killer, streak, .. } if *streak >= 5 && is_me(killer) => feats.pentas += 1,
-            RawEvent::BaronKill(monster) | RawEvent::DragonKill(monster) if is_me(&monster.killer) => {
+            RawEvent::BaronKill(monster) | RawEvent::HeraldKill(monster) | RawEvent::DragonKill(monster)
+                if is_me(&monster.killer) =>
+            {
                 let stolen = monster.stolen.eq_ignore_ascii_case("true");
                 feats.smiteless_steals += u32::from(stolen && without_smite);
                 let baron = matches!(event, RawEvent::BaronKill(_));
                 feats.solo_barons += u32::from(baron && monster.assisters.is_empty());
             }
-            RawEvent::InhibKilled { inhibitor } => feats.lost_inhibitor |= side_of(inhibitor) == Some(me.team.as_str()),
+            RawEvent::InhibKilled { inhibitor, .. } => {
+                feats.lost_inhibitor |= side_of(inhibitor) == Some(me.team.as_str());
+            }
             _ => {}
         }
     }
     feats
+}
+
+/// Whole seconds since the game started, from an event's time.
+fn whole(time: f64) -> u32 {
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "game time is positive and small")]
+    let at = time.max(0.0) as u32;
+    at
+}
+
+/// Voidgrubs one team takes within this many seconds of the first make one line of the feed.
+const GRUBS_TOGETHER: u32 = 60;
+
+/// The kill feed from the local player's side: their kills and assists, and every objective with
+/// the team that took it. A monster goes to its killer's team; a structure to the team its name
+/// does not give, whoever's minion or champion struck last.
+fn feed(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer) -> Vec<Moment> {
+    let player = |name: &str| named(players, name);
+    let is_me = |name: &str| player(name).is_some_and(|p| p.riot_id == me.riot_id);
+    let mut feed: Vec<Moment> = Vec::new();
+    for event in events {
+        let (time, objective, ours, stolen) = match event {
+            RawEvent::ChampionKill { time, killer, victim, assisters } => {
+                let Some(victim) = player(victim).and_then(champion) else { continue };
+                let at = whole(*time);
+                if is_me(killer) {
+                    feed.push(Moment::Kill { at, victim, streak: 1, ace: false });
+                } else if assisters.iter().any(|a| is_me(a)) {
+                    feed.push(Moment::Assist { at, victim });
+                }
+                continue;
+            }
+            RawEvent::Multikill { time, killer, streak } if is_me(killer) => {
+                if let Some(Moment::Kill { streak: made, .. }) = kill_at(&mut feed, *time) {
+                    *made = *streak;
+                }
+                continue;
+            }
+            RawEvent::Ace { time, acer } if is_me(acer) => {
+                if let Some(Moment::Kill { ace, .. }) = kill_at(&mut feed, *time) {
+                    *ace = true;
+                }
+                continue;
+            }
+            RawEvent::BaronKill(m) | RawEvent::HeraldKill(m) | RawEvent::DragonKill(m) | RawEvent::HordeKill(m) => {
+                let Some(killer) = player(&m.killer) else { continue };
+                let objective = match event {
+                    RawEvent::BaronKill(_) => Objective::Baron,
+                    RawEvent::HeraldKill(_) => Objective::Herald,
+                    RawEvent::HordeKill(_) => Objective::Voidgrub,
+                    _ => Objective::dragon(&m.element),
+                };
+                (m.time, objective, killer.team == me.team, m.stolen.eq_ignore_ascii_case("true"))
+            }
+            RawEvent::TurretKilled { time, turret: structure }
+            | RawEvent::InhibKilled { time, inhibitor: structure } => {
+                let Some(side) = side_of(structure) else { continue };
+                let tower = matches!(event, RawEvent::TurretKilled { .. });
+                (*time, if tower { Objective::Tower } else { Objective::Inhibitor }, side != me.team, false)
+            }
+            _ => continue,
+        };
+        let at = whole(time);
+        match feed.last_mut() {
+            Some(Moment::Objective { at: first, objective: Objective::Voidgrub, ours: same, count, .. })
+                if objective == Objective::Voidgrub && *same == ours && at.saturating_sub(*first) <= GRUBS_TOGETHER =>
+            {
+                *count += 1;
+            }
+            _ => feed.push(Moment::Objective { at, objective, ours, stolen, count: 1 }),
+        }
+    }
+    feed
+}
+
+/// The latest line of `feed`, when it is a kill at `time`, which a multikill or an ace follows.
+fn kill_at(feed: &mut [Moment], time: f64) -> Option<&mut Moment> {
+    feed.last_mut().filter(|m| matches!(m, Moment::Kill { at, .. } if at.abs_diff(whole(time)) <= 1))
 }
 
 /// Whether the player took Smite; `None` when the game does not name both spells.
@@ -891,6 +1035,90 @@ mod tests {
         data["allPlayers"][0]["summonerSpells"]["summonerSpellTwo"]["rawDisplayName"] =
             "GeneratedTip_SummonerSpell_SummonerSmite_DisplayName".into();
         assert_eq!(parse(&data).unwrap().feats.smiteless_steals, 0, "a jungler's steal may be Smite's");
+    }
+
+    #[test]
+    fn the_feed_keeps_the_players_takedowns_and_every_objective_with_the_side_that_took_it() {
+        let at = |mut event: serde_json::Value, time: f64| {
+            event["EventTime"] = time.into();
+            event
+        };
+        let taken = |name: &str, killer: &str, time: f64| json!({ "EventName": name, "EventTime": time, "KillerName": killer, "Assisters": [] });
+        // The event names the structure under its own name: `"TurretKilled": "Turret_TChaos_L1_P3_..."`.
+        let structure = |name: &str, team: &str, time: f64| {
+            let mut event = taken(name, "Minion_T200L1S37N0123", time);
+            event[name] = format!("{team}_L1_P3_1931666598_0_1073741882").into();
+            event
+        };
+        let dragon = |element: &str, killer: &str, time: f64| {
+            let mut event = taken("DragonKill", killer, time);
+            event["DragonType"] = element.into();
+            event
+        };
+        let events = [
+            at(kill("Myself", "Foe", &[]), 300.4),
+            json!({ "EventName": "Multikill", "EventTime": 300.4, "KillerName": "Myself", "KillStreak": 2 }),
+            json!({ "EventName": "Ace", "EventTime": 300.4, "Acer": "Myself", "AcingTeam": "ORDER" }),
+            at(kill("Friend", "Foe", &["Myself"]), 310.0),
+            at(kill("Foe", "Friend", &[]), 320.0),
+            at(kill("Foe", "Myself", &["Foe"]), 325.0),
+            at(kill("Myself", "Nobody", &[]), 326.0),
+            taken("HordeKill", "Friend", 330.0),
+            taken("HordeKill", "Friend", 345.0),
+            taken("HordeKill", "Friend", 389.0),
+            taken("HordeKill", "Foe", 391.0),
+            taken("HordeKill", "Foe", 600.0),
+            dragon("Water", "Friend", 400.0),
+            dragon("Elder", "Foe", 1_900.0),
+            dragon("Lightning", "Myself", 1_950.0),
+            at(monster("BaronKill", "Foe", true, &[]), 1_500.0),
+            at(monster("HeraldKill", "Myself", false, &["Friend"]), 800.0),
+            taken("DragonKill", "SRU_Dragon_Water", 401.0),
+            structure("TurretKilled", "Turret_TChaos", 900.0),
+            structure("TurretKilled", "Turret_TOrder", 910.0),
+            structure("InhibKilled", "Inhib_TOrder", 920.0),
+            structure("TurretKilled", "Turret_Unknown", 930.0),
+        ];
+        let mut data = feed(&events);
+        data["allPlayers"][2]["rawChampionName"] = "game_character_displayname_Zed".into();
+        let objective = |at: u32, objective: Objective, ours: bool, count: u8| Moment::Objective {
+            at,
+            objective,
+            ours,
+            stolen: false,
+            count,
+        };
+        assert_eq!(
+            parse(&data).unwrap().feed,
+            [
+                Moment::Kill { at: 300, victim: "Zed".into(), streak: 2, ace: true },
+                Moment::Assist { at: 310, victim: "Zed".into() },
+                objective(330, Objective::Voidgrub, true, 3),
+                objective(391, Objective::Voidgrub, false, 1),
+                objective(600, Objective::Voidgrub, false, 1),
+                objective(400, Objective::OceanDragon, true, 1),
+                objective(1_900, Objective::ElderDragon, false, 1),
+                objective(1_950, Objective::Dragon, true, 1),
+                Moment::Objective { at: 1_500, objective: Objective::Baron, ours: false, stolen: true, count: 1 },
+                objective(800, Objective::Herald, true, 1),
+                objective(900, Objective::Tower, true, 1),
+                objective(910, Objective::Tower, false, 1),
+                objective(920, Objective::Inhibitor, false, 1),
+            ],
+            "deaths, others' kills, a kill of no one, a monster's own name and a structure of no team are not lines; \
+             grubs within a minute of the first are one line, another team's or a later one's are not"
+        );
+
+        let ended = parse(&fixture("ended")).unwrap();
+        let kills: Vec<u32> = ended.feed.iter().filter(|m| matches!(m, Moment::Kill { .. })).map(at_of).collect();
+        let announced: Vec<u32> = ended.my_kills.each.iter().map(|k| whole(k.at)).collect();
+        assert_eq!(kills, announced, "the same kills the clips are made from");
+    }
+
+    fn at_of(moment: &Moment) -> u32 {
+        match moment {
+            Moment::Kill { at, .. } | Moment::Assist { at, .. } | Moment::Objective { at, .. } => *at,
+        }
     }
 
     #[test]
