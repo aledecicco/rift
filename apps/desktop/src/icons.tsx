@@ -44,44 +44,7 @@ const PATHS = {
   ),
   note: () => <path d="M5 4h14v12l-4 4H5zM15 20v-4h4" />,
   alert: () => <path d="M12 3 2 20h20zM12 10v4M12 17v1" />,
-  // The lanes. Top, Mid and Bot are the map: its corner or its diagonal drawn solid, the rest faint.
-  top: () => (
-    <>
-      <path d="M4 16V4h12" />
-      <path d="M8 8h5v5H8z" fill="currentColor" stroke="none" />
-      <path d="M20 8v12H8" opacity="0.4" />
-    </>
-  ),
-  jungle: () => (
-    <>
-      <path d="M12 21V10" />
-      <path d="M12 21C8 17 6 13 6 4c3 3 5 6 6 10M12 21c4-4 6-8 6-17-3 3-5 6-6 10" />
-    </>
-  ),
-  mid: () => (
-    <>
-      <path d="M6 18 18 6" />
-      <path d="M4 13V4h9M20 11v9h-9" opacity="0.4" />
-    </>
-  ),
-  bot: () => (
-    <>
-      <path d="M20 8v12H8" />
-      <path d="M11 11h5v5h-5z" fill="currentColor" stroke="none" />
-      <path d="M4 16V4h12" opacity="0.4" />
-    </>
-  ),
-  support: () => <path d="m3 6 6 2 3 3 3-3 6-2-3 6h-4l-2 9-2-9H6z" />,
 } as const;
-
-/** Each role's lane icon. */
-export const LANE_ICON: Record<Role, IconName> = {
-  TOP: "top",
-  JUNGLE: "jungle",
-  MIDDLE: "mid",
-  BOTTOM: "bot",
-  UTILITY: "support",
-};
 
 export type IconName = keyof typeof PATHS;
 
@@ -106,11 +69,59 @@ export function Icon(props: { name: IconName; size?: number; label?: string }) {
   );
 }
 
-/** A player's lane in a lineup: its icon, named for the role. Empty where the game hides it. */
-export function LaneMark(props: { role: Role | null }) {
+/**
+ * Riot's own position icons, as the League client draws them (CommunityDragon,
+ * plugins/rcp-fe-lol-static-assets/global/default/svg/position-*.svg), filled with currentColor so
+ * they take the colour of what holds them. Top, Mid and Bot keep the rest of the map at Riot's half strength.
+ */
+const LANES: Record<Role, { solid: string; faint?: string }> = {
+  TOP: {
+    solid: "M4 4 4.003 28.045 9 23 9 9 23 9 28.045 4.003Z",
+    faint: "M21,14H14v7h7V14Zm5-3V26L11.014,26l-4,4H30V7.016Z",
+  },
+  JUNGLE: {
+    solid:
+      "M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z",
+  },
+  MIDDLE: {
+    solid: "M25 4 4 25 4 30 9 30 30 9 30 4Z",
+    faint: "M30,12.968l-4.008,4L26,26H17l-4,4H30ZM16.979,8L21,4H4V20.977L8,17,8,8h8.981Z",
+  },
+  BOTTOM: {
+    solid: "M29.997 5.955 25 11 25 25 11 25 5.955 29.997 30 30Z",
+    faint: "M13,20h7V13H13v7ZM4,4V26.984l3.955-4L8,8,22.986,8l4-4H4Z",
+  },
+  UTILITY: {
+    solid:
+      "M26,13c3.535,0,8-4,8-4H23l-3,3,2,7,5-2-3-4h2ZM22,5L20.827,3H13.062L12,5l5,6Zm-5,9-1-1L13,28l4,3,4-3L18,13ZM11,9H0s4.465,4,8,4h2L7,17l5,2,2-7Z",
+  },
+};
+
+/** A lane's icon: decoration beside its word; with a `label` it stands alone and is named by it. */
+export function LaneIcon(props: { lane: Role; size?: number; label?: string }) {
   return (
-    <span class="position" title={props.role ? ROLE_LABEL[props.role] : undefined}>
-      <Show when={props.role}>{(r) => <Icon name={LANE_ICON[r()]} size={20} label={ROLE_LABEL[r()]} />}</Show>
+    <svg
+      class="icon"
+      viewBox="0 0 34 34"
+      width={props.size ?? 16}
+      height={props.size ?? 16}
+      fill="currentColor"
+      fill-rule="evenodd"
+      role={props.label ? "img" : undefined}
+      aria-label={props.label}
+      aria-hidden={props.label ? undefined : "true"}
+    >
+      <Show when={LANES[props.lane].faint}>{(d) => <path d={d()} opacity="0.5" />}</Show>
+      <path d={LANES[props.lane].solid} />
+    </svg>
+  );
+}
+
+/** A player's lane in a lineup: its icon, named for the role. Empty where the game hides it. */
+export function LaneMark(props: { lane: Role | null }) {
+  return (
+    <span class="position" title={props.lane ? ROLE_LABEL[props.lane] : undefined}>
+      <Show when={props.lane}>{(r) => <LaneIcon lane={r()} size={20} label={ROLE_LABEL[r()]} />}</Show>
     </span>
   );
 }

@@ -1,7 +1,7 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchBadgeBoards, fetchBoards, fetchMyChampions } from "./api";
 import { boardValue } from "./boards";
-import { Icon, LANE_ICON } from "./icons";
+import { LaneIcon } from "./icons";
 import { ROLE_LABEL } from "./tier";
 import type { BadgeBoard, Board, Catalog, ChampionId, Role } from "./types";
 
@@ -46,7 +46,7 @@ function Tabs(props: { tab: Tab; onTab: (tab: Tab) => void; disabled?: boolean }
             aria-selected={!props.disabled && props.tab === t ? "true" : "false"}
             onClick={() => props.onTab(t)}
           >
-            {t === "BADGES" ? null : <Icon name={LANE_ICON[t]} />}
+            {t === "BADGES" ? null : <LaneIcon lane={t} />}
             {TAB_LABEL(t)}
           </button>
         )}

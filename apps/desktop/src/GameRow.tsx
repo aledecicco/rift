@@ -4,7 +4,7 @@ import { BadgeChips } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { GameReview } from "./GameReview";
 import type { GameLine } from "./gameline";
-import { Icon, LANE_ICON } from "./icons";
+import { Icon, LaneIcon } from "./icons";
 import { Teams, type TeamsSource } from "./MatchDetails";
 import { ago, duration, kda, queueLabel } from "./profile";
 import { ROLE_LABEL } from "./tier";
@@ -103,7 +103,7 @@ export function GameRow(props: Props) {
             <Show when={l().role}>
               {(role) => (
                 <span class="role">
-                  <Icon name={LANE_ICON[role()]} size={14} />
+                  <LaneIcon lane={role()} size={14} />
                   {ROLE_LABEL[role()]}
                 </span>
               )}

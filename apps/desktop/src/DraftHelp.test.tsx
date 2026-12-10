@@ -63,14 +63,43 @@ describe("DraftHelp", () => {
     const onOpen = vi.fn();
     help(onOpen);
 
-    const section = await screen.findByRole("region", { name: "Picks from your champions" });
-    expect(section.querySelector("h3")?.textContent).toBe("From your champions · Top · vs Wukong");
+    const section = await screen.findByRole("region", { name: "Picks for you" });
+    expect(within(section).getByRole("heading").textContent).toBe("Picks for you");
+    expect(within(section).getByText("From your champions · Top")).toBeTruthy();
     const items = await within(section).findAllByRole("listitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Ahri60.0% vs Wukong · 200 games"]);
+    expect(items.map((i) => i.textContent)).toEqual(["AhriWin rate vs Wukong60.0%"]);
     expect(asked).toEqual([{ champions: [103, 62], role: "TOP", rank: "ALL" }]);
 
     within(section).getByRole("button", { name: "Ahri" }).click();
     expect(onOpen).toHaveBeenCalledWith("Ahri");
+  });
+
+  test("gives a pick's win rate in the role when no lane opponent is known", async () => {
+    serve([103]);
+    const draft = midDraft();
+    const select = { ...draft, enemies: draft.enemies.map((p) => ({ ...p, champion: null })), enemy_bans: [] };
+    render(() => <DraftHelp select={select} catalog={catalog} snapshot={snapshot} rank="ALL" onOpen={() => {}} />);
+    const picks = await screen.findByRole("region", { name: "Picks for you" });
+    expect((await within(picks).findAllByRole("listitem")).map((i) => i.textContent)).toEqual([
+      "AhriWin rate as Top50.0%",
+    ]);
+  });
+
+  test("drops the picks once the player locks their champion, keeping the notes and team shapes", async () => {
+    serve([103], [game({ won: true })]);
+    const draft = midDraft();
+    const select = {
+      ...draft,
+      allies: draft.allies.map((p) =>
+        p.is_me ? { ...p, champion: 62, pick: "locked" as const } : { ...p, champion: 103 },
+      ),
+      ally_bans: [],
+      enemy_bans: [],
+    };
+    render(() => <DraftHelp select={select} catalog={catalog} snapshot={snapshot} rank="ALL" onOpen={() => {}} />);
+    expect(await screen.findByRole("region", { name: "Your notes against Wukong" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Team shapes" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Picks for you" })).toBeNull();
   });
 
   test("brings back the player's own record and notes against the likely opponent", async () => {

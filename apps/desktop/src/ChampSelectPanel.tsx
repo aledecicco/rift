@@ -71,7 +71,7 @@ export function ChampSelectPanel(props: Props) {
       <For each={teamProps.players}>
         {(player) => (
           <li class={{ me: player.is_me, acting: player.acting !== null }}>
-            <LaneMark role={player.position} />
+            <LaneMark lane={player.position} />
             <Show when={champion(player.champion)} fallback={<span class="slot" />}>
               {(c) => (
                 <button type="button" class="link pick" onClick={() => props.onOpen(c().slug)}>

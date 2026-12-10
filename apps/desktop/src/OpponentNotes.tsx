@@ -17,15 +17,17 @@ export function OpponentNotes(props: { opponent: string; name: (slug: string) =>
                 {record().wins}W {record().losses}L
               </span>
             </p>
-            <ul>
-              <For each={record().notes}>
-                {(n) => (
-                  <li>
-                    <span class="dim">On {props.name(n.champion)}:</span> {n.note}
-                  </li>
-                )}
-              </For>
-            </ul>
+            <Show when={record().notes.length > 0}>
+              <ul>
+                <For each={record().notes}>
+                  {(n) => (
+                    <li>
+                      <span class="dim">On {props.name(n.champion)}:</span> {n.note}
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </Show>
           </section>
         </Show>
       </Loading>

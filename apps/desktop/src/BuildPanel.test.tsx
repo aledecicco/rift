@@ -43,12 +43,13 @@ describe("BuildPanel", () => {
     const main = await screen.findByRole("tab", { selected: true });
     expect(main.textContent).toBe("52.5%Main4,000 games");
     expect(asked).toEqual([{ slug: "Ahri", role: "MIDDLE", rank: "GOLD" }]);
-    expect(names("Sorcery")).toEqual(["Sorcery", "Summon Aery", "Manaflow Band", "Transcendence", "Scorch"]);
-    expect(names("Inspiration")).toEqual(["Inspiration", "Biscuit Delivery", "Cosmic Insight"]);
+    expect(names("Sorcery")).toEqual(["Summon Aery", "Manaflow Band", "Transcendence", "Scorch"]);
+    expect(names("Inspiration")).toEqual(["Biscuit Delivery", "Cosmic Insight"]);
+    expect(screen.getByText("Inspiration").textContent, "the secondary tree says it is").toBe("InspirationSecondary");
     expect(names("Shards")).toEqual(["Adaptive Force", "Adaptive Force", "Health"]);
+    expect(names("Summoner spells")).toEqual(["Flash", "Ignite"]);
     expect(names("Starting items")).toEqual(["Doran's Ring", "Health Potion"]);
     expect(names("Core items")).toEqual(["Luden's Echo", "Sorcerer's Shoes", "Rabadon's Deathcap", "Void Staff"]);
-    expect(screen.getByText("Ignite")).toBeTruthy();
     expect(screen.getByText("Q › E › W")).toBeTruthy();
 
     const ultimate = screen.getByRole("rowheader", { name: "R" }).closest("tr") as HTMLElement;
@@ -78,13 +79,13 @@ describe("BuildPanel", () => {
     ]);
 
     await user.click(tabs[1] as HTMLElement);
-    expect(names("Sorcery")[1]).toBe("Arcane Comet");
+    expect(names("Sorcery")[0]).toBe("Arcane Comet");
     expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("build-1");
 
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(tabs[2]);
     expect(names("Core items")[0]).toBe("Malignance");
-    expect(names("Sorcery")[1]).toBe("Summon Aery");
+    expect(names("Sorcery")[0]).toBe("Summon Aery");
     await user.keyboard("{ArrowRight}");
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
     await user.keyboard("{ArrowLeft}{Enter}");

@@ -298,7 +298,7 @@ The world rejects the category default it replaced: a navy sidebar app with gold
 - Square corners, flat bars, no shadows.
 - One on-air red, used for the live moment and nothing else; blue for ally, win and better, rose for enemy, loss and worse.
 - Toolbars (joined rows and grids of choices) and portrait pickers instead of dropdowns.
-- Lane icons drawn for Rift where a role is scanned, words where it is read.
+- Riot's own lane icons where a role is scanned, words where it is read.
 
 ## Colors
 
@@ -369,7 +369,7 @@ Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: 
 
 ## Shapes
 
-Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the skill glow is a square 2px red ring on the frame of League's square ability button; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor. The five lane icons follow the same hand: Top, Mid and Bot are the map with their corner or diagonal solid and the rest at 40%, Jungle a claw, Support a winged helm. Riot's position icons are never loaded.
+Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner; a toolbar is one control, so only its outer corners take it and its buttons meet square. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the skill glow is a square 2px red ring on the frame of League's square ability button; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor. The five lane icons are Riot's own position icons, the ones the League client draws (CommunityDragon's `rcp-fe-lol-static-assets` `svg/position-*.svg`), kept in the app as their paths on Riot's 34 grid and filled with currentColor so they take a team's colour or flip with a selected segment: Top, Mid and Bot are the map with their lane solid and the rest at Riot's 50%, Jungle and Support solid.
 
 ## Components
 
@@ -401,7 +401,7 @@ The broadcast caption. A light Paper label block in Ground caps beside a Bar val
 A full-width Bar strip under the score bug with a 2px Ally Blue bottom rule: the red tally, MATCH FOUND in Saira 20px caps, a square Ally Blue ACCEPT in 17px caps and a DECLINE. Once accepted it reads as a dim meta line.
 
 ### Stages
-Splash art cropped at 70% 20% behind the ground scrim, content bottom-aligned with 32px padding (24px below 1180px): display title, lower thirds, then the action. The art is the player's champion in a skin: the one they wear now, or in place of the default the one they wore in the most of their recorded games (the latest on a tie). A chroma has no art of its own, so it shows as the skin it colours. The loading stage holds 240px; the in-game stage 150px with a 64px title, the goal third and running badge chips; the after-game result stage 300px with the title in the outcome colour.
+Splash art cropped at 70% 20% behind the ground scrim (70% 10% on the pick and in-game stages, which run wide and so crop from the top of the art, where a splash keeps its champion's face), content bottom-aligned with 32px padding (24px below 1180px): display title, lower thirds, then the action. The art is the player's champion in a skin: the one they wear now, or in place of the default the one they wore in the most of their recorded games (the latest on a tie). A chroma has no art of its own, so it shows as the skin it colours. The loading stage holds 240px; champion select's pick stage 240px with a 56px title; the in-game stage 280px with a 64px title, the goal third and running badge chips. Both keep what the moment needs above the fold of the 1100 by 720 window: in champion select the build tabs, the imports and the keystone, in game the build and the lane, with the live game's heading in view. The after-game result stage holds 300px with the title in the outcome colour.
 
 ### Standings (Champions list)
 One bar per champion and role, 48px tall, 2px apart, Saira 17px. Columns: a Dim place number, a 32px square tier block carrying a 19px letter centred in a 48px column, a name plate (a 40px portrait beside the 20px bold name over a 12px Dim role led by its 14px lane icon, the pair centred on the portrait; the whole plate opens the champion, the name underlines on hover), the hero win rate at 22px bold (Ally Blue Ink when above even, Rose when below, Dim when the row has no tier), then pick and ban. No games column: pick already says how often a champion is played, and a raw count reads as a sample size. Row hover steps every cell to Raise. Number headers are sort buttons: a 14px arrow before the label, hidden at rest, half-visible on hover, solid when active; pressing the active one flips its direction. The header cell carries `aria-sort`.
@@ -411,6 +411,14 @@ Five keys in a five-across grid, 4px apart, one tab each (P, Q, W, E, R) in a `t
 
 ### Build Tabs
 The champion's builds as a `tablist` over the picked one: the main build first, then up to three alternatives that differ in keystone or first legendary, auto-filled at 280px and 4px apart. Each tab is a 36px keystone, the four core items at 26px in buying order, and the win rate at 24px bold over its games in Dim 12px caps; the main one carries a MAIN chip in Paper. The picked tab flips to Paper and its chip to Ground. The runes, spells, items and skill order below, and the imports, are the picked build's. Win rates stay Paper: a tab is a choice, not a verdict.
+
+### Build Body
+The picked build under its tabs, read as a rundown the same way in champion select's narrow column and on the champion page: one row per part under a 1px Line rule, labelled in a fixed 56px column of Dim 13px Saira caps (RUNES, SPELLS, START, CORE, SKILLS) set on the middle of the row's first line. Each kind of icon holds one size.
+- **Runes:** a tree per style. Each heads its runes with its 20px style icon and 15px bold caps name; the secondary carries a SECONDARY tag in a Line outline. The keystone leads the primary tree at 48px with a 20px bold name on a Raise block; the other runes follow at 28px with 15px caps names, centred in their tree's icon column so every name lines up; the shards are smallest, 20px with 13px names under a Dim SHARDS. The two trees sit side by side with the shards under the secondary, and take three columns from 720px of body width.
+- **Spells and starting items:** Raise tiles 4px apart, a 32px icon inset 4px beside a 15px bold caps name.
+- **Core items:** the buying path, left to right: 40px icons over 12px caps names, a Ground step number (1 to 4) on each icon's top corner and a Dim arrow between.
+- **Skills:** MAX in Dim beside the max order at 18px bold, then the eighteen levels across, 2px apart on Raise, a rank taken at a level filled Ally Blue with the level on it.
+- Item and spell tiles keep a Bar square while their image loads, so nothing shifts.
 
 ### Verdict Tiles
 One finding per Bar tile, auto-filled at 220px: a Dim label, the win rate as a 52px hero (Ally Blue Ink when better, Rose when worse), a call chip beside it (BETTER on blue with an up arrow, WORSE on rose with a down arrow, SAME on Raise in Dim), a Dim label with the rate it is measured against, then one plain sentence on what it means. Used for Your patterns on the player's own profile and for Insights.
@@ -433,6 +441,9 @@ One row for every list of games (Home's recent games, the Games page, every prof
 
 ### Lineups
 Champion select and the in-game teams list one row per player, at least 46px tall with a 1px Line top rule on a 7% blue or rose tint. Each row opens with the player's lane as a 20px lane icon in the team's colour, named for the role, where the game shows it; then a 32px square skin tile beside the champion name, then the pick state or the player's name and rank. The tile is the skin each player wears: teammates' chosen skins in champion select (enemies show the default there, as the client hides their skins until the game loads), every player's skin in game. The lane plan's opponent takes the same tile at 28px.
+
+### Draft Help
+Under the build in champion select (alone in its column until the player has a champion), each part its own Bar panel, 12px apart. While the player bans: a BAN / lane lower third beside up to three ban chips. Until the player locks their champion in: PICKS FOR YOU, its heading beside a Dim FROM YOUR CHAMPIONS · lane label, then up to three Raise rows 2px apart, a short standings list: a 40px portrait, the 20px name over a 12px Dim label saying what the number is measured against (WIN RATE VS WUKONG, or WIN RATE AS TOP with no lane opponent) and, when it applies, a BALANCES YOUR DAMAGE chip outlined in Ally Blue, then the win rate at 22px. The win rate stays Paper: a pick is a choice, not a verdict. The whole row opens the champion and lifts to Raise Hover. Once the player locks in, the picks go; their notes against the likely lane opponent and TEAM SHAPES, short sentences in Segoe, stay.
 
 ### Earlier Patches
 A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a chevron; an open head steps to Raise and its notes sit under it on the ground, lined up with the current patch's notes, 16px above the next head.
@@ -479,7 +490,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Do** use a lane icon where a role is scanned (role pickers and filters, lineups, a standings role line) and the word where it is read (headings, sentences, lower thirds); an icon alone carries the role's name.
 - **Do** hold Saira number columns still with fixed column widths, since Saira has no tabular figures.
 - **Do** keep corners square (2px on form controls only) and surfaces flat, stepping Ground, Bar, Raise for depth.
-- **Do** draw icons as authored 24-grid SVGs with a 2px square-capped stroke.
+- **Do** draw icons as authored 24-grid SVGs with a 2px square-capped stroke; lanes are the exception, Riot's own position icons filled in currentColor.
 - **Do** keep mock data badged in Mock Amber.
 - **Do** disable a feature that cannot work yet at 50% opacity with no explanation.
 - **Do** honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.
@@ -493,7 +504,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 - **Don't** add a sentence explaining why a feature is switched off.
 - **Don't** use colour stripes down the side of cards, rows or callouts.
 - **Don't** use gradient text.
-- **Don't** use glyph or emoji icons, an icon font, or Riot's own position icons.
+- **Don't** use glyph or emoji icons, an icon font, or a lane icon of Rift's own drawing: lanes are Riot's.
 - **Don't** round the buttons inside a toolbar; only its outer corners take the 2px.
 - **Don't** add shadows or glows to lift a surface.
 - **Don't** round bars, panels, lower thirds, plates or broadcast buttons.

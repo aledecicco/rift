@@ -1,7 +1,8 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { fetchBuild, importItems, importRunes, importSpells, itemIcon, runeIcon, spellIcon } from "./api";
+import { Icon } from "./icons";
 import { percent, ROLE_LABEL } from "./tier";
-import type { Ability, BuildChoice, Item, RankFilter, Role, RuneStyleView } from "./types";
+import type { Ability, BuildChoice, RankFilter, Role, RuneStyleView } from "./types";
 
 interface Props {
   slug: string;
@@ -179,33 +180,37 @@ function Choices(props: { builds: BuildChoice[]; choice: number; version: string
   );
 }
 
+/**
+ * The picked build as a rundown, one labelled row each: the rune tree, the summoner spells, the
+ * starting items, the core items in buying order and the skill order.
+ */
 function BuildBody(props: { build: BuildChoice; version: string }) {
   return (
-    <>
-      <div class="build-grid">
-        <div>
-          <h4>Runes</h4>
-          <div class="rune-columns">
-            <RuneColumn style={props.build.primary} />
-            <div>
-              <RuneColumn style={props.build.secondary} />
-              <ul class="runes shards" aria-label="Shards">
-                <For each={props.build.shards}>
-                  {(shard) => (
-                    <li>
-                      <img src={runeIcon(shard.icon)} alt="" width="20" height="20" />
-                      {shard.name}
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </div>
+    <dl class="build-body">
+      <div>
+        <dt>Runes</dt>
+        <dd class="rune-tree">
+          <RuneTree style={props.build.primary} primary />
+          <RuneTree style={props.build.secondary} />
+          <div class="tree shards">
+            <p class="tree-head">Shards</p>
+            <ul aria-label="Shards">
+              <For each={props.build.shards}>
+                {(shard) => (
+                  <li title={shard.summary}>
+                    <img src={runeIcon(shard.icon)} alt="" width="20" height="20" />
+                    {shard.name}
+                  </li>
+                )}
+              </For>
+            </ul>
           </div>
-        </div>
-
-        <div>
-          <h4>Summoner spells</h4>
-          <ul class="icons">
+        </dd>
+      </div>
+      <div>
+        <dt>Spells</dt>
+        <dd>
+          <ul class="tiles" aria-label="Summoner spells">
             <For each={props.build.summoner_spells}>
               {(spell) => (
                 <li>
@@ -215,69 +220,92 @@ function BuildBody(props: { build: BuildChoice; version: string }) {
               )}
             </For>
           </ul>
-
-          <h4>Starting items</h4>
-          <ItemList items={props.build.starting_items} version={props.version} label="Starting items" />
-
-          <h4>Core items</h4>
-          <ItemList items={props.build.core_items} version={props.version} label="Core items" />
-        </div>
+        </dd>
       </div>
-
-      <h4>Skill order</h4>
-      <p class="max-order">{maxOrder(props.build.skill_order).join(" › ")}</p>
-      <table class="skills">
-        <tbody>
-          <For each={ABILITIES}>
-            {(ability) => (
-              <tr>
-                <th class="key" scope="row">
-                  {ability}
-                </th>
-                <For each={props.build.skill_order}>
-                  {(taken, level) => (
-                    <td class={{ taken: taken === ability }}>{taken === ability ? level() + 1 : ""}</td>
-                  )}
-                </For>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
-    </>
+      <div>
+        <dt>Start</dt>
+        <dd>
+          <ul class="tiles" aria-label="Starting items">
+            <For each={props.build.starting_items}>
+              {(item) => (
+                <li title={`${item.gold} gold`}>
+                  <img src={itemIcon(props.version, item.id)} alt="" width="32" height="32" />
+                  {item.name}
+                </li>
+              )}
+            </For>
+          </ul>
+        </dd>
+      </div>
+      <div>
+        <dt>Core</dt>
+        <dd>
+          <ol class="core-path" aria-label="Core items">
+            <For each={props.build.core_items}>
+              {(item, i) => (
+                <li title={`${item.gold} gold`}>
+                  <Show when={i() > 0}>
+                    <Icon name="right" size={14} />
+                  </Show>
+                  <img src={itemIcon(props.version, item.id)} alt="" width="40" height="40" />
+                  {item.name}
+                </li>
+              )}
+            </For>
+          </ol>
+        </dd>
+      </div>
+      <div>
+        <dt>Skills</dt>
+        <dd>
+          <p class="max-line">
+            <span class="label">Max</span>
+            <span class="max-order">{maxOrder(props.build.skill_order).join(" › ")}</span>
+          </p>
+          <table class="skills">
+            <tbody>
+              <For each={ABILITIES}>
+                {(ability) => (
+                  <tr>
+                    <th scope="row">{ability}</th>
+                    <For each={props.build.skill_order}>
+                      {(taken, level) => (
+                        <td class={{ taken: taken === ability }}>{taken === ability ? level() + 1 : ""}</td>
+                      )}
+                    </For>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </dd>
+      </div>
+    </dl>
   );
 }
 
-function RuneColumn(props: { style: RuneStyleView }) {
+/** One rune tree: its style, then its runes, the keystone first and largest in the primary tree. */
+function RuneTree(props: { style: RuneStyleView; primary?: boolean }) {
+  const keystone = (i: number) => props.primary && i === 0;
   return (
-    <ul class="runes" aria-label={props.style.name}>
-      <li class="style">
-        <img src={runeIcon(props.style.icon)} alt="" width="24" height="24" />
+    <div class={["tree", props.primary ? "primary" : "secondary"]}>
+      <p class="tree-head">
+        <img src={runeIcon(props.style.icon)} alt="" width="20" height="20" />
         {props.style.name}
-      </li>
-      <For each={props.style.runes}>
-        {(rune) => (
-          <li title={rune.summary}>
-            <img src={runeIcon(rune.icon)} alt="" width="28" height="28" />
-            {rune.name}
-          </li>
-        )}
-      </For>
-    </ul>
-  );
-}
-
-function ItemList(props: { items: Item[]; version: string; label: string }) {
-  return (
-    <ol class="icons items" aria-label={props.label}>
-      <For each={props.items}>
-        {(item) => (
-          <li title={`${item.gold} gold`}>
-            <img src={itemIcon(props.version, item.id)} alt="" width="32" height="32" />
-            {item.name}
-          </li>
-        )}
-      </For>
-    </ol>
+        <Show when={!props.primary}>
+          <span class="tree-tag">Secondary</span>
+        </Show>
+      </p>
+      <ul aria-label={props.style.name}>
+        <For each={props.style.runes}>
+          {(rune, i) => (
+            <li class={{ keystone: keystone(i()) }} title={rune.summary}>
+              <img src={runeIcon(rune.icon)} alt="" width={keystone(i()) ? 48 : 28} height={keystone(i()) ? 48 : 28} />
+              {rune.name}
+            </li>
+          )}
+        </For>
+      </ul>
+    </div>
   );
 }
