@@ -100,6 +100,30 @@ pub struct StatsSnapshot {
     /// Matches in which each champion was banned at least once.
     pub bans: Vec<(ChampionId, u32)>,
     pub rows: Vec<ChampionRoleStats>,
+    /// Each row's games again, split by how long the game ran. Empty from a server that does not
+    /// keep game lengths.
+    #[serde(default)]
+    pub lengths: Vec<LengthStats>,
+}
+
+/// Minutes that split games by length: under 20, 20 to 25, 25 to 30, 30 to 35, and 35 or more.
+pub const LENGTH_EDGES: [u32; 4] = [20, 25, 30, 35];
+/// How many lengths `LENGTH_EDGES` splits games into.
+pub const LENGTHS: usize = LENGTH_EDGES.len() + 1;
+
+/// Which of the `LENGTHS` a game of `seconds` falls in.
+#[must_use]
+pub fn length_of(seconds: u32) -> usize {
+    LENGTH_EDGES.iter().filter(|&&edge| seconds >= edge * 60).count()
+}
+
+/// A champion's games and wins in one role by game length, shortest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LengthStats {
+    pub champion: ChampionId,
+    pub role: Role,
+    pub games: [u32; LENGTHS],
+    pub wins: [u32; LENGTHS],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

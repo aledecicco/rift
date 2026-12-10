@@ -2,9 +2,9 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    BadgeBoard, BadgeRarity, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, MatchDetail,
-    Matchup, Matchups, Patch, PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Session, SignInFinish,
-    SignInStart, Spread, StatsSnapshot, routes,
+    BadgeBoard, BadgeRarity, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, LENGTHS,
+    LengthStats, MatchDetail, Matchup, Matchups, Patch, PlayerTimeline, Profile, RankFilter, Region, RiotId, Role,
+    Session, SignInFinish, SignInStart, Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -408,7 +408,30 @@ fn mock_snapshot(patch: &Patch, rank: RankFilter, champions: &[ChampionId]) -> S
         bans.push((champion, ((seed >> 40) % 40_000) as u32));
     }
 
-    StatsSnapshot { patch: patch.clone(), rank, total_matches: MOCK_TOTAL_MATCHES, bans, rows }
+    let lengths = rows.iter().map(mock_lengths).collect();
+    StatsSnapshot { patch: patch.clone(), rank, total_matches: MOCK_TOTAL_MATCHES, bans, rows, lengths }
+}
+
+/// Share of games, in thousandths, that end in each length.
+const MOCK_LENGTH_SHARE: [u32; LENGTHS] = [80, 220, 330, 240, 130];
+
+/// A row's games split by length, the champion leaning early or late by up to 4 points of win
+/// rate from its shortest games to its longest, the same across runs.
+#[expect(clippy::cast_possible_truncation, reason = "values are reduced modulo bounds below u32::MAX")]
+fn mock_lengths(row: &ChampionRoleStats) -> LengthStats {
+    let seed = splitmix64(u64::from(row.champion.0) ^ ((row.role as u64) << 36) ^ 0x1E46);
+    // Basis points of win rate gained or lost with each longer length.
+    let (step, rising) = ((seed % 201) as u32, (seed >> 32).is_multiple_of(2));
+    let base = (u64::from(row.wins) * 10_000 / u64::from(row.games.max(1))) as u32;
+    let mut stats = LengthStats { champion: row.champion, role: row.role, games: [0; LENGTHS], wins: [0; LENGTHS] };
+    for (i, share) in MOCK_LENGTH_SHARE.into_iter().enumerate() {
+        let shift = step * u32::try_from(i.abs_diff(2)).unwrap_or(0);
+        let rate = if (i > 2) == rising { (base + shift).min(10_000) } else { base.saturating_sub(shift) };
+        let games = row.games * share / 1_000;
+        stats.games[i] = games;
+        stats.wins[i] = (u64::from(games) * u64::from(rate) / 10_000) as u32;
+    }
+    stats
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "values are reduced modulo bounds below u32::MAX")]

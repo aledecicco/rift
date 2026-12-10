@@ -2,9 +2,24 @@ import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchGames, fetchMatchups, fetchMyChampions } from "./api";
 import { champions, type Damage, damageOf, readComp } from "./comp";
 import { banSuggestions, likelyOpponent, MIN_ROLE_GAMES, myRole, type Suggestion, suggest } from "./draft";
+import { Forecast } from "./Forecast";
+import type { Drafted } from "./lengths";
 import { OpponentNotes } from "./OpponentNotes";
 import { percent, ROLE_LABEL } from "./tier";
-import type { Catalog, ChampionId, ChampSelect, GameRecord, RankFilter, Role, StatsSnapshot } from "./types";
+import type {
+  Catalog,
+  ChampionId,
+  ChampSelect,
+  ChampSelectPlayer,
+  GameRecord,
+  RankFilter,
+  Role,
+  StatsSnapshot,
+} from "./types";
+
+/** The champions a team shows in the draft, with the lanes the draft names. */
+const drafted = (players: ChampSelectPlayer[]): Drafted[] =>
+  players.flatMap((p) => (p.champion === null ? [] : [{ champion: p.champion, role: p.position }]));
 
 interface Props {
   select: ChampSelect;
@@ -87,6 +102,12 @@ export function DraftHelp(props: Props) {
               />
             )}
           </Show>
+          <Forecast
+            allies={drafted(props.select.allies)}
+            enemies={drafted(props.select.enemies)}
+            snapshot={props.snapshot}
+            catalog={props.catalog}
+          />
           <Show when={comp().lines.length > 0}>
             <section class="draft-help">
               <h3>Team shapes</h3>

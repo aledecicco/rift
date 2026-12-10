@@ -20,6 +20,8 @@ const MIN_SKILL_POINTS: usize = 6;
 pub struct Game {
     pub id: String,
     pub patch: Patch,
+    /// How long the game ran.
+    pub seconds: u32,
     pub picks: Vec<Pick>,
     pub bans: Vec<ChampionId>,
 }
@@ -75,6 +77,9 @@ pub struct Info {
     pub queue_id: u16,
     /// Such as `16.23.512.4891`.
     pub game_version: String,
+    /// Seconds.
+    #[serde(default)]
+    pub game_duration: u32,
     #[serde(default)]
     teams: Vec<Team>,
     participants: Vec<Participant>,
@@ -240,7 +245,7 @@ pub fn game(m: &Match, timeline: &Timeline, kinds: &ItemKinds) -> Option<Game> {
         .collect();
     bans.sort_unstable();
     bans.dedup();
-    Some(Game { id: m.metadata.match_id.clone(), patch: m.patch()?, picks, bans })
+    Some(Game { id: m.metadata.match_id.clone(), patch: m.patch()?, seconds: m.info.game_duration, picks, bans })
 }
 
 fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {

@@ -5,6 +5,7 @@ import type { Rarity } from "./badges";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
 import { followSelection, type Selection } from "./draft";
+import { GameClock } from "./Forecast";
 import { GameBuild } from "./GameBuild";
 import { GameHighlights } from "./GameReview";
 import { BadgeRuns, GameReview } from "./GamesPage";
@@ -177,6 +178,12 @@ export function GameNow(props: {
                 worn={props.live?.runes ?? null}
               />
               <LanePlan players={props.players} catalog={props.catalog} rank={props.rank} onOpen={props.onOpen} />
+              <GameClock
+                players={props.players}
+                catalog={props.catalog}
+                rank={props.rank}
+                at={props.live?.at ?? null}
+              />
             </div>
           </>
         )}

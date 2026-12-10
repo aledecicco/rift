@@ -50,6 +50,16 @@ export interface StatsSnapshot {
   total_matches: number;
   bans: [ChampionId, number][];
   rows: ChampionRoleStats[];
+  /** Each row's games again, split by how long the game ran; absent when game lengths are not kept. */
+  lengths?: LengthStats[];
+}
+
+/** A champion's games and wins in one role by game length, shortest first: one entry per length of `LENGTH_EDGES`. */
+export interface LengthStats {
+  champion: ChampionId;
+  role: Role;
+  games: number[];
+  wins: number[];
 }
 
 export interface StatsResponse {
