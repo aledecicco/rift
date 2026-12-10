@@ -3254,6 +3254,7 @@ dependencies = [
  "futures-util",
  "lcu",
  "reqwest",
+ "rift-model",
  "rift-types",
  "serde",
  "serde_json",
@@ -3268,6 +3269,14 @@ dependencies = [
  "tracing-subscriber",
  "winsafe",
  "wiremock",
+]
+
+[[package]]
+name = "rift-model"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

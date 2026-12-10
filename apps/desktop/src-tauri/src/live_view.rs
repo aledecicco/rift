@@ -12,6 +12,7 @@ use tauri::{Emitter, Manager};
 use tokio::sync::watch;
 
 use crate::AppState;
+use crate::against::{self, Against};
 use crate::builds::{self, BuildView};
 use crate::ddragon::Item;
 use crate::history::Death;
@@ -41,6 +42,8 @@ pub struct LiveView {
     pub next: Option<NextItem>,
     /// The runes the player wears, as the game names them; `None` when it does not say.
     pub runes: Option<builds::RunesView>,
+    /// What the build's items the player does not hold change against the enemy team as it stands.
+    pub against: Option<Against>,
 }
 
 /// The player's own numbers now.
@@ -217,6 +220,7 @@ impl Screen {
             path,
             next,
             runes: None,
+            against: None,
         }
     }
 }
@@ -341,7 +345,12 @@ pub async fn follow(
                 plan = Some(Plan::ask(state, &game.champion, role, at).await);
             }
             let runes = game.runes.as_ref().and_then(|worn| builds::worn(worn, data));
-            Some(LiveView { runes, ..screen.view(&game, &data.items, plan.as_ref()) })
+            let held: Vec<u32> = screen.held.iter().map(|&(id, _)| id).collect();
+            let against = match (plan.as_ref().and_then(|p| p.build.as_ref()), state.catalog().await) {
+                (Some(build), Ok(catalog)) => against::read(&game, &held, &data.items, catalog, build.items()),
+                _ => None,
+            };
+            Some(LiveView { runes, against, ..screen.view(&game, &data.items, plan.as_ref()) })
         } else {
             screen = Screen::default();
             plan = None;
@@ -598,6 +607,7 @@ mod tests {
             deaths: vec![],
             badges: vec![],
             runes: None,
+            against: None,
             path: vec![],
             next: None,
         };

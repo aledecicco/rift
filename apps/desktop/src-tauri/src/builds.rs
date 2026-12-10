@@ -20,6 +20,11 @@ pub struct BuildView {
 }
 
 impl BuildView {
+    /// Every core item of the build by id, the main build's first, then its alternatives'.
+    pub fn items(&self) -> impl Iterator<Item = u32> {
+        self.main.core_items.iter().chain(self.alternatives.iter().flat_map(|b| &b.core_items)).map(|item| item.id)
+    }
+
     /// The build the player picked: 0 for the main build, then the alternatives in order.
     pub fn choice(&self, index: usize) -> Result<&BuildChoice, Error> {
         match index.checked_sub(1) {

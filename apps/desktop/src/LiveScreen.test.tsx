@@ -2,9 +2,18 @@ import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Rarity } from "./badges";
-import { LiveBadges, LiveBoard, LiveDeaths, LiveItems, LivePace, LiveThirds, LiveTimeline } from "./LiveScreen";
+import {
+  LiveAgainst,
+  LiveBadges,
+  LiveBoard,
+  LiveDeaths,
+  LiveItems,
+  LivePace,
+  LiveThirds,
+  LiveTimeline,
+} from "./LiveScreen";
 import { liveView } from "./testing/fixtures";
-import type { LiveView } from "./types";
+import type { Against, ItemEffect, LiveView } from "./types";
 
 afterEach(cleanup);
 
@@ -77,6 +86,46 @@ describe("LiveTimeline", () => {
       />
     ));
     expect(screen.getByText("Takedowns, objectives and items show here.")).toBeTruthy();
+  });
+});
+
+describe("LiveAgainst", () => {
+  test("tells what each item of the build changes against the enemy team as it stands", () => {
+    const none: ItemEffect = {
+      physical_dealt: null,
+      magic_dealt: null,
+      physical_taken: null,
+      magic_taken: null,
+      health: null,
+    };
+    const against: Against = {
+      armor: 86,
+      magic_resist: 52,
+      options: [
+        {
+          item: { id: 6694, name: "Serylda's Grudge", gold: 3_000 },
+          effect: { ...none, physical_dealt: { before: 147.6, after: 171.2 } },
+        },
+        {
+          item: { id: 3075, name: "Thornmail", gold: 2_450 },
+          effect: { ...none, physical_taken: { before: 500, after: 440 }, health: { before: 2_000, after: 2_200 } },
+        },
+      ],
+    };
+    const { getByRole } = render(() => <LiveAgainst view={liveView({ against })} version="16.23.1" />);
+    const section = getByRole("region", { name: "Against their five" });
+    expect(section.querySelector("p")?.textContent).toBe(
+      "Their five have 86 armor and 52 magic resist each, from level and items.",
+    );
+    expect([...section.querySelectorAll(".against-options > li")].map((li) => li.textContent)).toEqual([
+      "Serylda's Grudge3,000 goldYour AD after their armor148 to 171 (+16%)",
+      "Thornmail2,450 goldTheir AD after your armor−12%Your health2,000 to 2,200 (+10%)",
+    ]);
+  });
+
+  test("is absent until the game shows the enemy team's items", () => {
+    const { queryByRole } = render(() => <LiveAgainst view={liveView({ against: null })} version="16.23.1" />);
+    expect(queryByRole("region", { name: "Against their five" })).toBeNull();
   });
 });
 

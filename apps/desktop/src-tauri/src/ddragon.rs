@@ -28,6 +28,9 @@ pub struct ChampionSummary {
     pub tags: Vec<String>,
     /// Data Dragon's 0–10 ratings of the kit.
     pub ratings: Ratings,
+    /// The champion's stats at level 1 and what each level adds.
+    #[serde(skip)]
+    pub base: rift_model::Base,
 }
 
 /// How much of the kit is physical damage, magic damage and toughness, each 0–10.
@@ -56,6 +59,8 @@ struct RawChampion {
     tags: Vec<String>,
     #[serde(default)]
     info: Ratings,
+    #[serde(default)]
+    stats: rift_model::Base,
 }
 
 /// One champion's kit, as its page shows it.
@@ -263,6 +268,7 @@ pub async fn fetch_catalog(http: &reqwest::Client, base_url: &str) -> Result<Cat
                 title: c.title,
                 tags: c.tags,
                 ratings: c.info,
+                base: c.stats,
             })
         })
         .collect::<Result<Vec<_>, Error>>()?;
@@ -314,6 +320,9 @@ pub struct Item {
     /// The components the recipe combines, a repeated one once for each copy.
     #[serde(skip)]
     pub from: Vec<u32>,
+    /// What the item adds, from its stat block.
+    #[serde(skip)]
+    pub stats: rift_model::Stats,
 }
 
 impl Item {
@@ -390,6 +399,8 @@ struct ItemFile {
 #[serde(rename_all = "camelCase")]
 struct RawItem {
     name: String,
+    #[serde(default)]
+    description: String,
     gold: RawGold,
     #[serde(default)]
     tags: Vec<String>,
@@ -482,6 +493,7 @@ pub async fn fetch_game_data(http: &reqwest::Client, base_url: &str, version: &s
                 finished: raw.into.is_none_or(|into| into.is_empty()),
                 depth: raw.depth.unwrap_or(1),
                 from,
+                stats: rift_model::item_stats(&raw.description),
             })
         })
         .map(|item| (item.id, item))
@@ -555,6 +567,7 @@ pub mod tests {
                     title: "the Nine-Tailed Fox".into(),
                     tags: vec!["Mage".into(), "Assassin".into()],
                     ratings: Ratings { attack: 3, magic: 8, defense: 4 },
+                    base: rift_model::Base::default(),
                 },
                 ChampionSummary {
                     id: ChampionId(62),
@@ -563,6 +576,7 @@ pub mod tests {
                     title: "the Monkey King".into(),
                     tags: vec!["Fighter".into(), "Tank".into()],
                     ratings: Ratings { attack: 8, magic: 2, defense: 5 },
+                    base: rift_model::Base::default(),
                 },
             ]
         );
@@ -755,6 +769,7 @@ pub mod tests {
     fn rift_store_filter() {
         let item = |maps: bool, champion: Option<&str>, in_store: Option<bool>| RawItem {
             name: String::new(),
+            description: String::new(),
             gold: RawGold { total: 0, purchasable: true },
             tags: vec![],
             maps: HashMap::from([(SUMMONERS_RIFT.to_owned(), maps)]),

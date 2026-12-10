@@ -2,6 +2,7 @@
   "data": {
     "1001": {
       "name": "Boots",
+      "description": "<stats><attention>25</attention> Move Speed</stats>",
       "gold": {
         "total": 300,
         "purchasable": true
@@ -27,6 +28,7 @@
     },
     "1004": {
       "name": "Faerie Charm",
+      "description": "<stats><attention>50%</attention> Base Mana Regen</stats>",
       "gold": {
         "total": 200,
         "purchasable": true
@@ -45,6 +47,7 @@
     },
     "1006": {
       "name": "Rejuvenation Bead",
+      "description": "<stats><attention>100%</attention> Base Health Regen</stats>",
       "gold": {
         "total": 300,
         "purchasable": true
@@ -64,6 +67,7 @@
     },
     "1011": {
       "name": "Giant's Belt",
+      "description": "<stats><attention>350</attention> Health</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -97,6 +101,7 @@
     },
     "1018": {
       "name": "Cloak of Agility",
+      "description": "<stats><attention>15%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 600,
         "purchasable": true
@@ -122,6 +127,7 @@
     },
     "1026": {
       "name": "Blasting Wand",
+      "description": "<stats><attention>45</attention> Ability Power</stats>",
       "gold": {
         "total": 850,
         "purchasable": true
@@ -151,6 +157,7 @@
     },
     "1027": {
       "name": "Sapphire Crystal",
+      "description": "<stats><attention>300</attention> Mana</stats>",
       "gold": {
         "total": 300,
         "purchasable": true
@@ -169,6 +176,7 @@
     },
     "1028": {
       "name": "Ruby Crystal",
+      "description": "<stats><attention>150</attention> Health</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -213,6 +221,7 @@
     },
     "1029": {
       "name": "Cloth Armor",
+      "description": "<stats><attention>15</attention> Armor</stats>",
       "gold": {
         "total": 300,
         "purchasable": true
@@ -244,6 +253,7 @@
     },
     "1031": {
       "name": "Chain Vest",
+      "description": "<stats><attention>40</attention> Armor</stats>",
       "gold": {
         "total": 800,
         "purchasable": true
@@ -274,6 +284,7 @@
     },
     "1033": {
       "name": "Null-Magic Mantle",
+      "description": "<stats><attention>20</attention> Magic Resist</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -303,6 +314,7 @@
     },
     "1036": {
       "name": "Long Sword",
+      "description": "<stats><attention>10</attention> Attack Damage</stats>",
       "gold": {
         "total": 350,
         "purchasable": true
@@ -344,6 +356,7 @@
     },
     "1037": {
       "name": "Pickaxe",
+      "description": "<stats><attention>25</attention> Attack Damage</stats>",
       "gold": {
         "total": 875,
         "purchasable": true
@@ -381,6 +394,7 @@
     },
     "1038": {
       "name": "B. F. Sword",
+      "description": "<stats><attention>40</attention> Attack Damage</stats>",
       "gold": {
         "total": 1300,
         "purchasable": true
@@ -403,6 +417,7 @@
     },
     "1042": {
       "name": "Dagger",
+      "description": "<stats><attention>10%</attention> Attack Speed</stats>",
       "gold": {
         "total": 250,
         "purchasable": true
@@ -430,6 +445,7 @@
     },
     "1043": {
       "name": "Recurve Bow",
+      "description": "<stats><attention>15%</attention> Attack Speed</stats>",
       "gold": {
         "total": 700,
         "purchasable": true
@@ -456,6 +472,7 @@
     },
     "1052": {
       "name": "Amplifying Tome",
+      "description": "<stats><attention>20</attention> Ability Power</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -495,6 +512,7 @@
     },
     "1053": {
       "name": "Vampiric Scepter",
+      "description": "<stats><attention>15</attention> Attack Damage<br><attention>7%</attention> Life Steal</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -521,6 +539,7 @@
     },
     "1054": {
       "name": "Doran's Shield",
+      "description": "<stats><attention>110</attention> Health</stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -536,6 +555,7 @@
     },
     "1055": {
       "name": "Doran's Blade",
+      "description": "<stats><attention>10</attention> Attack Damage<br><attention>80</attention> Health<br><attention>2.5%</attention> Omnivamp</stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -553,6 +573,7 @@
     },
     "1056": {
       "name": "Doran's Ring",
+      "description": "<stats><attention>18</attention> Ability Power<br><attention>90</attention> Health</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -569,6 +590,7 @@
     },
     "1057": {
       "name": "Negatron Cloak",
+      "description": "<stats><attention>45</attention> Magic Resist</stats>",
       "gold": {
         "total": 850,
         "purchasable": true
@@ -594,6 +616,7 @@
     },
     "1058": {
       "name": "Needlessly Large Rod",
+      "description": "<stats><attention>65</attention> Ability Power</stats>",
       "gold": {
         "total": 1200,
         "purchasable": true
@@ -615,6 +638,7 @@
     },
     "1082": {
       "name": "Dark Seal",
+      "description": "<stats><attention>15</attention> Ability Power<br><attention>50</attention> Health</stats>",
       "gold": {
         "total": 350,
         "purchasable": true
@@ -633,6 +657,7 @@
     },
     "1083": {
       "name": "Cull",
+      "description": "<stats><attention>7</attention> Attack Damage</stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -648,6 +673,7 @@
     },
     "1086": {
       "name": "Doran's Bow",
+      "description": "<stats><attention>7</attention> Attack Damage<br><attention>15%</attention> Attack Speed<br><attention>1.5%</attention> Omnivamp</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -664,6 +690,7 @@
     },
     "1101": {
       "name": "Scorchclaw Pup",
+      "description": "<stats></stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -677,6 +704,7 @@
     },
     "1102": {
       "name": "Gustwalker Hatchling",
+      "description": "<stats></stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -690,6 +718,7 @@
     },
     "1103": {
       "name": "Mosstomper Seedling",
+      "description": "<stats></stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -703,6 +732,7 @@
     },
     "1105": {
       "name": "Mosstomper Seedling",
+      "description": "<stats></stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -716,6 +746,7 @@
     },
     "1106": {
       "name": "Gustwalker Hatchling",
+      "description": "<stats></stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -729,6 +760,7 @@
     },
     "1107": {
       "name": "Scorchclaw Pup",
+      "description": "<stats></stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -742,6 +774,7 @@
     },
     "1120": {
       "name": "Doran's Helm",
+      "description": "<stats><attention>150</attention> Health<br><attention>8</attention> Armor<br><attention>8</attention> Magic Resist</stats>",
       "gold": {
         "total": 450,
         "purchasable": true
@@ -758,6 +791,7 @@
     },
     "2003": {
       "name": "Health Potion",
+      "description": "<stats></stats>",
       "gold": {
         "total": 50,
         "purchasable": true
@@ -774,6 +808,7 @@
     },
     "2019": {
       "name": "Steel Sigil",
+      "description": "<stats><attention>15</attention> Attack Damage<br><attention>30</attention> Armor</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -799,6 +834,7 @@
     },
     "2020": {
       "name": "The Brutalizer",
+      "description": "<stats><attention>25</attention> Attack Damage<br><attention>10</attention> Ability Haste<br><attention>5</attention> Lethality</stats>",
       "gold": {
         "total": 1337,
         "purchasable": true
@@ -825,6 +861,7 @@
     },
     "2021": {
       "name": "Tunneler",
+      "description": "<stats><attention>15</attention> Attack Damage<br><attention>250</attention> Health</stats>",
       "gold": {
         "total": 1150,
         "purchasable": true
@@ -854,6 +891,7 @@
     },
     "2022": {
       "name": "Glowing Mote",
+      "description": "<stats><attention>5</attention> Ability Haste</stats>",
       "gold": {
         "total": 250,
         "purchasable": true
@@ -879,6 +917,7 @@
     },
     "2031": {
       "name": "Refillable Potion",
+      "description": "<stats></stats>",
       "gold": {
         "total": 150,
         "purchasable": true
@@ -899,6 +938,7 @@
     },
     "2051": {
       "name": "Guardian's Horn",
+      "description": "<stats><attention>150</attention> Health</stats>",
       "gold": {
         "total": 950,
         "purchasable": true
@@ -914,6 +954,7 @@
     },
     "2055": {
       "name": "Control Ward",
+      "description": "<stats></stats>",
       "gold": {
         "total": 75,
         "purchasable": true
@@ -930,6 +971,7 @@
     },
     "2065": {
       "name": "Shurelya's Battlesong",
+      "description": "<stats><attention>50</attention> Ability Power<br><attention>15</attention> Ability Haste<br><attention>4%</attention> Move Speed<br><attention>125%</attention> Base Mana Regen</stats>",
       "gold": {
         "total": 2200,
         "purchasable": true
@@ -953,6 +995,7 @@
     },
     "2138": {
       "name": "Elixir of Iron",
+      "description": "<stats></stats>",
       "gold": {
         "total": 500,
         "purchasable": true
@@ -969,6 +1012,7 @@
     },
     "2139": {
       "name": "Elixir of Sorcery",
+      "description": "<stats></stats>",
       "gold": {
         "total": 500,
         "purchasable": true
@@ -984,6 +1028,7 @@
     },
     "2140": {
       "name": "Elixir of Wrath",
+      "description": "<stats></stats>",
       "gold": {
         "total": 500,
         "purchasable": true
@@ -1000,6 +1045,7 @@
     },
     "2141": {
       "name": "Cappa Juice",
+      "description": "<stats></stats>",
       "gold": {
         "total": 300,
         "purchasable": true
@@ -1014,6 +1060,7 @@
     },
     "2420": {
       "name": "Seeker's Armguard",
+      "description": "<stats><attention>40</attention> Ability Power<br><attention>25</attention> Armor</stats>",
       "gold": {
         "total": 1600,
         "purchasable": true
@@ -1038,6 +1085,7 @@
     },
     "2421": {
       "name": "Shattered Armguard",
+      "description": "<stats><attention>40</attention> Ability Power<br><attention>25</attention> Armor</stats>",
       "gold": {
         "total": 1600,
         "purchasable": true
@@ -1058,6 +1106,7 @@
     },
     "2501": {
       "name": "Overlord's Bloodmail",
+      "description": "<stats><attention>40</attention> Attack Damage<br><attention>550</attention> Health</stats>",
       "gold": {
         "total": 3300,
         "purchasable": true
@@ -1077,6 +1126,7 @@
     },
     "2502": {
       "name": "Unending Despair",
+      "description": "<stats><attention>400</attention> Health<br><attention>50</attention> Armor<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -1099,6 +1149,7 @@
     },
     "2503": {
       "name": "Blackfire Torch",
+      "description": "<stats><attention>80</attention> Ability Power<br><attention>600</attention> Mana<br><attention>20</attention> Ability Haste</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -1120,6 +1171,7 @@
     },
     "2504": {
       "name": "Kaenic Rookern",
+      "description": "<stats><attention>400</attention> Health<br><attention>80</attention> Magic Resist<br><attention>100%</attention> Base Health Regen</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -1140,6 +1192,7 @@
     },
     "2508": {
       "name": "Fated Ashes",
+      "description": "<stats><attention>30</attention> Ability Power</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -1161,6 +1214,7 @@
     },
     "2510": {
       "name": "Dusk and Dawn",
+      "description": "<stats><attention>300</attention> Health<br><attention>60</attention> Ability Power<br><attention>20</attention> Ability Haste<br><attention>20%</attention> Attack Speed</stats>",
       "gold": {
         "total": 3100,
         "purchasable": true
@@ -1185,6 +1239,7 @@
     },
     "2512": {
       "name": "Fiendhunter Bolts",
+      "description": "<stats><attention>45%</attention> Attack Speed<br><attention>25%</attention> Critical Strike Chance<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 2650,
         "purchasable": true
@@ -1206,6 +1261,7 @@
     },
     "2517": {
       "name": "Endless Hunger",
+      "description": "<stats><attention>65</attention> Attack Damage<br><attention>5%</attention> Omnivamp<br><attention>20%</attention> Tenacity</stats>",
       "gold": {
         "total": 3100,
         "purchasable": true
@@ -1229,6 +1285,7 @@
     },
     "2520": {
       "name": "Bastionbreaker",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>18</attention> Lethality<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -1249,6 +1306,7 @@
     },
     "2522": {
       "name": "Actualizer",
+      "description": "<stats><attention>90</attention> Ability Power<br><attention>300</attention> Mana<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -1269,6 +1327,7 @@
     },
     "2523": {
       "name": "Hexoptics C44",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>25%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -1289,6 +1348,7 @@
     },
     "2524": {
       "name": "Bandlepipes",
+      "description": "<stats><attention>200</attention> Health<br><attention>15</attention> Ability Haste<br><attention>20</attention> Armor<br><attention>20</attention> Magic Resist</stats>",
       "gold": {
         "total": 2300,
         "purchasable": true
@@ -1313,6 +1373,7 @@
     },
     "2525": {
       "name": "Protoplasm Harness",
+      "description": "<stats><attention>600</attention> Health<br><attention>20</attention> Ability Haste</stats>",
       "gold": {
         "total": 2600,
         "purchasable": true
@@ -1334,6 +1395,7 @@
     },
     "2526": {
       "name": "Whispering Circlet",
+      "description": "<stats><attention>200</attention> Health<br><attention>8%</attention> Heal and Shield Power<br><attention>75%</attention> Base Mana Regen<br><attention>300</attention> Mana</stats>",
       "gold": {
         "total": 2250,
         "purchasable": true
@@ -1358,6 +1420,7 @@
     },
     "3003": {
       "name": "Archangel's Staff",
+      "description": "<stats><attention>70</attention> Ability Power<br><attention>600</attention> Mana<br><attention>25</attention> Ability Haste</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -1379,6 +1442,7 @@
     },
     "3004": {
       "name": "Manamune",
+      "description": "<stats><attention>35</attention> Attack Damage<br><attention>500</attention> Mana<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -1402,6 +1466,7 @@
     },
     "3006": {
       "name": "Berserker's Greaves",
+      "description": "<stats><attention>30%</attention> Attack Speed<br><attention>45</attention> Move Speed</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -1425,6 +1490,7 @@
     },
     "3008": {
       "name": "Gluttonous Greaves",
+      "description": "<stats><attention>45</attention> Move Speed<br><attention>4%</attention> Omnivamp</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -1447,6 +1513,7 @@
     },
     "3009": {
       "name": "Boots of Swiftness",
+      "description": "<stats><attention>55</attention> Move Speed</stats>",
       "gold": {
         "total": 1000,
         "purchasable": true
@@ -1467,6 +1534,7 @@
     },
     "3020": {
       "name": "Sorcerer's Shoes",
+      "description": "<stats><attention>12</attention> Magic Penetration<br><attention>45</attention> Move Speed</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -1488,6 +1556,7 @@
     },
     "3024": {
       "name": "Glacial Buckler",
+      "description": "<stats><attention>25</attention> Armor<br><attention>300</attention> Mana<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -1514,6 +1583,7 @@
     },
     "3026": {
       "name": "Guardian Angel",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>45</attention> Armor</stats>",
       "gold": {
         "total": 3200,
         "purchasable": true
@@ -1533,6 +1603,7 @@
     },
     "3031": {
       "name": "Infinity Edge",
+      "description": "<stats><attention>75</attention> Attack Damage<br><attention>25%</attention> Critical Strike Chance<br><attention>30%</attention> Critical Strike Damage</stats>",
       "gold": {
         "total": 3500,
         "purchasable": true
@@ -1553,6 +1624,7 @@
     },
     "3032": {
       "name": "Yun Tal Wildarrows",
+      "description": "<stats><attention>50</attention> Attack Damage<br><attention>45%</attention> Attack Speed<br><attention>0%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -1574,6 +1646,7 @@
     },
     "3033": {
       "name": "Mortal Reminder",
+      "description": "<stats><attention>35</attention> Attack Damage<br><attention>30%</attention> Armor Penetration<br><attention>25%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -1595,6 +1668,7 @@
     },
     "3035": {
       "name": "Last Whisper",
+      "description": "<stats><attention>20</attention> Attack Damage<br><attention>18%</attention> Armor Penetration</stats>",
       "gold": {
         "total": 1450,
         "purchasable": true
@@ -1619,6 +1693,7 @@
     },
     "3036": {
       "name": "Lord Dominik's Regards",
+      "description": "<stats><attention>35</attention> Attack Damage<br><attention>35%</attention> Armor Penetration<br><attention>25%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 3300,
         "purchasable": true
@@ -1639,6 +1714,7 @@
     },
     "3041": {
       "name": "Mejai's Soulstealer",
+      "description": "<stats><attention>20</attention> Ability Power<br><attention>100</attention> Health</stats>",
       "gold": {
         "total": 1500,
         "purchasable": true
@@ -1658,6 +1734,7 @@
     },
     "3044": {
       "name": "Phage",
+      "description": "<stats><attention>15</attention> Attack Damage<br><attention>200</attention> Health</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -1685,6 +1762,7 @@
     },
     "3046": {
       "name": "Phantom Dancer",
+      "description": "<stats><attention>65%</attention> Attack Speed<br><attention>25%</attention> Critical Strike Chance<br><attention>10%</attention> Move Speed</stats>",
       "gold": {
         "total": 2650,
         "purchasable": true
@@ -1706,6 +1784,7 @@
     },
     "3047": {
       "name": "Plated Steelcaps",
+      "description": "<stats><attention>25</attention> Armor<br><attention>45</attention> Move Speed</stats>",
       "gold": {
         "total": 1200,
         "purchasable": true
@@ -1728,6 +1807,7 @@
     },
     "3050": {
       "name": "Zeke's Convergence",
+      "description": "<stats><attention>300</attention> Health<br><attention>25</attention> Armor<br><attention>25</attention> Magic Resist<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2200,
         "purchasable": true
@@ -1750,6 +1830,7 @@
     },
     "3051": {
       "name": "Hearthbound Axe",
+      "description": "<stats><attention>20</attention> Attack Damage<br><attention>20%</attention> Attack Speed</stats>",
       "gold": {
         "total": 1200,
         "purchasable": true
@@ -1775,6 +1856,7 @@
     },
     "3053": {
       "name": "Sterak's Gage",
+      "description": "<stats><attention>400</attention> Health<br><attention>20%</attention> Tenacity</stats>",
       "gold": {
         "total": 3200,
         "purchasable": true
@@ -1796,6 +1878,7 @@
     },
     "3057": {
       "name": "Sheen",
+      "description": "<stats><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -1822,6 +1905,7 @@
     },
     "3065": {
       "name": "Spirit Visage",
+      "description": "<stats><attention>400</attention> Health<br><attention>50</attention> Magic Resist<br><attention>10</attention> Ability Haste<br><attention>100%</attention> Base Health Regen</stats>",
       "gold": {
         "total": 2700,
         "purchasable": true
@@ -1844,6 +1928,7 @@
     },
     "3066": {
       "name": "Winged Moonplate",
+      "description": "<stats><attention>200</attention> Health<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 800,
         "purchasable": true
@@ -1869,6 +1954,7 @@
     },
     "3067": {
       "name": "Kindlegem",
+      "description": "<stats><attention>200</attention> Health<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 800,
         "purchasable": true
@@ -1924,6 +2010,7 @@
     },
     "3068": {
       "name": "Sunfire Aegis",
+      "description": "<stats><attention>350</attention> Health<br><attention>50</attention> Armor<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -1946,6 +2033,7 @@
     },
     "3070": {
       "name": "Tear of the Goddess",
+      "description": "<stats><attention>240</attention> Mana</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -1966,6 +2054,7 @@
     },
     "3071": {
       "name": "Black Cleaver",
+      "description": "<stats><attention>45</attention> Attack Damage<br><attention>400</attention> Health<br><attention>20</attention> Ability Haste</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -1991,6 +2080,7 @@
     },
     "3072": {
       "name": "Bloodthirster",
+      "description": "<stats><attention>80</attention> Attack Damage<br><attention>15%</attention> Life Steal</stats>",
       "gold": {
         "total": 3400,
         "purchasable": true
@@ -2011,6 +2101,7 @@
     },
     "3073": {
       "name": "Experimental Hexplate",
+      "description": "<stats><attention>40</attention> Attack Damage<br><attention>20%</attention> Attack Speed<br><attention>450</attention> Health</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -2035,6 +2126,7 @@
     },
     "3074": {
       "name": "Ravenous Hydra",
+      "description": "<stats><attention>65</attention> Attack Damage<br><attention>15</attention> Ability Haste<br><attention>12%</attention> Life Steal</stats>",
       "gold": {
         "total": 3300,
         "purchasable": true
@@ -2058,6 +2150,7 @@
     },
     "3075": {
       "name": "Thornmail",
+      "description": "<stats><attention>150</attention> Health<br><attention>75</attention> Armor</stats>",
       "gold": {
         "total": 2450,
         "purchasable": true
@@ -2078,6 +2171,7 @@
     },
     "3076": {
       "name": "Bramble Vest",
+      "description": "<stats><attention>30</attention> Armor</stats>",
       "gold": {
         "total": 800,
         "purchasable": true
@@ -2100,6 +2194,7 @@
     },
     "3077": {
       "name": "Tiamat",
+      "description": "<stats><attention>25</attention> Attack Damage</stats>",
       "gold": {
         "total": 1200,
         "purchasable": true
@@ -2125,6 +2220,7 @@
     },
     "3078": {
       "name": "Trinity Force",
+      "description": "<stats><attention>36</attention> Attack Damage<br><attention>30%</attention> Attack Speed<br><attention>333</attention> Health<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 3333,
         "purchasable": true
@@ -2150,6 +2246,7 @@
     },
     "3082": {
       "name": "Warden's Mail",
+      "description": "<stats><attention>40</attention> Armor</stats>",
       "gold": {
         "total": 1000,
         "purchasable": true
@@ -2173,6 +2270,7 @@
     },
     "3083": {
       "name": "Warmog's Armor",
+      "description": "<stats><attention>1000</attention> Health<br><attention>100%</attention> Base Health Regen</stats>",
       "gold": {
         "total": 3100,
         "purchasable": true
@@ -2193,6 +2291,7 @@
     },
     "3084": {
       "name": "Heartsteel",
+      "description": "<stats><attention>900</attention> Health<br><attention>100%</attention> Base Health Regen</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -2213,6 +2312,7 @@
     },
     "3085": {
       "name": "Runaan's Hurricane",
+      "description": "<stats><attention>40%</attention> Attack Speed<br><attention>25%</attention> Critical Strike Chance<br><attention>5%</attention> Move Speed</stats>",
       "gold": {
         "total": 2650,
         "purchasable": true
@@ -2234,6 +2334,7 @@
     },
     "3086": {
       "name": "Zeal",
+      "description": "<stats><attention>15%</attention> Attack Speed<br><attention>15%</attention> Critical Strike Chance<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 1200,
         "purchasable": true
@@ -2263,6 +2364,7 @@
     },
     "3087": {
       "name": "Statikk Shiv",
+      "description": "<stats><attention>45</attention> Attack Damage<br><attention>45</attention> Ability Power<br><attention>30%</attention> Attack Speed<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -2286,6 +2388,7 @@
     },
     "3089": {
       "name": "Rabadon's Deathcap",
+      "description": "<stats><attention>130</attention> Ability Power</stats>",
       "gold": {
         "total": 3500,
         "purchasable": true
@@ -2304,6 +2407,7 @@
     },
     "3091": {
       "name": "Wit's End",
+      "description": "<stats><attention>50%</attention> Attack Speed<br><attention>45</attention> Magic Resist<br><attention>20%</attention> Tenacity</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -2326,6 +2430,7 @@
     },
     "3094": {
       "name": "Rapid Firecannon",
+      "description": "<stats><attention>35%</attention> Attack Speed<br><attention>25%</attention> Critical Strike Chance<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 2650,
         "purchasable": true
@@ -2346,6 +2451,7 @@
     },
     "3095": {
       "name": "Stormrazor",
+      "description": "<stats><attention>50</attention> Attack Damage<br><attention>25%</attention> Attack Speed<br><attention>25%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 3200,
         "purchasable": true
@@ -2368,6 +2474,7 @@
     },
     "3100": {
       "name": "Lich Bane",
+      "description": "<stats><attention>100</attention> Ability Power<br><attention>6%</attention> Move Speed<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -2390,6 +2497,7 @@
     },
     "3102": {
       "name": "Banshee's Veil",
+      "description": "<stats><attention>105</attention> Ability Power<br><attention>40</attention> Magic Resist</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -2409,6 +2517,7 @@
     },
     "3107": {
       "name": "Redemption",
+      "description": "<stats><attention>30</attention> Ability Power<br><attention>15</attention> Ability Haste<br><attention>100%</attention> Base Mana Regen<br><attention>10%</attention> Heal and Shield Power</stats>",
       "gold": {
         "total": 2300,
         "purchasable": true
@@ -2430,6 +2539,7 @@
     },
     "3108": {
       "name": "Fiendish Codex",
+      "description": "<stats><attention>25</attention> Ability Power<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 850,
         "purchasable": true
@@ -2466,6 +2576,7 @@
     },
     "3109": {
       "name": "Knight's Vow",
+      "description": "<stats><attention>200</attention> Health<br><attention>40</attention> Armor<br><attention>10</attention> Ability Haste<br><attention>100%</attention> Base Health Regen</stats>",
       "gold": {
         "total": 2300,
         "purchasable": true
@@ -2491,6 +2602,7 @@
     },
     "3110": {
       "name": "Frozen Heart",
+      "description": "<stats><attention>75</attention> Armor<br><attention>400</attention> Mana<br><attention>20</attention> Ability Haste</stats>",
       "gold": {
         "total": 2500,
         "purchasable": true
@@ -2513,6 +2625,7 @@
     },
     "3111": {
       "name": "Mercury's Treads",
+      "description": "<stats><attention>20</attention> Magic Resist<br><attention>45</attention> Move Speed<br><attention>30%</attention> Tenacity</stats>",
       "gold": {
         "total": 1250,
         "purchasable": true
@@ -2536,6 +2649,7 @@
     },
     "3112": {
       "name": "Guardian's Orb",
+      "description": "<stats><attention>50</attention> Ability Power<br><attention>150</attention> Health</stats>",
       "gold": {
         "total": 950,
         "purchasable": true
@@ -2552,6 +2666,7 @@
     },
     "3113": {
       "name": "Aether Wisp",
+      "description": "<stats><attention>30</attention> Ability Power<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -2581,6 +2696,7 @@
     },
     "3114": {
       "name": "Forbidden Idol",
+      "description": "<stats><attention>50%</attention> Base Mana Regen<br><attention>8%</attention> Heal and Shield Power</stats>",
       "gold": {
         "total": 600,
         "purchasable": true
@@ -2615,6 +2731,7 @@
     },
     "3115": {
       "name": "Nashor's Tooth",
+      "description": "<stats><attention>80</attention> Ability Power<br><attention>50%</attention> Attack Speed<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -2637,6 +2754,7 @@
     },
     "3116": {
       "name": "Rylai's Crystal Scepter",
+      "description": "<stats><attention>65</attention> Ability Power<br><attention>400</attention> Health</stats>",
       "gold": {
         "total": 2600,
         "purchasable": true
@@ -2658,6 +2776,7 @@
     },
     "3118": {
       "name": "Malignance",
+      "description": "<stats><attention>90</attention> Ability Power<br><attention>600</attention> Mana<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2700,
         "purchasable": true
@@ -2678,6 +2797,7 @@
     },
     "3119": {
       "name": "Winter's Approach",
+      "description": "<stats><attention>550</attention> Health<br><attention>500</attention> Mana<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2400,
         "purchasable": true
@@ -2699,6 +2819,7 @@
     },
     "3123": {
       "name": "Executioner's Calling",
+      "description": "<stats><attention>15</attention> Attack Damage</stats>",
       "gold": {
         "total": 800,
         "purchasable": true
@@ -2720,6 +2841,7 @@
     },
     "3124": {
       "name": "Guinsoo's Rageblade",
+      "description": "<stats><attention>30</attention> Attack Damage<br><attention>30</attention> Ability Power<br><attention>25%</attention> Attack Speed</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -2742,6 +2864,7 @@
     },
     "3133": {
       "name": "Caulfield's Warhammer",
+      "description": "<stats><attention>20</attention> Attack Damage<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 1050,
         "purchasable": true
@@ -2784,6 +2907,7 @@
     },
     "3134": {
       "name": "Serrated Dirk",
+      "description": "<stats><attention>20</attention> Attack Damage<br><attention>10</attention> Lethality</stats>",
       "gold": {
         "total": 1000,
         "purchasable": true
@@ -2819,6 +2943,7 @@
     },
     "3135": {
       "name": "Void Staff",
+      "description": "<stats><attention>95</attention> Ability Power<br><attention>40%</attention> Magic Penetration</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -2838,6 +2963,7 @@
     },
     "3137": {
       "name": "Cryptbloom",
+      "description": "<stats><attention>75</attention> Ability Power<br><attention>30%</attention> Magic Penetration<br><attention>20</attention> Ability Haste</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -2859,6 +2985,7 @@
     },
     "3139": {
       "name": "Mercurial Scimitar",
+      "description": "<stats><attention>50</attention> Attack Damage<br><attention>35</attention> Magic Resist<br><attention>10%</attention> Life Steal</stats>",
       "gold": {
         "total": 3200,
         "purchasable": true
@@ -2883,6 +3010,7 @@
     },
     "3140": {
       "name": "Quicksilver Sash",
+      "description": "<stats><attention>30</attention> Magic Resist</stats>",
       "gold": {
         "total": 1300,
         "purchasable": true
@@ -2905,6 +3033,7 @@
     },
     "3142": {
       "name": "Youmuu's Ghostblade",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>18</attention> Lethality<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -2927,6 +3056,7 @@
     },
     "3143": {
       "name": "Randuin's Omen",
+      "description": "<stats><attention>350</attention> Health<br><attention>75</attention> Armor</stats>",
       "gold": {
         "total": 2700,
         "purchasable": true
@@ -2948,6 +3078,7 @@
     },
     "3144": {
       "name": "Scout's Slingshot",
+      "description": "<stats><attention>20%</attention> Attack Speed</stats>",
       "gold": {
         "total": 600,
         "purchasable": true
@@ -2974,6 +3105,7 @@
     },
     "3145": {
       "name": "Hextech Alternator",
+      "description": "<stats><attention>45</attention> Ability Power</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -3000,6 +3132,7 @@
     },
     "3146": {
       "name": "Hextech Gunblade",
+      "description": "<stats><attention>80</attention> Ability Power<br><attention>40</attention> Attack Damage<br><attention>10%</attention> Omnivamp</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -3023,6 +3156,7 @@
     },
     "3147": {
       "name": "Haunting Guise",
+      "description": "<stats><attention>30</attention> Ability Power<br><attention>200</attention> Health</stats>",
       "gold": {
         "total": 1300,
         "purchasable": true
@@ -3047,6 +3181,7 @@
     },
     "3152": {
       "name": "Hextech Rocketbelt",
+      "description": "<stats><attention>60</attention> Ability Power<br><attention>350</attention> Health<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2650,
         "purchasable": true
@@ -3071,6 +3206,7 @@
     },
     "3153": {
       "name": "Blade of The Ruined King",
+      "description": "<stats><attention>40</attention> Attack Damage<br><attention>25%</attention> Attack Speed<br><attention>10%</attention> Life Steal</stats>",
       "gold": {
         "total": 3200,
         "purchasable": true
@@ -3094,6 +3230,7 @@
     },
     "3155": {
       "name": "Hexdrinker",
+      "description": "<stats><attention>25</attention> Attack Damage<br><attention>25</attention> Magic Resist</stats>",
       "gold": {
         "total": 1300,
         "purchasable": true
@@ -3117,6 +3254,7 @@
     },
     "3156": {
       "name": "Maw of Malmortius",
+      "description": "<stats><attention>60</attention> Attack Damage<br><attention>15</attention> Ability Haste<br><attention>40</attention> Magic Resist</stats>",
       "gold": {
         "total": 3100,
         "purchasable": true
@@ -3139,6 +3277,7 @@
     },
     "3157": {
       "name": "Zhonya's Hourglass",
+      "description": "<stats><attention>105</attention> Ability Power<br><attention>50</attention> Armor</stats>",
       "gold": {
         "total": 3250,
         "purchasable": true
@@ -3159,6 +3298,7 @@
     },
     "3158": {
       "name": "Ionian Boots of Lucidity",
+      "description": "<stats><attention>10</attention> Ability Haste<br><attention>45</attention> Move Speed</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -3181,6 +3321,7 @@
     },
     "3161": {
       "name": "Spear of Shojin",
+      "description": "<stats><attention>45</attention> Attack Damage<br><attention>450</attention> Health</stats>",
       "gold": {
         "total": 3100,
         "purchasable": true
@@ -3202,6 +3343,7 @@
     },
     "3165": {
       "name": "Morellonomicon",
+      "description": "<stats><attention>75</attention> Ability Power<br><attention>350</attention> Health<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2850,
         "purchasable": true
@@ -3224,6 +3366,7 @@
     },
     "3168": {
       "name": "Immortal Path",
+      "description": "<stats><attention>45</attention> Move Speed<br><attention>4%</attention> Omnivamp</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -3243,6 +3386,7 @@
     },
     "3170": {
       "name": "Swiftmarch",
+      "description": "<stats><attention>65</attention> Move Speed</stats>",
       "gold": {
         "total": 1000,
         "purchasable": true
@@ -3260,6 +3404,7 @@
     },
     "3171": {
       "name": "Crimson Lucidity",
+      "description": "<stats><attention>20</attention> Ability Haste<br><attention>45</attention> Move Speed</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -3278,6 +3423,7 @@
     },
     "3172": {
       "name": "Gunmetal Greaves",
+      "description": "<stats><attention>45%</attention> Attack Speed<br><attention>45</attention> Move Speed<br><attention>5%</attention> Life Steal</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -3297,6 +3443,7 @@
     },
     "3173": {
       "name": "Chainlaced Crushers",
+      "description": "<stats><attention>25</attention> Magic Resist<br><attention>45</attention> Move Speed<br><attention>30%</attention> Tenacity</stats>",
       "gold": {
         "total": 1250,
         "purchasable": true
@@ -3317,6 +3464,7 @@
     },
     "3174": {
       "name": "Armored Advance",
+      "description": "<stats><attention>35</attention> Armor<br><attention>45</attention> Move Speed</stats>",
       "gold": {
         "total": 1200,
         "purchasable": true
@@ -3335,6 +3483,7 @@
     },
     "3175": {
       "name": "Spellslinger's Shoes",
+      "description": "<stats><attention>20</attention> Magic Penetration<br><attention>8%</attention> Magic Penetration<br><attention>45</attention> Move Speed</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -3353,6 +3502,7 @@
     },
     "3177": {
       "name": "Guardian's Blade",
+      "description": "<stats><attention>30</attention> Attack Damage<br><attention>150</attention> Health<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 950,
         "purchasable": true
@@ -3369,6 +3519,7 @@
     },
     "3179": {
       "name": "Umbral Glaive",
+      "description": "<stats><attention>60</attention> Attack Damage<br><attention>18</attention> Lethality<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -3391,6 +3542,7 @@
     },
     "3181": {
       "name": "Hullbreaker",
+      "description": "<stats><attention>40</attention> Attack Damage<br><attention>500</attention> Health<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -3412,6 +3564,7 @@
     },
     "3184": {
       "name": "Guardian's Hammer",
+      "description": "<stats><attention>25</attention> Attack Damage<br><attention>150</attention> Health<br><attention>5%</attention> Life Steal</stats>",
       "gold": {
         "total": 950,
         "purchasable": true
@@ -3428,6 +3581,7 @@
     },
     "3190": {
       "name": "Locket of the Iron Solari",
+      "description": "<stats><attention>200</attention> Health<br><attention>30</attention> Armor<br><attention>30</attention> Magic Resist<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2200,
         "purchasable": true
@@ -3453,6 +3607,7 @@
     },
     "3211": {
       "name": "Spectre's Cowl",
+      "description": "<stats><attention>200</attention> Health<br><attention>35</attention> Magic Resist<br><attention>100%</attention> Base Health Regen</stats>",
       "gold": {
         "total": 1250,
         "purchasable": true
@@ -3479,6 +3634,7 @@
     },
     "3222": {
       "name": "Mikael's Blessing",
+      "description": "<stats><attention>250</attention> Health<br><attention>100%</attention> Base Mana Regen<br><attention>12%</attention> Heal and Shield Power<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2300,
         "purchasable": true
@@ -3502,6 +3658,7 @@
     },
     "323003": {
       "name": "Archangel's Staff",
+      "description": "<stats><attention>70</attention> Ability Power<br><attention>600</attention> Mana<br><attention>25</attention> Ability Haste</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -3523,6 +3680,7 @@
     },
     "3302": {
       "name": "Terminus",
+      "description": "<stats><attention>30</attention> Attack Damage<br><attention>35%</attention> Attack Speed</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -3545,6 +3703,7 @@
     },
     "3330": {
       "name": "Scarecrow Effigy",
+      "description": "<stats></stats>",
       "gold": {
         "total": 0,
         "purchasable": true
@@ -3563,6 +3722,7 @@
     },
     "3340": {
       "name": "Stealth Ward",
+      "description": "<stats></stats>",
       "gold": {
         "total": 0,
         "purchasable": true
@@ -3580,6 +3740,7 @@
     },
     "3363": {
       "name": "Farsight Alteration",
+      "description": "<stats></stats>",
       "gold": {
         "total": 0,
         "purchasable": true
@@ -3595,6 +3756,7 @@
     },
     "3364": {
       "name": "Oracle Lens",
+      "description": "<stats></stats>",
       "gold": {
         "total": 0,
         "purchasable": true
@@ -3610,6 +3772,7 @@
     },
     "3504": {
       "name": "Ardent Censer",
+      "description": "<stats><attention>45</attention> Ability Power<br><attention>10%</attention> Heal and Shield Power<br><attention>125%</attention> Base Mana Regen<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 2200,
         "purchasable": true
@@ -3631,6 +3794,7 @@
     },
     "3508": {
       "name": "Essence Reaver",
+      "description": "<stats><attention>50</attention> Attack Damage<br><attention>20</attention> Ability Haste<br><attention>25%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 3050,
         "purchasable": true
@@ -3655,6 +3819,7 @@
     },
     "3599": {
       "name": "Kalista's Black Spear",
+      "description": "<stats></stats>",
       "gold": {
         "total": 0,
         "purchasable": true
@@ -3669,6 +3834,7 @@
     },
     "3600": {
       "name": "Kalista's Black Spear",
+      "description": "<stats></stats>",
       "gold": {
         "total": 0,
         "purchasable": true
@@ -3683,6 +3849,7 @@
     },
     "3742": {
       "name": "Dead Man's Plate",
+      "description": "<stats><attention>350</attention> Health<br><attention>55</attention> Armor<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -3705,6 +3872,7 @@
     },
     "3748": {
       "name": "Titanic Hydra",
+      "description": "<stats><attention>40</attention> Attack Damage<br><attention>600</attention> Health</stats>",
       "gold": {
         "total": 3300,
         "purchasable": true
@@ -3727,6 +3895,7 @@
     },
     "3801": {
       "name": "Crystalline Bracer",
+      "description": "<stats><attention>200</attention> Health<br><attention>100%</attention> Base Health Regen</stats>",
       "gold": {
         "total": 800,
         "purchasable": true
@@ -3750,6 +3919,7 @@
     },
     "3802": {
       "name": "Lost Chapter",
+      "description": "<stats><attention>40</attention> Ability Power<br><attention>300</attention> Mana<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 1200,
         "purchasable": true
@@ -3783,6 +3953,7 @@
     },
     "3803": {
       "name": "Catalyst of Aeons",
+      "description": "<stats><attention>300</attention> Health<br><attention>375</attention> Mana</stats>",
       "gold": {
         "total": 1300,
         "purchasable": true
@@ -3810,6 +3981,7 @@
     },
     "3814": {
       "name": "Edge of Night",
+      "description": "<stats><attention>50</attention> Attack Damage<br><attention>15</attention> Lethality<br><attention>250</attention> Health</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -3847,6 +4019,7 @@
     },
     "3869": {
       "name": "Celestial Opposition",
+      "description": "<stats><attention>200</attention> Health<br><attention>75%</attention> Base Health Regen<br><attention>75%</attention> Base Mana Regen<br><attention>9</attention> Gold Per 10 Seconds</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -3869,6 +4042,7 @@
     },
     "3870": {
       "name": "Dream Maker",
+      "description": "<stats><attention>200</attention> Health<br><attention>75%</attention> Base Health Regen<br><attention>75%</attention> Base Mana Regen<br><attention>9</attention> Gold Per 10 Seconds</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -3891,6 +4065,7 @@
     },
     "3871": {
       "name": "Zaz'Zak's Realmspike",
+      "description": "<stats><attention>200</attention> Health<br><attention>75%</attention> Base Health Regen<br><attention>75%</attention> Base Mana Regen<br><attention>9</attention> Gold Per 10 Seconds</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -3913,6 +4088,7 @@
     },
     "3876": {
       "name": "Solstice Sleigh",
+      "description": "<stats><attention>200</attention> Health<br><attention>75%</attention> Base Health Regen<br><attention>75%</attention> Base Mana Regen<br><attention>9</attention> Gold Per 10 Seconds</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -3935,6 +4111,7 @@
     },
     "3877": {
       "name": "Bloodsong",
+      "description": "<stats><attention>200</attention> Health<br><attention>75%</attention> Base Health Regen<br><attention>75%</attention> Base Mana Regen<br><attention>9</attention> Gold Per 10 Seconds</stats>",
       "gold": {
         "total": 400,
         "purchasable": true
@@ -3970,6 +4147,7 @@
     },
     "3902": {
       "name": "<rarityLegendary>Death's Daughter</rarityLegendary><br><subtitleLeft><silver>500 Silver Serpents</silver></subtitleLeft>",
+      "description": "<stats></stats>",
       "gold": {
         "total": 0,
         "purchasable": false
@@ -3983,6 +4161,7 @@
     },
     "3903": {
       "name": "<rarityLegendary>Raise Morale</rarityLegendary><br><subtitleLeft><silver>500 Silver Serpents</silver></subtitleLeft>",
+      "description": "<stats></stats>",
       "gold": {
         "total": 0,
         "purchasable": false
@@ -3996,6 +4175,7 @@
     },
     "3916": {
       "name": "Oblivion Orb",
+      "description": "<stats><attention>25</attention> Ability Power</stats>",
       "gold": {
         "total": 800,
         "purchasable": true
@@ -4018,6 +4198,7 @@
     },
     "4005": {
       "name": "Imperial Mandate",
+      "description": "<stats><attention>60</attention> Ability Power<br><attention>15</attention> Ability Haste<br><attention>150%</attention> Base Mana Regen</stats>",
       "gold": {
         "total": 2400,
         "purchasable": true
@@ -4040,6 +4221,7 @@
     },
     "4401": {
       "name": "Force of Nature",
+      "description": "<stats><attention>400</attention> Health<br><attention>55</attention> Magic Resist<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -4061,6 +4243,7 @@
     },
     "4628": {
       "name": "Horizon Focus",
+      "description": "<stats><attention>75</attention> Ability Power<br><attention>25</attention> Ability Haste</stats>",
       "gold": {
         "total": 2700,
         "purchasable": true
@@ -4081,6 +4264,7 @@
     },
     "4629": {
       "name": "Cosmic Drive",
+      "description": "<stats><attention>70</attention> Ability Power<br><attention>350</attention> Health<br><attention>25</attention> Ability Haste<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -4103,6 +4287,7 @@
     },
     "4630": {
       "name": "Blighting Jewel",
+      "description": "<stats><attention>25</attention> Ability Power<br><attention>13%</attention> Magic Penetration</stats>",
       "gold": {
         "total": 1100,
         "purchasable": true
@@ -4125,6 +4310,7 @@
     },
     "4632": {
       "name": "Verdant Barrier",
+      "description": "<stats><attention>40</attention> Ability Power<br><attention>25</attention> Magic Resist</stats>",
       "gold": {
         "total": 1600,
         "purchasable": true
@@ -4148,6 +4334,7 @@
     },
     "4633": {
       "name": "Riftmaker",
+      "description": "<stats><attention>70</attention> Ability Power<br><attention>350</attention> Health<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 3100,
         "purchasable": true
@@ -4169,6 +4356,7 @@
     },
     "4642": {
       "name": "Bandleglass Mirror",
+      "description": "<stats><attention>20</attention> Ability Power<br><attention>100%</attention> Base Mana Regen<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -4201,6 +4389,7 @@
     },
     "4645": {
       "name": "Shadowflame",
+      "description": "<stats><attention>110</attention> Ability Power<br><attention>15</attention> Magic Penetration</stats>",
       "gold": {
         "total": 3200,
         "purchasable": true
@@ -4220,6 +4409,7 @@
     },
     "4646": {
       "name": "Stormsurge",
+      "description": "<stats><attention>90</attention> Ability Power<br><attention>15</attention> Magic Penetration<br><attention>6%</attention> Move Speed</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -4241,6 +4431,7 @@
     },
     "6333": {
       "name": "Death's Dance",
+      "description": "<stats><attention>60</attention> Attack Damage<br><attention>50</attention> Armor<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 3300,
         "purchasable": true
@@ -4262,6 +4453,7 @@
     },
     "6609": {
       "name": "Chempunk Chainsword",
+      "description": "<stats><attention>45</attention> Attack Damage<br><attention>450</attention> Health<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -4284,6 +4476,7 @@
     },
     "6610": {
       "name": "Sundered Sky",
+      "description": "<stats><attention>40</attention> Attack Damage<br><attention>400</attention> Health<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 3100,
         "purchasable": true
@@ -4305,6 +4498,7 @@
     },
     "6616": {
       "name": "Staff of Flowing Water",
+      "description": "<stats><attention>35</attention> Ability Power<br><attention>10%</attention> Heal and Shield Power<br><attention>125%</attention> Base Mana Regen<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2250,
         "purchasable": true
@@ -4326,6 +4520,7 @@
     },
     "6617": {
       "name": "Moonstone Renewer",
+      "description": "<stats><attention>25</attention> Ability Power<br><attention>200</attention> Health<br><attention>20</attention> Ability Haste<br><attention>125%</attention> Base Mana Regen</stats>",
       "gold": {
         "total": 2200,
         "purchasable": true
@@ -4348,6 +4543,7 @@
     },
     "6620": {
       "name": "Echoes of Helia",
+      "description": "<stats><attention>35</attention> Ability Power<br><attention>200</attention> Health<br><attention>20</attention> Ability Haste<br><attention>125%</attention> Base Mana Regen</stats>",
       "gold": {
         "total": 2200,
         "purchasable": true
@@ -4370,6 +4566,7 @@
     },
     "6621": {
       "name": "Dawncore",
+      "description": "<stats><attention>45</attention> Ability Power<br><attention>16%</attention> Heal and Shield Power<br><attention>100%</attention> Base Mana Regen</stats>",
       "gold": {
         "total": 2500,
         "purchasable": true
@@ -4390,6 +4587,7 @@
     },
     "6631": {
       "name": "Stridebreaker",
+      "description": "<stats><attention>40</attention> Attack Damage<br><attention>25%</attention> Attack Speed<br><attention>450</attention> Health</stats>",
       "gold": {
         "total": 3300,
         "purchasable": true
@@ -4412,6 +4610,7 @@
     },
     "6653": {
       "name": "Liandry's Torment",
+      "description": "<stats><attention>60</attention> Ability Power<br><attention>300</attention> Health</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -4431,6 +4630,7 @@
     },
     "6655": {
       "name": "Luden's Echo",
+      "description": "<stats><attention>100</attention> Ability Power<br><attention>600</attention> Mana<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2750,
         "purchasable": true
@@ -4452,6 +4652,7 @@
     },
     "6657": {
       "name": "Rod of Ages",
+      "description": "<stats><attention>45</attention> Ability Power<br><attention>350</attention> Health<br><attention>500</attention> Mana</stats>",
       "gold": {
         "total": 2600,
         "purchasable": true
@@ -4474,6 +4675,7 @@
     },
     "6660": {
       "name": "Bami's Cinder",
+      "description": "<stats><attention>150</attention> Health<br><attention>5</attention> Ability Haste</stats>",
       "gold": {
         "total": 900,
         "purchasable": true
@@ -4497,6 +4699,7 @@
     },
     "6662": {
       "name": "Iceborn Gauntlet",
+      "description": "<stats><attention>300</attention> Health<br><attention>50</attention> Armor<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -4521,6 +4724,7 @@
     },
     "6664": {
       "name": "Hollow Radiance",
+      "description": "<stats><attention>400</attention> Health<br><attention>40</attention> Magic Resist<br><attention>10</attention> Ability Haste<br><attention>100%</attention> Base Health Regen</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -4544,6 +4748,7 @@
     },
     "6665": {
       "name": "Jak'Sho, The Protean",
+      "description": "<stats><attention>350</attention> Health<br><attention>45</attention> Armor<br><attention>45</attention> Magic Resist</stats>",
       "gold": {
         "total": 3200,
         "purchasable": true
@@ -4566,6 +4771,7 @@
     },
     "6670": {
       "name": "Noonquiver",
+      "description": "<stats><attention>15</attention> Attack Damage<br><attention>20%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 1300,
         "purchasable": true
@@ -4590,6 +4796,7 @@
     },
     "6672": {
       "name": "Kraken Slayer",
+      "description": "<stats><attention>45</attention> Attack Damage<br><attention>40%</attention> Attack Speed<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -4612,6 +4819,7 @@
     },
     "6673": {
       "name": "Immortal Shieldbow",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>25%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -4631,6 +4839,7 @@
     },
     "6675": {
       "name": "Navori Flickerblade",
+      "description": "<stats><attention>40%</attention> Attack Speed<br><attention>25%</attention> Critical Strike Chance<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 2650,
         "purchasable": true
@@ -4652,6 +4861,7 @@
     },
     "6676": {
       "name": "The Collector",
+      "description": "<stats><attention>50</attention> Attack Damage<br><attention>10</attention> Lethality<br><attention>25%</attention> Critical Strike Chance</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -4673,6 +4883,7 @@
     },
     "6690": {
       "name": "Rectrix",
+      "description": "<stats><attention>15</attention> Attack Damage<br><attention>4%</attention> Move Speed</stats>",
       "gold": {
         "total": 775,
         "purchasable": true
@@ -4697,6 +4908,7 @@
     },
     "6692": {
       "name": "Eclipse",
+      "description": "<stats><attention>60</attention> Attack Damage<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -4718,6 +4930,7 @@
     },
     "6694": {
       "name": "Serylda's Grudge",
+      "description": "<stats><attention>45</attention> Attack Damage<br><attention>35%</attention> Armor Penetration<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -4739,6 +4952,7 @@
     },
     "6695": {
       "name": "Serpent's Fang",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>15</attention> Lethality</stats>",
       "gold": {
         "total": 2500,
         "purchasable": true
@@ -4758,6 +4972,7 @@
     },
     "6696": {
       "name": "Axiom Arc",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>18</attention> Lethality<br><attention>20</attention> Ability Haste</stats>",
       "gold": {
         "total": 2750,
         "purchasable": true
@@ -4778,6 +4993,7 @@
     },
     "6697": {
       "name": "Hubris",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>18</attention> Lethality<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2800,
         "purchasable": true
@@ -4800,6 +5016,7 @@
     },
     "6698": {
       "name": "Profane Hydra",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>18</attention> Lethality<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 2850,
         "purchasable": true
@@ -4822,6 +5039,7 @@
     },
     "6699": {
       "name": "Voltaic Cyclosword",
+      "description": "<stats><attention>55</attention> Attack Damage<br><attention>10</attention> Lethality<br><attention>10</attention> Ability Haste</stats>",
       "gold": {
         "total": 3000,
         "purchasable": true
@@ -4858,6 +5076,7 @@
     },
     "8010": {
       "name": "Bloodletter's Curse",
+      "description": "<stats><attention>65</attention> Ability Power<br><attention>400</attention> Health<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2900,
         "purchasable": true
@@ -4879,6 +5098,7 @@
     },
     "8020": {
       "name": "Abyssal Mask",
+      "description": "<stats><attention>350</attention> Health<br><attention>45</attention> Magic Resist<br><attention>15</attention> Ability Haste</stats>",
       "gold": {
         "total": 2650,
         "purchasable": true
