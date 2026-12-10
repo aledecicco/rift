@@ -24,6 +24,7 @@ use std::time::Duration;
 
 use builds::BuildView;
 use ddragon::{Catalog, ChampionDetail, GameData};
+use futures_util::future::join_all;
 use lcu::champ_select::ChampSelect;
 use lcu::import::Rest;
 use lcu::live::{LiveGame, LivePlayer};
@@ -208,6 +209,31 @@ impl AppState {
         let detail = ddragon::fetch_champion(&self.http, &self.ddragon_url, &catalog.version, slug).await?;
         self.champions.lock().await.insert(slug.to_owned(), detail.clone());
         Ok(detail)
+    }
+
+    /// The skin whose art shows `skin` of the champion `slug`, as a chroma has no art of its own.
+    /// `None` when Data Dragon cannot say, so no art that does not exist is asked for.
+    async fn skin_art(&self, slug: Option<&str>, skin: Option<u16>) -> Option<u16> {
+        let skin = skin?;
+        Some(self.champion(slug?).await.ok()?.skins.art(skin))
+    }
+
+    /// Each player of the running game in the skin whose art shows theirs.
+    async fn show_skins(&self, players: &mut [LivePlayer]) {
+        let shown = join_all(players.iter().map(|p| self.skin_art(Some(&p.champion), p.skin))).await;
+        for (player, skin) in players.iter_mut().zip(shown) {
+            player.skin = skin;
+        }
+    }
+
+    /// Each teammate in champion select in the skin whose art shows theirs.
+    async fn show_select_skins(&self, select: &mut ChampSelect) {
+        let catalog = self.catalog().await.ok();
+        let slug = |id: Option<ChampionId>| Some(catalog?.champions.iter().find(|c| Some(c.id) == id)?.slug.as_str());
+        let shown = join_all(select.allies.iter().map(|p| self.skin_art(slug(p.champion), p.skin))).await;
+        for (player, skin) in select.allies.iter_mut().zip(shown) {
+            player.skin = skin;
+        }
     }
 
     async fn profile(&self, region: Region, riot_id: &str) -> Result<profiles::ProfileView, Error> {
@@ -902,13 +928,53 @@ fn browser_args(from_env: Option<&str>) -> String {
 
 /// Keeps the current champion select and emits `champ-select` on each change, for the app's life.
 fn follow_champ_select(handle: tauri::AppHandle) {
+    let (sessions, mut changes) = tokio::sync::watch::channel(None);
     tauri::async_runtime::spawn(client::watch(lcu::client::lockfile_path(), Duration::from_secs(2), move |select| {
-        if let Ok(mut current) = handle.state::<LiveClient>().0.lock() {
-            current.clone_from(&select);
-        }
-        // Only fails once the app is closing.
-        let _ = handle.emit("champ-select", select);
+        sessions.send_replace(select);
     }));
+    tauri::async_runtime::spawn(async move {
+        while changes.changed().await.is_ok() {
+            let mut select = changes.borrow_and_update().clone();
+            if let Some(select) = select.as_mut() {
+                handle.state::<AppState>().show_select_skins(select).await;
+            }
+            if let Ok(mut current) = handle.state::<LiveClient>().0.lock() {
+                current.clone_from(&select);
+            }
+            // Only fails once the app is closing.
+            let _ = handle.emit("champ-select", select);
+        }
+    });
+}
+
+/// Follows each snapshot of the running game: its players for the main window, the overlay, and
+/// the game's record once it ends.
+async fn follow_game(
+    handle: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    game_shown: tokio::sync::watch::Sender<bool>,
+    mut snapshots: tokio::sync::watch::Receiver<Option<LiveGame>>,
+) {
+    while snapshots.changed().await.is_ok() {
+        let mut game = snapshots.borrow_and_update().clone();
+        if let Some(game) = game.as_mut() {
+            handle.state::<AppState>().show_skins(&mut game.players).await;
+        }
+        let players = game.as_ref().map(|g| g.players.clone());
+        let changed = handle.state::<LiveGamePlayers>().0.lock().is_ok_and(|mut current| {
+            let changed = *current != players;
+            current.clone_from(&players);
+            changed
+        });
+        if changed {
+            let _ = handle.emit_to("main", "live-game", players);
+        }
+        let shown = overlay_for(&handle, game).await;
+        let showing = shown.is_some();
+        let _ = if showing { window.show() } else { window.hide() };
+        game_shown.send_if_modified(|was| std::mem::replace(was, showing) != showing);
+        let _ = handle.emit_to("overlay", "overlay", shown);
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -941,7 +1007,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let window = overlay_window(app, &args, kept.placement())?;
             let (game_shown, shown_rx) = tokio::sync::watch::channel(false);
             hold_overlay_on_tab(app.handle().clone(), window.clone(), kept, shown_rx);
-            let (games, mut snapshots) = tokio::sync::watch::channel(None);
+            let (games, snapshots) = tokio::sync::watch::channel(None);
             tauri::async_runtime::spawn(game::watch(
                 lcu::live::ALL_GAME_DATA_URL.to_owned(),
                 Duration::from_secs(1),
@@ -949,26 +1015,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     games.send_replace(game);
                 },
             ));
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                while snapshots.changed().await.is_ok() {
-                    let game = snapshots.borrow_and_update().clone();
-                    let players = game.as_ref().map(|g| g.players.clone());
-                    let changed = handle.state::<LiveGamePlayers>().0.lock().is_ok_and(|mut current| {
-                        let changed = *current != players;
-                        current.clone_from(&players);
-                        changed
-                    });
-                    if changed {
-                        let _ = handle.emit_to("main", "live-game", players);
-                    }
-                    let shown = overlay_for(&handle, game).await;
-                    let showing = shown.is_some();
-                    let _ = if showing { window.show() } else { window.hide() };
-                    game_shown.send_if_modified(|was| std::mem::replace(was, showing) != showing);
-                    let _ = handle.emit_to("overlay", "overlay", shown);
-                }
-            });
+            tauri::async_runtime::spawn(follow_game(app.handle().clone(), window, game_shown, snapshots));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1149,6 +1196,55 @@ mod tests {
         champions.sort();
         champions.dedup();
         assert_eq!(champions, vec![ChampionId(62), ChampionId(103)]);
+    }
+
+    /// Serves the two-champion Data Dragon with Ahri's file, skins included.
+    async fn state_with_ahri() -> (AppState, wiremock::MockServer) {
+        let server = ddragon::tests::fake_ddragon().await;
+        wiremock::Mock::given(wiremock::matchers::path("/cdn/16.23.1/data/en_US/champion/Ahri.json"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(ddragon::tests::ahri_file(4)))
+            .mount(&server)
+            .await;
+        (AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock), server)
+    }
+
+    #[tokio::test]
+    async fn players_show_in_a_skin_that_has_art() {
+        let (state, _server) = state_with_ahri().await;
+        let player = |champion: &str, skin| LivePlayer {
+            riot_id: None,
+            champion: champion.into(),
+            position: None,
+            ally: true,
+            is_me: false,
+            skin,
+        };
+        let mut players =
+            [player("Ahri", Some(8)), player("Ahri", Some(14)), player("Ahri", None), player("MonkeyKing", Some(3))];
+
+        state.show_skins(&mut players).await;
+        assert_eq!(
+            players.map(|p| p.skin),
+            [Some(4), Some(14), None, None],
+            "a chroma shows its skin, and a champion Data Dragon does not answer for shows none"
+        );
+    }
+
+    #[tokio::test]
+    async fn teammates_in_champion_select_show_in_a_skin_that_has_art() {
+        let (state, _server) = state_with_ahri().await;
+        let fixture = format!("{}/../../../crates/lcu/fixtures/champ-select/skins.json", env!("CARGO_MANIFEST_DIR"));
+        let mut select =
+            lcu::champ_select::parse(&serde_json::from_str(&std::fs::read_to_string(fixture).unwrap()).unwrap())
+                .unwrap();
+        select.allies[1].skin = Some(8);
+
+        state.show_select_skins(&mut select).await;
+        let skins: Vec<_> = select.allies.iter().map(|p| (p.champion.map(|c| c.0), p.skin)).collect();
+        assert_eq!(
+            skins,
+            [(Some(234), None), (Some(103), Some(4)), (Some(89), None), (Some(21), None), (Some(85), None)]
+        );
     }
 
     #[tokio::test]
