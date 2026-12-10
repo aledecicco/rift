@@ -4,7 +4,8 @@
 // `?phase=home|draft|game|after` picks where the client is. `window.rift.phase(...)` moves it live.
 // It answers as the Rift server would, so every screen has its numbers; `?online=0` shows Rift
 // without its server. `?form=steady|tired` sets the session the Play button reads. In the draft,
-// `?stage=bans|pick|locked` shows the ban phase, the player still to pick, or their pick locked in.
+// `?stage=bans|pick|locked` shows the ban phase, the player still to pick, or their pick locked in;
+// `?stage=banned` has a ban take the champion they hover, three seconds in.
 // In game, the live screen plays a made-up game from `?at=` seconds (15:00 by default) at `?speed=`
 // game seconds a second (1 by default): `?at=1165` reaches the pentakill, `?at=870` a death.
 
@@ -1214,6 +1215,14 @@ export async function installPreview() {
     if (next === "after") await emit("games", null);
   };
   (window as unknown as { rift: unknown }).rift = { phase: setPhase };
+
+  if (phase === "draft" && params.get("stage") === "banned") {
+    setTimeout(() => {
+      const select = draft(catalog);
+      const mine = select.allies.find((p) => p.is_me)?.champion;
+      void emit("champ-select", { ...select, enemy_bans: [...select.enemy_bans, ...(mine ? [mine] : [])] });
+    }, 3000);
+  }
 
   if (params.get("window") === "overlay") {
     const item = (id: number, name: string, owned: boolean) => ({ item: { id, name, gold: 0 }, owned });

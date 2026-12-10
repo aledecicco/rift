@@ -141,7 +141,44 @@ describe("DraftHelp", () => {
   test("says so when every recent champion is taken", async () => {
     serve([62]);
     help();
-    expect(await screen.findByText("None of your recent champions is free for this role.")).toBeTruthy();
+    expect(await screen.findByText("None of your recent champions fits Top and is still free.")).toBeTruthy();
+  });
+
+  test("on a patch with too few games, still suggests the player's champions and the lane's bans, without numbers", async () => {
+    // Ahri is a top laner in these few games, Wukong a jungler; the player has played Wukong top themselves.
+    serve([62, 103], [game({ champion: "MonkeyKing", role: "TOP" })]);
+    const thin: StatsSnapshot = {
+      ...snapshot,
+      total_matches: 1_500,
+      bans: [
+        [103, 400],
+        [62, 300],
+      ],
+      rows: [
+        { champion: 103, role: "TOP", games: 40, wins: 22 },
+        { champion: 62, role: "JUNGLE", games: 60, wins: 30 },
+      ],
+    };
+    const draft = midDraft();
+    const select = {
+      ...draft,
+      allies: draft.allies.map((p) => ({ ...p, champion: null, pick: "none" as const, acting: "ban" as const })),
+      enemies: draft.enemies.map((p) => ({ ...p, champion: null, pick: "none" as const })),
+      ally_bans: [],
+      enemy_bans: [],
+    };
+    render(() => <DraftHelp select={select} catalog={catalog} snapshot={thin} rank="ALL" onOpen={() => {}} />);
+    const picks = await screen.findByRole("region", { name: "Picks for you" });
+    expect((await within(picks).findAllByRole("listitem")).map((i) => i.textContent)).toEqual([
+      "WukongNo win rate yet this patch",
+      "AhriNo win rate yet this patch",
+    ]);
+    const bans = screen.getByRole("list", { name: "Bans to consider" });
+    expect(
+      within(bans)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Ahri"]);
   });
 
   test("reads the shape of both teams, and marks the pick that balances the player's damage", async () => {

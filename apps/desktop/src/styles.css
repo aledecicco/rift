@@ -1239,6 +1239,75 @@ tbody tr:hover {
 .game-stage .stage-art {
   object-position: 70% 10%;
 }
+/* A ban took the champion the player had selected: the art drains, a live-red slash crosses it and
+   the BANNED tag stamps in, once. It then holds, drained, until they select another champion. */
+.my-pick.struck {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  align-content: flex-end;
+  gap: 8px 16px;
+  animation: struck-jolt 420ms var(--ease);
+}
+.my-pick.struck .stage-art {
+  /* Under the slash, which sits under the corner's darkening. */
+  z-index: -2;
+  filter: grayscale(1) brightness(0.55);
+  animation: struck-drain 600ms ease-out backwards;
+}
+.my-pick.struck h2 {
+  color: var(--dim);
+  text-decoration: line-through;
+  text-decoration-color: var(--live);
+  text-decoration-thickness: 4px;
+}
+.my-pick.struck::before {
+  content: "";
+  position: absolute;
+  inset: -40% 0;
+  z-index: -1;
+  background: linear-gradient(115deg, transparent 49.2%, var(--live) 49.2%, var(--live) 50.8%, transparent 50.8%);
+  animation: struck-slash 480ms var(--ease) backwards;
+}
+.struck-tag {
+  margin-bottom: 12px;
+  padding: 2px 10px;
+  background: var(--live);
+  color: var(--text);
+  font: 700 20px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  animation: struck-stamp 360ms var(--ease) 240ms backwards;
+}
+@keyframes struck-jolt {
+  20% {
+    transform: translateX(-6px);
+  }
+  45% {
+    transform: translateX(5px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+}
+@keyframes struck-drain {
+  from {
+    filter: none;
+  }
+}
+@keyframes struck-slash {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes struck-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
 .game-stage .stage-body {
   min-height: 280px;
   gap: 12px;

@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { createSignal } from "solid-js";
 import { afterEach, describe, expect, test } from "vitest";
 import { AfterNow, DraftNow, GameNow } from "./NowViews";
 import { ahriBuild, catalog, liveView, midDraft, snapshot } from "./testing/fixtures";
@@ -194,6 +195,41 @@ describe("DraftNow", () => {
       .filter((b) => ["Top", "Mid", "Support"].includes(b.textContent ?? ""))
       .map((b) => [b.textContent, b.className]);
   };
+
+  test("marks the ban that takes the champion the player had selected, until they select another", async () => {
+    mockIPC((cmd) => {
+      if (cmd === "build") return ahriBuild("TOP");
+      if (cmd === "my_champions" || cmd === "matchups" || cmd === "games") return [];
+      throw new Error(`unexpected command ${cmd}`);
+    });
+    const [select, setSelect] = createSignal({ ...midDraft(), enemy_bans: [] as number[] });
+    render(() => (
+      <DraftNow
+        select={select()}
+        catalog={catalog}
+        snapshot={both}
+        rows={tierRows(catalog, both)}
+        mainRoles={[]}
+        rank="ALL"
+        favourites={new Map()}
+        onOpen={() => {}}
+      />
+    ));
+    expect(screen.getByRole("region", { name: "Your pick" }).textContent).toBe("Ahri");
+    expect(screen.queryByRole("region", { name: "Your pick was banned" })).toBeNull();
+
+    setSelect({ ...midDraft(), enemy_bans: [103] });
+    const struck = await screen.findByRole("region", { name: "Your pick was banned" });
+    expect(struck.textContent).toBe("AhriBanned");
+    expect(screen.queryByRole("region", { name: "Your pick" }), "no build for a champion that is gone").toBeNull();
+    expect(screen.getByRole("region", { name: "Picks for you" })).toBeTruthy();
+
+    const next = midDraft();
+    next.allies = next.allies.map((p) => (p.is_me ? { ...p, champion: 62 } : { ...p, champion: null }));
+    setSelect({ ...next, ally_bans: [], enemy_bans: [103] });
+    expect((await screen.findByRole("region", { name: "Your pick" })).textContent).toBe("Wukong");
+    expect(screen.queryByRole("region", { name: "Your pick was banned" })).toBeNull();
+  });
 
   test("opens the build on the assigned lane, else on the player's own role the champion is played in", async () => {
     draft("TOP", ["UTILITY"]);
