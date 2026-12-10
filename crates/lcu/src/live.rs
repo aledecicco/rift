@@ -2,8 +2,7 @@
 //! game runs. Reads what the overlay needs about the local player.
 
 use rift_types::{Ability, RiotId, Role};
-use serde::Deserialize;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::scoreboard::{self, Line, Team, Teams, role};
@@ -28,6 +27,8 @@ pub struct LiveGame {
     pub current_gold: u32,
     /// Each time the local player died so far, oldest first.
     pub my_deaths: Vec<DeathEvent>,
+    /// The local player's kills so far.
+    pub my_kills: Kills,
     /// `Some` once the game has ended: whether the local player's team won.
     pub won: Option<bool>,
     /// All ten players, the local player's team first, each team from top to support.
@@ -47,6 +48,26 @@ pub struct DeathEvent {
     pub killer_level: Option<u8>,
     /// Enemy champions credited with the kill or an assist.
     pub enemies: u8,
+}
+
+/// The local player's kills, as the game announced them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Kills {
+    /// What the game calls the player: their Riot ID's game name, the name a replay knows them by.
+    pub name: String,
+    /// Oldest first.
+    pub each: Vec<Kill>,
+}
+
+/// One kill by the local player.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Kill {
+    /// Seconds since the game started.
+    pub at: f64,
+    /// The multikill it made, from 2 for a double kill to 5 for a pentakill; 1 for none.
+    pub streak: u8,
+    /// Whether it killed the last enemy standing, for an ace.
+    pub ace: bool,
 }
 
 /// A player as the loading screen and scoreboard show them.
@@ -108,6 +129,22 @@ enum RawEvent {
         #[serde(rename = "Assisters", default)]
         assisters: Vec<String>,
     },
+    /// Follows the kill that made it, at the same time.
+    Multikill {
+        #[serde(rename = "EventTime")]
+        time: f64,
+        #[serde(rename = "KillerName")]
+        killer: String,
+        #[serde(rename = "KillStreak")]
+        streak: u8,
+    },
+    /// Follows the kill of the last enemy standing, at the same time.
+    Ace {
+        #[serde(rename = "EventTime")]
+        time: f64,
+        #[serde(rename = "Acer")]
+        acer: String,
+    },
     GameEnd {
         #[serde(rename = "Result")]
         result: String,
@@ -152,6 +189,9 @@ struct RawPlayer {
     #[serde(default)]
     is_bot: bool,
     raw_champion_name: String,
+    /// The Riot ID's game name, as kill events name the player.
+    #[serde(default)]
+    riot_id_game_name: String,
     #[serde(default)]
     summoner_name: String,
     #[serde(default)]
@@ -219,7 +259,7 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
     let events: Vec<RawEvent> = raw.events.events.iter().filter_map(|e| RawEvent::deserialize(e).ok()).collect();
     let won = events.iter().find_map(|e| match e {
         RawEvent::GameEnd { result } => Some(result == "Win"),
-        RawEvent::ChampionKill { .. } => None,
+        _ => None,
     });
     let abilities = raw.active_player.abilities;
     Some(LiveGame {
@@ -238,6 +278,7 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
         )]
         current_gold: raw.active_player.current_gold.max(0.0) as u32,
         my_deaths: my_deaths(&events, &raw.all_players, me),
+        my_kills: my_kills(&events, &raw.all_players, me),
         won,
         players,
         teams: ["ORDER", "CHAOS"].map(|side| {
@@ -281,8 +322,18 @@ fn named<'a>(players: &'a [RawPlayer], name: &str) -> Option<&'a RawPlayer> {
     players.iter().find(|p| {
         p.riot_id == name
             || p.riot_id.split('#').next() == Some(name)
+            || (!p.riot_id_game_name.is_empty() && p.riot_id_game_name == name)
             || (!p.summoner_name.is_empty() && p.summoner_name == name)
     })
+}
+
+/// The player's game name, as kill events name them.
+fn game_name(player: &RawPlayer) -> String {
+    if player.riot_id_game_name.is_empty() {
+        player.riot_id.split('#').next().unwrap_or_default().to_owned()
+    } else {
+        player.riot_id_game_name.clone()
+    }
 }
 
 fn my_deaths(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer) -> Vec<DeathEvent> {
@@ -314,9 +365,39 @@ fn my_deaths(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer) -> Vec<
                     enemies: u8::try_from(credited.len()).unwrap_or(u8::MAX),
                 })
             }
-            RawEvent::ChampionKill { .. } | RawEvent::GameEnd { .. } => None,
+            _ => None,
         })
         .collect()
+}
+
+/// The player's own kills, each with the multikill and ace the game announced with it.
+fn my_kills(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer) -> Kills {
+    let mine = |name: &str| named(players, name).is_some_and(|p| p.riot_id == me.riot_id);
+    let mut each: Vec<Kill> = Vec::new();
+    for event in events {
+        match event {
+            RawEvent::ChampionKill { time, killer, .. } if mine(killer) => {
+                each.push(Kill { at: *time, streak: 1, ace: false });
+            }
+            RawEvent::Multikill { time, killer, streak } if mine(killer) => {
+                if let Some(kill) = same_time(&mut each, *time) {
+                    kill.streak = *streak;
+                }
+            }
+            RawEvent::Ace { time, acer } if mine(acer) => {
+                if let Some(kill) = same_time(&mut each, *time) {
+                    kill.ace = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    Kills { name: game_name(me), each }
+}
+
+/// The latest kill, when it happened at `time`.
+fn same_time(each: &mut [Kill], time: f64) -> Option<&mut Kill> {
+    each.last_mut().filter(|kill| (kill.at - time).abs() < 1.0)
 }
 
 fn champion(player: &RawPlayer) -> Option<String> {
@@ -336,6 +417,8 @@ fn skin(player: &RawPlayer) -> Option<u16> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     /// Snapshots from a recorded ranked game, trimmed to the fields read here.
@@ -384,6 +467,41 @@ mod tests {
             ],
             "names match by Riot ID or game name, and a turret is no champion"
         );
+    }
+
+    #[test]
+    fn keeps_the_players_own_kills_with_the_multikills_and_aces_they_made() {
+        let ended = parse(&fixture("ended")).unwrap();
+        assert_eq!(
+            ended.my_kills,
+            Kills { name: "Myself".into(), each: vec![Kill { at: 301.2, streak: 1, ace: false }] },
+            "kills on the player, by others and without a victim are not theirs"
+        );
+
+        let mut data = fixture("ended");
+        let kill = |at: f64, killer: &str| json!({ "EventName": "ChampionKill", "EventTime": at, "KillerName": killer, "VictimName": "Player1", "Assisters": [] });
+        data["events"]["Events"].as_array_mut().unwrap().extend([
+            kill(1500.0, "Myself#RIFT"),
+            kill(1504.5, "Myself"),
+            json!({ "EventName": "Multikill", "EventTime": 1504.5, "KillerName": "Myself", "KillStreak": 2 }),
+            json!({ "EventName": "Ace", "EventTime": 1504.5, "Acer": "Myself", "AcingTeam": "ORDER" }),
+            kill(1600.0, "Player2"),
+            json!({ "EventName": "Multikill", "EventTime": 1600.0, "KillerName": "Player2", "KillStreak": 3 }),
+            json!({ "EventName": "Ace", "EventTime": 1600.0, "Acer": "Player2", "AcingTeam": "CHAOS" }),
+            json!({ "EventName": "Multikill", "EventTime": 1700.0, "KillerName": "Myself", "KillStreak": 3 }),
+        ]);
+        let kills = parse(&data).unwrap().my_kills.each;
+        assert_eq!(
+            kills[1..],
+            [Kill { at: 1500.0, streak: 1, ace: false }, Kill { at: 1504.5, streak: 2, ace: true }],
+            "another's multikill and ace are not the player's, nor one with no kill of theirs at its time"
+        );
+
+        let me = data["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#RIFT").unwrap();
+        me["riotIdGameName"] = "Moi".into();
+        data["events"]["Events"].as_array_mut().unwrap().push(kill(1800.0, "Moi"));
+        let named = parse(&data).unwrap().my_kills;
+        assert_eq!((named.name.as_str(), named.each.len()), ("Moi", 4), "the game name as the game gives it");
     }
 
     #[test]
