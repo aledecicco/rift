@@ -200,9 +200,9 @@ impl AppState {
         Ok(lcu::import::import_item_set(rest, &title, champion.id.0, &blocks).await?)
     }
 
-    /// What the overlay shows for a snapshot of the game. `None` outside Summoner's Rift's roles,
-    /// such as ARAM, which has no builds.
-    async fn overlay(&self, game: &LiveGame) -> Result<Option<Overlay>, Error> {
+    /// What the overlay shows for a snapshot of the game, with what the game's record has `seen` of
+    /// it. `None` outside Summoner's Rift's roles, such as ARAM, which has no builds.
+    async fn overlay(&self, game: &LiveGame, seen: overlay::Seen) -> Result<Option<Overlay>, Error> {
         let Some(role) = game.position else { return Ok(None) };
         let mut cached = self.overlay_build.lock().await;
         if !cached.as_ref().is_some_and(|(slug, r, ..)| *slug == game.champion && *r == role) {
@@ -212,11 +212,15 @@ impl AppState {
             *cached = Some((game.champion.clone(), role, build, benchmark));
         }
         let name = self.champion(&game.champion).await?.name;
-        let version = &self.catalog().await?.version;
+        let catalog = self.catalog().await?;
         let store = &self.game_data().await?.items;
-        Ok(cached
-            .as_ref()
-            .map(|(_, _, build, benchmark)| overlay::derive(game, version, &name, build, store, benchmark.as_ref())))
+        let named = |slug: &str| {
+            catalog.champions.iter().find(|c| c.slug == slug).map_or_else(|| slug.to_owned(), |c| c.name.clone())
+        };
+        Ok(cached.as_ref().map(|(_, _, build, benchmark)| {
+            overlay::derive(game, &catalog.version, &name, build, store, benchmark.as_ref())
+                .seen(game, seen, store, named)
+        }))
     }
 
     async fn benchmark(
@@ -441,15 +445,24 @@ impl GameLog {
         self.history.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Records the moment and answers where the first clear stands against the fastest one, and
-    /// when its camps come back.
-    fn follow(&self, game: &LiveGame) -> (Option<clear::Split>, Vec<clear::Respawn>) {
-        let (camps, respawns) = {
+    /// Records the moment and answers what the overlay needs of the record: where the first clear
+    /// stands against the fastest one and when its camps come back, the deaths so far, what the lane
+    /// opponent just got, and the player's usual vision score by now.
+    fn follow(&self, game: &LiveGame) -> overlay::Seen {
+        let (camps, respawns, deaths, opponent_got) = {
             let mut tape = self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             tape.update(game);
-            (tape.clear_on_overlay(), tape.respawns())
+            let since = game.game_time - overlay::FINISHED_FOR;
+            (tape.clear_on_overlay(), tape.respawns(), tape.deaths().to_vec(), tape.opponent_items_since(since))
         };
-        (self.history().split(&game.champion, &camps), respawns)
+        let history = self.history();
+        overlay::Seen {
+            clear: history.split(&game.champion, &camps),
+            respawns,
+            deaths,
+            opponent_got,
+            usual_vision: game.position.and_then(|role| history.usual_vision(role, game.game_time)),
+        }
     }
 
     /// Keeps the game that just ended, and starts a fresh tape.
@@ -589,11 +602,9 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
     let goals = handle.state::<Goals>();
     let log = handle.state::<GameLog>();
     if let Some(game) = game {
-        let (clear, respawns) = log.follow(&game);
-        handle.state::<AppState>().overlay(&game).await.ok().flatten().map(|mut o| {
+        let seen = log.follow(&game);
+        handle.state::<AppState>().overlay(&game, seen).await.ok().flatten().map(|mut o| {
             o.goal = goals.follow(&game);
-            o.clear = clear;
-            o.respawns = respawns;
             o
         })
     } else {
@@ -1281,7 +1292,10 @@ mod tests {
 
         let log = GameLog::open(path.clone());
         for name in ["early", "mid", "late", "ended"] {
-            assert_eq!(log.follow(&read(name)), (None, vec![]), "no first clear on the overlay");
+            let seen = log.follow(&read(name));
+            assert_eq!((seen.clear, seen.respawns), (None, vec![]), "no first clear on the overlay");
+            assert_eq!(seen.deaths.len(), read(name).deaths as usize, "{name}: each death, as the review keeps it");
+            assert_eq!(seen.usual_vision, None, "no games kept yet");
         }
         let met = goals::GoalResult { goal: goals::Goal::Deaths { max: 5 }, value: 5.0, met: true };
         let ended = history::Ended {
@@ -1646,17 +1660,33 @@ mod tests {
             ..LiveGame::default()
         };
 
-        let first = state.overlay(&game).await.unwrap().unwrap();
+        let first = state.overlay(&game, overlay::Seen::default()).await.unwrap().unwrap();
         game.level = 3;
-        let later = state.overlay(&game).await.unwrap().unwrap();
+        let later = state.overlay(&game, overlay::Seen::default()).await.unwrap().unwrap();
 
         assert_eq!((first.champion.as_str(), first.role), ("Ahri", Role::Middle));
         assert_eq!(first.items, later.items);
         let expected = state.build("Ahri", Role::Middle, RankFilter::All).await.unwrap();
         let ids = |items: &[overlay::BuildItem]| items.iter().map(|i| i.item.id).collect::<Vec<_>>();
         assert_eq!(ids(&first.items), expected.main.core_items.iter().map(|i| i.id).collect::<Vec<_>>());
+
+        let killer = |slug: &str| history::Death {
+            at: 100,
+            killer: Some(slug.into()),
+            killer_level: Some(3),
+            level: 3,
+            enemies: 1,
+            unspent_gold: 0,
+        };
+        let killed_by = async |slug: &str| {
+            let dead = LiveGame { respawn: Some(9.0), deaths: 1, ..game.clone() };
+            let seen = overlay::Seen { deaths: vec![killer(slug)], ..overlay::Seen::default() };
+            state.overlay(&dead, seen).await.unwrap().unwrap().dead.unwrap().killer.unwrap()
+        };
+        assert_eq!(killed_by("MonkeyKing").await, "Wukong", "named as the catalog names it");
+        assert_eq!(killed_by("Unknown").await, "Unknown", "or by its id");
         game.position = None;
-        assert_eq!(state.overlay(&game).await.unwrap(), None, "no build outside a role");
+        assert_eq!(state.overlay(&game, overlay::Seen::default()).await.unwrap(), None, "no build outside a role");
     }
 
     #[tokio::test]
