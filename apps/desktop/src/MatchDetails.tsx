@@ -1,23 +1,42 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championArt, fetchMatchDetail, fetchRecordedTeams, itemIcon, spellIcon } from "./api";
+import { championArt, fetchHistoryTeams, fetchMatchDetail, fetchRecordedTeams, itemIcon, spellIcon } from "./api";
 import { riotIdText } from "./profile";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog, PlayerView, Region, Teams as Sides, TeamView } from "./types";
 
-/** Where a game's teams come from: the player's own record of it, or Riot's. */
+/** Where a game's teams come from: the player's own record of it, the client's match history, or Riot's record. */
 export type TeamsSource =
   | { kind: "recorded"; endedAt: number }
+  /** One of the player's games in the client's match history, their line marked. */
+  | { kind: "history"; matchId: string }
   /** Riot's record, asked with the Riot ID of the player whose game it is. */
   | { kind: "riot"; region: Region; owner: string; matchId: string };
 
-/** Both teams from either source, the same shape; null when there is no record of the game. */
-const load = (source: TeamsSource): Promise<Sides | null> =>
-  source.kind === "recorded"
-    ? fetchRecordedTeams(source.endedAt)
-    : fetchMatchDetail(source.region, source.owner, source.matchId).then((d) => d?.teams ?? null);
+/** Both teams from one source, the same shape from each; null when it has no record of the game. */
+const ask = (source: TeamsSource): Promise<Sides | null> => {
+  switch (source.kind) {
+    case "recorded":
+      return fetchRecordedTeams(source.endedAt);
+    case "history":
+      return fetchHistoryTeams(source.matchId);
+    case "riot":
+      return fetchMatchDetail(source.region, source.owner, source.matchId).then((d) => d?.teams ?? null);
+  }
+};
+
+/** Both teams from the first source that has them. A source that fails gives way to the next; the last one's failure shows. */
+async function load([source, ...rest]: TeamsSource[]): Promise<Sides | null> {
+  if (!source) return null;
+  const teams = await ask(source).catch((err: unknown) => {
+    if (rest.length === 0) throw err;
+    return null;
+  });
+  return teams ?? load(rest);
+}
 
 interface Props {
-  source: TeamsSource;
+  /** Where the teams come from, tried in order. */
+  sources: TeamsSource[];
   catalog: Catalog;
   /** Opens another player's profile by Riot ID. */
   onOpenPlayer?: (riotId: string) => void;
@@ -64,7 +83,7 @@ function sides(teams: Sides): { team: TeamView; side: "ally" | "enemy" | null }[
  * live game's last scoreboard, leaves its column out.
  */
 export function Teams(props: Props) {
-  const teams = createMemo(() => load(props.source));
+  const teams = createMemo(() => load(props.sources));
   const champion = (id: number) => props.catalog.champions.find((c) => c.id === id);
 
   const Player = (p: PlayerView, shown: () => Column[]) => (
@@ -146,7 +165,7 @@ export function Teams(props: Props) {
       <Loading fallback={<p class="meta">Loading…</p>}>
         <Show
           when={teams()}
-          fallback={props.source.kind === "riot" ? <p class="meta">Riot has no record of this game.</p> : null}
+          fallback={props.sources.at(-1)?.kind === "riot" ? <p class="meta">Riot has no record of this game.</p> : null}
         >
           {(t) => {
             const players = () => t().flatMap((team) => team.players);

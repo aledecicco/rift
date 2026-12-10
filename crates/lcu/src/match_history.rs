@@ -1,10 +1,14 @@
-//! The client's own match history: both teams of a past game as Riot's match history keeps them,
-//! read through the client, so a game's scoreboard can be had without the end-of-game screen.
+//! The client's own match history: the player's latest games, and both teams of a past game, as
+//! Riot's match history keeps them, read through the client, so neither needs the Rift server or
+//! the end-of-game screen.
 //!
-//! The shape comes from the client's schema for patch 16.21 (`LolMatchHistoryMatchHistoryGame`)
-//! and has not yet been checked against a recording.
+//! The shapes come from the client's schema for patch 16.21 (`LolMatchHistoryMatchHistoryList`,
+//! whose games are `LolMatchHistoryMatchHistoryGame`) and have not yet been checked against a
+//! recording.
 
-use rift_types::{ChampionId, RiotId, Role};
+use std::cmp::Reverse;
+
+use rift_types::{ChampionId, MatchSummary, Region, RiotId, Role};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -16,6 +20,43 @@ use crate::scoreboard::{self, Line, Team, Teams};
 pub fn uri(game_id: u64) -> String {
     format!("/lol-match-history/v1/games/{game_id}")
 }
+
+/// Where the client lists the signed-in player's latest games: the page its own match history shows.
+pub const LATEST_URI: &str = "/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=20";
+
+/// The client's list of the player's games, each holding only the player's own line.
+#[derive(Deserialize)]
+struct RawList {
+    games: RawGames,
+}
+
+#[derive(Deserialize)]
+struct RawGames {
+    #[serde(default)]
+    games: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawListed {
+    game_id: u64,
+    platform_id: String,
+    /// When the game started, in Unix milliseconds.
+    game_creation: i64,
+    /// In seconds.
+    game_duration: u32,
+    queue_id: u16,
+    #[serde(default)]
+    map_id: u16,
+    #[serde(default)]
+    game_type: String,
+    participants: Vec<RawParticipant>,
+    #[serde(default)]
+    participant_identities: Vec<RawIdentity>,
+}
+
+/// The only map whose games have roles.
+const SUMMONERS_RIFT: u16 = 11;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,6 +112,9 @@ struct RawStats {
     item5: u32,
     #[serde(default)]
     item6: u32,
+    /// A remake: surrendered early, before the game counted.
+    #[serde(default)]
+    game_ended_in_early_surrender: bool,
 }
 
 /// Where the history places a player: `lane` such as `MIDDLE` or `BOTTOM`, and `role` such as
@@ -112,6 +156,57 @@ pub async fn game(rest: &Rest, game_id: u64) -> Result<Option<Value>, Error> {
         return Ok(None);
     }
     Ok(Some(response.json().await?))
+}
+
+/// The signed-in player's latest games as the client's match history lists them.
+///
+/// # Errors
+/// When the client cannot be reached or does not answer.
+pub async fn latest(rest: &Rest) -> Result<Value, Error> {
+    Ok(rest.request(reqwest::Method::GET, LATEST_URI).send().await?.error_for_status()?.json().await?)
+}
+
+/// The player's games in a list the client answered, newest first, each as Riot's list of a
+/// player's games gives it: their own line, with a match-v5 id. `puuid` picks the player out where
+/// a game names more than one. Custom games are left out, as Riot's list leaves them out, and so is
+/// a game of another shape or on a platform Rift does not know.
+#[must_use]
+pub fn summaries(list: &Value, puuid: &str) -> Vec<MatchSummary> {
+    let Ok(list) = RawList::deserialize(list) else { return Vec::new() };
+    let mut games: Vec<MatchSummary> =
+        list.games.games.iter().filter_map(|g| summary(&RawListed::deserialize(g).ok()?, puuid)).collect();
+    games.sort_by_key(|g| Reverse(g.started_at));
+    games
+}
+
+fn summary(game: &RawListed, puuid: &str) -> Option<MatchSummary> {
+    if game.game_type == "CUSTOM_GAME" {
+        return None;
+    }
+    let region: Region = serde_json::from_value(game.platform_id.to_uppercase().into()).ok()?;
+    let named = game.participant_identities.iter().find(|i| !puuid.is_empty() && i.player.puuid == puuid);
+    let p = match (named, game.participants.as_slice()) {
+        (Some(id), all) => all.iter().find(|p| p.participant_id == id.participant_id)?,
+        (None, [only]) => only,
+        (None, _) => return None,
+    };
+    let s = &p.stats;
+    Some(MatchSummary {
+        id: format!("{}_{}", region.as_str(), game.game_id),
+        queue_id: game.queue_id,
+        started_at: game.game_creation,
+        duration_seconds: game.game_duration,
+        champion: ChampionId(p.champion_id),
+        role: if game.map_id == SUMMONERS_RIFT { role(&p.timeline) } else { None },
+        win: s.win,
+        remake: s.game_ended_in_early_surrender,
+        kills: s.kills,
+        deaths: s.deaths,
+        assists: s.assists,
+        creep_score: s.total_minions_killed + s.neutral_minions_killed,
+        items: [s.item0, s.item1, s.item2, s.item3, s.item4, s.item5, s.item6],
+        summoner_spells: [p.spell1_id, p.spell2_id],
+    })
 }
 
 /// Both teams of a game from the client's match history, blue side first, each from top to
@@ -190,10 +285,115 @@ fn role(timeline: &RawTimeline) -> Option<Role> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use wiremock::matchers::path;
+    use wiremock::matchers::{path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
+
+    /// A game as the client's list holds it, with the player's line alone: Caps's Ahri, mid on red, won.
+    fn listed(game_id: u64, created: i64) -> Value {
+        json!({
+            "gameId": game_id, "platformId": "EUW1", "gameCreation": created,
+            "gameCreationDate": "2026-12-09T18:00:00.000Z", "gameDuration": 1694, "queueId": 420, "mapId": 11,
+            "seasonId": 0, "gameVersion": "16.23.1", "gameMode": "CLASSIC", "gameType": "MATCHED_GAME",
+            "endOfGameResult": "GameComplete",
+            "participants": [participant(4, 200, 103, "MIDDLE", "SOLO")],
+            "participantIdentities": [identity(4, "puuid-caps", "Caps")],
+            "teams": []
+        })
+    }
+
+    fn list(games: &[Value]) -> Value {
+        json!({ "platformId": "EUW1", "accountId": 7, "games": {
+            "gameIndexBegin": 0, "gameIndexEnd": 19, "gameBeginDate": "", "gameEndDate": "",
+            "gameCount": games.len(), "games": games
+        } })
+    }
+
+    fn ids(games: &[MatchSummary]) -> Vec<String> {
+        games.iter().map(|g| g.id.clone()).collect()
+    }
+
+    #[test]
+    fn reads_each_listed_game_as_the_players_own_line_newest_first() {
+        let games = summaries(&list(&[listed(7_200_000_007, 1_000), listed(7_200_000_014, 2_000)]), "puuid-caps");
+        assert_eq!(ids(&games), ["EUW1_7200000014", "EUW1_7200000007"]);
+        assert_eq!(
+            games[0],
+            MatchSummary {
+                id: "EUW1_7200000014".into(),
+                queue_id: 420,
+                started_at: 2_000,
+                duration_seconds: 1694,
+                champion: ChampionId(103),
+                role: Some(Role::Middle),
+                win: true,
+                remake: false,
+                kills: 5,
+                deaths: 2,
+                assists: 9,
+                creep_score: 204,
+                items: [3089, 3020, 0, 0, 0, 0, 3340],
+                summoner_spells: [4, 14],
+            }
+        );
+    }
+
+    #[test]
+    fn finds_the_player_by_puuid_in_a_game_that_names_everyone() {
+        let mut everyone = listed(1, 1);
+        everyone["participants"] = history()["participants"].clone();
+        everyone["participantIdentities"] = history()["participantIdentities"].clone();
+        let games = summaries(&list(&[everyone.clone()]), "puuid-someone");
+        assert_eq!(games.iter().map(|g| (g.champion, g.role)).collect::<Vec<_>>(), [(ChampionId(62), Some(Role::Top))]);
+        assert_eq!(summaries(&list(&[everyone]), "puuid-unknown"), [], "no line of the player's");
+        assert_eq!(ids(&summaries(&list(&[listed(2, 2)]), "")), ["EUW1_2"], "a game with one line is theirs");
+    }
+
+    #[test]
+    fn leaves_roles_to_summoners_rift_and_marks_a_remake() {
+        let mut aram = listed(1, 2);
+        aram["mapId"] = 12.into();
+        aram["queueId"] = 450.into();
+        let mut remake = listed(2, 1);
+        remake["participants"][0]["stats"]["gameEndedInEarlySurrender"] = true.into();
+        let games = summaries(&list(&[aram, remake]), "puuid-caps");
+        assert_eq!(
+            games.iter().map(|g| (g.queue_id, g.role, g.remake)).collect::<Vec<_>>(),
+            [(450, None, false), (420, Some(Role::Middle), true)]
+        );
+    }
+
+    #[test]
+    fn leaves_out_custom_games_and_games_it_cannot_read() {
+        let mut custom = listed(1, 1);
+        custom["gameType"] = "CUSTOM_GAME".into();
+        let mut pbe = listed(2, 2);
+        pbe["platformId"] = "PBE1".into();
+        let mut broken = listed(3, 3);
+        broken.as_object_mut().unwrap().remove("gameCreation");
+        let games = summaries(&list(&[custom, pbe, broken, listed(4, 4)]), "puuid-caps");
+        assert_eq!(ids(&games), ["EUW1_4"]);
+        assert_eq!(summaries(&json!({ "errorCode": "RPC_ERROR" }), "puuid-caps"), []);
+    }
+
+    #[tokio::test]
+    async fn asks_the_client_for_the_page_of_latest_games_its_history_shows() {
+        let server = MockServer::start().await;
+        Mock::given(path("/lol-match-history/v1/products/lol/current-summoner/matches"))
+            .and(query_param("begIndex", "0"))
+            .and(query_param("endIndex", "20"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(list(&[listed(1, 1)])))
+            .mount(&server)
+            .await;
+        let rest = Rest::new(server.uri(), "Basic x".into()).unwrap();
+        assert_eq!(latest(&rest).await.unwrap(), list(&[listed(1, 1)]));
+
+        let refusing = MockServer::start().await;
+        assert!(latest(&Rest::new(refusing.uri(), "Basic x".into()).unwrap()).await.is_err(), "an error answer");
+        let gone = Rest::new("http://127.0.0.1:9".into(), "Basic x".into()).unwrap();
+        assert!(latest(&gone).await.is_err(), "no client");
+    }
 
     const SLUGS: [(u32, &str); 4] = [(103, "Ahri"), (62, "MonkeyKing"), (222, "Jinx"), (412, "Thresh")];
 

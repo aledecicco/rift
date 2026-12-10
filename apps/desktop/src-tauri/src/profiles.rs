@@ -113,30 +113,30 @@ pub fn resolve(profile: Profile, data: &GameData, mocked: bool) -> ProfileView {
         level: profile.level,
         profile_icon: profile.profile_icon,
         ranked: profile.ranked,
-        matches: profile
-            .matches
-            .into_iter()
-            .map(|m| {
-                let (items, trinket) = resolve_items(&m.items, data);
-                MatchView {
-                    items,
-                    trinket,
-                    summoner_spells: resolve_spells(m.summoner_spells, data),
-                    id: m.id,
-                    queue_id: m.queue_id,
-                    started_at: m.started_at,
-                    duration_seconds: m.duration_seconds,
-                    champion: m.champion,
-                    role: m.role,
-                    win: m.win,
-                    remake: m.remake,
-                    kills: m.kills,
-                    deaths: m.deaths,
-                    assists: m.assists,
-                    creep_score: m.creep_score,
-                }
-            })
-            .collect(),
+        matches: profile.matches.into_iter().map(|m| resolve_match(m, data)).collect(),
+    }
+}
+
+/// One player's side of a game, from a profile or the client's match history, resolved for display.
+#[must_use]
+pub fn resolve_match(m: MatchSummary, data: &GameData) -> MatchView {
+    let (items, trinket) = resolve_items(&m.items, data);
+    MatchView {
+        items,
+        trinket,
+        summoner_spells: resolve_spells(m.summoner_spells, data),
+        id: m.id,
+        queue_id: m.queue_id,
+        started_at: m.started_at,
+        duration_seconds: m.duration_seconds,
+        champion: m.champion,
+        role: m.role,
+        win: m.win,
+        remake: m.remake,
+        kills: m.kills,
+        deaths: m.deaths,
+        assists: m.assists,
+        creep_score: m.creep_score,
     }
 }
 

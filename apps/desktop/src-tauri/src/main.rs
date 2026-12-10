@@ -292,14 +292,40 @@ impl AppState {
         lcu::end_of_game::teams(&stats, |id| catalog.champions.iter().find(|c| c.id == id).map(|c| c.slug.clone()))
     }
 
-    /// Both teams of a recorded game from the client's match history. `None` when the history does
-    /// not have the game, as before it files it, or names a champion the catalog lacks.
-    async fn history_teams(&self, rest: &Rest, game: &history::GameRecord) -> Result<Option<Teams>, Error> {
-        let Some(game_id) = game.game_id else { return Ok(None) };
+    /// Both teams of game `game_id` from the client's match history, `me(puuid, champion)` picking
+    /// out the player. `None` when the history does not have the game, as before it files it, or
+    /// names a champion the catalog lacks.
+    async fn history_teams(
+        &self,
+        rest: &Rest,
+        game_id: u64,
+        me: impl Fn(&str, &str) -> bool,
+    ) -> Result<Option<Teams>, Error> {
         let Some(found) = lcu::match_history::game(rest, game_id).await? else { return Ok(None) };
         let catalog = self.catalog().await?;
         let slug = |id| catalog.champions.iter().find(|c| c.id == id).map(|c| c.slug.clone());
-        Ok(lcu::match_history::teams(&found, slug, |puuid, champion| game.is_mine(puuid, champion)))
+        Ok(lcu::match_history::teams(&found, slug, me))
+    }
+
+    /// The signed-in player's latest games from the client's match history, newest first, each
+    /// resolved for display as a profile's games are. `None` before sign-in.
+    async fn latest_games(&self, rest: &Rest) -> Result<Option<Vec<profiles::MatchView>>, Error> {
+        let Some(me) = lcu::identity::me(rest).await? else { return Ok(None) };
+        let list = lcu::match_history::latest(rest).await?;
+        let data = self.game_data().await?;
+        let games = lcu::match_history::summaries(&list, &me.puuid);
+        Ok(Some(games.into_iter().map(|m| profiles::resolve_match(m, data)).collect()))
+    }
+
+    /// Both teams of one of the signed-in player's games from the client's match history, by its
+    /// match-v5 id, their line marked. `None` when the history does not have the game.
+    async fn own_history_teams(&self, rest: &Rest, match_id: &str) -> Result<Option<[profiles::TeamView; 2]>, Error> {
+        let Some(game_id) = match_id.rsplit_once('_').and_then(|(_, id)| id.parse().ok()) else { return Ok(None) };
+        let puuid = lcu::identity::me(rest).await?.map(|me| me.puuid);
+        match self.history_teams(rest, game_id, |p, _| puuid.as_deref() == Some(p)).await? {
+            Some(teams) => Ok(Some(self.show_teams(teams).await?)),
+            None => Ok(None),
+        }
     }
 
     async fn profile(&self, region: Region, riot_id: &str) -> Result<profiles::ProfileView, Error> {
@@ -502,7 +528,7 @@ impl GameLog {
         let mut outcome = Ok(());
         for game in &wanted {
             let Some(game_id) = game.game_id else { continue };
-            match state.history_teams(rest, game).await {
+            match state.history_teams(rest, game_id, |puuid, champion| game.is_mine(puuid, champion)).await {
                 Ok(teams) => {
                     asked.insert(game_id);
                     filled += usize::from(teams.is_some_and(|teams| self.history().fill_teams(game_id, teams)));
@@ -864,6 +890,25 @@ async fn recorded_teams(
         Some(teams) => Ok(Some(state.show_teams(teams).await?)),
         None => Ok(None),
     }
+}
+
+/// The signed-in player's latest games from the client's match history, newest first. `None`
+/// without a client or before sign-in.
+#[tauri::command]
+async fn match_history(state: tauri::State<'_, AppState>) -> Result<Option<Vec<profiles::MatchView>>, Error> {
+    let Ok(rest) = client_rest().await else { return Ok(None) };
+    state.latest_games(&rest).await
+}
+
+/// Both teams of one of the player's games from the client's match history, by its match-v5 id,
+/// their line marked. `None` without a client, or when its history does not have the game.
+#[tauri::command]
+async fn history_teams(
+    state: tauri::State<'_, AppState>,
+    match_id: String,
+) -> Result<Option<[profiles::TeamView; 2]>, Error> {
+    let Ok(rest) = client_rest().await else { return Ok(None) };
+    state.own_history_teams(&rest, &match_id).await
 }
 
 /// The player's recorded games, newest first.
@@ -1310,6 +1355,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             profile,
             match_detail,
             recorded_teams,
+            match_history,
+            history_teams,
             goals,
             set_goal,
             patch_notes,
@@ -1476,6 +1523,89 @@ mod tests {
         let gone = Rest::new("http://127.0.0.1:9".into(), "Basic x".into()).unwrap();
         assert!(log.fill_scoreboards(&state, &gone, &mut HashSet::new()).await.is_err(), "the client went away");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The client signed in to EUW1 as `puuid-me`, listing their game 42 as Ahri, and a custom game.
+    async fn signed_in(lcu: &wiremock::MockServer) {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, ResponseTemplate};
+
+        Mock::given(path("/lol-summoner/v1/current-summoner"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "puuid": "puuid-me" })))
+            .mount(lcu)
+            .await;
+        Mock::given(path("/lol-platform-config/v1/namespaces/LoginDataPacket/platformId"))
+            .respond_with(ResponseTemplate::new(200).set_body_json("EUW1"))
+            .mount(lcu)
+            .await;
+        let listed = |game_id: u64, kind: &str| {
+            serde_json::json!({
+                "gameId": game_id, "platformId": "EUW1", "gameCreation": 1_000, "gameDuration": 1694, "queueId": 420,
+                "mapId": 11, "gameType": kind,
+                "participants": [{ "participantId": 1, "teamId": 100, "championId": 103, "spell1Id": 4, "spell2Id": 14,
+                    "stats": { "win": true, "champLevel": 16, "kills": 5, "deaths": 2, "assists": 9,
+                        "totalMinionsKilled": 190, "neutralMinionsKilled": 8, "item0": 3089, "item6": 9999 },
+                    "timeline": { "lane": "MIDDLE", "role": "SOLO" } }],
+                "participantIdentities": [{ "participantId": 1, "player": { "puuid": "puuid-me" } }]
+            })
+        };
+        Mock::given(path("/lol-match-history/v1/products/lol/current-summoner/matches"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "platformId": "EUW1", "games": { "games": [listed(42, "MATCHED_GAME"), listed(43, "CUSTOM_GAME")] }
+            })))
+            .mount(lcu)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn the_players_latest_games_come_from_the_client_resolved_for_display() {
+        let server = ddragon::tests::fake_ddragon().await;
+        ddragon::tests::serve_game_data(&server).await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+        let (lcu, rest) = match_history().await;
+        signed_in(&lcu).await;
+
+        let games = state.latest_games(&rest).await.unwrap().expect("signed in");
+        assert_eq!(games.len(), 1, "the custom game left out");
+        let ahri = &games[0];
+        assert_eq!((ahri.id.as_str(), ahri.champion, ahri.role), ("EUW1_42", ChampionId(103), Some(Role::Middle)));
+        assert_eq!((ahri.kills, ahri.deaths, ahri.assists, ahri.creep_score), (5, 2, 9, 198));
+        assert_eq!(ahri.items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Rabadon's Deathcap"]);
+        assert_eq!(
+            (ahri.trinket.as_ref(), ahri.summoner_spells.len()),
+            (None, 2),
+            "an item the patch lacks is left out"
+        );
+
+        let before = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::path("/lol-summoner/v1/current-summoner"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(serde_json::json!({ "puuid": "" })))
+            .mount(&before)
+            .await;
+        wiremock::Mock::given(wiremock::matchers::path(
+            "/lol-platform-config/v1/namespaces/LoginDataPacket/platformId",
+        ))
+        .respond_with(wiremock::ResponseTemplate::new(200).set_body_json("EUW1"))
+        .mount(&before)
+        .await;
+        let rest = Rest::new(before.uri(), "Basic x".into()).unwrap();
+        assert_eq!(state.latest_games(&rest).await.unwrap(), None, "before sign-in");
+    }
+
+    #[tokio::test]
+    async fn one_of_the_players_games_opens_on_both_teams_from_the_clients_match_history() {
+        let server = ddragon::tests::fake_ddragon().await;
+        ddragon::tests::serve_game_data(&server).await;
+        let state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+        let (lcu, rest) = match_history().await;
+        signed_in(&lcu).await;
+
+        let [blue, red] = state.own_history_teams(&rest, "EUW1_42").await.unwrap().expect("filed");
+        assert_eq!((blue.players[0].champion, blue.players[0].owner, blue.win), (ChampionId(103), true, Some(true)));
+        assert_eq!((red.players[0].champion, red.players[0].owner), (ChampionId(62), false));
+        assert_eq!(blue.players[0].gold, Some(12_000));
+        assert_eq!(state.own_history_teams(&rest, "EUW1_44").await.unwrap(), None, "not filed");
+        assert_eq!(state.own_history_teams(&rest, "EUW1").await.unwrap(), None, "not a match id");
     }
 
     #[tokio::test]

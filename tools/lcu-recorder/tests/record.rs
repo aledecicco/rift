@@ -59,7 +59,8 @@ async fn fake_client(listener: TcpListener) -> (Option<String>, String) {
     (auth, subscription)
 }
 
-/// The client's match history, which files game 42 on the second ask.
+/// The client's match history, which files game 42 on the second ask, and lists it among the
+/// player's latest games.
 async fn match_history(server: &MockServer) {
     let game = json!({
         "gameId": 42,
@@ -73,6 +74,12 @@ async fn match_history(server: &MockServer) {
     Mock::given(path("/lol-match-history/v1/games/42"))
         .respond_with(ResponseTemplate::new(404))
         .up_to_n_times(1)
+        .mount(server)
+        .await;
+    Mock::given(path("/lol-match-history/v1/products/lol/current-summoner/matches"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "platformId": "EUW1", "accountId": 123_456, "games": { "gameCount": 1, "games": [game.clone()] }
+        })))
         .mount(server)
         .await;
     Mock::given(path("/lol-match-history/v1/games/42"))
@@ -120,7 +127,7 @@ async fn records_redacted_client_events_and_live_game_data() {
 
     let lines: Vec<Value> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     let lcu: Vec<&Value> = lines.iter().filter(|l| l["source"] == "lcu").collect();
-    assert_eq!(lcu.len(), 7);
+    assert_eq!(lcu.len(), 8);
     assert_eq!(
         lcu[2]["event"]["data"]["myTeam"][0],
         json!({ "puuid": "player-2", "gameName": "player-1", "championId": 103 })
@@ -141,6 +148,12 @@ async fn records_redacted_client_events_and_live_game_data() {
         (&player["puuid"], &player["gameName"], &player["platformId"]),
         (&json!("player-2"), &json!("player-1"), &json!("EUW1"))
     );
+    let latest = lcu[7]["event"].clone();
+    assert_eq!(
+        (latest["uri"].as_str(), latest["eventType"].as_str()),
+        (Some("/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=20"), Some("Get"))
+    );
+    assert_eq!(latest["data"]["games"]["games"][0]["participantIdentities"], history["data"]["participantIdentities"]);
 
     let first_live = lines.iter().find(|l| l["source"] == "live").expect("no live game data recorded");
     assert_eq!(first_live["data"]["allPlayers"][0]["riotIdGameName"], "player-1");

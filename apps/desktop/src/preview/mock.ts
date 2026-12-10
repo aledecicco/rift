@@ -30,6 +30,7 @@ import type {
   LiveTrack,
   LiveView,
   MatchDetailView,
+  MatchView,
   Me,
   Moment,
   NextItem,
@@ -753,13 +754,61 @@ function profile(riotId: string, catalog: Catalog, now: number): ProfileView {
         { id: 3047, name: "Plated Steelcaps", gold: 1200 },
       ],
       trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
-      summoner_spells: [
-        { id: 4, name: "Flash", image: "SummonerFlash.png" },
-        { id: 11, name: "Smite", image: "SummonerSmite.png" },
-      ],
+      summoner_spells: [FLASH, ROLE_SPELL[g.role ?? "MIDDLE"]],
     })),
   };
 }
+
+/** Games the player played without Rift open, each some time after the recent recorded game it follows. */
+const UNRECORDED: { follows: number; champion: string; role: Role; queue: number; won: boolean; remake?: true }[] = [
+  { follows: 0, champion: "Kindred", role: "JUNGLE", queue: 420, won: true },
+  { follows: 1, champion: "Ahri", role: "MIDDLE", queue: 440, won: false },
+  { follows: 3, champion: "Syndra", role: "MIDDLE", queue: 420, won: true },
+  { follows: 4, champion: "LeeSin", role: "JUNGLE", queue: 420, won: false, remake: true },
+  { follows: 6, champion: "Viego", role: "JUNGLE", queue: 420, won: false },
+  { follows: 8, champion: "Graves", role: "JUNGLE", queue: 440, won: true },
+  { follows: 9, champion: "Sylas", role: "MIDDLE", queue: 420, won: true },
+];
+
+/** Riot's record of the games the player played without Rift open. */
+function unrecorded(catalog: Catalog, now: number): MatchView[] {
+  const recent = games(now, false);
+  return UNRECORDED.flatMap((u, n) => {
+    const follows = recent[u.follows];
+    if (!follows) return [];
+    const seconds = u.remake ? 200 : 1500 + Math.round(noise(n + 70) * 800);
+    const minutes = seconds / 60;
+    const ended = follows.ended_at - 70 * 60_000;
+    return [
+      {
+        id: `EUW1_${7_450_000_000 + n}`,
+        queue_id: u.queue,
+        started_at: ended - seconds * 1000,
+        duration_seconds: seconds,
+        champion: id(u.champion, catalog),
+        role: u.role,
+        win: u.won,
+        remake: u.remake ?? false,
+        kills: u.remake ? 0 : Math.round(noise(n + 71) * 11),
+        deaths: u.remake ? 0 : Math.round(noise(n + 72) * 8),
+        assists: u.remake ? 0 : Math.round(noise(n + 73) * 13),
+        creep_score: Math.round(minutes * (u.role === "JUNGLE" ? 5.6 : 6.8)),
+        items: u.remake ? [] : DETAIL_ITEMS.slice(n % 4, (n % 4) + 2 + Math.round(minutes / 12)),
+        trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
+        summoner_spells: [FLASH, ROLE_SPELL[u.role]],
+      },
+    ];
+  });
+}
+
+/**
+ * The client's match history: its page of the player's latest games, the ones Rift recorded and the
+ * ones it did not, as Riot's record of them reads.
+ */
+const clientHistory = (catalog: Catalog, now: number): MatchView[] =>
+  [...profile("Fennec#EUW", catalog, now).matches, ...unrecorded(catalog, now)]
+    .sort((a, b) => b.started_at - a.started_at)
+    .slice(0, 20);
 
 const DETAIL_ITEMS = [
   { id: 6692, name: "Eclipse", gold: 2900 },
@@ -771,6 +820,7 @@ const DETAIL_ITEMS = [
   { id: 3157, name: "Zhonya's Hourglass", gold: 3250 },
   { id: 3047, name: "Plated Steelcaps", gold: 1200 },
 ];
+const FLASH = { id: 4, name: "Flash", image: "SummonerFlash.png" };
 const ROLE_SPELL: Record<Role, { id: number; name: string; image: string }> = {
   TOP: { id: 12, name: "Teleport", image: "SummonerTeleport.png" },
   JUNGLE: { id: 11, name: "Smite", image: "SummonerSmite.png" },
@@ -791,11 +841,15 @@ const DETAIL_NAMES = [
   "Driftwood",
 ];
 
-/** Both teams of one of the preview profile's games: the profile's own line and nine made-up players. */
+/**
+ * Both teams of one of the preview profile's games, or one the player played without Rift open: the
+ * player's own line and nine made-up players.
+ */
 function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: number): MatchDetailView | null {
   const owner = profile(riotId, catalog, now);
-  const n = owner.matches.findIndex((m) => m.id === matchId);
-  const m = owner.matches[n];
+  const all = [...owner.matches, ...unrecorded(catalog, now)];
+  const n = all.findIndex((m) => m.id === matchId);
+  const m = all[n];
   if (!m) return null;
   const minutes = m.duration_seconds / 60;
   const ours = n % 2;
@@ -1081,6 +1135,11 @@ export async function installPreview() {
           return phase === "game" ? live() : null;
         case "games":
           return records;
+        // The client answers with or without the Rift server.
+        case "match_history":
+          return clientHistory(catalog, now);
+        case "history_teams":
+          return matchDetail("Fennec#EUW", String(a.matchId), catalog, now)?.teams ?? null;
         case "recorded_teams": {
           const r = records.find((g) => g.ended_at === a.endedAt);
           return r?.teams ? recordedTeams(r, catalog, now) : null;

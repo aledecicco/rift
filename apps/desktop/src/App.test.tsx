@@ -12,6 +12,7 @@ import type {
   GameRecord,
   LivePlayer,
   LiveView,
+  MatchView,
   Me,
   QueuePhase,
   RankFilter,
@@ -81,6 +82,8 @@ function serve(
     me?: Me | null;
     queue?: QueuePhase | null;
     profile?: (riotId: string) => unknown;
+    /** The client's match history, asked each time; none without a client. */
+    history?: () => MatchView[] | null;
   } = {},
 ) {
   mockIPC(
@@ -109,6 +112,10 @@ function serve(
           return handlers.liveGame ?? null;
         case "games":
           return handlers.games ?? [];
+        case "match_history":
+          return handlers.history?.() ?? null;
+        case "history_teams":
+          return handlers.history ? capsGame().teams : null;
         case "me":
           return handlers.me === undefined ? fennec : handlers.me;
         case "profile":
@@ -249,6 +256,82 @@ describe("App", () => {
     await emit("champ-select", { ...draft, allies: draft.allies.map((p) => ({ ...p, skin: p.is_me ? 0 : p.skin })) });
     await screen.findByRole("region", { name: "Your pick" });
     expect(art("Your pick")).toEqual(["splash/Ahri_7.jpg"]);
+  });
+
+  test("lists the player's games from the client's match history with the ones Rift recorded, on every list", async () => {
+    // The client holds the recorded Ahri game and a Wukong game played without Rift open.
+    const recorded = game({ ended_at: NOW - 3_600_000, game_id: 7_200_000_014 });
+    serve({ games: [recorded], history: () => caps(NOW).matches });
+    const user = userEvent.setup();
+    render(() => <App now={() => NOW} />);
+
+    const names = (list: HTMLElement) =>
+      [...list.querySelectorAll(":scope > .game-row .champ .name")].map((n) => n.textContent);
+    const recent = await screen.findByRole("region", { name: "Recent games" });
+    await within(recent).findByText("Wukong");
+    expect(names(recent.querySelector(".game-rows") as HTMLElement)).toEqual(["Ahri", "Wukong"]);
+
+    await user.click(tab("Games"));
+    const list = await screen.findByRole("list", { name: "Your games" });
+    expect(names(list)).toEqual(["Ahri", "Wukong"]);
+    expect(within(list).getByText("5 / 2 / 9"), "the recorded game's score from the client's record").toBeTruthy();
+    expect(within(list).getByAltText("Rabadon's Deathcap"), "and its build").toBeTruthy();
+    const wukong = within(list).getByRole("button", { name: "Wukong" });
+    await user.click(wukong);
+    const unrecorded = wukong.closest(".game-row") as HTMLElement;
+    expect(await within(unrecorded).findAllByRole("table")).toHaveLength(2);
+    expect(calls.filter((c) => c.cmd === "history_teams").map((c) => c.args)).toEqual([{ matchId: "EUW1_7200000007" }]);
+
+    await user.click(tab("Home"));
+    await user.click(await screen.findByRole("button", { name: /^Fennec#EUW/ }));
+    expect(names(await screen.findByRole("list", { name: "Match history" })), "their own profile").toEqual([
+      "Ahri",
+      "Wukong",
+    ]);
+  });
+
+  test("adds none of a made-up profile's games to the player's", async () => {
+    const recorded = game({ ended_at: NOW - 3_600_000, game_id: 7_200_000_014 });
+    serve({
+      games: [recorded],
+      stats: (rank) => statsFor(rank, false),
+      profile: () => ({ ...caps(NOW), mocked: true }),
+    });
+    const user = userEvent.setup();
+    render(() => <App now={() => NOW} />);
+
+    await user.click(await screen.findByRole("button", { name: "Games" }));
+    const list = await screen.findByRole("list", { name: "Your games" });
+    await expect.poll(() => calls.some((c) => c.cmd === "profile")).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(
+      within(list)
+        .getAllByRole("button", { name: /Ahri|Wukong/ })
+        .map((b) => b.textContent),
+    ).toEqual(["Ahri"]);
+    expect(within(list).queryByText("5 / 2 / 9"), "nor their numbers").toBeNull();
+  });
+
+  test("keeps the client's list while the client is closed, and reads it again after each game", async () => {
+    let client: MatchView[] | null = caps(NOW).matches;
+    serve({ history: () => client });
+    const user = userEvent.setup();
+    render(() => <App now={() => NOW} />);
+    await user.click(await screen.findByRole("button", { name: "Games" }));
+    const list = await screen.findByRole("list", { name: "Your games" });
+    await within(list).findByText("Wukong");
+    const asked = () => calls.filter((c) => c.cmd === "match_history").length;
+    const before = asked();
+
+    client = null;
+    await emit("games");
+    await expect.poll(asked).toBe(before + 1);
+    expect(within(list).getByText("Wukong"), "the last list stays").toBeTruthy();
+
+    // A list the client gives again replaces it.
+    client = [];
+    await emit("games");
+    await expect.poll(() => screen.queryByText("Wukong")).toBeNull();
   });
 
   test("opens the player's own profile on their region, and a recent game on the games page", async () => {

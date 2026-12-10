@@ -61,14 +61,20 @@ export function GameRow(props: Props) {
     const { kills, deaths, assists } = l();
     return kills !== null && assists !== null ? { kills, deaths, assists } : null;
   };
-  /** The player's own record of the game when it holds both teams, else Riot's. */
-  const teams = (): TeamsSource | null => {
-    if (!("detail" in props)) return null;
-    const { record, match } = l();
-    if (record?.teams) return { kind: "recorded", endedAt: record.ended_at };
+  /**
+   * Where both teams come from: the player's own record of the game when it holds them; else, for
+   * one of their games, the client's match history, then Riot's record while the stats server
+   * answers; Riot's record for anyone else's.
+   */
+  const teams = (): TeamsSource[] => {
+    if (!("detail" in props)) return [];
+    const { record, match, mine } = l();
+    if (record?.teams) return [{ kind: "recorded", endedAt: record.ended_at }];
+    if (!match) return [];
     const owner = props.detail.owner;
-    if (!match || !owner || (record && !props.detail.online)) return null;
-    return { kind: "riot", region: match.region, owner, matchId: match.id };
+    const riot: TeamsSource[] =
+      owner && (!mine || props.detail.online) ? [{ kind: "riot", region: match.region, owner, matchId: match.id }] : [];
+    return mine ? [{ kind: "history", matchId: match.id }, ...riot] : riot;
   };
 
   return (
@@ -186,10 +192,10 @@ export function GameRow(props: Props) {
               <Show when={l().record}>
                 {(record) => <GameHighlights game={record()} badges={l().badges} rarity={detail().rarity} />}
               </Show>
-              <Show when={teams()}>
-                {(source) => (
+              <Show when={teams().length > 0 && teams()}>
+                {(sources) => (
                   <Teams
-                    source={source()}
+                    sources={sources()}
                     catalog={props.catalog}
                     onOpenPlayer={detail().onOpenPlayer}
                     onOpenChampion={detail().onOpenChampion}

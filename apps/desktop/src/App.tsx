@@ -17,6 +17,7 @@ import {
   fetchGames,
   fetchLiveGame,
   fetchLiveView,
+  fetchMatchHistory,
   fetchMe,
   fetchProfile,
   fetchStats,
@@ -138,7 +139,18 @@ export function App(props: { now?: () => number }) {
       () => {},
     );
   loadGames();
-  const stopGames = onGames(loadGames);
+  // The client's list of the player's latest games, kept for the session: read when the client
+  // opens and after each game, the last list staying while the client is closed.
+  const [history, setHistory] = createSignal<MatchView[]>([]);
+  const readHistory = () =>
+    void fetchMatchHistory().then(
+      (found) => found && setHistory(found),
+      () => {},
+    );
+  const stopGames = onGames(() => {
+    loadGames();
+    readHistory();
+  });
   const favourites = createMemo(() => favouriteSkins(games()));
   const [clock, setClock] = createSignal((props.now ?? Date.now)());
   const tick = setInterval(() => setClock((props.now ?? Date.now)()), TICK_MS);
@@ -176,23 +188,30 @@ export function App(props: { now?: () => number }) {
       () => setMe(null),
     );
   readMe();
+  readHistory();
   const meId = () => {
     const m = me();
     return m ? riotIdText(m.riot_id) : null;
   };
-  // The player's profile from the Rift server fills in each recorded game's score and build.
+  // The player's profile from the Rift server adds Riot's record of their games; a made-up one says
+  // nothing of them.
   const [matches, setMatches] = createSignal<MatchView[]>([]);
   createEffect(
     () => ({ id: online() ? meId() : null, region: ownRegion(), played: games().length }),
     ({ id, region }) => {
       if (id === null) return void setMatches([]);
       fetchProfile(region, id).then(
-        (p) => setMatches(p.matches),
+        (p) => setMatches(p.mocked ? [] : p.matches),
         () => setMatches([]),
       );
     },
   );
-  const own = (): Own => ({ records: games(), timelines: timelines(), matches: matches() });
+  const own = (): Own => ({
+    region: ownRegion(),
+    records: games(),
+    timelines: timelines(),
+    matches: [...history(), ...matches()],
+  });
   // How rare each badge is, once a session; without the stats server plates show no rarity.
   const [rarity, setRarity] = createSignal(new Map<string, Rarity>());
   fetchBadgeRarity().then(
@@ -219,7 +238,9 @@ export function App(props: { now?: () => number }) {
   createEffect(
     () => queue() !== null,
     (open) => {
-      if (open) readMe();
+      if (!open) return;
+      readMe();
+      readHistory();
     },
   );
   const phase = createMemo(() => livePhase(champSelect(), liveGame(), queue(), games()[0], clock(), movedOnFrom()));
