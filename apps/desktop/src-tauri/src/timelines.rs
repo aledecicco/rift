@@ -76,9 +76,11 @@ where
     let mut fetched = 0;
     for game in games {
         let (Some(id), Some(player)) = (game.game_id, &game.player) else { continue };
+        // A timeline kept before badges existed is fetched again for its badges, and kept as it
+        // is until then.
         let timeline = match store.get(id) {
-            Some(timeline) => Some(timeline),
-            None if fetched < FETCH_AT_ONCE => {
+            Some(timeline) if timeline.badges.is_some() => Some(timeline),
+            kept if fetched < FETCH_AT_ONCE => {
                 fetched += 1;
                 let timeline = fetch(player.clone(), id).await?;
                 if let Some(t) = &timeline
@@ -86,9 +88,9 @@ where
                 {
                     eprintln!("could not keep the timeline of game {id}: {e}");
                 }
-                timeline
+                timeline.or(kept)
             }
-            None => None,
+            kept => kept,
         };
         match timeline {
             Some(timeline) => found.games.push(OwnGame { ended_at: game.ended_at, timeline }),
@@ -121,6 +123,7 @@ mod tests {
             opponent: vec![],
             gold_lead: vec![120, -40],
             events: vec![],
+            badges: Some(vec![]),
         }
     }
 
@@ -167,6 +170,19 @@ mod tests {
 
         let failed = gather(&games[..1], &Store::new(&temp("none")), |_, _| async { Err("down") }).await;
         assert_eq!(failed, Err("down"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn fetches_again_a_game_kept_before_badges() {
+        let dir = temp("badges");
+        let store = Store::new(&dir);
+        let me = Identity { puuid: "puuid-me".into(), region: Region::Euw1 };
+        let games = [GameRecord { game_id: Some(10), player: Some(me), ..crate::history::tests::played(20, 7) }];
+        store.put(10, &PlayerTimeline { badges: None, ..timeline("EUW1_10") }).unwrap();
+        let found = gather::<(), _>(&games, &store, |_, _| async { Ok(Some(timeline("EUW1_10"))) }).await.unwrap();
+        assert_eq!(found.games[0].timeline.badges, Some(vec![]));
+        assert_eq!(store.get(10), Some(timeline("EUW1_10")));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

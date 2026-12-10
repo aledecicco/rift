@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use rift_types::{ChampionId, Minute, PlayerTimeline, Region, Role, TimelineEvent};
 use serde::Deserialize;
 
+use crate::badges;
 use crate::riot::{Cluster, Error, Host, Riot};
 
 /// Games kept after a lookup. A player opens their recent games a few times, then not again.
@@ -37,6 +38,11 @@ struct Participant {
     team_position: String,
     win: bool,
     perks: Perks,
+    #[serde(default)]
+    challenges: serde_json::Map<String, serde_json::Value>,
+    /// The rest of match-v5's fields, for badges.
+    #[serde(flatten)]
+    fields: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -265,6 +271,12 @@ fn cut(match_id: String, m: &Match, t: &Timeline, puuid: &str) -> Option<PlayerT
         opponent: opponent.map_or_else(Vec::new, |o| minutes(o.participant_id)),
         gold_lead,
         events,
+        badges: Some(
+            badges::earned(&badges::Stats { fields: &me.fields, challenges: &me.challenges, win: me.win })
+                .iter()
+                .map(|rule| rule.badge())
+                .collect(),
+        ),
     })
 }
 

@@ -87,6 +87,7 @@ mod tests {
             opponent: vec![],
             gold_lead: vec![],
             events,
+            badges: None,
         }
     }
 

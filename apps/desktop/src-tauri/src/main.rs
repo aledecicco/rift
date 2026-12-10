@@ -442,6 +442,20 @@ async fn boards(
     state.profiles.boards(&state.http, role, champion, puuid.as_deref(), token.as_deref()).await
 }
 
+/// Who earned each badge most often, on every champion or one, with where the signed-in player
+/// stands, or else the player of the latest recorded game.
+#[tauri::command]
+async fn badge_boards(
+    state: tauri::State<'_, AppState>,
+    log: tauri::State<'_, GameLog>,
+    accounts: tauri::State<'_, account::Accounts>,
+    champion: Option<ChampionId>,
+) -> Result<Vec<rift_types::BadgeBoard>, Error> {
+    let puuid = log.history().games.iter().rev().find_map(|g| g.player.as_ref().map(|p| p.puuid.clone()));
+    let token = accounts.token();
+    state.profiles.badge_boards(&state.http, champion, puuid.as_deref(), token.as_deref()).await
+}
+
 /// The Riot account signed in to Rift, if any.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
@@ -856,6 +870,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             set_note,
             submit_game,
             boards,
+            badge_boards,
             account,
             sign_in,
             sign_out,

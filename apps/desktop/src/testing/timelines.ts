@@ -22,6 +22,7 @@ export const timeline = (overrides: Partial<PlayerTimeline> = {}): PlayerTimelin
   opponent: Array.from({ length: 30 }, (_, i) => minute((i + 1) * 6)),
   gold_lead: Array.from({ length: 30 }, () => 0),
   events: [],
+  badges: [],
   ...overrides,
 });
 

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { GamesPage } from "./GamesPage";
 import { catalog, snapshot } from "./testing/fixtures";
 import { death, game } from "./testing/games";
+import { own } from "./testing/timelines";
 import type { GameRecord, ReplayOpened } from "./types";
 
 afterEach(async () => {
@@ -14,6 +15,7 @@ afterEach(async () => {
 });
 
 let submitted: unknown = null;
+let timelines: unknown = { available: false, games: [], missing: 0 };
 
 function serve(served: GameRecord[], opened: ReplayOpened = "watching", clips: ReplayOpened | Error = "watching") {
   const games = [...served];
@@ -34,6 +36,7 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching", clips: R
         return { goal: null, results: [], streak: 0 };
       }
       if (cmd === "submit_game") return submitted;
+      if (cmd === "timelines") return timelines;
       if (cmd === "make_clips") {
         if (clips instanceof Error) throw clips.message;
         return clips;
@@ -207,5 +210,49 @@ describe("GamesPage", () => {
     page();
     fireEvent.click(await screen.findByRole("button", { name: "Put this game on the boards" }));
     expect(await screen.findByText(/Could not send the game\. network down/)).toBeTruthy();
+  });
+  test("marks games with their badges and tallies them with their runs", async () => {
+    const badge = (id: string, title: string) => ({ id, title, description: `${title} happened` });
+    const [penta, dance, thief] = [badge("penta", "Penta"), badge("dance", "Dance Partner"), badge("thief", "Thief")];
+    timelines = {
+      available: true,
+      missing: 0,
+      games: [own(1, { badges: [penta] }), own(2, { badges: [penta, dance, thief] }), own(3, { badges: [penta] })],
+    };
+    serve([game({ ended_at: 3 }), game({ ended_at: 2, champion: "MonkeyKing" }), game({ ended_at: 1 })]);
+    page();
+
+    const list = await screen.findByRole("list", { name: "Recent games" });
+    await waitFor(() => expect(within(list).getAllByText("Penta")).toHaveLength(3));
+    expect(within(list).getByText("+1")).toBeTruthy();
+    const yours = screen.getByRole("region", { name: "Your badges" });
+    expect(
+      within(yours)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Penta ×3 · 3 games in a row", "Dance Partner ×1", "Thief ×1"]);
+    const here = screen.getByRole("region", { name: "Badges in this game" });
+    expect(here.textContent).toContain("Penta happened");
+
+    fireEvent.click(within(list).getAllByRole("button")[1] as HTMLElement);
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "Badges in this game" }).textContent).toContain("Thief happened"),
+    );
+    timelines = { available: false, games: [], missing: 0 };
+  });
+
+  test("shows a best run that has ended", async () => {
+    const penta = { id: "penta", title: "Penta", description: "" };
+    timelines = {
+      available: true,
+      missing: 0,
+      games: [own(1, { badges: [penta] }), own(2, { badges: [penta] }), own(3, { badges: null })],
+    };
+    serve([game({ ended_at: 3 })]);
+    page();
+    const yours = await screen.findByRole("region", { name: "Your badges" });
+    expect(yours.querySelector("li")?.textContent).toBe("Penta ×2 · best run 2");
+    expect(screen.queryByRole("region", { name: "Badges in this game" })).toBeNull();
+    timelines = { available: false, games: [], missing: 0 };
   });
 });

@@ -2,6 +2,7 @@
 //! Web API: profiles looked up on demand, and stats and builds from the games it crawls.
 
 mod auth;
+mod badges;
 mod boards;
 mod crawl;
 mod ddragon;
@@ -53,6 +54,7 @@ fn router(app: Arc<App>) -> Router {
         .route(&format!("{}/{{region}}/{{game_id}}/{{puuid}}", routes::TIMELINES), get(get_timeline))
         .route(routes::BOARDS, post(post_board_game))
         .route(&format!("{}/{{role}}", routes::BOARDS), get(get_boards))
+        .route(routes::BADGES, get(get_badges))
         .route(routes::SIGN_IN, post(post_sign_in))
         .route(routes::SIGN_IN_CALLBACK, get(get_sign_in_callback))
         .route(routes::SIGN_IN_FINISH, post(post_sign_in_finish))
@@ -123,6 +125,17 @@ async fn get_boards(
     let puuid = signed_in(&app, &headers).map(|a| a.puuid).or(q.puuid);
     let champion = q.champion.map(ChampionId);
     Json(boards::of(role).map(|spec| app.store.board(spec, champion, puuid.as_deref())).collect())
+}
+
+/// Who earned each badge most often in games put on the boards, on every champion or one.
+async fn get_badges(
+    State(app): State<Arc<App>>,
+    Query(q): Query<BoardsQuery>,
+    headers: HeaderMap,
+) -> Json<Vec<rift_types::BadgeBoard>> {
+    let puuid = signed_in(&app, &headers).map(|a| a.puuid).or(q.puuid);
+    let champion = q.champion.map(ChampionId);
+    Json(badges::RULES.iter().map(|rule| app.store.badge_board(rule, champion, puuid.as_deref())).collect())
 }
 
 /// The account whose session token the request carries.
@@ -392,6 +405,7 @@ mod tests {
             champion: ChampionId(64),
             role: Role::Jungle,
             values: vec![(spec, 71.0)],
+            badges: vec![],
         };
         store.add_board_game("jungler", &entry);
         let app = app(&riot, Arc::clone(&store), true);
@@ -539,7 +553,8 @@ mod tests {
         let riot = MockServer::start().await;
         let player = |puuid: &str, position: &str, challenges: serde_json::Value| {
             let id = if puuid == "jungler" { 2 } else { 5 };
-            serde_json::json!({ "participantId": id, "puuid": puuid, "championId": 64, "teamPosition": position, "challenges": challenges })
+            serde_json::json!({ "participantId": id, "puuid": puuid, "championId": 64, "teamPosition": position,
+                                "challenges": challenges, "win": true, "pentaKills": 1 })
         };
         let game = |queue: u32| {
             serde_json::json!({ "info": { "queueId": queue, "participants": [
@@ -591,6 +606,11 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
         assert_eq!(boards.iter().find(|b| b.id == "jungle-kp").unwrap().top[0].value, 0.62);
+        let (_, _, body) = call_with(&riot, Arc::clone(&store), "/v1/badges?puuid=jungler").await;
+        let badges: Vec<rift_types::BadgeBoard> = serde_json::from_str(&body).unwrap();
+        let penta = badges.iter().find(|b| b.badge.id == "penta").unwrap();
+        assert_eq!(penta.yours.as_ref().map(|r| (r.rank, r.games)), Some((1, 1)));
+        assert_eq!(badges.len(), badges::RULES.len());
         let (_, _, body) = call_with(&riot, Arc::clone(&store), "/v1/boards/JUNGLE?champion=103").await;
         let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
         assert!(boards.iter().all(|b| b.players == 0), "nobody played Ahri");
