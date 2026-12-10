@@ -1,0 +1,383 @@
+//! Rift's calls for a patch: which way each changed champion's win rate goes and by how much,
+//! made from the patch's own numbers before anyone has played it, then set beside the win rate
+//! the patch's games show. The size of a call is learned from how earlier patches' changes moved
+//! win rates; until enough of those are known, a call is a direction only.
+
+use rift_types::{ChampionId, Patch, Role, StatsSnapshot};
+use serde::Serialize;
+
+use crate::patch_notes::{Change, PatchNotes, Verdict};
+
+/// Kinds of numeric change a call is made from: base stats, cooldowns, costs and ranges.
+pub const KINDS: usize = 4;
+/// How much each kind changed for one champion: the mean relative change, positive when it helps.
+pub type Features = [f64; KINDS];
+/// Points of win rate a full (100%) change of each kind moved, as earlier patches showed.
+pub type Weights = [f64; KINDS];
+
+/// Games a champion needs in its role on a patch before its win rate there is told.
+pub const MIN_GAMES: u32 = 200;
+/// Champions with a known outcome on earlier patches before calls carry a size.
+pub const MIN_SAMPLES: usize = 20;
+/// Earlier patches the size of a call is learned from.
+pub const HISTORY: usize = 3;
+/// Keeps the fit steady when a kind of change is rare.
+const RIDGE: f64 = 1e-4;
+/// A call smaller than this, in points of win rate, is not counted as a call either way.
+pub const CALLED: f64 = 0.1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Direction {
+    Up,
+    Down,
+}
+
+/// A champion's win rate in its most played role on one patch, in points.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Rate {
+    pub games: u32,
+    pub rate: f64,
+}
+
+/// One champion the patch changed in its numbers.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Call {
+    pub id: ChampionId,
+    pub slug: String,
+    pub name: String,
+    pub role: Role,
+    /// On the patch before.
+    pub before: Rate,
+    /// Which way the patch's numbers point; `None` when they point both ways.
+    pub direction: Option<Direction>,
+    /// The called change in points of win rate; `None` until earlier patches give calls a size.
+    pub predicted: Option<f64>,
+    /// On the patch itself, once it has the games.
+    pub now: Option<Rate>,
+}
+
+/// How one earlier patch's calls went.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Record {
+    pub patch: Patch,
+    /// Calls made with a direction, on champions the patch then had the games for.
+    pub calls: u32,
+    /// Those whose win rate moved the way called.
+    pub right: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PatchCalls {
+    pub from: Patch,
+    pub to: Patch,
+    /// The largest called change first; calls without a size keep the patch notes' order after them.
+    pub champions: Vec<Call>,
+    /// Newest first.
+    pub record: Vec<Record>,
+}
+
+/// The numbers of a change as the patch notes write them, `17/16.5/16`, one per rank.
+fn numbers(text: &str) -> Vec<f64> {
+    text.split('/').filter_map(|n| n.trim().trim_end_matches('%').parse().ok()).collect()
+}
+
+/// The mean relative change across ranks; `None` when a rank started at zero or the ranks differ.
+fn relative(change: &Change) -> Option<f64> {
+    let (before, after) = (numbers(change.before.as_deref()?), numbers(change.after.as_deref()?));
+    if before.is_empty() || before.len() != after.len() || before.contains(&0.0) {
+        return None;
+    }
+    #[expect(clippy::cast_precision_loss, reason = "a handful of ranks")]
+    let mean = before.iter().zip(&after).map(|(b, a)| (a - b) / b).sum::<f64>() / before.len() as f64;
+    Some(mean)
+}
+
+/// How much each kind of number changed for a champion, positive when the change helps it.
+pub fn features(changes: &[Change]) -> Features {
+    let mut found = [0.0; KINDS];
+    for change in changes {
+        let Some(by) = relative(change) else { continue };
+        if change.what.ends_with(" cooldown") {
+            found[1] -= by;
+        } else if change.what.ends_with(" cost") {
+            found[2] -= by;
+        } else if change.what.ends_with(" range") {
+            found[3] += by;
+        } else {
+            found[0] += by;
+        }
+    }
+    found
+}
+
+/// Which way a champion's numeric changes point: up when every one helps, down when every one hurts.
+fn direction(changes: &[Change]) -> Option<Direction> {
+    let numeric = || changes.iter().filter(|c| c.before.is_some());
+    let all = |verdict: Verdict| numeric().count() > 0 && numeric().all(|c| c.verdict == verdict);
+    if all(Verdict::Buff) {
+        Some(Direction::Up)
+    } else if all(Verdict::Nerf) {
+        Some(Direction::Down)
+    } else {
+        None
+    }
+}
+
+/// The weights that best explain `samples`, each a champion's features and the points its win
+/// rate then moved: least squares through the origin, held steady by a small ridge. `None` with
+/// fewer than `MIN_SAMPLES`.
+pub fn fit(samples: &[(Features, f64)]) -> Option<Weights> {
+    if samples.len() < MIN_SAMPLES {
+        return None;
+    }
+    // The normal equations, (XᵀX + λI) w = Xᵀy, solved by elimination.
+    let mut a = [[0.0; KINDS + 1]; KINDS];
+    for (x, y) in samples {
+        for i in 0..KINDS {
+            for j in 0..KINDS {
+                a[i][j] += x[i] * x[j];
+            }
+            a[i][KINDS] += x[i] * y;
+        }
+    }
+    for (i, row) in a.iter_mut().enumerate() {
+        row[i] += RIDGE;
+    }
+    for i in 0..KINDS {
+        let pivot = (i..KINDS).max_by(|&p, &q| a[p][i].abs().total_cmp(&a[q][i].abs()))?;
+        a.swap(i, pivot);
+        let lead = a[i][i];
+        for value in &mut a[i][i..] {
+            *value /= lead;
+        }
+        for k in 0..KINDS {
+            if k != i {
+                let factor = a[k][i];
+                for j in i..=KINDS {
+                    a[k][j] -= factor * a[i][j];
+                }
+            }
+        }
+    }
+    Some(std::array::from_fn(|i| a[i][KINDS]))
+}
+
+/// The called change in points of win rate.
+pub fn predict(weights: &Weights, features: &Features) -> f64 {
+    weights.iter().zip(features).map(|(w, x)| w * x).sum()
+}
+
+/// A champion's most played role on a patch with its win rate there; `None` under `MIN_GAMES`.
+fn rate(snapshot: &StatsSnapshot, champion: ChampionId, role: Option<Role>) -> Option<(Role, Rate)> {
+    let row = snapshot
+        .rows
+        .iter()
+        .filter(|r| r.champion == champion && role.is_none_or(|role| r.role == role))
+        .max_by_key(|r| r.games)?;
+    (row.games >= MIN_GAMES)
+        .then(|| (row.role, Rate { games: row.games, rate: 100.0 * f64::from(row.wins) / f64::from(row.games) }))
+}
+
+/// The calls for `notes`' patch: every champion whose numbers changed and that had the games on
+/// the patch before, with the win rate the patch itself shows once it has the games.
+pub fn calls(notes: &PatchNotes, before: &StatsSnapshot, now: &StatsSnapshot, weights: Option<&Weights>) -> Vec<Call> {
+    let mut found: Vec<Call> = notes
+        .champions
+        .iter()
+        .filter(|c| !c.new && c.changes.iter().any(|change| change.before.is_some()))
+        .filter_map(|c| {
+            let (role, was) = rate(before, c.id, None)?;
+            let predicted = weights.map(|w| predict(w, &features(&c.changes)));
+            let direction = match predicted {
+                Some(p) if p >= CALLED => Some(Direction::Up),
+                Some(p) if p <= -CALLED => Some(Direction::Down),
+                Some(_) => None,
+                None => direction(&c.changes),
+            };
+            Some(Call {
+                id: c.id,
+                slug: c.slug.clone(),
+                name: c.name.clone(),
+                role,
+                before: was,
+                direction,
+                predicted,
+                now: rate(now, c.id, Some(role)).map(|(_, rate)| rate),
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| {
+        b.predicted.map(f64::abs).partial_cmp(&a.predicted.map(f64::abs)).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    found
+}
+
+/// What earlier calls teach: each call with an outcome, as its features and the points it moved.
+pub fn samples(notes: &PatchNotes, calls: &[Call]) -> Vec<(Features, f64)> {
+    calls
+        .iter()
+        .filter_map(|call| {
+            let changes = &notes.champions.iter().find(|c| c.id == call.id)?.changes;
+            Some((features(changes), call.now?.rate - call.before.rate))
+        })
+        .collect()
+}
+
+/// How a patch's calls went, over the calls that had a direction and then the games.
+pub fn record(patch: &Patch, calls: &[Call]) -> Record {
+    let judged: Vec<bool> = calls
+        .iter()
+        .filter_map(|call| {
+            let moved = call.now?.rate - call.before.rate;
+            Some(match call.direction? {
+                Direction::Up => moved > 0.0,
+                Direction::Down => moved < 0.0,
+            })
+        })
+        .collect();
+    let count = |xs: &[bool]| u32::try_from(xs.len()).unwrap_or(u32::MAX);
+    Record {
+        patch: patch.clone(),
+        calls: count(&judged),
+        right: count(&judged.iter().copied().filter(|&r| r).collect::<Vec<_>>()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rift_types::{ChampionRoleStats, RankFilter};
+
+    use super::*;
+    use crate::patch_notes::ChampionNotes;
+
+    fn change(what: &str, before: &str, after: &str, verdict: Verdict) -> Change {
+        Change { what: what.into(), before: Some(before.into()), after: Some(after.into()), verdict }
+    }
+
+    fn patch(version: &str) -> Patch {
+        Patch::from_ddragon_version(version).unwrap()
+    }
+
+    fn notes(champions: Vec<(u32, Vec<Change>)>) -> PatchNotes {
+        PatchNotes {
+            from: patch("16.22.1"),
+            to: patch("16.23.1"),
+            earlier: vec![],
+            champions: champions
+                .into_iter()
+                .map(|(id, changes)| ChampionNotes {
+                    id: ChampionId(id),
+                    slug: format!("C{id}"),
+                    name: format!("C{id}"),
+                    new: false,
+                    changes,
+                })
+                .collect(),
+            items: vec![],
+        }
+    }
+
+    fn snapshot(rows: &[(u32, Role, u32, u32)]) -> StatsSnapshot {
+        StatsSnapshot {
+            patch: patch("16.23.1"),
+            rank: RankFilter::All,
+            total_matches: 100_000,
+            bans: vec![],
+            rows: rows
+                .iter()
+                .map(|&(id, role, games, wins)| ChampionRoleStats { champion: ChampionId(id), role, games, wins })
+                .collect(),
+            lengths: vec![],
+        }
+    }
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-6
+    }
+
+    #[test]
+    fn reads_each_kind_of_change_as_how_much_it_helps() {
+        let found = features(&[
+            change("Base armor", "30", "33", Verdict::Buff),
+            change("Q cooldown", "10/9/8/7/6", "9/8.1/7.2/6.3/5.4", Verdict::Buff),
+            change("W cost", "50", "60", Verdict::Nerf),
+            change("E range", "600", "570", Verdict::Nerf),
+            Change { what: "R text".into(), before: None, after: None, verdict: Verdict::Changed },
+            change("Base mana", "0", "100", Verdict::Buff),
+        ]);
+        assert!(close(found[0], 0.1) && close(found[1], 0.1) && close(found[2], -0.2) && close(found[3], -0.05));
+    }
+
+    #[test]
+    fn learns_the_size_of_a_call_from_how_earlier_changes_moved_win_rates() {
+        // A 10% base stat change moved win rates 2 points, a 10% cooldown change 1 point.
+        let samples: Vec<(Features, f64)> = (0..24)
+            .map(|i| {
+                let (base, cooldown) = (f64::from(i % 5 - 2) * 0.05, f64::from(i % 3 - 1) * 0.1);
+                ([base, cooldown, 0.0, 0.0], 20.0 * base + 10.0 * cooldown)
+            })
+            .collect();
+        let weights = fit(&samples).unwrap();
+        assert!((weights[0] - 20.0).abs() < 0.1 && (weights[1] - 10.0).abs() < 0.1, "{weights:?}");
+        assert!(weights[2].abs() < 1e-6 && weights[3].abs() < 1e-6, "kinds never seen stay at nothing");
+        assert!((predict(&weights, &[0.1, -0.1, 0.0, 0.0]) - 1.0).abs() < 0.05);
+        assert_eq!(fit(&samples[..MIN_SAMPLES - 1]), None);
+    }
+
+    #[test]
+    fn calls_each_changed_champion_and_sets_the_patchs_own_win_rate_beside_it() {
+        let notes = notes(vec![
+            (1, vec![change("Base armor", "30", "33", Verdict::Buff)]),
+            (2, vec![change("Q cooldown", "10", "12", Verdict::Nerf)]),
+            (3, vec![Change { what: "R text".into(), before: None, after: None, verdict: Verdict::Changed }]),
+            (4, vec![change("Base armor", "30", "33", Verdict::Buff)]),
+            (5, vec![change("Base armor", "30", "33", Verdict::Buff), change("Q cost", "40", "50", Verdict::Nerf)]),
+        ]);
+        let before = snapshot(&[
+            (1, Role::Top, 1_000, 500),
+            (1, Role::Jungle, 300, 180),
+            (2, Role::Middle, 2_000, 1_040),
+            (3, Role::Middle, 2_000, 1_000),
+            (4, Role::Top, 150, 75),
+            (5, Role::Top, 1_000, 500),
+        ]);
+        let now = snapshot(&[(1, Role::Top, 400, 208), (1, Role::Jungle, 900, 400), (2, Role::Middle, 100, 40)]);
+
+        let plain = calls(&notes, &before, &now, None);
+        assert_eq!(plain.iter().map(|c| c.id.0).collect::<Vec<_>>(), [1, 2, 5], "numbers, and games before");
+        assert_eq!(plain[0].role, Role::Top);
+        assert_eq!(
+            (plain[0].before, plain[0].now),
+            (Rate { games: 1_000, rate: 50.0 }, Some(Rate { games: 400, rate: 52.0 }))
+        );
+        assert_eq!(
+            plain.iter().map(|c| (c.direction, c.predicted)).collect::<Vec<_>>(),
+            [(Some(Direction::Up), None), (Some(Direction::Down), None), (None, None)]
+        );
+        assert_eq!(plain[1].now, None, "too few games on the patch yet");
+
+        let sized = calls(&notes, &before, &now, Some(&[20.0, 10.0, 5.0, 0.0]));
+        assert_eq!(sized.iter().map(|c| c.id.0).collect::<Vec<_>>(), [1, 2, 5], "the largest call first");
+        assert!(close(sized[0].predicted.unwrap(), 2.0) && close(sized[1].predicted.unwrap(), -2.0));
+        assert!(close(sized[2].predicted.unwrap(), 0.75));
+        assert_eq!(sized[1].direction, Some(Direction::Down));
+    }
+
+    #[test]
+    fn keeps_score_of_the_calls_that_had_a_direction_and_then_the_games() {
+        let notes = notes(vec![
+            (1, vec![change("Base armor", "30", "33", Verdict::Buff)]),
+            (2, vec![change("Q cooldown", "10", "12", Verdict::Nerf)]),
+            (3, vec![change("Base armor", "30", "33", Verdict::Buff)]),
+        ]);
+        let before = snapshot(&[(1, Role::Top, 1_000, 500), (2, Role::Middle, 1_000, 500), (3, Role::Top, 1_000, 500)]);
+        let now = snapshot(&[(1, Role::Top, 1_000, 520), (2, Role::Middle, 1_000, 510), (3, Role::Top, 100, 60)]);
+        let made = calls(&notes, &before, &now, None);
+        assert_eq!(record(&patch("16.23.1"), &made), Record { patch: patch("16.23.1"), calls: 2, right: 1 });
+        let learned = samples(&notes, &made);
+        assert_eq!(learned.len(), 2);
+        assert!(close(learned[0].0[0], 0.1) && close(learned[0].1, 2.0));
+        assert!(close(learned[1].0[1], -0.2) && close(learned[1].1, 1.0));
+    }
+}
