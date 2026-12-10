@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-10T02:20:55+00:00",
+  "generatedAt": "2026-12-10T13:33:35+00:00",
   "title": "Design System: Rift",
   "extensions": {
     "colorMeta": {
@@ -49,6 +49,21 @@
           "#eeeef1"
         ]
       },
+      "raise-hover": {
+        "role": "neutral",
+        "displayName": "Raise Hover",
+        "canonical": "#282b38",
+        "tonalRamp": [
+          "#101111",
+          "#2d2d2f",
+          "#4f4f52",
+          "#717275",
+          "#929397",
+          "#afb0b3",
+          "#cfcfd1",
+          "#f1f1f2"
+        ]
+      },
       "line": {
         "role": "neutral",
         "displayName": "Line",
@@ -62,6 +77,21 @@
           "#a3a4ae",
           "#c7c8d1",
           "#eeeef1"
+        ]
+      },
+      "line-hover": {
+        "role": "neutral",
+        "displayName": "Line Hover",
+        "canonical": "#3d4052",
+        "tonalRamp": [
+          "#111112",
+          "#2f2f31",
+          "#535357",
+          "#77777c",
+          "#999aa0",
+          "#b4b5b9",
+          "#d2d2d5",
+          "#f2f2f3"
         ]
       },
       "text": {
@@ -190,6 +220,10 @@
         "displayName": "Display",
         "purpose": "Stage titles: QUEUE UP, the picked champion, VICTORY or DEFEAT."
       },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "The hero number of a verdict tile (52px); the same role runs as the standings win rate (26px) and kit key letters (30px). Saira has no tabular figures."
+      },
       "headline": {
         "displayName": "Headline",
         "purpose": "Page and panel headings, caps."
@@ -208,7 +242,7 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Nav tabs, table headers, rundown labels, overlay row labels; caps, tracked 0.05 to 0.06em."
+        "purpose": "Nav tabs, segmented controls, pickers, table headers, tile labels, region codes, verdict calls, overlay row labels; caps, tracked 0.04 to 0.06em."
       }
     },
     "shadows": [],
@@ -237,6 +271,21 @@
         "name": "loading",
         "value": "red sweep across a 3px bar, 1.2s linear infinite",
         "purpose": "Page loading."
+      },
+      {
+        "name": "overlay-hold",
+        "value": "opacity 0.55 until Tab is held, then 1 with a move cursor",
+        "purpose": "The in-game overlay stays faint over the game until the player holds Tab, then it can be dragged."
+      },
+      {
+        "name": "sort-arrow",
+        "value": "opacity 0 at rest, 0.5 on hover, 1 when active, 150ms",
+        "purpose": "Sort header arrows in the standings."
+      },
+      {
+        "name": "answer",
+        "value": "box-shadow 0 0 0 6px rgb(76 141 255 / 0.35), 1s alternate infinite",
+        "purpose": "Drift, not a system device: the ready-check Play button pulses a blue ring, which conflicts with the Flat Bar Rule."
       },
       {
         "name": "reduced-motion",
@@ -269,26 +318,18 @@
       "css": ".ds-play { display: inline-flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 36px 0 28px; background: var(--live, #ff2d55); border: 0; border-radius: 0; color: #fff; font: 700 40px var(--display, 'Saira Condensed', sans-serif); text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-play:hover { background: var(--live-hot, #ff4d6d); } .ds-play:active { transform: translateY(1px); } .ds-play:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
     },
     {
-      "name": "Next Game Button",
-      "kind": "button",
-      "refersTo": "button-next-game",
-      "description": "The after-game cut back to queue.",
-      "html": "<button class=\"ds-next\">NEXT GAME<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button>",
-      "css": ".ds-next { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: #ff2d55; border: 0; border-radius: 0; color: #fff; font: 700 20px 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; } .ds-next:hover { background: #ff4d6d; } .ds-next:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
-    },
-    {
       "name": "Default Button",
       "kind": "button",
       "refersTo": "button-default",
-      "description": "Every ordinary action: Raise fill, 1px Line, 2px corner.",
-      "html": "<button class=\"ds-btn\">Make highlight clips</button>",
-      "css": ".ds-btn { min-height: 34px; padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover { background: #282b38; border-color: #3d4052; } .ds-btn:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
+      "description": "Every ordinary action: Raise fill, 1px Line, 2px corner. Disabled is 50% opacity with no explanation.",
+      "html": "<button class=\"ds-btn\">Make highlight clips</button> <button class=\"ds-btn\" disabled>Put this game on the boards</button>",
+      "css": ".ds-btn { min-height: 34px; padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover { background: #282b38; border-color: #3d4052; } .ds-btn:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } .ds-btn:disabled { opacity: 0.5; cursor: default; }"
     },
     {
       "name": "Segmented Control",
       "kind": "chip",
       "refersTo": "segmented-active",
-      "description": "Role and rank filters; the active segment flips to Paper.",
+      "description": "Roles, ranks and tab sets; the only way to choose. The selected segment flips to Paper.",
       "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">ALL</button><button>TOP</button><button>JUNGLE</button><button>MID</button></div>",
       "css": ".ds-seg { display: flex; } .ds-seg button { min-height: 34px; padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #9c9eae; font: 700 14px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; } .ds-seg button + button { border-left: 0; } .ds-seg button:hover { background: #282b38; color: #f4f4f6; } .ds-seg button[aria-pressed='true'] { background: #f4f4f6; border-color: #f4f4f6; color: #0c0d12; } .ds-seg button:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
     },
@@ -296,9 +337,9 @@
       "name": "Search Field",
       "kind": "input",
       "refersTo": "input-field",
-      "description": "Player search in the score bug: region select, Riot ID input and search button fused into one bar.",
-      "html": "<div class=\"ds-search\"><select><option>EUW1</option></select><input type=\"search\" placeholder=\"Name#TAG\"><button aria-label=\"Search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m15.5 15.5 5 5\"/></svg></button></div>",
-      "css": ".ds-search { display: flex; } .ds-search select, .ds-search input, .ds-search button { min-height: 34px; padding: 6px 12px; background: #0c0d12; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 14px 'Segoe UI Variable Text', 'Segoe UI', sans-serif; } .ds-search select { border-right: 0; } .ds-search input { width: 150px; } .ds-search input::placeholder { color: #9c9eae; } .ds-search button { display: grid; place-items: center; padding: 0 10px; border-left: 0; background: #1e202b; cursor: pointer; } .ds-search button:hover { background: #282b38; } .ds-search :focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; caret-color: #ff2d55; }"
+      "description": "Player search in the score bug: a region tag, Riot ID field and search button fused into one bar; the tag opens a region grid.",
+      "html": "<div class=\"ds-search\"><button class=\"ds-region\" aria-expanded=\"true\">EUW<svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><path d=\"m6 9 6 6 6-6\"/></svg></button><input type=\"search\" placeholder=\"Name#TAG\"><button class=\"ds-go\" aria-label=\"Search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m15.5 15.5 5 5\"/></svg></button><div class=\"ds-regions\"><button>NA</button><button aria-pressed=\"true\">EUW</button><button>EUNE</button><button>KR</button><button>BR</button></div></div>",
+      "css": ".ds-search { position: relative; display: flex; padding-bottom: 60px; } .ds-search > button, .ds-search input { min-height: 34px; padding: 6px 12px; background: #0c0d12; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 14px 'Segoe UI Variable Text', 'Segoe UI', sans-serif; cursor: pointer; } .ds-search .ds-region { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 10px; border-right: 0; font: 700 13px 'Saira Condensed', sans-serif; letter-spacing: 0.06em; color: #9c9eae; } .ds-search .ds-region[aria-expanded='true'] { background: #1e202b; color: #f4f4f6; } .ds-search input { width: 150px; cursor: text; } .ds-search input::placeholder { color: #9c9eae; } .ds-search .ds-go { display: grid; place-items: center; padding: 0 10px; border-left: 0; background: #1e202b; } .ds-search .ds-go:hover { background: #282b38; } .ds-regions { position: absolute; top: 38px; left: 0; display: grid; grid-template-columns: repeat(5, minmax(52px, 1fr)); gap: 4px; padding: 8px; background: #16171f; border: 1px solid #2b2d3b; } .ds-regions button { min-height: 34px; padding: 0 8px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; font: 700 13px 'Saira Condensed', sans-serif; letter-spacing: 0.06em; color: #9c9eae; cursor: pointer; } .ds-regions button[aria-pressed='true'] { background: #f4f4f6; border-color: #f4f4f6; color: #0c0d12; } .ds-search :focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; caret-color: #ff2d55; }"
     },
     {
       "name": "Score Bug",
@@ -317,20 +358,60 @@
       "css": ".ds-thirds { display: flex; flex-wrap: wrap; gap: 8px; } .ds-third { display: inline-flex; align-items: stretch; font-family: 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; font-size: 17px; line-height: 1; } .ds-third b { background: #f4f4f6; color: #0c0d12; padding: 7px 10px; letter-spacing: 0.04em; } .ds-third > span { background: #16171f; color: #f4f4f6; padding: 7px 12px; font-weight: 700; font-variant-numeric: tabular-nums; } .ds-third .ds-win { color: #8db5ff; }"
     },
     {
-      "name": "Rundown Row",
-      "kind": "card",
-      "refersTo": "panel",
-      "description": "A home rundown entry: vertical label, portrait, name with result chip, meta.",
-      "html": "<button class=\"ds-row\"><span class=\"ds-row-label\">LAST GAME</span><span class=\"ds-portrait\"></span><span class=\"ds-row-body\"><strong>Lee Sin <span class=\"ds-result\">W</span></strong><span class=\"ds-meta\">4 deaths · 5.1 CS/min · 3h ago</span></span></button>",
-      "css": ".ds-row { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 12px; width: 320px; min-height: 64px; padding: 10px 14px; background: #16171f; border: 0; border-radius: 0; color: #f4f4f6; text-align: left; font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', sans-serif; cursor: pointer; } .ds-row:hover { background: #1e202b; } .ds-row:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } .ds-row-label { font: 700 13px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; color: #9c9eae; writing-mode: vertical-rl; transform: rotate(180deg); border-left: 1px solid #2b2d3b; padding-left: 8px; } .ds-portrait { width: 32px; height: 32px; background: #1e202b; } .ds-row-body { display: grid; } .ds-row-body strong { display: flex; gap: 8px; align-items: center; } .ds-result { font: 700 14px 'Saira Condensed', sans-serif; padding: 0 5px; background: #4c8dff; color: #fff; } .ds-meta { color: #9c9eae; font-size: 13px; }"
-    },
-    {
       "name": "Tier Badge",
       "kind": "chip",
-      "refersTo": "panel",
+      "refersTo": "tier-block",
       "description": "Tier letters: solid and outline in the side colours.",
       "html": "<span class=\"ds-tier ds-S\">S</span> <span class=\"ds-tier ds-A\">A</span> <span class=\"ds-tier ds-B\">B</span> <span class=\"ds-tier ds-C\">C</span> <span class=\"ds-tier ds-D\">D</span>",
       "css": ".ds-tier { display: inline-grid; place-items: center; width: 24px; height: 22px; font: 700 15px 'Saira Condensed', sans-serif; border: 1px solid transparent; color: #f4f4f6; } .ds-S { background: #4c8dff; color: #fff; } .ds-A { border-color: #4c8dff; color: #8db5ff; } .ds-B { background: #1e202b; } .ds-C { border-color: #ff6b81; color: #ff6b81; } .ds-D { background: #ff6b81; color: #0c0d12; }"
+    },
+    {
+      "name": "Standings Row",
+      "kind": "custom",
+      "refersTo": "standings-row",
+      "description": "A Champions list row: place, tier block, portrait name plate, hero win rate, then numbers; sortable headers with an arrow.",
+      "html": "<table class=\"ds-stand\"><thead><tr><th>#</th><th class=\"n\"><button class=\"ds-sort on\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><path d=\"M12 5v14m-6-6 6 6 6-6\"/></svg>TIER</button></th><th>CHAMPION</th><th class=\"n w\"><button class=\"ds-sort\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><path d=\"M12 5v14m-6-6 6 6 6-6\"/></svg>WIN RATE</button></th><th class=\"n\"><button class=\"ds-sort\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><path d=\"M12 5v14m-6-6 6 6 6-6\"/></svg>PICK</button></th></tr></thead><tbody><tr><td class=\"pl\">1</td><td class=\"tc\"><span class=\"ds-tierblock\">S</span></td><td><span class=\"ds-plate\"><span class=\"pt\"></span><b>AHRI</b><small>MID</small></span></td><td class=\"n rate good\">52.4%</td><td class=\"n\">8.1%</td></tr><tr><td class=\"pl\">2</td><td class=\"tc\"><span class=\"ds-tierblock d\">D</span></td><td><span class=\"ds-plate\"><span class=\"pt\"></span><b>ZED</b><small>MID</small></span></td><td class=\"n rate bad\">47.2%</td><td class=\"n\">6.4%</td></tr></tbody></table>",
+      "css": ".ds-stand { border-collapse: separate; border-spacing: 0 2px; font-family: 'Saira Condensed', 'Bahnschrift', sans-serif; color: #f4f4f6; } .ds-stand th { padding: 8px 12px; text-align: left; font: 700 13px 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; color: #9c9eae; } .ds-stand th.n, .ds-stand td.n { text-align: right; width: 110px; } .ds-stand th.w { width: 140px; } .ds-sort { display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; padding: 0; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; } .ds-sort svg { opacity: 0; transition: opacity 150ms; } .ds-sort:hover { color: #f4f4f6; } .ds-sort:hover svg { opacity: 0.5; } .ds-sort.on { color: #f4f4f6; } .ds-sort.on svg { opacity: 1; } .ds-sort:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } .ds-stand td { height: 48px; padding: 0 12px; background: #16171f; font: 400 17px 'Saira Condensed', 'Bahnschrift', sans-serif; white-space: nowrap; } .ds-stand tbody tr:hover td:not(.tc) { background: #1e202b; } .ds-stand .pl { width: 48px; color: #9c9eae; font-size: 15px; } .ds-stand .tc { width: 48px; padding: 0; } .ds-tierblock { display: grid; place-items: center; width: 48px; height: 48px; background: #4c8dff; color: #fff; font: 700 28px 'Saira Condensed', 'Bahnschrift', sans-serif; } .ds-tierblock.d { background: #ff6b81; color: #0c0d12; } .ds-plate { display: grid; grid-template-columns: 40px auto; column-gap: 12px; align-items: center; line-height: 1; text-transform: uppercase; } .ds-plate .pt { grid-row: span 2; width: 40px; height: 40px; background: #1e202b; } .ds-plate b { align-self: end; font-size: 20px; letter-spacing: 0.02em; } .ds-plate small { align-self: start; margin-top: 3px; font: 700 12px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.06em; color: #9c9eae; } .ds-stand .rate { font-size: 26px; font-weight: 700; } .ds-stand .good { color: #8db5ff; } .ds-stand .bad { color: #ff6b81; }"
+    },
+    {
+      "name": "Champion Kit",
+      "kind": "custom",
+      "refersTo": "kit-key-active",
+      "description": "Five ability keys as tabs over one panel whose stats are lower thirds.",
+      "html": "<div class=\"ds-kit\"><div class=\"ds-keys\" role=\"tablist\"><button role=\"tab\" aria-selected=\"false\"><span class=\"i\"></span><b>P</b><small>Essence Theft</small></button><button role=\"tab\" aria-selected=\"true\"><span class=\"i\"></span><b>Q</b><small>Orb of Deception</small></button><button role=\"tab\" aria-selected=\"false\"><span class=\"i\"></span><b>W</b><small>Fox-Fire</small></button><button role=\"tab\" aria-selected=\"false\"><span class=\"i\"></span><b>E</b><small>Charm</small></button><button role=\"tab\" aria-selected=\"false\"><span class=\"i\"></span><b>R</b><small>Spirit Rush</small></button></div><div class=\"ds-kitpanel\" role=\"tabpanel\"><h4><span>Q</span>ORB OF DECEPTION</h4><dl><div><dt>COOLDOWN</dt><dd><span>7</span><span>7</span><span>7</span><em>SEC</em></dd></div><div><dt>COST</dt><dd><span>55</span><span>60</span><span>65</span><em>MANA</em></dd></div><div><dt>RANGE</dt><dd><span>970</span></dd></div></dl></div></div>",
+      "css": ".ds-kit { width: 640px; } .ds-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .ds-keys button { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 6px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; text-align: left; font-family: 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; line-height: 1; cursor: pointer; } .ds-keys button:hover { background: #282b38; } .ds-keys .i { grid-row: span 2; width: 48px; height: 48px; background: #16171f; } .ds-keys b { align-self: end; font-size: 30px; } .ds-keys small { align-self: start; margin-top: 2px; overflow: hidden; font: 700 13px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.04em; color: #9c9eae; text-overflow: ellipsis; white-space: nowrap; } .ds-keys button[aria-selected='true'] { background: #f4f4f6; border-color: #f4f4f6; color: #0c0d12; } .ds-keys button[aria-selected='true'] small { color: #0c0d12; } .ds-keys button:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } .ds-kitpanel { margin-top: 4px; padding: 16px; background: #16171f; color: #f4f4f6; } .ds-kitpanel h4 { display: flex; margin: 0; font: 700 30px/1 'Saira Condensed', 'Bahnschrift', sans-serif; } .ds-kitpanel h4 span { margin-right: 12px; padding: 5px 8px 3px; background: #f4f4f6; color: #0c0d12; } .ds-kitpanel dl { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; } .ds-kitpanel dl > div { display: inline-flex; font: 700 17px/1 'Saira Condensed', 'Bahnschrift', sans-serif; } .ds-kitpanel dt { padding: 7px 10px; background: #f4f4f6; color: #0c0d12; letter-spacing: 0.04em; } .ds-kitpanel dd { display: flex; align-items: center; margin: 0; background: #1e202b; } .ds-kitpanel dd span { padding: 7px 10px; } .ds-kitpanel dd span + span { border-left: 1px solid #16171f; } .ds-kitpanel dd em { padding-right: 10px; font: normal 13px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.06em; color: #9c9eae; }"
+    },
+    {
+      "name": "Verdict Tile",
+      "kind": "card",
+      "refersTo": "verdict-tile",
+      "description": "One finding: label, win rate as the hero, a BETTER/WORSE/SAME call, the rate it is measured against, one sentence.",
+      "html": "<ul class=\"ds-verdicts\"><li class=\"ds-vt better\"><span class=\"l\">AFTER A WIN</span><span class=\"h\"><strong>66%</strong><span class=\"call better\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><path d=\"M12 19V5m-6 6 6-6 6 6\"/></svg>BETTER</span></span><span class=\"l\">51% OTHER TIMES</span><p>You play your best right after a win.</p></li><li class=\"ds-vt worse\"><span class=\"l\">PAST MIDNIGHT</span><span class=\"h\"><strong>41%</strong><span class=\"call worse\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"><path d=\"M12 5v14m-6-6 6 6 6-6\"/></svg>WORSE</span></span><span class=\"l\">54% OTHERWISE</span><p>Late games go worse.</p></li></ul>",
+      "css": ".ds-verdicts { display: grid; grid-template-columns: repeat(2, 240px); gap: 4px; margin: 0; padding: 0; list-style: none; } .ds-vt { display: grid; align-content: start; gap: 8px; padding: 14px 14px 16px; background: #16171f; color: #f4f4f6; font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', sans-serif; } .ds-vt .l { font: 700 13px/1.1 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; color: #9c9eae; } .ds-vt .h { display: flex; align-items: center; gap: 12px; } .ds-vt strong { font: 700 52px/0.85 'Saira Condensed', 'Bahnschrift', sans-serif; } .ds-vt.better strong { color: #8db5ff; } .ds-vt.worse strong { color: #ff6b81; } .ds-vt .call { display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; font: 700 13px/1 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.06em; background: #1e202b; color: #9c9eae; } .ds-vt .call.better { background: #4c8dff; color: #fff; } .ds-vt .call.worse { background: #ff6b81; color: #0c0d12; } .ds-vt p { margin: 2px 0 0; }"
+    },
+    {
+      "name": "Badge Plate",
+      "kind": "card",
+      "refersTo": "plate-title",
+      "description": "A lower third stood on end: Paper title with a count over a Bar body with the running-streak chip.",
+      "html": "<ul class=\"ds-shelf\"><li class=\"ds-bp\"><span class=\"t\"><b>FIRST BLOOD</b><span>×4</span></span><span class=\"b\">Got the first kill of the game.<span class=\"runs\"><span class=\"run\">2 IN A ROW</span></span></span></li><li class=\"ds-bp\"><span class=\"t\"><b>NO DEATHS</b><span>×1</span></span><span class=\"b\">Finished a game without dying.</span></li></ul>",
+      "css": ".ds-shelf { display: grid; grid-template-columns: repeat(2, 200px); gap: 4px; margin: 0; padding: 0; list-style: none; } .ds-bp { display: grid; grid-template-rows: auto 1fr; } .ds-bp .t { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 18px 14px 12px; background: #f4f4f6; color: #0c0d12; font: 700 28px/0.92 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; letter-spacing: 0.01em; } .ds-bp .b { display: grid; align-content: space-between; gap: 10px; padding: 10px 14px 12px; background: #16171f; color: #9c9eae; font: 13px/1.45 'Segoe UI Variable Text', 'Segoe UI', sans-serif; } .ds-bp .runs { display: flex; font: 700 13px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.06em; } .ds-bp .run { padding: 3px 7px; background: #4c8dff; color: #fff; }"
+    },
+    {
+      "name": "Portrait Picker",
+      "kind": "chip",
+      "refersTo": "portrait-picker-active",
+      "description": "Champion choice on Boards and Insights: portrait buttons, the selected one in Paper. Used instead of a dropdown.",
+      "html": "<div class=\"ds-picker\"><button aria-pressed=\"true\"><span class=\"p\"></span>AHRI MID</button><button aria-pressed=\"false\"><span class=\"p\"></span>LEE SIN JUNGLE</button><button aria-pressed=\"false\"><span class=\"p\"></span>JINX BOTTOM</button></div>",
+      "css": ".ds-picker { display: flex; flex-wrap: wrap; gap: 4px; } .ds-picker button { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 3px 12px 3px 3px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; font: 700 14px 'Saira Condensed', 'Bahnschrift', sans-serif; text-transform: uppercase; letter-spacing: 0.04em; color: #9c9eae; cursor: pointer; } .ds-picker button:hover { background: #282b38; color: #f4f4f6; } .ds-picker .p { width: 26px; height: 26px; background: #16171f; } .ds-picker button[aria-pressed='true'] { background: #f4f4f6; border-color: #f4f4f6; color: #0c0d12; } .ds-picker button:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ready-Check Bar",
+      "kind": "custom",
+      "refersTo": "ready-check-bar",
+      "description": "Match found: the red tally, a caps title, a blue Accept and a Decline, over a 2px blue rule.",
+      "html": "<section class=\"ds-ready\"><span class=\"tally\"></span><strong>MATCH FOUND</strong><button class=\"acc\">ACCEPT</button><button class=\"dec\">DECLINE</button></section>",
+      "css": ".ds-ready { display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: #16171f; border-bottom: 2px solid #4c8dff; color: #f4f4f6; } .ds-ready .tally { width: 9px; height: 9px; border-radius: 50%; background: #ff2d55; animation: ds-t 1.6s ease-in-out infinite; } @keyframes ds-t { 50% { opacity: 0.35; } } .ds-ready strong { font: 700 20px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.04em; } .ds-ready button { min-height: 34px; cursor: pointer; text-transform: uppercase; } .ds-ready .acc { padding: 8px 22px; border: 0; background: #4c8dff; color: #fff; font: 700 17px 'Saira Condensed', 'Bahnschrift', sans-serif; letter-spacing: 0.05em; } .ds-ready .dec { padding: 6px 12px; background: #1e202b; border: 1px solid #2b2d3b; border-radius: 2px; color: #f4f4f6; font: 700 15px 'Saira Condensed', 'Bahnschrift', sans-serif; } .ds-ready button:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .ds-ready .tally { animation: none; } }"
     },
     {
       "name": "Mock Badge",
@@ -343,14 +424,16 @@
   ],
   "narrative": {
     "northStar": "The Broadcast Booth",
-    "overview": "Rift is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. The rest of the app sits on flat, square-cornered bars over a near-black ground, so the art and one red signal carry the energy.\n\nDensity is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a rundown row reads LAST GAME beside a portrait and two numbers. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a patch line) and never runs longer than 72 characters.\n\nThe world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Rift leads with the moment, not the menu.",
+    "overview": "Rift is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. Everywhere else the app is standings graphics: flat, square bars stacked 2 to 4px apart on a near-black ground, each carrying a name plate and one big number, so the art and one red signal carry the energy.\n\nDensity is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a verdict tile reads 66% beside BETTER, a champion row reads S, a portrait, AHRI / MID and 52.4%. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a verdict's meaning, a patch line) and never runs longer than 72 characters. Choices are made by pressing what you see: segmented rows, grids and portrait pickers, never a dropdown.\n\nThe world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Rift leads with the moment, not the menu.",
     "keyCharacteristics": [
       "A score-bug top bar with a red RIFT block and a live tally tab.",
       "Stages: champion splash art under a left-to-right ground scrim, with a display title and lower thirds.",
-      "Two-tone lower thirds (light label block plus dark value block) as the signature device.",
-      "Saira Condensed caps for names, numbers and labels; tabular numbers everywhere numbers line up.",
+      "Two-tone lower thirds (light label block plus dark value block) as the signature device, also stood on end as badge plates and set as the champion kit's stat captions.",
+      "Standings rows: a tier block, a portrait name plate and a hero number per row, 2px apart.",
+      "Saira Condensed caps for names, numbers and labels; Segoe for the rare sentence.",
       "Square corners, flat bars, no shadows.",
-      "One on-air red, used for the live moment and nothing else; blue for ally and win, rose for enemy and loss."
+      "One on-air red, used for the live moment and nothing else; blue for ally, win and better, rose for enemy, loss and worse.",
+      "Segmented buttons, grids and portrait pickers instead of dropdowns."
     ],
     "rules": [
       {
@@ -360,7 +443,12 @@
       },
       {
         "name": "The Sides Rule",
-        "body": "Blue is your side and a good outcome, rose is the enemy and a bad one, on every surface. Colour is never the only signal: results also say W or L, tiers carry their letter, buffs and nerfs carry an arrow.",
+        "body": "Blue is your side and a good outcome, rose is the enemy and a bad one, on every surface. Colour is never the only signal: results also say W or L, tiers carry their letter, buffs, nerfs and verdict calls carry an arrow and a word (BETTER, WORSE, SAME).",
+        "section": "colors"
+      },
+      {
+        "name": "The Selected Is Paper Rule",
+        "body": "Whatever is chosen (a segment, a region, a kit key, a portrait, a goal kind) flips to a Paper fill with Ground text. Selection never uses red or blue.",
         "section": "colors"
       },
       {
@@ -370,7 +458,7 @@
       },
       {
         "name": "The Tabular Rule",
-        "body": "Any number that sits in a column or ticks during play uses tabular figures.",
+        "body": "Numbers that line up hold still. The self-hosted Saira Condensed carries no tabular figures, so `tabular-nums` does nothing on Saira numbers and must not be relied on there: Saira columns hold still by fixed column widths (the standings set the win-rate column at 140px and every later number column at 110px) and right alignment. `tabular-nums` is still set wherever numbers sit in a column or tick, and it takes effect on Segoe text (the overlay's rows, meta strips).",
         "section": "typography"
       },
       {
@@ -382,22 +470,31 @@
     "dos": [
       "Do keep On-Air Red for what is live or what to press now: the RIFT block, Play, Next game, the tally, the acting slot, live-phase actions.",
       "Do set facts as lower thirds: a Paper label block beside a Bar value block, 17px Saira caps.",
+      "Do lead a row or tile with one hero number in Saira, coloured by the Sides Rule.",
       "Do use Saira Condensed caps for names, numbers and labels, and Segoe UI Variable for sentences.",
       "Do write labels and numbers instead of sentences; when a sentence is needed, keep it plain and under 72ch.",
-      "Do pair every colour signal with a letter, arrow or word (W/L, tier letter, buff/nerf arrow).",
+      "Do pair every colour signal with a letter, arrow or word (W/L, tier letter, buff/nerf arrow, BETTER/WORSE).",
+      "Do offer choices as segmented rows, button grids or portrait pickers, with the selected one in Paper.",
+      "Do hold Saira number columns still with fixed column widths, since Saira has no tabular figures.",
       "Do keep corners square (2px on form controls only) and surfaces flat, stepping Ground, Bar, Raise for depth.",
       "Do draw icons as authored 24-grid SVGs with a 2px square-capped stroke.",
       "Do keep mock data badged in Mock Amber.",
+      "Do disable a feature that cannot work yet at 50% opacity with no explanation.",
       "Do honour reduced motion: the tally, calling pulse, search stripes and loading sweep stop."
     ],
     "donts": [
-      "Don't use red on static pages, headings, chart marks or decoration.",
+      "Don't use red on static pages, headings, chart marks, selected states or decoration.",
+      "Don't use dropdowns or native selects.",
+      "Don't use statistics jargon (ranges, intervals, \"likely\", sample sizes, \"not enough games\").",
+      "Don't mention the stats server, environment variables, or name hiding anywhere in the interface.",
+      "Don't add a sentence explaining why a feature is switched off.",
       "Don't use colour stripes down the side of cards, rows or callouts.",
       "Don't use gradient text.",
       "Don't use glyph or emoji icons, or an icon font.",
       "Don't add shadows or glows to lift a surface.",
-      "Don't round bars, panels, lower thirds or broadcast buttons.",
+      "Don't round bars, panels, lower thirds, plates or broadcast buttons.",
       "Don't set sentences in Saira caps or stats in Segoe.",
+      "Don't rely on `tabular-nums` to align Saira numbers.",
       "Don't return to the navy-and-gold sidebar look this system replaced."
     ]
   }

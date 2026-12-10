@@ -5,7 +5,9 @@ colors:
   ground: "#0c0d12"
   bar: "#16171f"
   raise: "#1e202b"
+  raise-hover: "#282b38"
   line: "#2b2d3b"
+  line-hover: "#3d4052"
   text: "#f4f4f6"
   dim: "#9c9eae"
   on-air-red: "#ff2d55"
@@ -21,6 +23,11 @@ typography:
     fontWeight: 700
     lineHeight: 0.85
     letterSpacing: "0.01em"
+  figure:
+    fontFamily: "Saira Condensed, Bahnschrift, Arial Narrow, sans-serif"
+    fontSize: "52px"
+    fontWeight: 700
+    lineHeight: 0.85
   headline:
     fontFamily: "Saira Condensed, Bahnschrift, Arial Narrow, sans-serif"
     fontSize: "24px"
@@ -55,6 +62,7 @@ rounded:
   control: "2px"
   tally: "50%"
 spacing:
+  stack: "2px"
   bar-gap: "4px"
   tight: "8px"
   card: "14px"
@@ -78,6 +86,12 @@ components:
     textColor: "{colors.text}"
     rounded: "{rounded.square}"
     padding: "10px 20px"
+  button-accept:
+    backgroundColor: "{colors.ally-blue}"
+    textColor: "{colors.text}"
+    typography: "{typography.third}"
+    rounded: "{rounded.square}"
+    padding: "8px 22px"
   button-default:
     backgroundColor: "{colors.raise}"
     textColor: "{colors.text}"
@@ -85,17 +99,39 @@ components:
     rounded: "{rounded.control}"
     padding: "6px 12px"
     height: "34px"
+  button-default-hover:
+    backgroundColor: "{colors.raise-hover}"
+  segmented:
+    backgroundColor: "{colors.raise}"
+    textColor: "{colors.dim}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    height: "34px"
   segmented-active:
     backgroundColor: "{colors.text}"
     textColor: "{colors.ground}"
     typography: "{typography.label}"
     rounded: "{rounded.control}"
+  portrait-picker-active:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.ground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    padding: "3px 12px 3px 3px"
   input-field:
     backgroundColor: "{colors.raise}"
     textColor: "{colors.text}"
     rounded: "{rounded.control}"
     padding: "6px 12px"
     height: "34px"
+  region-tag:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.dim}"
+    typography: "{typography.label}"
+    padding: "0 8px 0 10px"
+  region-grid:
+    backgroundColor: "{colors.bar}"
+    padding: "8px"
   third-label:
     backgroundColor: "{colors.text}"
     textColor: "{colors.ground}"
@@ -122,10 +158,71 @@ components:
     padding: "0 14px"
   nav-tab-active:
     textColor: "{colors.text}"
+  ready-check-bar:
+    backgroundColor: "{colors.bar}"
+    padding: "10px 24px"
   panel:
     backgroundColor: "{colors.bar}"
     rounded: "{rounded.square}"
     padding: "16px"
+  standings-row:
+    backgroundColor: "{colors.bar}"
+    typography: "{typography.third}"
+    rounded: "{rounded.square}"
+    height: "48px"
+  tier-block:
+    typography: "{typography.figure}"
+    size: "48px"
+  kit-key:
+    backgroundColor: "{colors.raise}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: "6px"
+  kit-key-active:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.ground}"
+  verdict-tile:
+    backgroundColor: "{colors.bar}"
+    typography: "{typography.figure}"
+    rounded: "{rounded.square}"
+    padding: "14px 14px 16px"
+  call-better:
+    backgroundColor: "{colors.ally-blue}"
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
+    padding: "4px 8px"
+  call-worse:
+    backgroundColor: "{colors.enemy-rose}"
+    textColor: "{colors.ground}"
+    typography: "{typography.label}"
+    padding: "4px 8px"
+  plate-title:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.ground}"
+    rounded: "{rounded.square}"
+    padding: "18px 14px 12px"
+  plate-body:
+    backgroundColor: "{colors.bar}"
+    textColor: "{colors.dim}"
+    padding: "10px 14px 12px"
+  run-chip:
+    backgroundColor: "{colors.ally-blue}"
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
+    padding: "3px 7px"
+  badge-chip:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.ground}"
+    typography: "{typography.label}"
+    padding: "1px 6px"
+  earlier-patch-head:
+    backgroundColor: "{colors.bar}"
+    typography: "{typography.third}"
+    padding: "0 14px"
+    height: "44px"
+  overlay:
+    backgroundColor: "{colors.ground}"
+    padding: "8px 10px"
   chip-mock:
     backgroundColor: "{colors.mock-amber}"
     textColor: "{colors.ground}"
@@ -139,47 +236,52 @@ components:
 
 **Creative North Star: "The Broadcast Booth"**
 
-Rift is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. The rest of the app sits on flat, square-cornered bars over a near-black ground, so the art and one red signal carry the energy.
+Rift is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. Everywhere else the app is standings graphics: flat, square bars stacked 2 to 4px apart on a near-black ground, each carrying a name plate and one big number, so the art and one red signal carry the energy.
 
-Density is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a rundown row reads LAST GAME beside a portrait and two numbers. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a patch line) and never runs longer than 72 characters.
+Density is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a verdict tile reads 66% beside BETTER, a champion row reads S, a portrait, AHRI / MID and 52.4%. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a verdict's meaning, a patch line) and never runs longer than 72 characters. Choices are made by pressing what you see: segmented rows, grids and portrait pickers, never a dropdown.
 
 The world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Rift leads with the moment, not the menu.
 
 **Key Characteristics:**
 - A score-bug top bar with a red RIFT block and a live tally tab.
 - Stages: champion splash art under a left-to-right ground scrim, with a display title and lower thirds.
-- Two-tone lower thirds (light label block plus dark value block) as the signature device.
-- Saira Condensed caps for names, numbers and labels; tabular numbers everywhere numbers line up.
+- Two-tone lower thirds (light label block plus dark value block) as the signature device, also stood on end as badge plates and set as the champion kit's stat captions.
+- Standings rows: a tier block, a portrait name plate and a hero number per row, 2px apart.
+- Saira Condensed caps for names, numbers and labels; Segoe for the rare sentence.
 - Square corners, flat bars, no shadows.
-- One on-air red, used for the live moment and nothing else; blue for ally and win, rose for enemy and loss.
+- One on-air red, used for the live moment and nothing else; blue for ally, win and better, rose for enemy, loss and worse.
+- Segmented buttons, grids and portrait pickers instead of dropdowns.
 
 ## Colors
 
 A near-black broadcast ground, three stepped bar tones, one on-air red and a blue/rose pair for sides and outcomes.
 
 ### Primary
-- **On-Air Red** (`on-air-red`): the tally light. The RIFT brand block, the Play button, the Next game button, the Now tab's tally dot and its calling pulse, the player-acting slot in champ select, the first import action in champ select, the overlay's top rule and next-skill key, the loading sweep, and the one thing after a game. Hover deepens to **Hot Red** (`on-air-red-hot`), and the searching Play button stripes between the two.
+- **On-Air Red** (`on-air-red`): the tally light. The RIFT brand block, the Play button, the Next game button, the Now tab's tally dot and its calling pulse, the ready-check tally, the player-acting slot in champ select, the first import action (shown only during champion select), the overlay's top rule and next-skill key, the loading sweep, and the one thing after a game. Hover deepens to **Hot Red** (`on-air-red-hot`), and the searching Play button stripes between the two.
 
 ### Secondary
-- **Ally Blue** (`ally-blue`): fills for your side and good outcomes: a win result chip, an S tier, a buff verdict, a met goal pip, a taken skill rank, the ready-check Play state, the update banner.
-- **Ally Blue Ink** (`ally-blue-ink`): the same meaning as text on dark: win rates, links, your team's positions, a VICTORY title.
+- **Ally Blue** (`ally-blue`): fills for your side and good outcomes: a win result chip, an S tier, a buff verdict, a BETTER call, a running-streak chip on a badge plate, a met goal pip, a taken skill rank, the ready-check Play and Accept, the ready-check bar's bottom rule, the update banner, sparkline strokes.
+- **Ally Blue Ink** (`ally-blue-ink`): the same meaning as text on dark: win rates above even, a better verdict's hero number, links, your team's positions, a VICTORY title.
 
 ### Tertiary
-- **Enemy Rose** (`enemy-rose`): the enemy side, losses, nerfs, D and C tiers, behind-pace goals, warnings, a DEFEAT title, a tired session form.
+- **Enemy Rose** (`enemy-rose`): the enemy side, losses, nerfs, D and C tiers, a WORSE call and its hero number, behind-pace goals, warnings, errors, a DEFEAT title, a tired session form. Rose fills carry Ground text; Blue fills carry white.
 
 ### Neutral
-- **Broadcast Ground** (`ground`): the page, the dark half of input groups, table header backing, the inked text on light label blocks.
-- **Bar** (`bar`): every panel, section and rundown row, the score bug, the value half of a lower third.
-- **Raise** (`raise`): controls, slots, chips and suggestion rows sitting on a bar.
+- **Broadcast Ground** (`ground`): the page, table header backing, the search field and region tag, the scoreboard well under a match row, the inked text on light label blocks.
+- **Bar** (`bar`): every panel, section, standings row, tile and rundown row, the score bug, the value half of a lower third, a badge plate's body.
+- **Raise** (`raise`): controls, slots, chips, kit stat values and suggestion rows sitting on a bar; a row's hover.
+- **Raise Hover** (`raise-hover`) and **Line Hover** (`line-hover`): the default control's hover fill and border.
 - **Line** (`line`): 1px rules between rows and around controls.
-- **Paper** (`text`): primary text, the label half of a lower third, the active tab underline, the selected segment fill, the focus ring.
-- **Dim** (`dim`): inactive tabs, labels, table headers, meta lines.
+- **Paper** (`text`): primary text, the label half of a lower third, a badge plate's title, the active tab underline, every selected segment, kit key or portrait, the focus ring.
+- **Dim** (`dim`): inactive tabs and segments, labels, table headers, meta lines, a badge plate's description.
 - **Mock Amber** (`mock-amber`): the MOCK STATS badge only, so placeholder data is never mistaken for real numbers.
 
 ### Named Rules
 **The On-Air Rule.** Red means now: the thing that is live or the one thing to press this moment. It never decorates a static page, a heading or a chart. If nothing on screen is live or pressable right now, the screen carries no red except the RIFT block.
 
-**The Sides Rule.** Blue is your side and a good outcome, rose is the enemy and a bad one, on every surface. Colour is never the only signal: results also say W or L, tiers carry their letter, buffs and nerfs carry an arrow.
+**The Sides Rule.** Blue is your side and a good outcome, rose is the enemy and a bad one, on every surface. Colour is never the only signal: results also say W or L, tiers carry their letter, buffs, nerfs and verdict calls carry an arrow and a word (BETTER, WORSE, SAME).
+
+**The Selected Is Paper Rule.** Whatever is chosen (a segment, a region, a kit key, a portrait, a goal kind) flips to a Paper fill with Ground text. Selection never uses red or blue.
 
 ## Typography
 
@@ -189,105 +291,149 @@ A near-black broadcast ground, three stepped bar tones, one on-air red and a blu
 **Character:** A condensed broadcast face in caps against the native Windows text face. Saira carries every name, number and label at broadcast weight; Segoe carries the rare sentence quietly.
 
 ### Hierarchy
-- **Display** (700, clamp(56px, 8vw, 96px), 0.85): stage titles only: QUEUE UP, the picked champion, VICTORY or DEFEAT. The Play button sets its label at 40px and a picked champion at 56px from the same face.
-- **Headline** (700, 24px, 1.05, caps): page and panel headings.
-- **Title** (700, 18px, 1.05, caps): section headings such as YOUR CHAMPIONS; pool card names run at 24px.
-- **Third** (17px, 1, caps): lower-third text. The label block tracks at 0.04em; the value block is bold.
+- **Display** (700, clamp(56px, 8vw, 96px), 0.85): stage titles only: QUEUE UP, the picked champion, VICTORY or DEFEAT. The Play button sets its label at 40px, a picked champion at 56px and the in-game stage at 64px from the same face.
+- **Figure** (700, 52px, 0.85): the hero number of a verdict tile. The same role runs smaller as the standings win rate (26px), the kit key letter (30px), fingerprint axes (40px) and throw drops (36px).
+- **Headline** (700, 24px, 1.05, caps): page and panel headings; a champion page title runs at 44px.
+- **Title** (700, 18px, 1.05, caps): section headings such as YOUR CHAMPIONS; pool card names run at 24px, badge plate titles at 28px (22px inside a game).
+- **Third** (17px, 1, caps): lower-third text, standings rows (400) and earlier-patch heads. The label block tracks at 0.04em; the value block is bold.
 - **Body** (400, 14px, 1.45): sentences and meta lines; paragraphs cap at 72ch; meta drops to 13px in Dim.
-- **Label** (700, 12 to 15px, 0.05 to 0.06em, caps): nav tabs (15px), segmented controls (14px), table headers, rundown labels, position tags, overlay row labels (12 to 13px).
+- **Label** (700, 12 to 15px, 0.04 to 0.06em, caps): nav tabs (15px), segmented controls and pickers (14px), table headers, tile labels, region codes, rundown labels, verdict calls, position tags, overlay row labels (12 to 13px).
 
 ### Named Rules
 **The Caps Means Data Rule.** Names, numbers and labels are Saira caps; sentences are Segoe sentence case. Never set a sentence in Saira caps, never set a stat in Segoe.
 
-**The Tabular Rule.** Any number that sits in a column or ticks during play uses tabular figures.
+**The Tabular Rule.** Numbers that line up hold still. The self-hosted Saira Condensed carries no tabular figures, so `tabular-nums` does nothing on Saira numbers and must not be relied on there: Saira columns hold still by fixed column widths (the standings set the win-rate column at 140px and every later number column at 110px) and right alignment. `tabular-nums` is still set wherever numbers sit in a column or tick, and it takes effect on Segoe text (the overlay's rows, meta strips).
 
 ## Layout
 
-The window defaults to 1100 by 720 and the main column caps at 1440px, padded 20px top and 24px sides. A 20px gap separates major blocks; bars inside a cluster sit 4px apart, like stacked broadcast graphics.
+The window defaults to 1100 by 720 and the main column caps at 1440px, padded 20px top and 24px sides. A 20px gap separates major blocks; bars inside a cluster sit 4px apart, like stacked broadcast graphics, and standings, game lists and match rows stack 2px apart. Tile grids (verdicts at 220px minimum, badge plates at 190px, boards at 260px) auto-fill with 4px gutters.
 
-Home splits 2:1: the QUEUE UP stage (at least 360px tall) on the left, the rundown column (goal, last game, patch for you, main champion) on the right with 8px between rows. Below sit five portrait champion cards (210px tall), then recent games and the tier peek at 3:2, then four feature tiles. Champ select splits roughly 1:1.25, the draft beside the picked-champion stage and its panels.
+Home splits 2:1: the QUEUE UP stage (at least 360px tall) on the left, the rundown column (goal, last game, patch for you, main champion) on the right with 8px between rows. Below sit five portrait champion cards (210px tall), then recent games and the tier peek at 3:2, then four feature tiles. Champ select splits roughly 1:1.25, the draft beside the picked-champion stage and its panels. Games is a 280px list beside the review. The champion page caps at 980px.
 
-Responsive steps: at 1180px the home split narrows to 1.7:1, the lower columns stack and the features go two across; at 1000px the stage takes the full width and the rundown becomes a two-column grid; at 900px champ select stacks with the picked champion first. Table headers stick under the 52px score bug.
+Responsive steps: at 1180px the home split narrows to 1.7:1, the lower columns stack and the features go two across; at 1000px the stage takes the full width, the rundown becomes a two-column grid and Games stacks; at 900px champ select and the in-game body stack with the picked champion first. Table headers stick under the 52px score bug.
 
 ## Elevation & Depth
 
-Flat. No shadows anywhere. Depth comes from three tonal steps (ground, bar, raise) and from imagery: splash art sits under a ground-coloured scrim that runs from solid on the left to 15% on the right, and portrait cards fade to ground at the bottom. The overlay floats as an 86% ground panel over the game.
+Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: splash art sits under a ground-coloured scrim that runs from solid on the left to 15% on the right, and portrait cards fade to ground at the bottom. Side tints (7 to 9% blue or rose mixed into Bar) mark teams and match results. The overlay floats as an 86% ground panel over the game. Popovers such as the region grid are a Bar panel with a 1px Line border, 4px below their trigger, with no shadow.
 
 ### Named Rules
 **The Flat Bar Rule.** A surface is lifted by stepping its tone, never by a shadow or a glow.
 
 ## Shapes
 
-Square. Bars, panels, lower thirds, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor.
+Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and cards have no radius. Controls take a barely-there 2px corner. The tally dot is the only circle. Rules are 1px Line; the active tab carries a 3px Paper underline inset 10px from each side; the overlay carries a 3px red top rule; the ready-check bar a 2px blue bottom rule. The current player's row in a lineup, the chosen game and your draft slot take a 1px Paper outline inset 1px. Icons are drawn for Rift on a 24 grid with a 2px square-capped stroke in currentColor.
 
 ## Components
 
 ### Buttons
 Blunt and loud when live, quiet otherwise.
 - **Shape:** square for broadcast actions (0px); default controls at 2px.
-- **Play:** On-Air Red, white Saira 40px caps, 72px tall, a filled play triangle. Hover goes Hot Red, press nudges down 1px. Searching animates diagonal red stripes; ready check turns Ally Blue. Role selects stack beside it, 4px apart.
+- **Play:** On-Air Red, white Saira 40px caps, 72px tall, a filled play triangle. Hover goes Hot Red, press nudges down 1px. Searching animates diagonal red stripes; ready check turns Ally Blue with a Decline beside it. Two role rows stack beside it, 4px apart: a 1ST or 2ND tag, then a segmented row of the five roles over an 80% ground backing.
 - **Next game:** the after-game Play: On-Air Red, Saira 20px caps, 10px 20px.
-- **Default:** Raise fill, 1px Line border, 34px tall, Segoe body text; hover lightens fill and border over 150ms.
-- **Segmented / tabs:** Saira 14px caps in Dim; the active segment flips to a Paper fill with Ground text.
-- **Link:** Ally Blue Ink text, underline on hover.
+- **Default:** Raise fill, 1px Line border, 34px tall, Segoe body text; hover steps to Raise Hover and Line Hover over 150ms.
+- **Link:** Ally Blue Ink text, underline on hover. A lower third that opens something (the player's name on the home stage) is a link too: its value block steps to Raise on hover.
+- **Disabled:** 50% opacity, default cursor, and nothing else. A feature that cannot work yet (the Boards tab, Sign in with Riot, Put this game on the boards, the Insights blocks) is shown switched off with no sentence explaining why.
+
+### Segmented Controls, Grids and Pickers
+The system's only way to choose. No dropdowns.
+- **Segmented row:** Saira 14px caps in Dim on Raise, segments fused with no gap (each after the first drops its left border); the selected segment flips to Paper with Ground text. Used for roles, ranks (a full row under the standings filters), the Play role rows and tab sets.
+- **Grid:** the same buttons in a grid: the region grid (five across, 4px gaps, an 8px Bar panel under the search field's region tag) and the goal card's two-across goal kinds.
+- **Portrait picker:** wrapping 4px-apart buttons, each a portrait inset 3px beside a Saira 14px caps name; the selected one flips to Paper. Used on Boards and Insights to pick a champion.
 
 ### Lower Thirds (signature)
-The broadcast caption. A light Paper label block in Ground caps beside a Bar value block in bold caps, both 17px Saira with no gap and no radius: RANK / EMERALD II, CS/MIN / 5.1. Values take Ally Blue Ink or Rose when they are an outcome. A tired session turns the label block Rose. Thirds group with 8px between them and sit under stage titles or atop panels.
+The broadcast caption. A light Paper label block in Ground caps beside a Bar value block in bold caps, both 17px Saira with no gap and no radius: RANK / EMERALD II, CS/MIN / 5.1. Values take Ally Blue Ink or Rose when they are an outcome. A tired session turns the label block Rose. Thirds group with 8px between them and sit under stage titles, atop panels, as a team's caption over a scoreboard, and as the typical pace: one third per minute mark (10, 15, 20 MIN) with CS and Gold value blocks split by a 1px Ground rule, then FIRST ITEM, SECOND ITEM times.
 
 ### Score Bug and Now Tab
 - **Bar:** 52px tall, sticky, Bar fill with a 1px Line bottom. A red RIFT block at 24px opens it; player search and account sit right.
 - **Tabs:** Saira 15px caps in Dim; hover lifts to Raise; the current tab turns Paper with a 3px underline.
 - **Now tab:** its label is the client's phase (HOME, CHAMP SELECT, IN GAME, AFTER GAME). During a live phase a 9px red tally dot breathes every 1.6s. If the player browses away during a live phase, the tab fills with an 18 to 34% red wash on a 2.4s pulse until they return.
+- **Player search:** a region tag (Saira 13px region code and a chevron on Ground) fused to a Ground Riot ID field and a Raise search button. Pressing the tag opens the region grid.
+
+### Ready-Check Bar
+A full-width Bar strip under the score bug with a 2px Ally Blue bottom rule: the red tally, MATCH FOUND in Saira 20px caps, a square Ally Blue ACCEPT in 17px caps and a DECLINE. Once accepted it reads as a dim meta line.
 
 ### Stages
-Splash art cropped at 70% 20% behind the ground scrim, content bottom-aligned with 32px padding (24px below 1180px): display title, lower thirds, then the action.
+Splash art cropped at 70% 20% behind the ground scrim, content bottom-aligned with 32px padding (24px below 1180px): display title, lower thirds, then the action. The loading stage holds 240px; the in-game stage 150px with a 64px title, the goal third and running badge chips; the after-game result stage 300px with the title in the outcome colour.
+
+### Standings (Champions list)
+One bar per champion and role, 48px tall, 2px apart, Saira 17px. Columns: a Dim place number, a 48px square tier block carrying a 28px letter, a name plate (a 40px portrait beside the 20px bold name over a 12px Dim role; the whole plate opens the champion, the name underlines on hover), the hero win rate at 26px bold (Ally Blue Ink when above even, Rose when below, Dim when the row has no tier), then pick, ban and games. Row hover steps every cell but the tier block to Raise. Number headers are sort buttons: a 14px arrow before the label, hidden at rest, half-visible on hover, solid when active; pressing the active one flips its direction. The header cell carries `aria-sort`.
+
+### Champion Kit
+Five keys in a five-across grid, 4px apart, one tab each (P, Q, W, E, R) in a `tablist`: a 48px ability icon beside a 30px key letter over a 13px Dim ability name. The picked key flips to Paper. Under it, one Bar panel (the `tabpanel`): the icon at 88px, the heading as a Paper letter block beside the name at 30px, then Cooldown, Cost and Range as lower thirds whose value block is Raise with per-rank steps split by 1px Bar rules and a Dim unit, then the description in Segoe.
+
+### Verdict Tiles
+One finding per Bar tile, auto-filled at 220px: a Dim label, the win rate as a 52px hero (Ally Blue Ink when better, Rose when worse), a call chip beside it (BETTER on blue with an up arrow, WORSE on rose with a down arrow, SAME on Raise in Dim), a Dim label with the rate it is measured against, then one plain sentence on what it means. Used for Your patterns on Games and for Insights.
+
+### Badge Plates
+A lower third stood on end, collected on a shelf (auto-filled at 190px, 4px apart, rows aligned by subgrid). The title block is Paper with Ground Saira 28px caps and a ×count; the body below is Bar with a Dim 13px description and the running-streak chip (Ally Blue, white Saira 13px caps, N IN A ROW). Inside a game they shrink to a 22px title over a Raise body. In game lists they appear as small Paper badge chips (12px caps).
 
 ### Rundown Rows
 Bar rows at least 64px tall: a vertical Saira label in Dim reading bottom-up behind a 1px rule, a portrait, a bold name with a result chip, a meta line, and a chevron.
+
+### Goal Card
+A Bar card padded 12px 14px. Editing shows the goal kinds as a two-across segmented grid in Saira 14px caps and a 72px number field; set, it reads FOCUS GOAL with the goal, a blue N IN A ROW streak and a strip of 24 by 8px result pips (Ally Blue when met, Raise when missed).
+
+### Match Scoreboard
+A match row expands in place: the two teams drop below it as Bar tables tinted blue or rose on a Ground well, each captioned by two lower thirds (VICTORY or DEFEAT / K / D / A, GOLD / total). Rows are Saira 15px caps: a portrait with its level tag, spells, the name as a link, items as 22px slots. The searched player's row carries the Paper outline.
+
+### Earlier Patches
+A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a chevron; an open head steps to Raise and its notes sit under it on Bar.
 
 ### Cards / Containers
 - **Corner Style:** square.
 - **Background:** Bar on Ground; Raise for nested slots.
 - **Shadow Strategy:** none (see Elevation & Depth).
 - **Border:** none on panels; rows separate with 1px Line top rules.
-- **Internal Padding:** 14px for home sections, 16px for live panels, 12px 14px for the goal card.
+- **Internal Padding:** 14px for home sections and tiles, 16px for live panels, 12px 14px for the goal card.
 - **Champion cards:** full-bleed portrait art, 24px Saira name over a fade to ground, a Ground stat strip; the art scales 4% on hover.
 
 ### Chips and Tiers
 - **Result chip:** a square Saira letter, W in Ally Blue with white, L in Rose with Ground.
-- **Tier badge:** 24 by 22px Saira letter. S solid blue, A blue outline, B Raise, C rose outline, D solid rose; an unsure tier goes Dim.
+- **Tier badge:** 24 by 22px Saira letter (48px square in the standings). S solid blue, A blue outline, B Raise, C rose outline, D solid rose; an unsure tier goes Dim.
 - **Patch chip:** Raise with a portrait and an up or down arrow, Ally Blue Ink for a buff, Rose for a nerf.
 - **Mock badge:** Mock Amber, Ground Saira 13px caps.
 
 ### Inputs / Fields
-- **Style:** Raise fill (Ground inside the score bug), 1px Line, 2px corner, 34px tall. Selects carry an authored chevron.
+- **Style:** Raise fill (Ground inside the score bug and for notes), 1px Line, 2px corner, 34px tall.
 - **Focus:** a 2px Paper outline offset 2px on every focusable element; caret and native accents are red.
 
 ### Navigation
 The score bug is the only navigation. Tabs scroll horizontally when they overflow, with no scrollbar, and narrow their padding to 10px below 1180px.
 
 ### Overlay
-A compact score bug over the game: an 86% Ground panel under a 3px red top rule, 12px Saira caps row labels at a fixed 72px, a 22px CS figure, tabular numbers, the next skill key in red, and the build path as 28px squares where owned items fade to 35% and the next one gets a Paper outline.
+A compact score bug over the game: an 86% Ground panel under a 3px red top rule, 12px Saira caps row labels at a fixed 72px, a 22px CS figure, the next skill key in red, and the build path as 28px squares where owned items fade to 35% and the next one gets a Paper outline. It sits at 55% opacity and lets the mouse through until Tab is held; then it comes to full opacity, shows a move cursor and can be dragged.
+
+### Interface Language
+The words are part of the graphics. Labels and numbers over sentences. No statistics vocabulary: no ranges, intervals, "likely", sample sizes or "not enough games"; a number is shown or it is not. Never name the stats server, configuration or environment variables, and never mention that player names are hidden. A feature that cannot work yet is disabled, not explained.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** keep On-Air Red for what is live or what to press now: the RIFT block, Play, Next game, the tally, the acting slot, live-phase actions.
 - **Do** set facts as lower thirds: a Paper label block beside a Bar value block, 17px Saira caps.
+- **Do** lead a row or tile with one hero number in Saira, coloured by the Sides Rule.
 - **Do** use Saira Condensed caps for names, numbers and labels, and Segoe UI Variable for sentences.
 - **Do** write labels and numbers instead of sentences; when a sentence is needed, keep it plain and under 72ch.
-- **Do** pair every colour signal with a letter, arrow or word (W/L, tier letter, buff/nerf arrow).
+- **Do** pair every colour signal with a letter, arrow or word (W/L, tier letter, buff/nerf arrow, BETTER/WORSE).
+- **Do** offer choices as segmented rows, button grids or portrait pickers, with the selected one in Paper.
+- **Do** hold Saira number columns still with fixed column widths, since Saira has no tabular figures.
 - **Do** keep corners square (2px on form controls only) and surfaces flat, stepping Ground, Bar, Raise for depth.
 - **Do** draw icons as authored 24-grid SVGs with a 2px square-capped stroke.
 - **Do** keep mock data badged in Mock Amber.
+- **Do** disable a feature that cannot work yet at 50% opacity with no explanation.
 - **Do** honour reduced motion: the tally, calling pulse, search stripes and loading sweep stop.
 
 ### Don't:
-- **Don't** use red on static pages, headings, chart marks or decoration.
+- **Don't** use red on static pages, headings, chart marks, selected states or decoration.
+- **Don't** use dropdowns or native selects.
+- **Don't** use statistics jargon (ranges, intervals, "likely", sample sizes, "not enough games").
+- **Don't** mention the stats server, environment variables, or name hiding anywhere in the interface.
+- **Don't** add a sentence explaining why a feature is switched off.
 - **Don't** use colour stripes down the side of cards, rows or callouts.
 - **Don't** use gradient text.
 - **Don't** use glyph or emoji icons, or an icon font.
 - **Don't** add shadows or glows to lift a surface.
-- **Don't** round bars, panels, lower thirds or broadcast buttons.
+- **Don't** round bars, panels, lower thirds, plates or broadcast buttons.
 - **Don't** set sentences in Saira caps or stats in Segoe.
+- **Don't** rely on `tabular-nums` to align Saira numbers.
 - **Don't** return to the navy-and-gold sidebar look this system replaced.
