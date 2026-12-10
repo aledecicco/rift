@@ -26,31 +26,38 @@ A light, fast League of Legends companion for Windows: champion win, pick and ba
 
 Two claims carry equal weight, and Rift stands on the combination:
 
-- **Honest numbers and the player's own games.** Every win rate shows its 95% interval; tiers rank by what the games prove, and thin samples say so instead of guessing. Boards hold only Riot's own numbers, never estimates or typed values. Coaching comes from the player's own record, recorded locally.
+- **Honest numbers and the player's own games.** Every number on screen is a plain figure, with no ranges, intervals or statistics talk; the care happens behind it: tiers rank by what the games prove, and a figure from too few games is left out rather than shown. Boards hold only Riot's own numbers, never estimates or typed values. Coaching comes from the player's own record, recorded locally.
 - **Light, native, clean.** A few-megabyte native app, not a bundled browser or an Overwolf app. No ads, no paid tier, no game memory reads, no injection, open source (AGPL-3.0).
 
 ## Operating Context
 
 - Ranked Solo/Duo (queue 420) is the core data source; Arena and Augment win rates are never shown (Riot ban).
 - Data: Data Dragon and CommunityDragon for static data; the League client (LCU) and the Live Client Data API on port 2999 locally; Riot's web APIs only through the Rift server (`apps/server`), which holds the API key.
-- Without `RIFT_STATS_URL` / `RIFT_SERVER_URL`, stats, builds and profiles are labelled mock data. Design must keep mock data visibly labelled.
+- Without `RIFT_STATS_URL` / `RIFT_SERVER_URL`, stats, builds and profiles are mock data, labelled "Mock stats" in the header. Features that need the server and cannot work without it (boards, Sign in with Riot, putting a game on the boards, server-backed Insights) are disabled, never explained. The app never mentions the server, environment variables or how it is set up.
 - The overlay is read in a glance during play, over the game, at any resolution.
 - Champion select is time-pressured; imports happen only on a click.
 - Development and UI work happen on Linux; League, champion select and the overlay only run on Windows.
 
 ## Capabilities and Constraints
 
-- Shipped: tier list by role and rank, champion pages (kit, build, runes, skill order, pace), champion select (picks, bans, import, draft help from the player's pool, lane plan, team shapes), loading-screen ranks, overlay (build path, next skill, CS/min, pace, ghost, focus goal), profiles and match history by Riot ID, patch notes for the player's champions, Your games, Insights, Your year, death review with replay jump, highlight clips, jungle clear timer, global boards, badges, Sign in with Riot, Play button with session form.
+- Shipped and working without the server:
+  - Home that follows the client: Play with one-click role pickers, Accept and Decline when a match is found (on every page), session form, focus goal, last game, patch changes for your champions; the Now tab follows champion select, loading, in game and after game, and can be left and returned to.
+  - Tier list by role and rank with two-way sorting; champion pages (kit with P/Q/W/E/R tiles, build, runes, skill order, typical pace); imports only during champion select.
+  - Champion select: live picks and bans (who is banning or picking, teammates' hovered bans), ban suggestions for your lane, rune, spell and item-set import (runes overwrite the selected page when every slot is taken), draft help from your pool, team shapes, opponent notes.
+  - In game: your build, focus goal and badge runs, the lane (lane win rate, item times), both teams. The overlay: CS/min, pace, ghost, clear splits, focus goal, next skill, skill max order, next item with gold still missing, build path; it fades until Tab is held, then can be dragged, and keeps its position between sessions.
+  - After the game: review, the one thing, clips, notes. Your games with badge plates and Your patterns; Insights; Your year; patch notes with earlier patches; player search on your region, profiles with each game's two teams.
+- Built, waiting on the server being deployed: real stats, builds and profiles; global boards; Sign in with Riot; badge rarity (counted on the server from crawled games).
+- Not built yet: a glow over the in-game skill button to level next (needs the HUD layout per resolution and HUD scale).
 - Riot policy limits are product constraints: never identify players the game hides (ranked ally names in champ select), never compute MMR or Elo for players, never show information not available through regular gameplay (enemy gold diff waits on Riot), never dictate a decision. Overlays show static pre-game data and the player's own visible numbers, offering two or three options rather than one "buy this now".
 - The Riot API key never ships in the desktop app; CI fails if it does. No `unsafe` code. The Riot legal notice stays on screen.
 - Free tier is mandatory; no ads anywhere, in or out of game.
 - Recorded games stay on the player's computer. Notes name champions, never players.
-- Open: enemy gold diff, build overlay with progress, loading-screen stats and LCU import await Riot's answers; Sign in with Riot is untested against real Riot; badge thresholds are estimates until real rarity data arrives.
+- Open: enemy gold diff, build overlay with progress, loading-screen stats and LCU import await Riot's answers; Sign in with Riot is untested against real Riot; badge thresholds are estimates until real rarity data arrives; the overlay's live updates, Tab hold and dragging are not yet confirmed on Windows.
 
 ## Brand Commitments
 
 - Name: **Rift**.
-- Voice: plain, exact and factual. Short sentences that state what a number means and how sure it is; no hype, no "AI coach" language, no prediction of the next game. Tilt guard and session form report the past, never block a game.
+- Voice: plain, exact and factual. Labels and numbers over sentences; a sentence, when needed, says what a number means in plain words. No statistics talk (no ranges, intervals, "likely", sample sizes, "not enough games"), no mention of the server or of names the game hides, no hype, no "AI coach" language, no prediction of the next game. Tilt guard and session form report the past, never block a game.
 - Riot's legal notice: Rift isn't endorsed by Riot Games. Riot trademarks and game art are used only as Riot's policies allow.
 
 ## Evidence on Hand
@@ -61,7 +68,7 @@ Two claims carry equal weight, and Rift stands on the combination:
 
 ## Product Principles
 
-1. **Show the margin.** A number without its certainty is unfinished; a sample too small to say anything says that.
+1. **Plain and true.** Show a number only when the games behind it support it, and then show it plainly; never make the player read statistics.
 2. **Fast and quiet in the moment.** Champion select and in-game surfaces must be readable in a second and never get in the way of playing.
 3. **The player decides.** Offer options and reasons; never act without a click and never dictate.
 4. **Your own games are the coach.** Advice comes from the player's record and visible data, and stays on their computer.
