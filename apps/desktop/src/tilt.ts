@@ -1,4 +1,4 @@
-import { percent, winInterval } from "./tier";
+import { percent } from "./tier";
 import type { GameRecord } from "./types";
 
 /** A longer gap between games starts a new session. */
@@ -139,10 +139,9 @@ export function sessionForm(newestFirst: GameRecord[], now: number): SessionForm
   return { form, ...session, warnings: found };
 }
 
-/** A situation's record as a sentence, with its margin. */
+/** A situation's record as a sentence. */
 export function line(t: Tally): string {
-  const [low, high] = winInterval(t.wins, t.games);
-  return `${SITUATION_TEXT[t.situation]} you win ${percent(t.wins / t.games)} (likely ${percent(low)}–${percent(high)}, ${t.games} games), against ${percent(t.otherWins / t.otherGames)} otherwise.`;
+  return `${SITUATION_TEXT[t.situation]} you win ${percent(t.wins / t.games)} of ${t.games} games, against ${percent(t.otherWins / t.otherGames)} otherwise.`;
 }
 
 export type DayPart = "morning" | "afternoon" | "evening" | "night";

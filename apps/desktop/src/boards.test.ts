@@ -41,6 +41,6 @@ describe("boards", () => {
     expect(SUBMITTED_TEXT({ kind: "rejected", reason: "the game ended in a remake" })).toBe(
       "Not taken: the game ended in a remake.",
     );
-    expect(SUBMITTED_TEXT({ kind: "no_server" })).toMatch(/need the Rift server/);
+    expect(SUBMITTED_TEXT({ kind: "no_server" })).toBe("The boards are not open yet.");
   });
 });

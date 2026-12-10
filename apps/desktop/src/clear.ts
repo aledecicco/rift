@@ -11,7 +11,7 @@ export const preciseClock = (seconds: number) => {
 /** Seconds ahead (negative) or behind, to the tenth: "−1.2 s". */
 export const gap = (seconds: number) => {
   const tenths = Math.round(seconds * 10) / 10;
-  return `${tenths > 0 ? "+" : tenths < 0 ? "−" : "±"}${Math.abs(tenths).toFixed(1)} s`;
+  return `${tenths > 0 ? "+" : tenths < 0 ? "−" : ""}${Math.abs(tenths).toFixed(1)} s`;
 };
 
 export const fullClear = (camps: number[]): number | null => camps[FULL_CLEAR - 1] ?? null;

@@ -40,9 +40,7 @@ export function Overlay() {
             {(pace) => (
               <p class={["pace", pace().standing]} title="CS against players on this champion and role, this patch">
                 <span class="dim">Pace</span> {pace().cs} CS{" "}
-                <span class="dim">
-                  · usually {Math.round(pace().typical.low)}–{Math.round(pace().typical.high)}
-                </span>
+                <span class="dim">· usually {Math.round(pace().typical.mid)}</span>
               </p>
             )}
           </Show>
@@ -107,5 +105,5 @@ export function Overlay() {
   );
 }
 
-/** `+3`, `−2` or `±0`. */
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+/** `+3`, `−2` or `even`. */
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "even");

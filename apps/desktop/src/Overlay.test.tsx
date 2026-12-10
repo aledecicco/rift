@@ -120,7 +120,7 @@ describe("Overlay", () => {
 
     await update({ ...midGame(), pace: { cs: 81, typical: { low: 61.6, mid: 70, high: 78.4 }, standing: "ahead" } });
     const pace = document.querySelector(".pace");
-    expect(pace?.textContent).toBe("Pace 81 CS · usually 62–78");
+    expect(pace?.textContent).toBe("Pace 81 CS · usually 70");
     expect(pace?.className).toBe("pace ahead");
   });
 
@@ -135,7 +135,7 @@ describe("Overlay", () => {
     expect(ghost?.className).toBe("ghost behind");
 
     await update({ ...midGame(), ghost: { cs: 61, best: 61, best_played_at: 1_700_000_000_000 } });
-    expect(document.querySelector(".ghost")?.textContent).toBe("Your best 61 CS · ±0");
+    expect(document.querySelector(".ghost")?.textContent).toBe("Your best 61 CS · even");
   });
 
   test("splits a jungle clear against the player's fastest, to the tenth", async () => {

@@ -36,6 +36,6 @@ export const SUBMITTED_TEXT = (s: Submitted) => {
     case "rejected":
       return `Not taken: ${s.reason}.`;
     case "no_server":
-      return "The boards need the Rift server, which this build does not reach.";
+      return "The boards are not open yet.";
   }
 };
