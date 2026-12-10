@@ -1,6 +1,7 @@
 //! Records what the League client and a live game expose locally, with player identities redacted,
 //! as JSON lines that Rift's tests replay: the client's events, the live game, and each game's
-//! entry in the client's match history once it files it.
+//! entry in the client's match history once it files it, with the history's list of the player's
+//! latest games that then holds it.
 
 use std::time::{Duration, Instant};
 
@@ -155,11 +156,15 @@ pub async fn record<W: AsyncWrite + Unpin>(endpoints: &Endpoints, out: &mut W) -
 }
 
 /// Asks the client's match history for game `game_id` every `interval` until it has filed it, and
-/// sends it on as a `Get` of its URI.
+/// sends it on as a `Get` of its URI, then the list of the player's latest games, which now holds it.
 async fn ask_history(rest: Rest, game_id: u64, interval: Duration, out: tokio::sync::mpsc::UnboundedSender<LcuEvent>) {
+    let get = |uri: String, data| LcuEvent { uri, event_type: "Get".into(), data };
     for _ in 0..HISTORY_TRIES {
         if let Ok(Some(data)) = lcu::match_history::game(&rest, game_id).await {
-            let _ = out.send(LcuEvent { uri: lcu::match_history::uri(game_id), event_type: "Get".into(), data });
+            let _ = out.send(get(lcu::match_history::uri(game_id), data));
+            if let Ok(data) = lcu::match_history::latest(&rest).await {
+                let _ = out.send(get(lcu::match_history::LATEST_URI.into(), data));
+            }
             return;
         }
         tokio::time::sleep(interval).await;
