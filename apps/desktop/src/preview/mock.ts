@@ -205,6 +205,21 @@ function build(role: Role): BuildView {
   };
 }
 
+/** The ban phase of ranked: everyone bans at once; the player and a teammate hover theirs. */
+function bans(catalog: Catalog): ChampSelect {
+  const select = draft(catalog);
+  const hovered: Record<number, number> = { 1: id("Viego", catalog), 3: id("Yasuo", catalog) };
+  const all = (team: ChampSelect["allies"]) =>
+    team.map((p) => ({
+      ...p,
+      champion: null,
+      pick: "none" as const,
+      acting: "ban" as const,
+      banning: hovered[p.cell_id] ?? null,
+    }));
+  return { ...select, allies: all(select.allies), enemies: all(select.enemies), ally_bans: [], enemy_bans: [] };
+}
+
 function draft(catalog: Catalog): ChampSelect {
   const p = (cell_id: number, o: Partial<ChampSelect["allies"][number]>) => ({
     cell_id,
@@ -212,7 +227,8 @@ function draft(catalog: Catalog): ChampSelect {
     champion: null,
     pick: "none" as const,
     is_me: false,
-    acting: false,
+    acting: null,
+    banning: null,
     summoner_spells: null,
     ...o,
   });
@@ -227,11 +243,11 @@ function draft(catalog: Catalog): ChampSelect {
         champion: c("LeeSin"),
         pick: "hovering",
         is_me: true,
-        acting: true,
+        acting: "pick",
         summoner_spells: [4, 11],
       }),
       p(2, { position: "MIDDLE", champion: c("Ahri"), pick: "intent" }),
-      p(3, { position: "BOTTOM", acting: true }),
+      p(3, { position: "BOTTOM", acting: "pick" }),
       p(4, { position: "UTILITY", champion: c("Thresh"), pick: "intent" }),
     ],
     enemies: [
@@ -423,7 +439,8 @@ export async function installPreview() {
         case "patch_notes":
           return notes(catalog);
         case "champ_select":
-          return phase === "draft" ? draft(catalog) : null;
+          if (phase !== "draft") return null;
+          return params.get("stage") === "bans" ? bans(catalog) : draft(catalog);
         case "live_game":
           return phase === "game" ? live() : null;
         case "games":
@@ -436,7 +453,7 @@ export async function installPreview() {
           goals = { ...goals, goal: a.goal as GoalSummary["goal"] };
           return goals;
         case "queue_phase":
-          return phase === "game" ? "playing" : "idle";
+          return params.get("queue") ?? (phase === "game" ? "in_game" : "idle");
         case "play":
           return "searching";
         case "stop_queue":

@@ -31,6 +31,21 @@ describe("ChampSelectPanel", () => {
     expect(rows("Enemy team")).toEqual(["Wukong Locked", "", "", "", ""]);
   });
 
+  test("says who is banning, and shows a teammate's hovered ban before it locks", () => {
+    const draft = midDraft();
+    const select = {
+      ...draft,
+      allies: draft.allies.map((p, i) => ({ ...p, acting: "ban" as const, banning: i === 1 ? 62 : null })),
+      enemies: draft.enemies.map((p) => ({ ...p, acting: "ban" as const })),
+    };
+    render(() => <ChampSelectPanel select={select} catalog={catalog} onOpen={() => {}} />);
+
+    expect(rows("Your team").slice(0, 2)).toEqual(["Top Ahri Banning… · You", "Jungle Banning Wukong"]);
+    expect(rows("Enemy team")[1]).toBe("Banning…");
+    const hovered = within(screen.getByRole("list", { name: "Your bans" })).getByTitle("Wukong (hovered)");
+    expect(hovered.className).toBe("hovered");
+  });
+
   test("shows bans for each team, with a placeholder for unknown champions", () => {
     render(() => <ChampSelectPanel select={midDraft()} catalog={catalog} onOpen={() => {}} />);
 

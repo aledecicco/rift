@@ -19,6 +19,7 @@ import {
   onChampSelect,
   onGames,
   onLiveGame,
+  queuePhase,
 } from "./api";
 import { BoardsPage } from "./BoardsPage";
 import { ChampionPage } from "./ChampionPage";
@@ -30,10 +31,11 @@ import { AfterNow, DraftNow, GameNow } from "./NowViews";
 import { PatchNotesPage } from "./PatchNotesPage";
 import { ProfilePage } from "./ProfilePage";
 import { type LivePhase, livePhase, PHASE_LABEL } from "./phase";
+import { ReadyCheck } from "./ReadyCheck";
 import { SignIn } from "./SignIn";
 import { TierList } from "./TierList";
 import { tierRows } from "./tier";
-import type { ChampSelect, GameRecord, LivePlayer, RankFilter, Region } from "./types";
+import type { ChampSelect, GameRecord, LivePlayer, QueuePhase, RankFilter, Region } from "./types";
 import { REGIONS } from "./types";
 import { UpdateBanner } from "./UpdateBanner";
 
@@ -52,6 +54,8 @@ const SECTIONS: { kind: Destination; label: string }[] = [
 
 /** How often the app rechecks the clock, so a finished game leaves the Now tab on time. */
 const TICK_MS = 30_000;
+/** How often the client's queue state is read: fast enough to answer a match found in time. */
+const QUEUE_MS = 1500;
 
 export function App(props: { now?: () => number }) {
   const [rank, setRank] = createSignal<RankFilter>("ALL");
@@ -113,7 +117,17 @@ export function App(props: { now?: () => number }) {
   const rows = createMemo(() => tierRows(catalog(), stats().snapshot));
 
   const [movedOnFrom, setMovedOnFrom] = createSignal<number | null>(null);
-  const phase = createMemo(() => livePhase(champSelect(), liveGame(), games()[0], clock(), movedOnFrom()));
+  // The client's own queue state: a match found to answer, and a game loading before it answers.
+  const [queue, setQueue] = createSignal<QueuePhase | null>(null);
+  const readQueue = () =>
+    void queuePhase().then(
+      (q) => setQueue(q),
+      () => setQueue(null),
+    );
+  readQueue();
+  const queueTimer = setInterval(readQueue, QUEUE_MS);
+  onCleanup(() => clearInterval(queueTimer));
+  const phase = createMemo(() => livePhase(champSelect(), liveGame(), queue(), games()[0], clock(), movedOnFrom()));
 
   let previous: LivePhase = "home";
   createEffect(
@@ -225,6 +239,9 @@ export function App(props: { now?: () => number }) {
         </div>
       </header>
 
+      <Show when={!(view().kind === "now" && phase() === "home")}>
+        <ReadyCheck phase={queue()} />
+      </Show>
       <main>
         <Errored fallback={(err) => <p class="error">Could not load data. {String(err())}</p>}>
           <Loading fallback={<div class="loading-bar" role="status" aria-label="Loading" />}>
@@ -251,6 +268,13 @@ export function App(props: { now?: () => number }) {
                     onOpenPlayer={openPlayer}
                   />
                 )}
+              </Match>
+              <Match when={view().kind === "now" && phase() === "game"}>
+                <section class="stage loading-stage" aria-label="Loading">
+                  <div class="stage-body">
+                    <h1 class="stage-title">Loading in</h1>
+                  </div>
+                </section>
               </Match>
               <Match when={view().kind === "now" && phase() === "after" && games()[0]}>
                 {(g) => (

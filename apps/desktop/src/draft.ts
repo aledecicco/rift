@@ -1,3 +1,4 @@
+import { winInterval } from "./tier";
 import type { ChampionId, ChampSelect, Matchup, Matchups, Role, StatsSnapshot } from "./types";
 
 /** Suggestions shown at once: a choice, never a single forced pick. */
@@ -81,4 +82,34 @@ export function suggest(
     })
     .sort((a, b) => b.estimate - a.estimate || a.recency - b.recency)
     .slice(0, SUGGESTIONS);
+}
+
+/** A champion seen in fewer than this share of games is rarely worth a ban, however strong. */
+export const BAN_MIN_PICK_RATE = 0.01;
+
+/**
+ * Up to three bans for the player's lane: the champions with the best proven win rate there this
+ * patch (the low end of the interval, so a small sample does not win), among those played often
+ * enough to meet. Leaves out what is banned, picked or hovered, and what teammates plan to play.
+ */
+export function banSuggestions(select: ChampSelect, snapshot: StatsSnapshot): ChampionId[] {
+  const role = myRole(select);
+  if (role === null) return [];
+  const taken = new Set([
+    ...unavailable(select),
+    ...select.allies.flatMap((p) => [p.champion, p.banning]),
+    ...select.enemies.map((p) => p.banning),
+  ]);
+  return snapshot.rows
+    .filter(
+      (r) =>
+        r.role === role &&
+        r.games >= MIN_ROLE_GAMES &&
+        r.games / snapshot.total_matches >= BAN_MIN_PICK_RATE &&
+        !taken.has(r.champion),
+    )
+    .map((r) => ({ champion: r.champion, low: winInterval(r.wins, r.games)[0] }))
+    .sort((a, b) => b.low - a.low)
+    .slice(0, SUGGESTIONS)
+    .map((r) => r.champion);
 }

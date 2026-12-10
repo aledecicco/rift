@@ -526,9 +526,25 @@ footer {
     background-position: 45px 0;
   }
 }
-.play-button.ready_check {
+.play-button.ready_check,
+.play-button.accepted {
   background: var(--blue);
   opacity: 1;
+}
+.play-button.ready_check {
+  animation: answer 1s var(--ease) infinite alternate;
+}
+@keyframes answer {
+  to {
+    box-shadow: 0 0 0 6px rgb(76 141 255 / 0.35);
+  }
+}
+.play-row .decline {
+  align-self: stretch;
+  padding: 0 16px;
+  font: 700 15px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 .roles-pick {
   display: flex;
@@ -1041,6 +1057,66 @@ tbody tr:hover {
   width: 26px;
   height: 26px;
   filter: grayscale(1) brightness(0.7);
+}
+.bans li.hovered img {
+  filter: none;
+  opacity: 0.5;
+  outline: 1px dashed var(--dim);
+}
+.ban-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ban-picks ol {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ban-picks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  background: var(--raise);
+  font-variant-numeric: tabular-nums;
+}
+.ban-picks .name {
+  font: 700 15px var(--display);
+  text-transform: uppercase;
+}
+.ready-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  background: var(--bar);
+  border-bottom: 2px solid var(--blue);
+}
+.ready-check strong {
+  font: 700 20px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ready-check .accept {
+  padding: 8px 22px;
+  border: 0;
+  background: var(--blue);
+  color: #fff;
+  font: 700 17px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.ready-check .decline {
+  font: 700 15px var(--display);
+  text-transform: uppercase;
+}
+.loading-stage {
+  min-height: 240px;
 }
 .team li {
   display: flex;

@@ -30,10 +30,10 @@ export function BuildPanel(props: Props) {
   const [status, setStatus] = createSignal<string | null>(null);
 
   // Riot allows writing to the client only on the player's request, so these run from clicks.
-  const run = (action: typeof importRunes, done: string) => {
+  const run = <T,>(action: (slug: string, role: Role, rank: RankFilter) => Promise<T>, done: (result: T) => string) => {
     setStatus("Importing…");
     action(props.slug, role(), props.rank).then(
-      () => setStatus(done),
+      (result) => setStatus(done(result)),
       (err) => setStatus(String(err)),
     );
   };
@@ -62,13 +62,20 @@ export function BuildPanel(props: Props) {
         </Show>
       </div>
       <div class="imports">
-        <button type="button" onClick={() => run(importRunes, "Rune page imported into the client.")}>
+        <button
+          type="button"
+          onClick={() =>
+            run(importRunes, (replaced) =>
+              replaced ? `Runes written over your page “${replaced}”.` : "Rune page imported into the client.",
+            )
+          }
+        >
           Import runes
         </button>
-        <button type="button" onClick={() => run(importSpells, "Summoner spells set.")}>
+        <button type="button" onClick={() => run(importSpells, () => "Summoner spells set.")}>
           Import spells
         </button>
-        <button type="button" onClick={() => run(importItems, "Item set added to the shop.")}>
+        <button type="button" onClick={() => run(importItems, () => "Item set added to the shop.")}>
           Import items
         </button>
         <Show when={status()}>

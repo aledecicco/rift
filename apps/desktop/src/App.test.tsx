@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
 import { ahriBuild, caps, loadingScreen, midDraft } from "./testing/fixtures";
 import { game } from "./testing/games";
-import type { Catalog, ChampSelect, GameRecord, LivePlayer, Me, RankFilter, StatsResponse } from "./types";
+import type { Catalog, ChampSelect, GameRecord, LivePlayer, Me, QueuePhase, RankFilter, StatsResponse } from "./types";
 
 const catalog: Catalog = {
   version: "16.23.1",
@@ -68,6 +68,7 @@ function serve(
     liveGame?: LivePlayer[];
     games?: GameRecord[];
     me?: Me | null;
+    queue?: QueuePhase | null;
   } = {},
 ) {
   mockIPC(
@@ -79,9 +80,12 @@ function serve(
           return catalog;
         case "stats":
           return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
+        case "queue_phase":
+          return handlers.queue ?? null;
+        case "accept_match":
+          return null;
         case "check_update":
         case "account":
-        case "queue_phase":
         case "benchmark":
           return null;
         case "champ_select":
@@ -379,5 +383,24 @@ describe("App", () => {
     render(() => <App now={() => NOW} />);
     expect(await screen.findByRole("button", { name: "Play" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Victory" })).toBeNull();
+  });
+
+  test("answers a match found from any page, and holds the game view while it loads", async () => {
+    serve({ queue: "ready_check" });
+    const user = userEvent.setup();
+    render(() => <App />);
+    expect(await screen.findByRole("button", { name: "Accept" })).toBeTruthy();
+    expect(screen.queryByRole("alert", { name: "Match found" }), "Play turns into Accept at home").toBeNull();
+
+    await user.click(tab("Champions"));
+    const bar = await screen.findByRole("alert", { name: "Match found" });
+    await user.click(within(bar).getByRole("button", { name: "Accept" }));
+    expect(calls.some((c) => c.cmd === "accept_match")).toBe(true);
+    cleanup();
+
+    serve({ queue: "in_game" });
+    render(() => <App />);
+    expect(await screen.findByRole("heading", { name: "Loading in" })).toBeTruthy();
+    expect(tab(/In game/).getAttribute("aria-current")).toBe("page");
   });
 });

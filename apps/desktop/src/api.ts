@@ -42,7 +42,7 @@ export const fetchBenchmark = (slug: string, role: Role, rank: RankFilter) =>
   invoke<Benchmark | null>("benchmark", { slug, role, rank });
 
 export const importRunes = (slug: string, role: Role, rank: RankFilter) =>
-  invoke<void>("import_runes", { slug, role, rank });
+  invoke<string | null>("import_runes", { slug, role, rank });
 export const importSpells = (slug: string, role: Role, rank: RankFilter) =>
   invoke<void>("import_spells", { slug, role, rank });
 export const importItems = (slug: string, role: Role, rank: RankFilter) =>
@@ -104,6 +104,8 @@ export const watchMoment = (gameId: number, at: number) => invoke<ReplayOpened>(
 
 /** The client's queue state; null while the client is closed. */
 export const queuePhase = () => invoke<QueuePhase | null>("queue_phase");
+export const acceptMatch = () => invoke<void>("accept_match");
+export const declineMatch = () => invoke<void>("decline_match");
 /** Queues the player, in their lobby or a new Ranked Solo/Duo one with these roles. */
 export const play = (roles: [Role, Role]) => invoke<QueuePhase>("play", { roles });
 export const stopQueue = () => invoke<void>("stop_queue");
