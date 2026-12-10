@@ -12,6 +12,7 @@ pub mod live;
 pub mod lobby;
 pub mod lockfile;
 pub mod mastery;
+pub mod match_history;
 pub mod redact;
 pub mod replay;
 pub mod scoreboard;

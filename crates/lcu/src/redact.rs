@@ -8,16 +8,22 @@ use serde_json::Value;
 /// payloads.
 const IDENTIFYING_KEYS: &[&str] = &[
     "accountId",
+    "Acer",
     "Assisters",
+    "currentAccountId",
     "gameName",
     "internalName",
     "jwt",
     "KillerName",
+    "matchHistoryUri",
     "multiUserChatPassword",
     "obfuscatedPuuid",
     "obfuscatedSummonerId",
     "playerId",
+    "profileIcon",
+    "profileIconId",
     "puuid",
+    "Recipient",
     "riotId",
     "riotIdGameName",
     "riotIdTagLine",
@@ -109,13 +115,19 @@ mod tests {
         let mut game = json!({
             "allPlayers": [{ "riotIdGameName": "Faker" }, { "riotIdGameName": "Keria" }],
             "events": { "Events": [
-                { "EventName": "ChampionKill", "KillerName": "Faker", "VictimName": "Keria", "Assisters": ["Keria", "Zeus"] }
+                { "EventName": "ChampionKill", "KillerName": "Faker", "VictimName": "Keria", "Assisters": ["Keria", "Zeus"] },
+                { "EventName": "FirstBlood", "Recipient": "Faker" },
+                { "EventName": "Ace", "Acer": "Oner", "AcingTeam": "CHAOS" }
             ] }
         });
         redactor.redact(&mut game);
         assert_eq!(
-            game["events"]["Events"][0],
-            json!({ "EventName": "ChampionKill", "KillerName": "player-1", "VictimName": "player-2", "Assisters": ["player-2", "player-3"] })
+            game["events"]["Events"],
+            json!([
+                { "EventName": "ChampionKill", "KillerName": "player-1", "VictimName": "player-2", "Assisters": ["player-2", "player-3"] },
+                { "EventName": "FirstBlood", "Recipient": "player-1" },
+                { "EventName": "Ace", "Acer": "player-4", "AcingTeam": "CHAOS" }
+            ])
         );
     }
 

@@ -69,6 +69,26 @@ pub struct GameRecord {
     pub kills: Option<Kills>,
 }
 
+impl GameRecord {
+    /// Whether the client's match history could give the game a fuller scoreboard: it has none, or
+    /// only the live game's, which shows no one's gold.
+    #[must_use]
+    pub fn wants_scoreboard(&self) -> bool {
+        self.game_id.is_some()
+            && self.teams.as_ref().is_none_or(|teams| teams.iter().flat_map(|t| &t.players).all(|p| p.gold.is_none()))
+    }
+
+    /// Whether a scoreboard's line read from elsewhere is the player's own: by PUUID, or by
+    /// champion where the record or the line has none.
+    #[must_use]
+    pub fn is_mine(&self, puuid: &str, champion: &str) -> bool {
+        match &self.player {
+            Some(player) if !puuid.is_empty() => player.puuid == puuid,
+            _ => champion == self.champion,
+        }
+    }
+}
+
 /// What is known about a game only once it has ended.
 #[derive(Debug, Clone, Default)]
 pub struct Ended {
@@ -230,6 +250,18 @@ impl History {
     /// `false` when no such game is kept.
     pub fn keep_teams(&mut self, game_id: u64, teams: Teams) -> bool {
         let Some(game) = self.games.iter_mut().rev().find(|g| g.game_id == Some(game_id)) else { return false };
+        game.teams = Some(teams);
+        true
+    }
+
+    /// Keeps `teams` from the client's match history on the latest game with the client's id
+    /// `game_id`, when that game wants a scoreboard: never in place of the end-of-game one.
+    /// `false` when it is not kept.
+    pub fn fill_teams(&mut self, game_id: u64, teams: Teams) -> bool {
+        let Some(game) = self.games.iter_mut().rev().find(|g| g.game_id == Some(game_id)) else { return false };
+        if !game.wants_scoreboard() {
+            return false;
+        }
         game.teams = Some(teams);
         true
     }
@@ -416,6 +448,44 @@ pub mod tests {
         let mut older = saved;
         older.as_object_mut().unwrap().remove("kills");
         assert_eq!(serde_json::from_value::<GameRecord>(older).unwrap().kills, None, "a game kept before kills were");
+    }
+
+    #[test]
+    fn the_match_history_fills_a_missing_or_live_scoreboard_but_never_replaces_the_end_of_game_one() {
+        let mut history = History::default();
+        history.record(GameRecord { teams: None, ..played(20, 7) });
+        history.record(GameRecord { ended_at: 2_000, game_id: None, teams: None, ..played(20, 7) });
+        let mut found: Teams = Default::default();
+        found[0].players.push(Line { gold: Some(9_000), ..line("Ahri", 4) });
+
+        assert!(history.games[0].wants_scoreboard());
+        assert!(!history.games[1].wants_scoreboard(), "a game the client cannot be asked about");
+        assert!(history.fill_teams(42, found.clone()));
+        assert!(!history.games[0].wants_scoreboard());
+        assert!(!history.fill_teams(42, Teams::default()), "again, to the same end");
+        assert_eq!(history.games[0].teams, Some(found.clone()));
+        assert!(!history.fill_teams(7, found.clone()), "a game not kept");
+
+        let live = played(20, 7);
+        assert!(live.teams.is_some() && live.wants_scoreboard(), "the live game's shows no gold");
+        let mut ended = History::default();
+        ended.record(live);
+        assert!(ended.keep_teams(42, found.clone()));
+        let mut fuller = found.clone();
+        fuller[1].players.push(line("Zed", 2));
+        assert!(!ended.fill_teams(42, fuller), "the end-of-game scoreboard stays");
+        assert_eq!(ended.games[0].teams, Some(found));
+    }
+
+    #[test]
+    fn a_line_read_elsewhere_is_the_players_by_puuid_or_else_by_champion() {
+        let identity = |puuid: &str| Some(Identity { puuid: puuid.into(), region: rift_types::Region::Euw1 });
+        let game = GameRecord { player: identity("puuid-me"), ..played(20, 7) };
+        assert!(game.is_mine("puuid-me", "Zed"));
+        assert!(!game.is_mine("puuid-someone", "Ahri"));
+        assert!(game.is_mine("", "Ahri"), "a line without a PUUID");
+        let unknown = GameRecord { player: None, ..played(20, 7) };
+        assert!(unknown.is_mine("puuid-someone", "Ahri") && !unknown.is_mine("puuid-me", "Zed"));
     }
 
     #[test]

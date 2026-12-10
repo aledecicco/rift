@@ -28,6 +28,7 @@ async fn fake_client(listener: TcpListener) -> (Option<String>, String) {
     let subscription = socket.next().await.unwrap().unwrap().into_text().unwrap().to_string();
 
     socket.send(Message::text(r#"[0,"session",1,"Riot"]"#)).await.unwrap();
+    socket.send(event("/lol-gameflow/v1/session", &json!({ "gameData": { "gameId": 42 } }))).await.unwrap();
     socket.send(event("/lol-gameflow/v1/gameflow-phase", &json!("ChampSelect"))).await.unwrap();
     socket
         .send(event(
@@ -51,8 +52,33 @@ async fn fake_client(listener: TcpListener) -> (Option<String>, String) {
         ))
         .await
         .unwrap();
+    socket.send(event("/lol-gameflow/v1/gameflow-phase", &json!("EndOfGame"))).await.unwrap();
+    // Long enough for the match history to answer its second ask.
+    tokio::time::sleep(Duration::from_millis(300)).await;
     socket.close(None).await.unwrap();
     (auth, subscription)
+}
+
+/// The client's match history, which files game 42 on the second ask.
+async fn match_history(server: &MockServer) {
+    let game = json!({
+        "gameId": 42,
+        "participants": [{ "participantId": 1, "championId": 103, "stats": { "kills": 5 } }],
+        "participantIdentities": [{ "participantId": 1, "player": {
+            "puuid": "real-puuid", "gameName": "RealName", "tagLine": "EUW", "summonerName": "RealName",
+            "accountId": 123_456, "currentAccountId": 123_456, "summonerId": 654_321,
+            "matchHistoryUri": "/v1/stats/player_history/EUW1/123456", "profileIcon": 4321, "platformId": "EUW1"
+        } }]
+    });
+    Mock::given(path("/lol-match-history/v1/games/42"))
+        .respond_with(ResponseTemplate::new(404))
+        .up_to_n_times(1)
+        .mount(server)
+        .await;
+    Mock::given(path("/lol-match-history/v1/games/42"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(game))
+        .mount(server)
+        .await;
 }
 
 #[tokio::test]
@@ -64,10 +90,13 @@ async fn records_redacted_client_events_and_live_game_data() {
         })))
         .mount(&live)
         .await;
+    match_history(&live).await;
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let endpoints = Endpoints {
         lcu_ws: format!("ws://{}", listener.local_addr().unwrap()),
         lcu_auth: "Basic cmlvdDpwdw==".into(),
+        lcu_rest: live.uri(),
+        history_interval: Duration::from_millis(20),
         live_url: format!("{}/liveclientdata/allgamedata", live.uri()),
         live_interval: Duration::from_millis(50),
     };
@@ -84,18 +113,33 @@ async fn records_redacted_client_events_and_live_game_data() {
     assert!(!text.contains("RealName") && !text.contains("real-puuid"), "identities leaked: {text}");
     assert!(!text.contains("private"), "unrecorded URI was written: {text}");
     assert!(!text.contains("chat-secret") && !text.contains("chat-token"), "the post-game chat's keys leaked: {text}");
+    assert!(
+        !text.contains("123456") && !text.contains("654321") && !text.contains("4321"),
+        "account ids leaked: {text}"
+    );
 
     let lines: Vec<Value> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     let lcu: Vec<&Value> = lines.iter().filter(|l| l["source"] == "lcu").collect();
-    assert_eq!(lcu.len(), 4);
+    assert_eq!(lcu.len(), 7);
     assert_eq!(
-        lcu[1]["event"]["data"]["myTeam"][0],
+        lcu[2]["event"]["data"]["myTeam"][0],
         json!({ "puuid": "player-2", "gameName": "player-1", "championId": 103 })
     );
-    let stats = &lcu[3]["event"]["data"];
+    let stats = &lcu[4]["event"]["data"];
     assert_eq!(
         stats["teams"][0]["players"][0],
         json!({ "puuid": "player-2", "riotIdGameName": "player-1", "championId": 103 })
+    );
+
+    let history = lcu[6]["event"].clone();
+    assert_eq!(
+        (history["uri"].as_str(), history["eventType"].as_str()),
+        (Some("/lol-match-history/v1/games/42"), Some("Get"))
+    );
+    let player = &history["data"]["participantIdentities"][0]["player"];
+    assert_eq!(
+        (&player["puuid"], &player["gameName"], &player["platformId"]),
+        (&json!("player-2"), &json!("player-1"), &json!("EUW1"))
     );
 
     let first_live = lines.iter().find(|l| l["source"] == "live").expect("no live game data recorded");
@@ -115,6 +159,8 @@ async fn does_not_poll_the_game_outside_a_game() {
     let endpoints = Endpoints {
         lcu_ws: format!("ws://{}", listener.local_addr().unwrap()),
         lcu_auth: "Basic x".into(),
+        lcu_rest: live.uri(),
+        history_interval: Duration::from_millis(10),
         live_url: format!("{}/live", live.uri()),
         live_interval: Duration::from_millis(10),
     };
@@ -141,6 +187,8 @@ async fn fails_when_the_client_is_not_there() {
     let endpoints = Endpoints {
         lcu_ws: format!("ws://{addr}"),
         lcu_auth: "Basic x".into(),
+        lcu_rest: "http://127.0.0.1:9".into(),
+        history_interval: Duration::from_millis(10),
         live_url: "http://127.0.0.1:9/".into(),
         live_interval: Duration::from_millis(10),
     };
@@ -179,6 +227,8 @@ async fn ends_normally_when_the_client_drops_the_connection() {
     let endpoints = Endpoints {
         lcu_ws: format!("ws://{}", listener.local_addr().unwrap()),
         lcu_auth: "Basic x".into(),
+        lcu_rest: "http://127.0.0.1:9".into(),
+        history_interval: Duration::from_millis(10),
         live_url: "http://127.0.0.1:9/".into(),
         live_interval: Duration::from_millis(10),
     };

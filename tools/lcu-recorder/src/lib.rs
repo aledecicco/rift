@@ -1,10 +1,12 @@
 //! Records what the League client and a live game expose locally, with player identities redacted,
-//! as JSON lines that Rift's tests replay.
+//! as JSON lines that Rift's tests replay: the client's events, the live game, and each game's
+//! entry in the client's match history once it files it.
 
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use lcu::client;
+use lcu::import::Rest;
 use lcu::lockfile::Lockfile;
 use lcu::redact::Redactor;
 use lcu::wamp::{self, LcuEvent};
@@ -24,7 +26,12 @@ pub const RECORDED_PREFIXES: &[&str] = &[
 ];
 
 const PHASE_URI: &str = "/lol-gameflow/v1/gameflow-phase";
+const SESSION_URI: &str = "/lol-gameflow/v1/session";
 const IN_GAME: &str = "InProgress";
+/// Phases after a game, when its entry in the match history is worth asking for.
+const AFTER_GAME: &[&str] = &["WaitingForStats", "PreEndOfGame", "EndOfGame"];
+/// How many times a game's match history is asked for before giving up.
+const HISTORY_TRIES: u32 = 20;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -32,6 +39,8 @@ pub enum Error {
     Lockfile(#[from] lcu::lockfile::LockfileError),
     #[error("client: {0}")]
     Client(#[from] lcu::client::Error),
+    #[error("client: {0}")]
+    Rest(#[from] lcu::import::Error),
     #[error("websocket: {0}")]
     WebSocket(#[from] tokio_tungstenite::tungstenite::Error),
     #[error("http: {0}")]
@@ -48,6 +57,10 @@ pub struct Endpoints {
     pub lcu_ws: String,
     /// `Authorization` header value for the LCU.
     pub lcu_auth: String,
+    /// `https://127.0.0.1:<port>` for the real client's REST API.
+    pub lcu_rest: String,
+    /// How often a game that just ended is asked for in the client's match history.
+    pub history_interval: Duration,
     /// `https://127.0.0.1:2999/liveclientdata/allgamedata` for a real game.
     pub live_url: String,
     pub live_interval: Duration,
@@ -60,6 +73,8 @@ impl Endpoints {
         Self {
             lcu_ws: client::socket_url(lockfile),
             lcu_auth: lockfile.basic_auth(),
+            lcu_rest: format!("https://127.0.0.1:{}", lockfile.port),
+            history_interval: Duration::from_secs(30),
             live_url: "https://127.0.0.1:2999/liveclientdata/allgamedata".into(),
             live_interval: Duration::from_secs(1),
         }
@@ -81,6 +96,7 @@ pub enum Line {
 pub async fn record<W: AsyncWrite + Unpin>(endpoints: &Endpoints, out: &mut W) -> Result<(), Error> {
     // The live game server also presents a self-signed certificate on 127.0.0.1.
     let http = reqwest::Client::builder().danger_accept_invalid_certs(true).build()?;
+    let rest = Rest::new(endpoints.lcu_rest.clone(), endpoints.lcu_auth.clone())?;
     let mut socket = client::connect(&endpoints.lcu_ws, &endpoints.lcu_auth).await?;
 
     let start = Instant::now();
@@ -89,6 +105,10 @@ pub async fn record<W: AsyncWrite + Unpin>(endpoints: &Endpoints, out: &mut W) -
     let (live_tx, mut live_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
     let poller =
         tokio::spawn(poll_live(http, endpoints.live_url.clone(), endpoints.live_interval, in_game_rx, live_tx));
+    let (history_tx, mut history_rx) = tokio::sync::mpsc::unbounded_channel::<LcuEvent>();
+    let mut histories = Vec::new();
+    // The game being played, from the gameflow session, and the last one asked for.
+    let (mut game_id, mut asked) = (None, None);
 
     loop {
         tokio::select! {
@@ -104,9 +124,22 @@ pub async fn record<W: AsyncWrite + Unpin>(endpoints: &Endpoints, out: &mut W) -
                 if !RECORDED_PREFIXES.iter().any(|p| event.uri.starts_with(p)) {
                     continue;
                 }
+                if event.uri == SESSION_URI {
+                    game_id = event.data.pointer("/gameData/gameId").and_then(Value::as_u64).filter(|&id| id > 0).or(game_id);
+                }
                 if event.uri == PHASE_URI {
                     in_game_tx.send_replace(event.data.as_str() == Some(IN_GAME));
+                    if let Some(id) = game_id.filter(|_| AFTER_GAME.contains(&event.data.as_str().unwrap_or_default()))
+                        && asked != Some(id)
+                    {
+                        asked = Some(id);
+                        histories.push(tokio::spawn(ask_history(rest.clone(), id, endpoints.history_interval, history_tx.clone())));
+                    }
                 }
+                redactor.redact(&mut event.data);
+                write_line(out, &Line::Lcu { t: elapsed_ms(start), event }).await?;
+            }
+            Some(mut event) = history_rx.recv() => {
                 redactor.redact(&mut event.data);
                 write_line(out, &Line::Lcu { t: elapsed_ms(start), event }).await?;
             }
@@ -117,7 +150,20 @@ pub async fn record<W: AsyncWrite + Unpin>(endpoints: &Endpoints, out: &mut W) -
         }
     }
     poller.abort();
+    histories.iter().for_each(tokio::task::JoinHandle::abort);
     Ok(())
+}
+
+/// Asks the client's match history for game `game_id` every `interval` until it has filed it, and
+/// sends it on as a `Get` of its URI.
+async fn ask_history(rest: Rest, game_id: u64, interval: Duration, out: tokio::sync::mpsc::UnboundedSender<LcuEvent>) {
+    for _ in 0..HISTORY_TRIES {
+        if let Ok(Some(data)) = lcu::match_history::game(&rest, game_id).await {
+            let _ = out.send(LcuEvent { uri: lcu::match_history::uri(game_id), event_type: "Get".into(), data });
+            return;
+        }
+        tokio::time::sleep(interval).await;
+    }
 }
 
 /// Polls the live game while one is running. A failed poll just waits for the next tick:
