@@ -3,7 +3,7 @@ import { BuildPanel } from "./BuildPanel";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
 import { GameBuild } from "./GameBuild";
-import { GameReview } from "./GamesPage";
+import { BadgeRuns, GameReview } from "./GamesPage";
 import { FocusGoal } from "./GoalCard";
 import { Icon } from "./icons";
 import { LanePlan } from "./LanePlan";
@@ -94,6 +94,7 @@ export function GameNow(props: {
               <div class="stage-body">
                 <h2 class="stage-title">{name(m().champion)}</h2>
                 <FocusGoal />
+                <BadgeRuns />
               </div>
             </section>
             <div class="game-body">

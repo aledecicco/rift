@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Loading, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
 import {
   championIcon,
   fetchGames,
@@ -167,6 +167,35 @@ function YourBadges(props: { games: OwnGame[] }) {
         </ul>
       </section>
     </Show>
+  );
+}
+
+/** Badges the player earned in each of their last two games or more, longest run first: runs to keep going. */
+export function BadgeRuns() {
+  const timelines = createMemo(() => fetchTimelines());
+  const runs = () =>
+    tally(timelines().games)
+      .filter((t) => t.streak > 1)
+      .toSorted((a, b) => b.streak - a.streak)
+      .slice(0, 3);
+  return (
+    <Errored fallback={null}>
+      <Loading fallback={null}>
+        <Show when={runs().length > 0}>
+          <section class="thirds badge-runs" aria-label="Badge runs">
+            <span class="label">Badge runs</span>
+            <For each={runs()}>
+              {(t) => (
+                <span class="third" title={t.badge.description}>
+                  <b>{t.badge.title}</b>
+                  <span>{t.streak} in a row</span>
+                </span>
+              )}
+            </For>
+          </section>
+        </Show>
+      </Loading>
+    </Errored>
   );
 }
 

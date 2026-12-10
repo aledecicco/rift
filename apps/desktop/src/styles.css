@@ -1011,6 +1011,16 @@ tbody tr:hover {
   flex: none;
   width: 18px;
 }
+.badge-runs {
+  align-items: center;
+}
+.badge-runs .label {
+  margin-right: 4px;
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
 .game-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

@@ -146,8 +146,18 @@ function timelines(catalog: Catalog, records: GameRecord[]): OwnGame[] {
         })),
         gold_lead: g.cs.map((_, m) => Math.round(Math.sin(m / 4 + n) * 1800 + (g.won ? m * 120 : -m * 120))),
         events: g.deaths.map((d) => ({ kind: "death" as const, at: d.at * 1000, x: 0, y: 0, killer: null })),
-        badges:
-          n % 7 === 0 ? [{ id: "solo-kill", title: "Solo kill", description: "Killed the lane opponent alone." }] : [],
+        // A run of four Ninja Recalls and two Plant Yeets up to the latest game.
+        badges: [
+          ...(n % 7 === 0
+            ? [{ id: "matrix", title: "Matrix", description: "Dodged 10 skillshots at the last moment" }]
+            : []),
+          ...(n >= records.length - 4
+            ? [{ id: "ninja-recall", title: "Ninja Recall", description: "Recalled unseen five times" }]
+            : []),
+          ...(n >= records.length - 2
+            ? [{ id: "plant-yeet", title: "Plant Yeet", description: "Used a Blast Cone to jump away from an enemy" }]
+            : []),
+        ],
       },
     }));
 }

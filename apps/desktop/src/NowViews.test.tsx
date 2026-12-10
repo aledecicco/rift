@@ -3,6 +3,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
 import { GameNow } from "./NowViews";
 import { ahriBuild, catalog } from "./testing/fixtures";
+import { own } from "./testing/timelines";
 import type { LivePlayer } from "./types";
 
 afterEach(() => {
@@ -27,6 +28,10 @@ function serve() {
         return [];
       case "goals":
         return { goal: { kind: "deaths", max: 4 }, results: [], streak: 0 };
+      case "timelines": {
+        const badges = [{ id: "matrix", title: "Matrix", description: "Dodged 10 skillshots at the last moment" }];
+        return { available: true, missing: 0, games: [own(1, { badges }), own(2, { badges })] };
+      }
     }
     throw new Error(`unexpected command ${cmd}`);
   });
@@ -39,7 +44,7 @@ const regions = () =>
     .filter((name) => ["Your game", "Build", "Lane plan", "Live game"].includes(name ?? ""));
 
 describe("GameNow", () => {
-  test("puts the player's champion and goal, their build and their lane above both teams", async () => {
+  test("puts the player's champion, goal and badge runs, their build and their lane above both teams", async () => {
     serve();
     render(() => <GameNow players={players} catalog={catalog} rank="ALL" region="EUW1" onOpenPlayer={() => {}} />);
 
@@ -48,6 +53,7 @@ describe("GameNow", () => {
     expect((await stage.findByRole("region", { name: "Focus goal" })).textContent).toBe(
       "Focus goalAt most 4 deaths in the game",
     );
+    expect((await stage.findByRole("region", { name: "Badge runs" })).textContent).toBe("Badge runsMatrix2 in a row");
     expect(await screen.findByText("Mid · 4,000 games")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "vs Wukong" })).toBeTruthy();
     expect(regions()).toEqual(["Your game", "Build", "Lane plan", "Live game"]);
