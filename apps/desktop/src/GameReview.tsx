@@ -4,6 +4,7 @@ import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
 import { fullClear, preciseClock } from "./clear";
+import { GameStory } from "./GameStory";
 import { GoalVerdict } from "./GoalCard";
 import { OneThing } from "./OneThing";
 import { clock } from "./PacePanel";
@@ -92,6 +93,7 @@ export function GameReview(props: {
       <Show when={props.game.game_id !== null && props.game.player}>
         <GameBoards endedAt={props.game.ended_at} online={props.online} />
       </Show>
+      <GameStory game={props.game} name={props.name} online={props.online} />
       <OneThing game={props.game} name={props.name(props.game.champion)} online={props.online} />
       <Show when={props.game.game_id}>{(id) => <Clips gameId={id()} />}</Show>
       <Show when={props.game.opponent}>

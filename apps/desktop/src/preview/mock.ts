@@ -324,7 +324,10 @@ function timelines(catalog: Catalog, records: GameRecord[]): OwnGame[] {
           x: 7000,
           y: 7000,
         })),
-        gold_lead: g.cs.map((_, m) => Math.round(Math.sin(m / 4 + n) * 1800 + (g.won ? m * 120 : -m * 120))),
+        // Level at the start, as games are, then swinging around a lead that grows for the winner.
+        gold_lead: g.cs.map((_, m) =>
+          Math.round(Math.min(1, m / 8) * Math.sin(m / 4 + n) * 1800 + (g.won ? m * 120 : -m * 120)),
+        ),
         events: events(g, n),
         // A run of four Ninja Recalls and two Plant Yeets up to the latest game, and a shelf of others.
         badges: [

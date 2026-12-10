@@ -2134,6 +2134,79 @@ tbody tr:hover {
 .next-game:hover:not(:disabled) {
   background: var(--live-hot);
 }
+/* How the game went: one sentence, then the moments in order as the deaths list draws its rows, the
+   time in display type, a bold line and a dim one. A 3px left rule says which way the gold went
+   (blue gained, rose lost), beside words that say it too. Then the game beside the player's usual. */
+.game-story {
+  margin: 12px 0;
+}
+.game-story h4 {
+  margin: 0 0 4px;
+}
+.story-summary {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.story-moments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.story-moments > li {
+  padding: 10px 12px;
+  background: var(--raise);
+  border-left: 3px solid var(--line);
+}
+.story-moments > li.gained,
+.story-moments > li.ahead {
+  border-left-color: var(--blue);
+}
+.story-moments > li.lost,
+.story-moments > li.behind {
+  border-left-color: var(--rose);
+}
+.story-moments .time {
+  font: 700 16px var(--display);
+  margin-right: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.story-moments p {
+  margin: 4px 0 0;
+  color: var(--dim);
+}
+.story-moments .link {
+  display: block;
+  margin-top: 4px;
+}
+.story-usual {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.story-usual th,
+.story-usual td {
+  padding: 6px 12px 6px 0;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  color: var(--dim);
+  font-weight: 400;
+}
+.story-usual th:first-child {
+  text-align: left;
+}
+.story-usual thead th {
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.story-usual td.better {
+  color: var(--text);
+  font-weight: 700;
+}
 .one-thing {
   margin: 12px 0;
   padding: 14px 16px;
