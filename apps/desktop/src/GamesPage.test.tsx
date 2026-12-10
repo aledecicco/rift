@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/te
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
-import { BadgeRuns, GamesPage } from "./GamesPage";
+import { GamesPage } from "./GamesPage";
 import { catalog, snapshot } from "./testing/fixtures";
 import { death, game } from "./testing/games";
 import { own } from "./testing/timelines";
@@ -374,55 +374,5 @@ describe("GamesPage", () => {
     expect(yours.querySelector("li")?.textContent).toBe("Penta×2Best run 2");
     expect(screen.queryByRole("list", { name: "Badges in this game" })).toBeNull();
     timelines = { available: false, games: [], missing: 0 };
-  });
-});
-
-describe("BadgeRuns", () => {
-  const badge = (id: string) => ({ id, title: id, description: `${id} happened` });
-  /** Six games, oldest first: each badge is earned in its run's length of last games; "Ended" only in the first two. */
-  const runs: Record<string, number> = { Five: 5, Four: 4, Three: 3, Two: 2, One: 1 };
-  const sixGames = () =>
-    Array.from({ length: 6 }, (_, i) =>
-      own(i + 1, {
-        badges: [
-          ...Object.entries(runs)
-            .filter(([, length]) => i >= 6 - length)
-            .map(([id]) => badge(id)),
-          ...(i < 2 ? [badge("Ended")] : []),
-        ],
-      }),
-    );
-
-  test("shows the three longest runs up to the latest game", async () => {
-    mockIPC((cmd) => {
-      if (cmd === "timelines") return { available: true, missing: 0, games: sixGames() };
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(() => <BadgeRuns />);
-    const section = await screen.findByRole("region", { name: "Badge runs" });
-    expect([...section.querySelectorAll(".third")].map((t) => t.textContent)).toEqual([
-      "Five5 in a row",
-      "Four4 in a row",
-      "Three3 in a row",
-    ]);
-    expect(section.querySelector(".third")?.getAttribute("title")).toBe("Five happened");
-  });
-
-  test("stays away without a run, or without the Rift server", async () => {
-    mockIPC((cmd) => {
-      if (cmd === "timelines") return { available: true, missing: 0, games: [own(1, { badges: [badge("One")] })] };
-      throw new Error(`unexpected ${cmd}`);
-    });
-    const { container } = render(() => <BadgeRuns />);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(container.textContent).toBe("");
-    cleanup();
-
-    mockIPC(() => {
-      throw "no server";
-    });
-    const failed = render(() => <BadgeRuns />);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(failed.container.textContent).toBe("");
   });
 });
