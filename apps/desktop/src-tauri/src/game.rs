@@ -93,7 +93,7 @@ async fn has_ended<C: Future<Output = Option<Rest>>>(
 
 async fn poll(http: &reqwest::Client, url: &str) -> Option<LiveGame> {
     let data = http.get(url).send().await.ok()?.error_for_status().ok()?.json().await.ok()?;
-    live::parse(&data)
+    live::parse(&data).ok()
 }
 
 #[cfg(test)]
