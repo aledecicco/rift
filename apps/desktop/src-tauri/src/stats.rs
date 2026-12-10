@@ -2,9 +2,9 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    BadgeBoard, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, Matchup, Matchups, Patch,
-    PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Session, SignInFinish, SignInStart, Spread,
-    StatsSnapshot, routes,
+    BadgeBoard, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, MatchDetail, Matchup,
+    Matchups, Patch, PlayerTimeline, Profile, RankFilter, Region, RiotId, Role, Session, SignInFinish, SignInStart,
+    Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -203,25 +203,27 @@ impl StatsSource {
         data: &GameData,
     ) -> Result<Option<Profile>, Error> {
         match self {
-            Self::Mock => {
-                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
-                let now = i64::try_from(now.as_millis()).unwrap_or(i64::MAX);
-                Ok(Some(profiles::mock(riot_id, region, now, champions, data)))
-            }
+            Self::Mock => Ok(Some(profiles::mock(riot_id, region, now(), champions, data))),
             Self::Remote { base_url } => {
-                let mut url: reqwest::Url = base_url.parse().map_err(|_| Error::Malformed("stats server URL"))?;
-                // Names can hold spaces and any script, so each part is its own encoded segment.
-                url.path_segments_mut()
-                    .map_err(|()| Error::Malformed("stats server URL"))?
-                    .pop_if_empty()
-                    .extend(routes::PROFILES.trim_start_matches('/').split('/'))
-                    .extend([region.as_str(), &riot_id.game_name, &riot_id.tag_line]);
-                let response = http.get(url).send().await?;
-                if response.status() == reqwest::StatusCode::NOT_FOUND {
-                    return Ok(None);
-                }
-                Ok(Some(response.error_for_status()?.json().await?))
+                let path = [region.as_str(), &riot_id.game_name, &riot_id.tag_line];
+                get_found(http, base_url, routes::PROFILES, &path).await
             }
+        }
+    }
+
+    /// Both teams of one of `owner`'s games. `None` for a game the server or the mock does not know.
+    pub async fn match_detail(
+        &self,
+        http: &reqwest::Client,
+        region: Region,
+        owner: &RiotId,
+        match_id: &str,
+        champions: &[ChampionId],
+        data: &GameData,
+    ) -> Result<Option<MatchDetail>, Error> {
+        match self {
+            Self::Mock => Ok(profiles::mock_detail(owner, region, now(), match_id, champions, data)),
+            Self::Remote { base_url } => get_found(http, base_url, routes::MATCHES, &[region.as_str(), match_id]).await,
         }
     }
 
@@ -235,17 +237,7 @@ impl StatsSource {
         puuid: &str,
     ) -> Result<Option<PlayerTimeline>, Error> {
         let Self::Remote { base_url } = self else { return Ok(None) };
-        let mut url: reqwest::Url = base_url.parse().map_err(|_| Error::Malformed("stats server URL"))?;
-        url.path_segments_mut()
-            .map_err(|()| Error::Malformed("stats server URL"))?
-            .pop_if_empty()
-            .extend(routes::TIMELINES.trim_start_matches('/').split('/'))
-            .extend([region.as_str(), &game_id.to_string(), puuid]);
-        let response = http.get(url).send().await?;
-        if response.status() == reqwest::StatusCode::NOT_FOUND {
-            return Ok(None);
-        }
-        Ok(Some(response.error_for_status()?.json().await?))
+        get_found(http, base_url, routes::TIMELINES, &[region.as_str(), &game_id.to_string(), puuid]).await
     }
 
     /// Sends one of the player's games for the boards of the role they played.
@@ -330,6 +322,33 @@ impl StatsSource {
 }
 
 /// The request, as the signed-in player when there is one.
+/// Unix time in milliseconds, where mock games end.
+fn now() -> i64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    i64::try_from(now.as_millis()).unwrap_or(i64::MAX)
+}
+
+/// GETs `route` followed by `segments` from the server. `None` on 404.
+async fn get_found<T: serde::de::DeserializeOwned>(
+    http: &reqwest::Client,
+    base_url: &str,
+    route: &str,
+    segments: &[&str],
+) -> Result<Option<T>, Error> {
+    let mut url: reqwest::Url = base_url.parse().map_err(|_| Error::Malformed("stats server URL"))?;
+    // Names can hold spaces and any script, so each part is its own encoded segment.
+    url.path_segments_mut()
+        .map_err(|()| Error::Malformed("stats server URL"))?
+        .pop_if_empty()
+        .extend(route.trim_start_matches('/').split('/'))
+        .extend(segments);
+    let response = http.get(url).send().await?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    Ok(Some(response.error_for_status()?.json().await?))
+}
+
 fn signed(request: reqwest::RequestBuilder, token: Option<&str>) -> reqwest::RequestBuilder {
     match token {
         Some(token) => request.bearer_auth(token),
@@ -774,6 +793,34 @@ mod tests {
         assert_eq!(source.timeline(&http, Region::Euw1, 42, "puuid-me").await.unwrap(), Some(timeline));
         assert_eq!(source.timeline(&http, Region::Euw1, 43, "puuid-me").await.unwrap(), None);
         assert_eq!(StatsSource::Mock.timeline(&http, Region::Euw1, 42, "puuid-me").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn match_details_come_from_the_server_or_the_mock() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let data = crate::ddragon::tests::game_data().await;
+        let owner = RiotId::parse("Caps#EUW").unwrap();
+        let champions = [ChampionId(62), ChampionId(103)];
+        let game = &profiles::mock(&owner, Region::Euw1, 0, &champions, &data).matches[0];
+        let detail = profiles::mock_detail(&owner, Region::Euw1, 0, &game.id, &champions, &data).unwrap();
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("/v1/matches/EUW1/{}", game.id)))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&detail))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET")).respond_with(ResponseTemplate::new(404)).mount(&server).await;
+
+        let http = reqwest::Client::new();
+        let source = StatsSource::from_url(Some(server.uri()));
+        let remote = source.match_detail(&http, Region::Euw1, &owner, &game.id, &[], &data).await.unwrap();
+        assert_eq!(remote, Some(detail.clone()));
+        assert_eq!(source.match_detail(&http, Region::Euw1, &owner, "EUW1_1", &[], &data).await.unwrap(), None);
+
+        let mocked = StatsSource::Mock.match_detail(&http, Region::Euw1, &owner, &game.id, &champions, &data).await;
+        assert_eq!(mocked.unwrap().map(|d| d.teams), Some(detail.teams), "the same players, ending now");
     }
 
     #[tokio::test]

@@ -1,7 +1,10 @@
 //! Summoner profiles: ranks and recent matches for a Riot ID. They come from the Rift server,
 //! which holds the Riot API key, and from a deterministic mock until that server exists.
 
-use rift_types::{ChampionId, MatchSummary, Profile, RankedEntry, RankedQueue, Region, RiotId, Role, Tier};
+use rift_types::{
+    ChampionId, MatchDetail, MatchSummary, PlayerDetail, Profile, RankedEntry, RankedQueue, Region, RiotId, Role,
+    TeamDetail, Tier,
+};
 use serde::Serialize;
 
 use crate::ddragon::{GameData, Item, SummonerSpell};
@@ -40,10 +43,58 @@ pub struct MatchView {
     pub summoner_spells: Vec<SummonerSpell>,
 }
 
-/// Leaves out ids the current patch no longer has, such as items removed since the match.
+/// Both teams of a match with item and spell ids resolved for display.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MatchDetailView {
+    pub id: String,
+    pub queue_id: u16,
+    pub started_at: i64,
+    pub duration_seconds: u32,
+    /// Blue side first, then red.
+    pub teams: [TeamView; 2],
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TeamView {
+    pub win: bool,
+    pub players: Vec<PlayerView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlayerView {
+    /// The player whose profile the match was opened from.
+    pub owner: bool,
+    /// `None` for bots.
+    pub riot_id: Option<RiotId>,
+    pub champion: ChampionId,
+    pub role: Option<Role>,
+    pub champion_level: u8,
+    pub kills: u16,
+    pub deaths: u16,
+    pub assists: u16,
+    pub creep_score: u32,
+    pub gold: u32,
+    /// Damage dealt to champions.
+    pub damage: u32,
+    /// The six slots in order, empty slots left out.
+    pub items: Vec<Item>,
+    pub trinket: Option<Item>,
+    pub summoner_spells: Vec<SummonerSpell>,
+}
+
+/// The six slots without the empty ones, then the trinket. Leaves out ids the current patch no
+/// longer has, such as items removed since the match.
+fn resolve_items(ids: &[u32; 7], data: &GameData) -> (Vec<Item>, Option<Item>) {
+    let item = |id: &u32| data.items.get(id).cloned();
+    (ids[..6].iter().filter_map(item).collect(), item(&ids[6]))
+}
+
+fn resolve_spells(ids: [u32; 2], data: &GameData) -> Vec<SummonerSpell> {
+    ids.iter().filter_map(|id| data.summoner_spells.get(id).cloned()).collect()
+}
+
 #[must_use]
 pub fn resolve(profile: Profile, data: &GameData, mocked: bool) -> ProfileView {
-    let item = |id: &u32| data.items.get(id).cloned();
     ProfileView {
         mocked,
         riot_id: profile.riot_id,
@@ -54,28 +105,60 @@ pub fn resolve(profile: Profile, data: &GameData, mocked: bool) -> ProfileView {
         matches: profile
             .matches
             .into_iter()
-            .map(|m| MatchView {
-                items: m.items[..6].iter().filter_map(item).collect(),
-                trinket: item(&m.items[6]),
-                summoner_spells: m
-                    .summoner_spells
-                    .iter()
-                    .filter_map(|id| data.summoner_spells.get(id).cloned())
-                    .collect(),
-                id: m.id,
-                queue_id: m.queue_id,
-                started_at: m.started_at,
-                duration_seconds: m.duration_seconds,
-                champion: m.champion,
-                role: m.role,
-                win: m.win,
-                remake: m.remake,
-                kills: m.kills,
-                deaths: m.deaths,
-                assists: m.assists,
-                creep_score: m.creep_score,
+            .map(|m| {
+                let (items, trinket) = resolve_items(&m.items, data);
+                MatchView {
+                    items,
+                    trinket,
+                    summoner_spells: resolve_spells(m.summoner_spells, data),
+                    id: m.id,
+                    queue_id: m.queue_id,
+                    started_at: m.started_at,
+                    duration_seconds: m.duration_seconds,
+                    champion: m.champion,
+                    role: m.role,
+                    win: m.win,
+                    remake: m.remake,
+                    kills: m.kills,
+                    deaths: m.deaths,
+                    assists: m.assists,
+                    creep_score: m.creep_score,
+                }
             })
             .collect(),
+    }
+}
+
+/// Marks `owner`'s line, by Riot ID without regard to case.
+#[must_use]
+pub fn resolve_detail(detail: MatchDetail, owner: &RiotId, data: &GameData) -> MatchDetailView {
+    let key = |id: &RiotId| (id.game_name.to_lowercase(), id.tag_line.to_lowercase());
+    let owner = key(owner);
+    let player = |p: PlayerDetail| {
+        let (items, trinket) = resolve_items(&p.items, data);
+        PlayerView {
+            owner: p.riot_id.as_ref().is_some_and(|id| key(id) == owner),
+            items,
+            trinket,
+            summoner_spells: resolve_spells(p.summoner_spells, data),
+            riot_id: p.riot_id,
+            champion: p.champion,
+            role: p.role,
+            champion_level: p.champion_level,
+            kills: p.kills,
+            deaths: p.deaths,
+            assists: p.assists,
+            creep_score: p.creep_score,
+            gold: p.gold,
+            damage: p.damage,
+        }
+    };
+    MatchDetailView {
+        id: detail.id,
+        queue_id: detail.queue_id,
+        started_at: detail.started_at,
+        duration_seconds: detail.duration_seconds,
+        teams: detail.teams.map(|t| TeamView { win: t.win, players: t.players.into_iter().map(player).collect() }),
     }
 }
 
@@ -85,6 +168,49 @@ const ARAM: u16 = 450;
 const MOCK_QUEUES: [u16; 8] = [420, 420, 420, 420, 440, 400, 490, ARAM];
 const FLASH: u32 = 4;
 const STEALTH_WARD: u32 = 3340;
+/// A made-up player's name is one word of each, so no real player is named.
+const MOCK_ADJECTIVES: [&str; 16] = [
+    "Amber", "Brisk", "Copper", "Dusky", "Ember", "Frosty", "Gilded", "Hollow", "Ivory", "Jaded", "Lunar", "Mossy",
+    "Quiet", "Rusty", "Silent", "Velvet",
+];
+const MOCK_NOUNS: [&str; 16] = [
+    "Anvil", "Badger", "Cinder", "Drift", "Fern", "Grove", "Heron", "Kettle", "Lantern", "Marrow", "Nettle", "Otter",
+    "Pike", "Quill", "Thistle", "Wren",
+];
+
+/// Repeatable numbers below each call's bound, seeded by `key`.
+fn sequence(key: &str) -> impl FnMut(u64) -> u64 {
+    let mut seed = key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+    move |bound| {
+        seed = splitmix64(seed);
+        seed % bound.max(1)
+    }
+}
+
+/// Items worth a slot in a made-up build.
+fn finished_items(data: &GameData) -> Vec<u32> {
+    data.items.values().filter(|i| i.finished && i.gold >= 2_200 && !i.has_tag("Consumable")).map(|i| i.id).collect()
+}
+
+/// One finished item per six minutes, and a ward on Summoner's Rift.
+#[expect(clippy::cast_possible_truncation, reason = "values are reduced modulo small bounds")]
+fn mock_items(role: Option<Role>, minutes: u32, finished: &[u32], next: &mut impl FnMut(u64) -> u64) -> [u32; 7] {
+    let mut items = [0; 7];
+    for slot in items.iter_mut().take((minutes as usize / 6).min(6)) {
+        *slot = finished.get(next(finished.len() as u64) as usize).copied().unwrap_or(0);
+    }
+    items[6] = if role.is_some() { STEALTH_WARD } else { 0 };
+    items
+}
+
+const fn cs_per_minute(role: Option<Role>) -> u32 {
+    match role {
+        Some(Role::Utility) => 1,
+        Some(Role::Jungle) => 5,
+        None => 3,
+        Some(_) => 6,
+    }
+}
 
 /// The same profile for the same Riot ID on every run, built from this patch's champions and
 /// items. `now` is Unix time in milliseconds; matches go back from it.
@@ -92,11 +218,7 @@ const STEALTH_WARD: u32 = 3340;
 #[expect(clippy::cast_possible_truncation, reason = "values are reduced modulo small bounds")]
 pub fn mock(riot_id: &RiotId, region: Region, now: i64, champions: &[ChampionId], data: &GameData) -> Profile {
     let key = format!("{}#{}@{}", riot_id.game_name, riot_id.tag_line, region.as_str()).to_lowercase();
-    let mut seed = key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
-    let mut next = |bound: u64| {
-        seed = splitmix64(seed);
-        seed % bound.max(1)
-    };
+    let mut next = sequence(&key);
 
     let main = Role::ALL[next(5) as usize];
     let pool: Vec<ChampionId> = (0..3).map(|_| champions[next(champions.len() as u64) as usize]).collect();
@@ -109,12 +231,7 @@ pub fn mock(riot_id: &RiotId, region: Region, now: i64, champions: &[ChampionId]
         }
     }
 
-    let finished: Vec<u32> = data
-        .items
-        .values()
-        .filter(|i| i.finished && i.gold >= 2_200 && !i.has_tag("Consumable"))
-        .map(|i| i.id)
-        .collect();
+    let finished = finished_items(data);
     let mut started_at = now;
     let first_id = 7_200_000_000 + next(1_000_000_000);
     let matches = (0..MOCK_MATCHES)
@@ -124,17 +241,7 @@ pub fn mock(riot_id: &RiotId, region: Region, now: i64, champions: &[ChampionId]
             started_at -= i64::from(duration_seconds) * 1_000 + (10 + next(600)).cast_signed() * 60_000;
             let role = (queue_id != ARAM).then(|| if next(5) == 0 { Role::ALL[next(5) as usize] } else { main });
             let minutes = duration_seconds / 60;
-            let per_minute = match role {
-                Some(Role::Utility) => 1,
-                Some(Role::Jungle) => 5,
-                None => 3,
-                Some(_) => 6,
-            };
-            let mut items = [0; 7];
-            for slot in items.iter_mut().take((minutes as usize / 6).min(6)) {
-                *slot = finished.get(next(finished.len() as u64) as usize).copied().unwrap_or(0);
-            }
-            items[6] = if role.is_some() { STEALTH_WARD } else { 0 };
+            let items = mock_items(role, minutes, &finished, &mut next);
             MatchSummary {
                 id: format!("{}_{}", region.as_str(), first_id - i * 7),
                 queue_id,
@@ -147,7 +254,7 @@ pub fn mock(riot_id: &RiotId, region: Region, now: i64, champions: &[ChampionId]
                 kills: next(14) as u16,
                 deaths: next(11) as u16,
                 assists: next(18) as u16,
-                creep_score: minutes * per_minute + next(u64::from(minutes) * 2) as u32,
+                creep_score: minutes * cs_per_minute(role) + next(u64::from(minutes) * 2) as u32,
                 items,
                 summoner_spells: [FLASH, role_spell(role)],
             }
@@ -161,6 +268,101 @@ pub fn mock(riot_id: &RiotId, region: Region, now: i64, champions: &[ChampionId]
         profile_icon: next(29) as u32,
         ranked,
         matches,
+    }
+}
+
+/// Both teams of a game in `owner`'s mock profile: the owner's line as the profile shows it, and
+/// nine made-up players, the same for the same game on every run. `None` for a game the mock
+/// profile does not have.
+#[must_use]
+#[expect(clippy::cast_possible_truncation, reason = "values are reduced modulo small bounds")]
+pub fn mock_detail(
+    owner: &RiotId,
+    region: Region,
+    now: i64,
+    match_id: &str,
+    champions: &[ChampionId],
+    data: &GameData,
+) -> Option<MatchDetail> {
+    let m = mock(owner, region, now, champions, data).matches.into_iter().find(|m| m.id == match_id)?;
+    let mut next = sequence(match_id);
+    let minutes = m.duration_seconds / 60;
+    let finished = finished_items(data);
+
+    // Champions other than the owner's, none twice while the list has enough.
+    let mut others: Vec<ChampionId> = champions.iter().copied().filter(|c| *c != m.champion).collect();
+    for k in 0..others.len().min(9) {
+        let pick = k + next((others.len() - k) as u64) as usize;
+        others.swap(k, pick);
+    }
+    let first_name = next(MOCK_ADJECTIVES.len() as u64) as usize;
+    let ours = next(2) as usize;
+    let slot = match m.role {
+        Some(role) => Role::ALL.iter().position(|r| *r == role).unwrap_or(0),
+        None => next(5) as usize,
+    };
+
+    let mut made_up = 0;
+    let teams = [0, 1].map(|side| {
+        let players = (0..5)
+            .map(|s| {
+                let role = m.role.map(|_| Role::ALL[s]);
+                if side == ours && s == slot {
+                    let line = mock_player(owner.clone(), role, m.champion, minutes, &finished, &mut next);
+                    return PlayerDetail {
+                        kills: m.kills,
+                        deaths: m.deaths,
+                        assists: m.assists,
+                        creep_score: m.creep_score,
+                        items: m.items,
+                        summoner_spells: m.summoner_spells,
+                        ..line
+                    };
+                }
+                let adjective = MOCK_ADJECTIVES[(first_name + made_up) % MOCK_ADJECTIVES.len()];
+                let noun = MOCK_NOUNS[next(MOCK_NOUNS.len() as u64) as usize];
+                let name =
+                    RiotId { game_name: format!("{adjective} {noun}"), tag_line: (1_000 + next(9_000)).to_string() };
+                let champion = others.get(made_up % others.len().max(1)).copied().unwrap_or(m.champion);
+                made_up += 1;
+                mock_player(name, role, champion, minutes, &finished, &mut next)
+            })
+            .collect();
+        TeamDetail { win: (side == ours) == m.win, players }
+    });
+
+    Some(MatchDetail {
+        id: m.id,
+        queue_id: m.queue_id,
+        started_at: m.started_at,
+        duration_seconds: m.duration_seconds,
+        teams,
+    })
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "values are reduced modulo small bounds")]
+fn mock_player(
+    riot_id: RiotId,
+    role: Option<Role>,
+    champion: ChampionId,
+    minutes: u32,
+    finished: &[u32],
+    next: &mut impl FnMut(u64) -> u64,
+) -> PlayerDetail {
+    let kills = next(12) as u16;
+    PlayerDetail {
+        riot_id: Some(riot_id),
+        champion,
+        role,
+        champion_level: (6 + minutes / 3 + next(3) as u32).min(18) as u8,
+        kills,
+        deaths: next(10) as u16,
+        assists: next(16) as u16,
+        creep_score: minutes * cs_per_minute(role) + next(u64::from(minutes) * 2) as u32,
+        gold: minutes * 380 + u32::from(kills) * 300 + next(2_000) as u32,
+        damage: minutes * 600 + next(u64::from(minutes) * 500) as u32,
+        items: mock_items(role, minutes, finished, next),
+        summoner_spells: [FLASH, role_spell(role)],
     }
 }
 
@@ -273,5 +475,64 @@ mod tests {
         assert_eq!(m.trinket.as_ref().map(|i| i.name.as_str()), Some("Stealth Ward"));
         assert_eq!(m.summoner_spells.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Flash"]);
         assert_eq!(view.matches.len(), 20);
+    }
+
+    #[tokio::test]
+    async fn mock_details_hold_the_profiles_line_and_nine_made_up_players() {
+        let data = ddragon::tests::game_data().await;
+        let champions: Vec<ChampionId> = (1..=40).map(ChampionId).collect();
+        for name in ["Hide on bush#KR1", "Caps#EUW", "Someone#1234"] {
+            let owner = RiotId::parse(name).unwrap();
+            for m in mock(&owner, Region::Euw1, NOW, &champions, &data).matches {
+                let detail = mock_detail(&owner, Region::Euw1, NOW, &m.id, &champions, &data).unwrap();
+
+                assert_eq!(Some(&detail), mock_detail(&owner, Region::Euw1, NOW, &m.id, &champions, &data).as_ref());
+                assert_eq!(
+                    (&detail.id, detail.queue_id, detail.duration_seconds),
+                    (&m.id, m.queue_id, m.duration_seconds)
+                );
+                let players: Vec<&PlayerDetail> = detail.teams.iter().flat_map(|t| &t.players).collect();
+                let lines: Vec<_> = players.iter().filter(|p| p.riot_id.as_ref() == Some(&owner)).collect();
+                let [line] = lines[..] else { panic!("{name}: one line for the owner") };
+                assert_eq!(
+                    (line.champion, line.role, line.kills, line.deaths, line.assists, line.creep_score),
+                    (m.champion, m.role, m.kills, m.deaths, m.assists, m.creep_score)
+                );
+                assert_eq!((line.items, line.summoner_spells), (m.items, m.summoner_spells));
+                let ours = detail.teams.iter().position(|t| t.players.iter().any(|p| std::ptr::eq(p, *line))).unwrap();
+                assert_eq!((detail.teams[ours].win, detail.teams[1 - ours].win), (m.win, !m.win));
+
+                let roles = if m.role.is_some() { Role::ALL.map(Some) } else { [None; 5] };
+                for team in &detail.teams {
+                    assert_eq!(team.players.iter().map(|p| p.role).collect::<Vec<_>>(), roles, "{name}");
+                }
+                let names: std::collections::HashSet<_> =
+                    players.iter().filter_map(|p| p.riot_id.as_ref().map(|id| &id.game_name)).collect();
+                let picks: std::collections::HashSet<_> = players.iter().map(|p| p.champion).collect();
+                assert_eq!((names.len(), picks.len()), (10, 10), "{name}: nobody and no champion twice");
+                assert!(players.iter().all(|p| (1..=18).contains(&p.champion_level) && p.gold > 0 && p.damage > 0));
+            }
+            assert_eq!(mock_detail(&owner, Region::Euw1, NOW, "EUW1_1", &champions, &data), None, "not in the profile");
+        }
+    }
+
+    #[tokio::test]
+    async fn resolving_a_detail_marks_the_owner_whatever_the_case() {
+        let data = ddragon::tests::game_data().await;
+        let owner = faker();
+        let first = mock(&owner, Region::Kr, NOW, &champions(), &data).matches.swap_remove(0);
+        let mut detail = mock_detail(&owner, Region::Kr, NOW, &first.id, &champions(), &data).unwrap();
+        let line = detail.teams.iter_mut().flat_map(|t| &mut t.players).find(|p| p.riot_id == Some(faker())).unwrap();
+        line.items = [3089, 0, 999_999, 0, 0, 0, STEALTH_WARD];
+        line.summoner_spells = [FLASH, 999];
+
+        let view = resolve_detail(detail, &RiotId { game_name: "HIDE ON BUSH".into(), tag_line: "kr1".into() }, &data);
+
+        let owners: Vec<&PlayerView> = view.teams.iter().flat_map(|t| &t.players).filter(|p| p.owner).collect();
+        let [line] = owners[..] else { panic!("one owner, got {}", owners.len()) };
+        assert_eq!(line.riot_id, Some(faker()));
+        assert_eq!(line.items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Rabadon's Deathcap"]);
+        assert_eq!(line.trinket.as_ref().map(|i| i.name.as_str()), Some("Stealth Ward"));
+        assert_eq!(line.summoner_spells.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Flash"]);
     }
 }

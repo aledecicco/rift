@@ -15,6 +15,7 @@ import type {
   Goal,
   GoalSummary,
   LivePlayer,
+  MatchDetailView,
   Matchups,
   Me,
   Overlay,
@@ -49,6 +50,9 @@ export const importItems = (slug: string, role: Role, rank: RankFilter) =>
   invoke<void>("import_items", { slug, role, rank });
 
 export const fetchProfile = (region: Region, riotId: string) => invoke<ProfileView>("profile", { region, riotId });
+/** Both teams of one of a player's games; null when Riot has no record of it. */
+export const fetchMatchDetail = (region: Region, riotId: string, matchId: string) =>
+  invoke<MatchDetailView | null>("match_detail", { region, riotId, matchId });
 
 export const fetchPatchNotes = () => invoke<PatchNotes>("patch_notes");
 /** The champions the signed-in player plays lately, most recent first. Empty without a client. */

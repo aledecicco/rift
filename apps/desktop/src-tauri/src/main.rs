@@ -827,6 +827,22 @@ async fn profile(
     state.profile(region, &riot_id).await
 }
 
+/// Both teams of one of a player's games, the player's line marked. `None` for a game Riot does
+/// not have.
+#[tauri::command]
+async fn match_detail(
+    state: tauri::State<'_, AppState>,
+    region: Region,
+    riot_id: String,
+    match_id: String,
+) -> Result<Option<profiles::MatchDetailView>, Error> {
+    let owner = RiotId::parse(&riot_id).ok_or(Error::InvalidRiotId)?;
+    let champions: Vec<ChampionId> = state.catalog().await?.champions.iter().map(|c| c.id).collect();
+    let data = state.game_data().await?;
+    let detail = state.profiles.match_detail(&state.http, region, &owner, &match_id, &champions, data).await?;
+    Ok(detail.map(|d| profiles::resolve_detail(d, &owner, data)))
+}
+
 #[tauri::command]
 async fn check_update(
     app: tauri::AppHandle,
@@ -957,6 +973,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             import_spells,
             import_items,
             profile,
+            match_detail,
             goals,
             set_goal,
             patch_notes,
