@@ -1205,8 +1205,11 @@ tbody tr:hover {
   display: grid;
   gap: 12px;
 }
+/* The pick and in-game stages run wider than they are tall, so they crop from the top of the art,
+   where a splash keeps its champion's face. Their heights keep the build (and in game, the lane)
+   above the fold of the 720px window. */
 .my-pick {
-  min-height: 150px;
+  min-height: 240px;
   display: flex;
   align-items: flex-end;
   padding: 20px;
@@ -1215,8 +1218,12 @@ tbody tr:hover {
   margin: 0;
   font-size: 56px;
 }
+.my-pick .stage-art,
+.game-stage .stage-art {
+  object-position: 70% 10%;
+}
 .game-stage .stage-body {
-  min-height: 150px;
+  min-height: 280px;
   gap: 12px;
   padding: 24px 28px;
 }
