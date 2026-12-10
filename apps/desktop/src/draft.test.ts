@@ -8,7 +8,8 @@ const player = (cell_id: number, overrides: Partial<ChampSelectPlayer> = {}): Ch
   champion: null,
   pick: "none",
   is_me: false,
-  acting: false,
+  acting: null,
+  banning: null,
   summoner_spells: null,
   ...overrides,
 });

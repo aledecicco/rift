@@ -11,13 +11,13 @@ afterEach(() => {
   clearMocks();
 });
 
-function serve(fail?: string, importError?: string) {
+function serve(fail?: string, importError?: string, replaced: string | null = null) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
     if (cmd === "import_runes" || cmd === "import_spells" || cmd === "import_items") {
       asked.push({ cmd, ...(args as object) });
       if (importError) throw importError;
-      return null;
+      return cmd === "import_runes" ? replaced : null;
     }
     if (cmd !== "build") throw new Error(`unexpected command ${cmd}`);
     asked.push(args);
@@ -102,6 +102,15 @@ describe("importing into the client", () => {
     expect(asked).toContainEqual({ cmd: "import_runes", slug: "Ahri", role: "MIDDLE", rank: "GOLD" });
     expect(asked).toContainEqual({ cmd: "import_spells", slug: "Ahri", role: "TOP", rank: "GOLD" });
     expect(asked).toContainEqual({ cmd: "import_items", slug: "Ahri", role: "TOP", rank: "GOLD" });
+  });
+
+  test("names the player's page the runes were written over when every slot was taken", async () => {
+    serve(undefined, undefined, "My Ahri");
+    const user = userEvent.setup();
+    render(() => <BuildPanel slug="Ahri" version="16.23.1" rank="ALL" roles={["MIDDLE"]} />);
+    await screen.findByText("Ignite");
+    await user.click(screen.getByRole("button", { name: "Import runes" }));
+    expect(await screen.findByText("Runes written over your page “My Ahri”.")).toBeTruthy();
   });
 
   test("shows why an import failed", async () => {

@@ -129,7 +129,14 @@ impl AppState {
     }
 
     /// Writes the build's rune page into the client, named after the champion and role.
-    async fn import_runes(&self, rest: &Rest, slug: &str, role: Role, rank: RankFilter) -> Result<(), Error> {
+    /// The name of the player's page it overwrote, when every slot was taken.
+    async fn import_runes(
+        &self,
+        rest: &Rest,
+        slug: &str,
+        role: Role,
+        rank: RankFilter,
+    ) -> Result<Option<String>, Error> {
         let build = self.build(slug, role, rank).await?;
         let title = format!("{} {}", self.champion(slug).await?.name, role_label(role));
         Ok(lcu::import::import_runes(rest, &title, &build.page).await?)
@@ -525,6 +532,18 @@ async fn play(roles: Option<[Role; 2]>) -> Result<lcu::lobby::Phase, Error> {
     Ok(lcu::lobby::play(&client_rest().await?, lcu::lobby::RANKED_SOLO, roles).await?)
 }
 
+/// Accepts the match found, on the player's click.
+#[tauri::command]
+async fn accept_match() -> Result<(), Error> {
+    Ok(lcu::lobby::accept(&client_rest().await?).await?)
+}
+
+/// Declines the match found, on the player's click.
+#[tauri::command]
+async fn decline_match() -> Result<(), Error> {
+    Ok(lcu::lobby::decline(&client_rest().await?).await?)
+}
+
 #[tauri::command]
 async fn stop_queue() -> Result<(), Error> {
     Ok(lcu::lobby::stop(&client_rest().await?).await?)
@@ -695,7 +714,7 @@ async fn import_runes(
     slug: String,
     role: Role,
     rank: RankFilter,
-) -> Result<(), Error> {
+) -> Result<Option<String>, Error> {
     state.import_runes(&client_rest().await?, &slug, role, rank).await
 }
 
@@ -801,6 +820,17 @@ fn browser_args(from_env: Option<&str>) -> Option<String> {
     from_env.map(str::trim).filter(|args| !args.is_empty()).map(|args| format!("{WRY_DEFAULT_BROWSER_ARGS} {args}"))
 }
 
+/// Keeps the current champion select and emits `champ-select` on each change, for the app's life.
+fn follow_champ_select(handle: tauri::AppHandle) {
+    tauri::async_runtime::spawn(client::watch(lcu::client::lockfile_path(), Duration::from_secs(2), move |select| {
+        if let Ok(mut current) = handle.state::<LiveClient>().0.lock() {
+            current.clone_from(&select);
+        }
+        // Only fails once the app is closing.
+        let _ = handle.emit("champ-select", select);
+    }));
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let http = reqwest::Client::builder().user_agent(concat!("Rift/", env!("CARGO_PKG_VERSION"))).build()?;
     let mut state = AppState::new(http, ddragon::BASE_URL.to_owned(), StatsSource::from_env());
@@ -822,18 +852,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .manage(LiveClient::default())
         .manage(LiveGamePlayers::default())
         .setup(move |app| {
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(client::watch(
-                lcu::client::lockfile_path(),
-                Duration::from_secs(2),
-                move |select| {
-                    if let Ok(mut current) = handle.state::<LiveClient>().0.lock() {
-                        current.clone_from(&select);
-                    }
-                    // Only fails once the app is closing.
-                    let _ = handle.emit("champ-select", select);
-                },
-            ));
+            follow_champ_select(app.handle().clone());
 
             let data_dir = app.path().app_data_dir()?;
             app.manage(Goals::open(goals::book_path(&data_dir)));
@@ -874,6 +893,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             make_clips,
             play,
             queue_phase,
+            accept_match,
+            decline_match,
             set_note,
             submit_game,
             boards,

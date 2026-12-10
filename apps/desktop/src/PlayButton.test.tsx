@@ -28,6 +28,16 @@ function serve(games: GameRecord[], start: QueuePhase | null) {
       phase = "searching";
       return phase;
     }
+    if (cmd === "accept_match") {
+      calls.push("accept");
+      phase = "accepted";
+      return null;
+    }
+    if (cmd === "decline_match") {
+      calls.push("decline");
+      phase = "searching";
+      return null;
+    }
     if (cmd === "stop_queue") {
       calls.push("stop");
       phase = "lobby";
@@ -38,7 +48,7 @@ function serve(games: GameRecord[], start: QueuePhase | null) {
   return calls;
 }
 
-const button = () => screen.findByRole("button", { name: /Play|Stop|In game|Match found/ });
+const button = () => screen.findByRole("button", { name: /^(Play|Stop|In game|Accept|Accepted)$/ });
 const label = async () => (await button()).textContent?.trim();
 
 describe("PlayButton", () => {
@@ -80,5 +90,21 @@ describe("PlayButton", () => {
     serve([], "playing");
     render(() => <PlayButton pollMs={60_000} />);
     await waitFor(async () => expect(await label()).toBe("In game"));
+  });
+
+  test("accepts a match found from Rift, or declines it", async () => {
+    const calls = serve([], "ready_check");
+    render(() => <PlayButton pollMs={60_000} />);
+    await waitFor(async () => expect(await label()).toBe("Accept"));
+    fireEvent.click(await button());
+    await waitFor(async () => expect(await label()).toBe("Accepted"));
+    expect(calls).toEqual(["accept"]);
+    cleanup();
+
+    const declined = serve([], "ready_check");
+    render(() => <PlayButton pollMs={60_000} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
+    await waitFor(async () => expect(await label()).toBe("Stop"));
+    expect(declined).toEqual(["decline"]);
   });
 });

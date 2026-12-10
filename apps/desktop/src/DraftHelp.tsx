@@ -1,7 +1,7 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchMatchups, fetchMyChampions } from "./api";
 import { champions, damageOf, readComp } from "./comp";
-import { likelyOpponent, myRole, type Suggestion, suggest } from "./draft";
+import { banSuggestions, likelyOpponent, myRole, type Suggestion, suggest } from "./draft";
 import { OpponentNotes } from "./OpponentNotes";
 import { percent, ROLE_LABEL, winInterval } from "./tier";
 import type { Catalog, ChampionId, ChampSelect, RankFilter, StatsSnapshot } from "./types";
@@ -41,6 +41,12 @@ export function DraftHelp(props: Props) {
         props.catalog.champions,
       ),
     );
+  const banning = () => props.select.phase === "PLANNING" || props.select.allies.find((p) => p.is_me)?.acting === "ban";
+  const bans = () => (banning() ? banSuggestions(props.select, props.snapshot) : []);
+  const rate = (id: ChampionId) => {
+    const row = props.snapshot.rows.find((r) => r.champion === id && r.role === role());
+    return row ? percent(row.wins / row.games) : "";
+  };
   const picks = () => suggest(props.select, pool(), props.snapshot, new Map(table().map((m) => [m.champion, m])));
   const reason = (s: Suggestion) => {
     if (s.matchup) {
@@ -67,6 +73,29 @@ export function DraftHelp(props: Props) {
                 name={(slug) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug}
               />
             )}
+          </Show>
+          <Show when={bans().length > 0}>
+            <div class="ban-picks">
+              <span class="third">
+                <b>Ban</b>
+                <span>{ROLE_LABEL[r()]}</span>
+              </span>
+              <ol aria-label="Bans to consider">
+                <For each={bans()}>
+                  {(id) => (
+                    <Show when={champion(id)}>
+                      {(c) => (
+                        <li>
+                          <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
+                          <span class="name">{c().name}</span>
+                          <span class="dim">{rate(id)}</span>
+                        </li>
+                      )}
+                    </Show>
+                  )}
+                </For>
+              </ol>
+            </div>
           </Show>
           <Show when={comp().lines.length > 0}>
             <ul class="comp-read" aria-label="Team shapes">

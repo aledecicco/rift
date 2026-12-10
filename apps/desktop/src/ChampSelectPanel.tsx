@@ -30,15 +30,24 @@ export function ChampSelectPanel(props: Props) {
   const me = () => props.select.allies.find((p) => p.is_me);
   const mine = () => champion(me()?.champion ?? null);
 
-  const Bans = (bansProps: { ids: ChampionId[]; label: string }) => (
+  // Locked bans, then the teammates' hovered ones, faded until they lock.
+  const Bans = (bansProps: { ids: ChampionId[]; hovered: ChampionId[]; label: string }) => (
     <ul class="bans" aria-label={bansProps.label}>
       <li class="bans-label" aria-hidden="true">
         Bans
       </li>
-      <For each={bansProps.ids}>
-        {(id) => (
-          <li title={champion(id)?.name}>
-            <Show when={champion(id)} fallback={<span class="dim">?</span>}>
+      <For
+        each={[
+          ...bansProps.ids.map((id) => ({ id, hovered: false })),
+          ...bansProps.hovered.map((id) => ({ id, hovered: true })),
+        ]}
+      >
+        {(ban) => (
+          <li
+            class={{ hovered: ban.hovered }}
+            title={`${champion(ban.id)?.name ?? "?"}${ban.hovered ? " (hovered)" : ""}`}
+          >
+            <Show when={champion(ban.id)} fallback={<span class="dim">?</span>}>
               {(c) => <img src={championIcon(props.catalog.version, c().slug)} alt={c().name} width="24" height="24" />}
             </Show>
           </li>
@@ -46,12 +55,18 @@ export function ChampSelectPanel(props: Props) {
       </For>
     </ul>
   );
+  const hoveredBans = (players: ChampSelectPlayer[]) => players.flatMap((p) => (p.banning ? [p.banning] : []));
+  const stateText = (player: ChampSelectPlayer) => {
+    if (player.acting === "ban") return player.banning ? `Banning ${champion(player.banning)?.name ?? ""}` : "Banning…";
+    if (player.acting === "pick" && player.pick !== "hovering") return "Picking…";
+    return PICK_LABEL[player.pick];
+  };
 
   const Team = (teamProps: { players: ChampSelectPlayer[]; label: string }) => (
     <ul class="team" aria-label={teamProps.label}>
       <For each={teamProps.players}>
         {(player) => (
-          <li class={{ me: player.is_me, acting: player.acting }}>
+          <li class={{ me: player.is_me, acting: player.acting !== null }}>
             <span class="dim position">{player.position ? ROLE_LABEL[player.position] : ""}</span>
             <Show when={champion(player.champion)} fallback={<span class="slot" />}>
               {(c) => (
@@ -62,7 +77,7 @@ export function ChampSelectPanel(props: Props) {
               )}
             </Show>
             <span class="dim state">
-              {player.acting && player.pick !== "hovering" ? "Picking…" : PICK_LABEL[player.pick]}
+              {stateText(player)}
               {player.is_me ? " · You" : ""}
             </span>
           </li>
@@ -87,12 +102,12 @@ export function ChampSelectPanel(props: Props) {
       <div class="teams">
         <div>
           <h3>Your team</h3>
-          <Bans ids={props.select.ally_bans} label="Your bans" />
+          <Bans ids={props.select.ally_bans} hovered={hoveredBans(props.select.allies)} label="Your bans" />
           <Team players={props.select.allies} label="Your team" />
         </div>
         <div>
           <h3>Enemy team</h3>
-          <Bans ids={props.select.enemy_bans} label="Enemy bans" />
+          <Bans ids={props.select.enemy_bans} hovered={hoveredBans(props.select.enemies)} label="Enemy bans" />
           <Team players={props.select.enemies} label="Enemy team" />
         </div>
       </div>

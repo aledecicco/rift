@@ -145,7 +145,10 @@ export interface ChampSelectPlayer {
   champion: ChampionId | null;
   pick: PickState;
   is_me: boolean;
-  acting: boolean;
+  /** The ban or pick in progress. In ranked every player bans at once. */
+  acting: "ban" | "pick" | null;
+  /** A teammate's hovered ban, before it locks. */
+  banning: ChampionId | null;
   summoner_spells: [number, number] | null;
 }
 
@@ -412,7 +415,7 @@ export interface Death {
 export type ReplayOpened = "watching" | "downloading" | "unavailable";
 
 /** Where the player stands in the client's queue. */
-export type QueuePhase = "idle" | "lobby" | "searching" | "ready_check" | "playing";
+export type QueuePhase = "idle" | "lobby" | "searching" | "ready_check" | "accepted" | "playing" | "in_game";
 
 /** A player at the end of one minute of a game, from match-v5. */
 export interface Minute {

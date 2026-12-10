@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
-import { fetchGames, play, queuePhase, stopQueue } from "./api";
+import { acceptMatch, declineMatch, fetchGames, play, queuePhase, stopQueue } from "./api";
 import { Icon } from "./icons";
 import { ROLE_LABEL } from "./tier";
 import { type Form, line, sessionForm } from "./tilt";
@@ -55,11 +55,14 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
       if (phase() === "searching") {
         await stopQueue();
         setPhase("lobby");
+      } else if (phase() === "ready_check") {
+        await acceptMatch();
+        setPhase("accepted");
       } else {
         setPhase(await play(roles()));
       }
     } catch (e) {
-      setError(String(e));
+      setError(`${phase() === "ready_check" ? "Could not accept." : "Could not queue."} ${String(e)}`);
     }
   };
   const label = () => {
@@ -67,14 +70,25 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
       case "searching":
         return "Stop";
       case "ready_check":
-        return "Match found";
+        return "Accept";
+      case "accepted":
+        return "Accepted";
       case "playing":
+      case "in_game":
         return "In game";
       default:
         return "Play";
     }
   };
-  const usable = () => phase() === "idle" || phase() === "lobby" || phase() === "searching";
+  const usable = () =>
+    phase() === "idle" || phase() === "lobby" || phase() === "searching" || phase() === "ready_check";
+  const decline = () => {
+    setError("");
+    declineMatch().then(
+      () => setPhase("searching"),
+      (e) => setError(`Could not decline. ${String(e)}`),
+    );
+  };
 
   return (
     <section class="play" aria-label="Play">
@@ -87,11 +101,16 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
               disabled={!usable()}
               onClick={() => void act()}
             >
-              <Show when={usable() && phase() !== "searching"}>
+              <Show when={phase() === "idle" || phase() === "lobby"}>
                 <Icon name="play" size={28} />
               </Show>
               <span>{label()}</span>
             </button>
+            <Show when={phase() === "ready_check"}>
+              <button type="button" class="decline" onClick={decline}>
+                Decline
+              </button>
+            </Show>
             <div class="roles-pick">
               <For each={[0, 1] as const}>
                 {(i) => (
@@ -120,12 +139,9 @@ export function PlayButton(props: { now?: () => number; pollMs?: number }) {
           <Show when={phase() === null}>
             <p class="meta">Open the League client to queue.</p>
           </Show>
-          <Show when={phase() === "ready_check"}>
-            <p class="meta">Accept in the client.</p>
-          </Show>
           <Show when={error()}>
             <p class="error" role="alert">
-              Could not queue. {error()}
+              {error()}
             </p>
           </Show>
         </Loading>

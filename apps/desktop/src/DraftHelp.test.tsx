@@ -86,6 +86,26 @@ describe("DraftHelp", () => {
     expect(await screen.findByText(/once it can read them from the client/)).toBeTruthy();
   });
 
+  test("suggests bans for the player's lane while they ban, leaving out champions too rare to meet", async () => {
+    serve([]);
+    const draft = midDraft();
+    const select = {
+      ...draft,
+      phase: "BAN_PICK" as const,
+      allies: draft.allies.map((p) => ({ ...p, champion: null, pick: "none" as const, acting: "ban" as const })),
+      enemies: draft.enemies.map((p) => ({ ...p, champion: null, pick: "none" as const })),
+      ally_bans: [],
+      enemy_bans: [],
+    };
+    render(() => <DraftHelp select={select} catalog={catalog} snapshot={snapshot} rank="ALL" onOpen={() => {}} />);
+    const bans = await screen.findByRole("list", { name: "Bans to consider" });
+    expect(
+      within(bans)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Wukong50.0%"]);
+  });
+
   test("says so when every recent champion is taken", async () => {
     serve([62]);
     help();

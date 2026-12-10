@@ -7,14 +7,14 @@ use serde_json::{Value, json};
 
 use crate::lockfile::Lockfile;
 
-/// Pages Rift creates start with this, so Rift replaces its own page and never the player's.
+/// Pages Rift writes start with this, so the next import replaces Rift's page first.
 pub const PAGE_PREFIX: &str = "Rift: ";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("the League client did not answer: {0}")]
     Http(#[from] reqwest::Error),
-    #[error("no free rune page. Delete one in the client and import again")]
+    #[error("every rune page is locked. Make an editable page in the client and import again")]
     NoFreePage,
     #[error("summoner spells can only be set during champion select")]
     NotInChampSelect,
@@ -54,6 +54,8 @@ struct Page {
     id: u64,
     name: String,
     is_deletable: bool,
+    #[serde(default)]
+    current: bool,
 }
 
 #[derive(Deserialize)]
@@ -62,11 +64,14 @@ struct Inventory {
     can_add_custom_page: bool,
 }
 
-/// Replaces Rift's previous page with `page`, named `Rift: <title>`, and makes it current.
+/// Replaces Rift's previous page with `page`, named `Rift: <title>`, and makes it current. When
+/// every slot is taken by the player's own pages, the page they have selected is overwritten (or
+/// their first editable one), as the client's own recommended pages do; its name comes back so the
+/// player knows which.
 ///
 /// # Errors
-/// When the client cannot be reached, or every rune page is taken by the player's own pages.
-pub async fn import_runes(rest: &Rest, title: &str, page: &RunePage) -> Result<(), Error> {
+/// When the client cannot be reached, or the player has no editable page at all.
+pub async fn import_runes(rest: &Rest, title: &str, page: &RunePage) -> Result<Option<String>, Error> {
     use reqwest::Method;
 
     let pages: Vec<Page> =
@@ -75,24 +80,30 @@ pub async fn import_runes(rest: &Rest, title: &str, page: &RunePage) -> Result<(
         rest.request(Method::DELETE, &format!("/lol-perks/v1/pages/{}", own.id)).send().await?.error_for_status()?;
     }
 
+    let body = json!({
+        "name": format!("{PAGE_PREFIX}{title}"),
+        "primaryStyleId": page.primary_style,
+        "subStyleId": page.sub_style,
+        "selectedPerkIds": page.perks,
+        "current": true,
+    });
     let inventory: Inventory =
         rest.request(Method::GET, "/lol-perks/v1/inventory").send().await?.error_for_status()?.json().await?;
-    if !inventory.can_add_custom_page {
-        return Err(Error::NoFreePage);
+    if inventory.can_add_custom_page {
+        rest.request(Method::POST, "/lol-perks/v1/pages").json(&body).send().await?.error_for_status()?;
+        return Ok(None);
     }
 
-    rest.request(Method::POST, "/lol-perks/v1/pages")
-        .json(&json!({
-            "name": format!("{PAGE_PREFIX}{title}"),
-            "primaryStyleId": page.primary_style,
-            "subStyleId": page.sub_style,
-            "selectedPerkIds": page.perks,
-            "current": true,
-        }))
+    let players = || pages.iter().filter(|p| p.is_deletable && !p.name.starts_with(PAGE_PREFIX));
+    let target = players().find(|p| p.current).or_else(|| players().next()).ok_or(Error::NoFreePage)?;
+    let mut body = body;
+    body["id"] = json!(target.id);
+    rest.request(Method::PUT, &format!("/lol-perks/v1/pages/{}", target.id))
+        .json(&body)
         .send()
         .await?
         .error_for_status()?;
-    Ok(())
+    Ok(Some(target.name.clone()))
 }
 
 /// Sets the player's summoner spells in champion select.
@@ -188,6 +199,7 @@ mod tests {
         let server = MockServer::start().await;
         let mut pages = vec![
             json!({ "id": 2_019_082_975_u64, "name": "Moba: Most Popular Xin Zhao Build", "isDeletable": true }),
+            json!({ "id": 31, "name": "My Ahri", "isDeletable": true, "current": true }),
             json!({ "id": 50, "name": "Domination", "isDeletable": false }),
         ];
         if with_rift {
@@ -238,15 +250,51 @@ mod tests {
             .mount(&server)
             .await;
 
-        import_runes(&rest(&server), "Ahri Mid", &page()).await.unwrap();
+        assert_eq!(import_runes(&rest(&server), "Ahri Mid", &page()).await.unwrap(), None);
 
         let deletes: Vec<_> = requests(&server).await.into_iter().filter(|(m, _)| m == "DELETE").collect();
         assert_eq!(deletes, [("DELETE".to_owned(), "/lol-perks/v1/pages/77".to_owned())]);
     }
 
     #[tokio::test]
-    async fn refuses_rather_than_overwrite_the_players_pages() {
+    async fn without_a_free_slot_overwrites_the_selected_page_and_names_it() {
         let server = client(false, false).await;
+        Mock::given(method("PUT"))
+            .and(path("/lol-perks/v1/pages/31"))
+            .and(body_json(json!({
+                "id": 31,
+                "name": "Rift: Ahri Mid",
+                "primaryStyleId": 8200,
+                "subStyleId": 8300,
+                "selectedPerkIds": [8214, 8226, 8210, 8237, 8345, 8347, 5008, 5008, 5011],
+                "current": true,
+            })))
+            .respond_with(ResponseTemplate::new(201))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let replaced = import_runes(&rest(&server), "Ahri Mid", &page()).await.unwrap();
+
+        assert_eq!(replaced.as_deref(), Some("My Ahri"));
+    }
+
+    #[tokio::test]
+    async fn with_only_locked_pages_says_so() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/lol-perks/v1/pages"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!([{ "id": 50, "name": "Domination", "isDeletable": false }])),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/lol-perks/v1/inventory"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "canAddCustomPage": false })))
+            .mount(&server)
+            .await;
 
         let err = import_runes(&rest(&server), "Ahri Mid", &page()).await.unwrap_err();
 
