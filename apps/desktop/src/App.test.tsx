@@ -135,7 +135,7 @@ const championOrder = () =>
   screen
     .getAllByRole("row")
     .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[1]?.textContent?.trim());
+    .map((row) => within(row).getByRole("button").textContent?.trim());
 
 async function openChampions(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("button", { name: "Champions" }));
@@ -214,16 +214,14 @@ describe("App", () => {
     expect(tab("Patch 16.23").getAttribute("aria-current")).toBe("page");
   });
 
-  test("lists champions with derived rates, best proven win rate first", async () => {
+  test("lists champions with derived rates, best tier first", async () => {
     serve();
     const user = userEvent.setup();
     render(() => <App />);
     await openChampions(user);
 
     expect(championOrder()).toEqual(["Ahri", "Wukong"]);
-    const ahri = screen.getByText(/^60\.0% ±/);
-    expect(ahri.title).toMatch(/^From 100 games, the true win rate is very likely between 50\.\d% and 69\.\d%\.$/);
-    expect(screen.getAllByTitle("Too few games to place it yet.")).toHaveLength(2);
+    expect(screen.getByText("60.0%")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "stats")?.args).toEqual({ rank: "ALL" });
   });
 
@@ -287,8 +285,10 @@ describe("App", () => {
     render(() => <App />);
     await openChampions(user);
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Rank" }), "DIAMOND");
+    const ranks = within(screen.getByRole("group", { name: "Rank" }));
+    await user.click(ranks.getByRole("button", { name: "Diamond" }));
     await expect.poll(championOrder).toEqual(["Wukong", "Ahri"]);
+    expect(ranks.getByRole("button", { name: "Diamond" }).getAttribute("aria-pressed")).toBe("true");
     expect(calls.filter((c) => c.cmd === "stats").map((c) => c.args)).toContainEqual({ rank: "DIAMOND" });
   });
 
@@ -316,6 +316,7 @@ describe("App", () => {
     expect(await screen.findByText("Teleport")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "build")?.args).toEqual({ slug: "MonkeyKing", role: "TOP", rank: "ALL" });
     expect(screen.queryByRole("group", { name: "Role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Import runes" }), "imports wait for champion select").toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByRole("table")).toBeTruthy();

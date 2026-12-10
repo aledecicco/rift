@@ -1,7 +1,19 @@
 import type { Catalog, ChampionSummary, Role, StatsSnapshot } from "./types";
 
-/** `winLow` ranks by the win rate the games prove, which is what the tier shows. */
-export type SortKey = "winLow" | "winRate" | "pickRate" | "banRate" | "games";
+/** A column the tier list sorts by. `tier` ranks by `winLow`, which is what places a tier. */
+export type SortKey = "tier" | "winRate" | "pickRate" | "banRate" | "games";
+
+/** The direction is named as `aria-sort` names it, so a header can carry it as is. */
+export interface Sort {
+  key: SortKey;
+  direction: "descending" | "ascending";
+}
+
+/** A header click: a new column sorts high to low first, the active one flips. */
+export const nextSort = (current: Sort, key: SortKey): Sort =>
+  current.key === key
+    ? { key, direction: current.direction === "descending" ? "ascending" : "descending" }
+    : { key, direction: "descending" };
 
 export type Tier = "S" | "A" | "B" | "C" | "D";
 
@@ -48,18 +60,6 @@ export function tierOf(low: number, high: number): Tier | null {
   return TIER_FLOORS.find(([, floor]) => low >= floor)?.[0] ?? "D";
 }
 
-export const TIER_RULE =
-  "Tiers rank by the win rate the games prove: the low end of a 95% interval. S proves 51.5% or more, A 50%, B 48.5%, C 47%. Rows with too few games get no tier.";
-
-/** "52.4% ±1.1": the rate, then half the interval's width in points. */
-export const withMargin = (row: Pick<TierRow, "winRate" | "winLow" | "winHigh">) =>
-  `${percent(row.winRate)} ±${(((row.winHigh - row.winLow) / 2) * 100).toFixed(1)}`;
-
-/** A sentence a player can read without statistics. */
-export function intervalText(row: Pick<TierRow, "winLow" | "winHigh" | "games">) {
-  return `From ${row.games.toLocaleString("en-US")} games, the true win rate is very likely between ${percent(row.winLow)} and ${percent(row.winHigh)}.`;
-}
-
 export const ROLE_LABEL: Record<Role, string> = {
   TOP: "Top",
   JUNGLE: "Jungle",
@@ -97,13 +97,20 @@ export function tierRows(catalog: Catalog, snapshot: StatsSnapshot): TierRow[] {
 export interface RowFilter {
   role: Role | null;
   query: string;
-  sort: SortKey;
+  sort: Sort;
 }
 
-/** Keeps rows matching the role and name query, best first by the sort key. */
+/** Keeps rows matching the role and name query, ordered by the sort. */
 export function sortRows(rows: TierRow[], filter: RowFilter): TierRow[] {
   const q = filter.query.trim().toLowerCase();
+  const { key, direction } = filter.sort;
+  const value = (row: TierRow) => (key === "tier" ? row.winLow : row[key]);
+  const sign = direction === "descending" ? 1 : -1;
   return rows
     .filter((row) => (filter.role === null || row.role === filter.role) && row.champion.name.toLowerCase().includes(q))
-    .sort((a, b) => b[filter.sort] - a[filter.sort]);
+    .sort((a, b) => {
+      // Rows without a tier stay below the placed ones whichever way the tiers run.
+      if (key === "tier" && (a.tier === null) !== (b.tier === null)) return a.tier === null ? 1 : -1;
+      return sign * (value(b) - value(a));
+    });
 }

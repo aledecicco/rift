@@ -328,6 +328,7 @@ export function App(props: { now?: () => number }) {
                     version={catalog().version}
                     rank={rank()}
                     roles={rows().filter((r) => r.champion.slug === slug())}
+                    canImport={champSelect() !== null}
                     onBack={goBack}
                   />
                 )}

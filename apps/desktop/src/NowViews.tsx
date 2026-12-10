@@ -55,7 +55,13 @@ export function DraftNow(props: {
                 <img class="stage-art" src={splash(c().slug)} alt="" />
                 <h2>{c().name}</h2>
               </section>
-              <BuildPanel slug={c().slug} version={props.catalog.version} rank={props.rank} roles={roles(c().slug)} />
+              <BuildPanel
+                slug={c().slug}
+                version={props.catalog.version}
+                rank={props.rank}
+                roles={roles(c().slug)}
+                canImport
+              />
               <DraftHelp
                 select={props.select}
                 catalog={props.catalog}

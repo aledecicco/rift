@@ -34,43 +34,39 @@ function serve(answer: Benchmark | null | string) {
 
 const panel = () => render(() => <PacePanel slug="Ahri" lane="MIDDLE" rank="ALL" />);
 
+/** Each lower third in a list as its label block, then its value blocks. */
+const thirds = async (list: string) =>
+  within(await screen.findByRole("list", { name: list }))
+    .getAllByRole("listitem")
+    .map((li) => [...li.children].map((block) => block.textContent));
+
 describe("PacePanel", () => {
-  test("shows the usual CS and gold at 10, 15 and 20 minutes, and when core items come", async () => {
+  test("shows the middle game's CS and gold at 10, 15 and 20 minutes, and when core items come", async () => {
     serve(benchmark(30));
     panel();
 
-    expect(await screen.findByText(/Usual range from 4,210 games/)).toBeTruthy();
-    const rows = within(screen.getByRole("table"))
-      .getAllByRole("row")
-      .slice(1)
-      .map((r) =>
-        within(r)
-          .getAllByRole("cell")
-          .map((c) => c.textContent),
-      );
-    expect(rows).toEqual([
-      ["10", "63–77", "4,050–4,950"],
-      ["15", "95–116", "5,850–7,150"],
-      ["20", "126–154", "7,650–9,350"],
+    expect(await thirds("Pace by minute")).toEqual([
+      ["10 min", "CS 70", "Gold 4,500"],
+      ["15 min", "CS 105", "Gold 6,500"],
+      ["20 min", "CS 140", "Gold 8,500"],
     ]);
-    const items = within(screen.getByRole("list", { name: "Core item timings" })).getAllByRole("listitem");
-    expect(items.map((li) => li.textContent)).toEqual([
-      "First item by 11:00 (9:54–12:06)",
-      "Second item by 18:00 (16:12–19:48)",
+    expect(await thirds("Core item timings")).toEqual([
+      ["First item", "11:00"],
+      ["Second item", "18:00"],
     ]);
+    expect(screen.queryByText(/games|–/)).toBeNull();
   });
 
   test("leaves out minutes the games did not reach", async () => {
     serve(benchmark(12));
     panel();
-    await screen.findByRole("table");
-    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
+    expect(await thirds("Pace by minute")).toEqual([["10 min", "CS 70", "Gold 4,500"]]);
   });
 
-  test("says when too few games are recorded, and when loading fails", async () => {
+  test("says when there is no pace for this rank, and when loading fails", async () => {
     serve(null);
     const { unmount } = panel();
-    expect(await screen.findByText("No pace for this role yet.")).toBeTruthy();
+    expect(await screen.findByText("No pace for this rank yet.")).toBeTruthy();
     unmount();
 
     serve("network: offline");

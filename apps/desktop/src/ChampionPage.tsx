@@ -1,10 +1,10 @@
-import { createMemo, Errored, For, Loading, Show } from "solid-js";
+import { createMemo, createSignal, Errored, For, flush, Loading, onCleanup, Show } from "solid-js";
 import { championIcon, fetchChampion, passiveIcon, spellIcon } from "./api";
 import { BuildPanel } from "./BuildPanel";
 import { Icon } from "./icons";
 import { PacePanel } from "./PacePanel";
-import { intervalText, percent, ROLE_LABEL, type TierRow, withMargin } from "./tier";
-import type { RankFilter } from "./types";
+import { percent, ROLE_LABEL, type TierRow } from "./tier";
+import type { Ability, ChampionDetail, RankFilter } from "./types";
 
 interface Props {
   slug: string;
@@ -12,6 +12,8 @@ interface Props {
   rank: RankFilter;
   /** This champion's rows from the current stats snapshot, one per role. */
   roles: TierRow[];
+  /** True during champion select, so the build offers its imports. */
+  canImport: boolean;
   onBack: () => void;
 }
 
@@ -52,9 +54,7 @@ export function ChampionPage(props: Props) {
                 {(row) => (
                   <tr>
                     <td>{ROLE_LABEL[row.role]}</td>
-                    <td class="num" title={intervalText(row)}>
-                      {withMargin(row)}
-                    </td>
+                    <td class="num">{percent(row.winRate)}</td>
                     <td class="num">{percent(row.pickRate)}</td>
                     <td class="num dim">{row.games.toLocaleString()}</td>
                   </tr>
@@ -69,49 +69,14 @@ export function ChampionPage(props: Props) {
               version={props.version}
               rank={props.rank}
               roles={byGames().map((r) => r.role)}
+              canImport={props.canImport}
             />
           </Show>
           <Show when={byGames()[0]}>
             {(top) => <PacePanel slug={props.slug} lane={top().role} rank={props.rank} />}
           </Show>
 
-          <h3>Abilities</h3>
-          <ul class="abilities">
-            <li>
-              <img src={passiveIcon(props.version, champion().passive.image)} alt="" width="48" height="48" />
-              <div>
-                <h4>
-                  <span class="key">Passive</span> {champion().passive.name}
-                </h4>
-                <p>{champion().passive.description}</p>
-              </div>
-            </li>
-            <For each={champion().spells}>
-              {(spell) => (
-                <li>
-                  <img src={spellIcon(props.version, spell.image)} alt="" width="48" height="48" />
-                  <div>
-                    <h4>
-                      <span class="key">{spell.key}</span> {spell.name}
-                    </h4>
-                    <p class="meta">
-                      Cooldown {spell.cooldown}s
-                      <Show when={spell.cost}>
-                        {(cost) => (
-                          <>
-                            {" "}
-                            · Cost {cost()} {champion().resource}
-                          </>
-                        )}
-                      </Show>
-                      <Show when={spell.range}>{(range) => <> · Range {range()}</>}</Show>
-                    </p>
-                    <p>{spell.description}</p>
-                  </div>
-                </li>
-              )}
-            </For>
-          </ul>
+          <Kit champion={champion()} version={props.version} />
         </Loading>
       </Errored>
     </article>
@@ -125,5 +90,137 @@ function NoRoles() {
         No games recorded for this champion at this rank.
       </td>
     </tr>
+  );
+}
+
+type KitKey = "P" | Ability;
+
+/** One ability as the kit shows it. Only spells have a cooldown, cost or range. */
+interface KitSlot {
+  key: KitKey;
+  name: string;
+  description: string;
+  icon: string;
+  cooldown: string | null;
+  cost: string | null;
+  range: string | null;
+}
+
+/** Text fields take their own letters; so do keys pressed with a modifier. */
+const typing = (e: KeyboardEvent) =>
+  e.ctrlKey ||
+  e.metaKey ||
+  e.altKey ||
+  (e.target instanceof HTMLElement &&
+    (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)));
+
+/** The passive and four spells as keys: click one, use the arrows, or press its letter. */
+function Kit(props: { champion: ChampionDetail; version: string }) {
+  const slots = (): KitSlot[] => [
+    {
+      key: "P",
+      name: props.champion.passive.name,
+      description: props.champion.passive.description,
+      icon: passiveIcon(props.version, props.champion.passive.image),
+      cooldown: null,
+      cost: null,
+      range: null,
+    },
+    ...props.champion.spells.map((spell) => ({ ...spell, icon: spellIcon(props.version, spell.image) })),
+  ];
+  const [key, setKey] = createSignal<KitKey>("P");
+  const shown = () => slots().find((slot) => slot.key === key()) as KitSlot;
+  let kit: HTMLElement | undefined;
+  const tabs: Partial<Record<KitKey, HTMLButtonElement>> = {};
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const pressed = slots().find((slot) => slot.key === e.key.toUpperCase());
+    if (!pressed || typing(e)) return;
+    setKey(pressed.key);
+    flush();
+    kit?.scrollIntoView({ block: "nearest" });
+  };
+  document.addEventListener("keydown", onKeyDown);
+  onCleanup(() => document.removeEventListener("keydown", onKeyDown));
+
+  const step = (by: number) => {
+    const all = slots();
+    const next = all[(all.findIndex((slot) => slot.key === key()) + by + all.length) % all.length] as KitSlot;
+    setKey(next.key);
+    tabs[next.key]?.focus();
+  };
+
+  return (
+    <section ref={kit} class="kit" aria-label="Abilities">
+      <h3>Abilities</h3>
+      <div
+        class="kit-keys"
+        role="tablist"
+        aria-label="Abilities"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            step(e.key === "ArrowRight" ? 1 : -1);
+          }
+        }}
+      >
+        <For each={slots()}>
+          {(slot) => (
+            <button
+              ref={(el) => {
+                tabs[slot.key] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`kit-${slot.key}`}
+              aria-selected={key() === slot.key ? "true" : "false"}
+              aria-controls="kit-panel"
+              tabindex={key() === slot.key ? 0 : -1}
+              onClick={() => setKey(slot.key)}
+            >
+              <img src={slot.icon} alt="" width="48" height="48" />
+              <span class="letter">{slot.key}</span>
+              <span class="name">{slot.name}</span>
+            </button>
+          )}
+        </For>
+      </div>
+      <div class="kit-panel" role="tabpanel" id="kit-panel" aria-labelledby={`kit-${key()}`}>
+        <img src={shown().icon} alt="" width="88" height="88" />
+        <div>
+          <h4>
+            <span class="letter">{shown().key}</span>
+            {shown().name}
+          </h4>
+          <Show when={shown().cooldown !== null}>
+            <dl>
+              <Stat label="Cooldown" values={shown().cooldown} unit="Sec" />
+              <Stat label="Cost" values={shown().cost} unit={props.champion.resource} />
+              <Stat label="Range" values={shown().range} />
+            </dl>
+          </Show>
+          <p>{shown().description}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** A spell's value at each rank, one cell per rank: "8/7.5/7" reads 8, 7.5, 7. */
+function Stat(props: { label: string; values: string | null; unit?: string }) {
+  return (
+    <Show when={props.values}>
+      {(values) => (
+        <div>
+          <dt>{props.label}</dt>
+          <dd>
+            <ol class="steps">
+              <For each={values().split("/")}>{(value) => <li>{value}</li>}</For>
+            </ol>
+            <Show when={props.unit}>{(unit) => <span class="unit">{unit()}</span>}</Show>
+          </dd>
+        </div>
+      )}
+    </Show>
   );
 }
