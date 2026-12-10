@@ -2999,6 +2999,30 @@ tbody tr:hover {
 .overlay .path li.next {
   border-color: var(--text);
 }
+
+/* The skill glow: a faint red ring over League's own button for the skill a point waits for. Rift
+   sizes its window to the button plus a quarter of it on each side (hud.rs), so the ring sits a
+   sixth of the way in, on the button's frame, and its soft edge has room. It breathes slowly;
+   under reduced motion it holds still. */
+.glow-window,
+.glow-window body {
+  background: transparent;
+}
+.glow {
+  position: fixed;
+  inset: calc(100% / 6);
+  border: 2px solid var(--live);
+  box-shadow:
+    0 0 10vmin 2vmin color-mix(in srgb, var(--live) 70%, transparent),
+    inset 0 0 8vmin color-mix(in srgb, var(--live) 50%, transparent);
+  opacity: 0.55;
+  animation: glow 2s ease-in-out infinite;
+}
+@keyframes glow {
+  50% {
+    opacity: 0.25;
+  }
+}
 .goal .state {
   font: 700 12px var(--display);
   text-transform: uppercase;
