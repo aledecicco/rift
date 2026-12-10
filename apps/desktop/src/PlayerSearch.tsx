@@ -73,7 +73,7 @@ export function PlayerSearch(props: { region: Region; onFind: (region: Region, r
         <Icon name="search" />
       </button>
       <Show when={picking()}>
-        <fieldset class="region-grid" aria-label="Region">
+        <fieldset class="segmented region-grid" aria-label="Region">
           <For each={REGIONS}>
             {(r) => (
               <button type="button" aria-pressed={r === region() ? "true" : "false"} onClick={() => pick(r)}>

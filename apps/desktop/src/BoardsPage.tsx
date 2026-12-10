@@ -35,7 +35,7 @@ export function BoardsPage(props: {
 
 function Tabs(props: { tab: Tab; onTab: (tab: Tab) => void; disabled?: boolean }) {
   return (
-    <div class="role-tabs" role="tablist" aria-label="Board">
+    <div class="segmented role-tabs" role="tablist" aria-label="Board">
       <For each={TABS}>
         {(t) => (
           <button

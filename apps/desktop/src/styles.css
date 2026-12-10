@@ -175,6 +175,48 @@ fieldset {
 .icon {
   flex: none;
 }
+/* Toolbars: a group of choices is one joined control. Its buttons share 1px Line edges, only the
+   group's outer corners take the control's 2px, and the chosen one flips to Paper. A grid of
+   choices (regions, goal kinds) is the same toolbar set in rows. `.tabs` is the build's role row. */
+.segmented,
+.tabs {
+  display: flex;
+  gap: 1px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--line);
+}
+.segmented > *,
+.tabs > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 0;
+  background: var(--raise);
+  font: 700 14px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--dim);
+}
+.segmented > button:not(:disabled, [aria-pressed="true"], [aria-selected="true"]):hover,
+.tabs > button:not(:disabled, .active):hover {
+  color: var(--text);
+}
+.segmented > button[aria-pressed="true"],
+.segmented > button[aria-selected="true"],
+.tabs > button.active {
+  background: var(--text);
+  color: var(--ground);
+}
+/* The ring of a focused button draws over its neighbours' shared edges. */
+.segmented > :focus-visible,
+.tabs > :focus-visible {
+  position: relative;
+  z-index: 1;
+}
 
 .link,
 .back {
@@ -359,12 +401,14 @@ fieldset {
 }
 .player-search input {
   width: 150px;
+  border-radius: 0;
   background: var(--ground);
 }
 .player-search button[type="submit"] {
   display: grid;
   place-items: center;
   border-left: 0;
+  border-radius: 0 2px 2px 0;
   padding: 0 10px;
 }
 .region-tag {
@@ -373,6 +417,7 @@ fieldset {
   gap: 4px;
   padding: 0 8px 0 10px;
   border-right: 0;
+  border-radius: 2px 0 0 2px;
   background: var(--ground);
   font: 700 13px var(--display);
   letter-spacing: 0.06em;
@@ -389,21 +434,11 @@ fieldset {
   z-index: 20;
   display: grid;
   grid-template-columns: repeat(5, minmax(52px, 1fr));
-  gap: 4px;
-  padding: 8px;
-  background: var(--bar);
-  border: 1px solid var(--line);
 }
-.region-grid button {
+.region-grid > button {
   padding: 0 8px;
-  font: 700 13px var(--display);
+  font-size: 13px;
   letter-spacing: 0.06em;
-  color: var(--dim);
-}
-.region-grid button[aria-pressed="true"] {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--ground);
 }
 .sign-in button {
   white-space: nowrap;
@@ -578,24 +613,18 @@ footer {
   flex-direction: column;
   gap: 4px;
 }
-.roles-pick .segmented button {
+.roles-pick .segmented > button {
   padding: 0 10px;
   font-size: 13px;
 }
-.roles-pick .segmented button[aria-pressed="false"] {
+.roles-pick .segmented > [aria-pressed="false"]:not(:hover),
+.role-order {
   background: rgb(12 13 18 / 0.8);
 }
 .role-order {
-  display: grid;
-  place-items: center;
   width: 34px;
-  border: 1px solid var(--line);
-  border-right: 0;
-  background: rgb(12 13 18 / 0.8);
-  font: 700 12px var(--display);
-  text-transform: uppercase;
+  font-size: 12px;
   letter-spacing: 0.06em;
-  color: var(--dim);
 }
 .session {
   display: flex;
@@ -667,19 +696,11 @@ footer {
   min-width: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
 }
-.goal-kinds button {
-  font: 700 14px / 1.1 var(--display);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--dim);
+.goal-kinds > button {
+  justify-content: flex-start;
+  line-height: 1.1;
   text-align: left;
-}
-.goal-kinds button[aria-pressed="true"] {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--ground);
 }
 .streak {
   color: var(--blue-ink);
@@ -1022,6 +1043,9 @@ tbody tr:hover {
 .toolbar .rank-filter {
   flex-basis: 100%;
 }
+.rank-filter > button {
+  flex: 1 1 auto;
+}
 
 /* The tier list: one bar per champion and role, stacked like a standings graphic. */
 .tier-list table {
@@ -1122,33 +1146,8 @@ tbody tr:hover {
   font-size: 26px;
   font-weight: 700;
 }
-.segmented {
-  display: flex;
-}
-.segmented button,
-.tabs button,
-.role-tabs button {
-  font: 700 14px var(--display);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--dim);
-}
-.segmented button + button {
-  border-left: 0;
-}
-.segmented button[aria-pressed="true"],
-.tabs button.active,
-.role-tabs button[aria-selected="true"] {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--ground);
-}
-.tabs,
 .role-tabs {
-  display: flex;
-  gap: 4px;
-}
-.role-tabs {
+  width: fit-content;
   margin: 12px 0;
 }
 
