@@ -26,6 +26,10 @@ pub struct LiveGame {
     pub items: Vec<u32>,
     /// Gold in hand, not yet spent.
     pub current_gold: u32,
+    /// Seconds until the local player is back, while they are dead.
+    pub respawn: Option<f64>,
+    /// The local player's vision score in whole points. The game counts fractions of a point.
+    pub vision_score: u32,
     /// Each time the local player died so far, oldest first.
     pub my_deaths: Vec<DeathEvent>,
     /// The local player's kills so far.
@@ -98,6 +102,15 @@ impl LiveGame {
     #[must_use]
     pub fn cs_per_minute(&self) -> f64 {
         if self.game_time < 60.0 { 0.0 } else { f64::from(self.creep_score) / (self.game_time / 60.0) }
+    }
+
+    /// The enemy in the local player's role, as the scoreboard shows them. `None` without a role,
+    /// as in a game that assigns none.
+    #[must_use]
+    pub fn lane_opponent(&self) -> Option<&Line> {
+        let role = self.position?;
+        let enemies = self.teams.iter().find(|t| !t.players.iter().any(|p| p.me))?;
+        enemies.players.iter().find(|p| p.role == Some(role))
     }
 }
 
@@ -229,6 +242,11 @@ struct RawPlayer {
     #[serde(default)]
     raw_skin_name: Option<String>,
     team: String,
+    #[serde(default)]
+    is_dead: bool,
+    /// Seconds until a dead player is back, counting down; 0 while alive.
+    #[serde(default)]
+    respawn_timer: f64,
     scores: RawScores,
     items: Vec<RawItem>,
     #[serde(default)]
@@ -262,6 +280,18 @@ struct RawScores {
     /// The vision score, which the game keeps with decimals.
     #[serde(default)]
     ward_score: Option<f64>,
+}
+
+impl RawScores {
+    /// The vision score in whole points, as a point counts once it is whole.
+    fn vision(&self) -> Option<u32> {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a vision score is small and positive"
+        )]
+        self.ward_score.map(|score| score.max(0.0).floor() as u32)
+    }
 }
 
 #[derive(Deserialize)]
@@ -321,6 +351,8 @@ pub fn parse(data: &Value) -> Option<LiveGame> {
             reason = "gold in hand is small and never negative"
         )]
         current_gold: raw.active_player.current_gold.max(0.0) as u32,
+        respawn: me.is_dead.then_some(me.respawn_timer.max(0.0)),
+        vision_score: me.scores.vision().unwrap_or_default(),
         my_deaths: my_deaths(&events, &raw.all_players, me),
         my_kills: my_kills(&events, &raw.all_players, me),
         feats: feats(&events, &raw.all_players, me, won, raw.game_data.game_time),
@@ -355,12 +387,7 @@ fn line(player: &RawPlayer, mine: &str) -> Option<Line> {
         gold: None,
         damage: None,
         damage_taken: None,
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a vision score is small and positive"
-        )]
-        vision: player.scores.ward_score.map(|score| score.max(0.0).floor() as u32),
+        vision: player.scores.vision(),
         wards_placed: None,
         wards_killed: None,
         items,
@@ -584,6 +611,26 @@ mod tests {
             ],
             "names match by Riot ID or game name, and a turret is no champion"
         );
+    }
+
+    /// A ranked game's snapshot a second after the player's second death, names replaced.
+    #[test]
+    fn reads_the_respawn_countdown_the_vision_score_and_the_lane_opponent() {
+        let dead = parse(&fixture("dead")).unwrap();
+        assert!(dead.respawn.is_some_and(|s| (s - 23.73).abs() < 0.01), "{:?}", dead.respawn);
+        assert_eq!(dead.vision_score, 10, "10.31, a point once it is whole");
+        assert_eq!(dead.my_deaths.len(), dead.deaths as usize);
+        assert_eq!(
+            dead.my_deaths.last(),
+            Some(&DeathEvent { at: 753, killer: Some("KogMaw".into()), killer_level: Some(8), enemies: 3 })
+        );
+        let opponent = dead.lane_opponent().unwrap();
+        assert_eq!((opponent.champion.as_str(), opponent.level), ("JarvanIV", 8), "the enemy jungler");
+        assert!(opponent.items.contains(&6698), "Profane Hydra, on the scoreboard");
+
+        let alive = parse(&fixture("mid")).unwrap();
+        assert_eq!((alive.respawn, alive.vision_score), (None, 0), "alive, and a snapshot with no vision score");
+        assert_eq!(LiveGame { position: None, ..dead }.lane_opponent(), None, "no role, no lane opponent");
     }
 
     #[test]
