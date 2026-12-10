@@ -578,32 +578,30 @@ footer {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-/* Fresh: a light band crosses the red every few seconds, cut at the search stripes' angle. */
-.play-button.fresh::before {
+/* The session's form as a light on the button's left edge, like a broadcast console's: blue when
+   fresh, Paper when steady, rose when tired. The one block on a side in the app: the button is a
+   control, not a card, and the light is its state. */
+.play-button.fresh,
+.play-button.steady,
+.play-button.tired {
+  padding-left: 42px;
+}
+.play-button.fresh::before,
+.play-button.steady::before,
+.play-button.tired::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  z-index: -1;
-  width: 40px;
-  background: color-mix(in srgb, var(--live-hot) 70%, #fff);
-  transform: translateX(-80px) skewX(-45deg);
-  animation: fresh 4s var(--ease) infinite;
+  width: 14px;
 }
-@keyframes fresh {
-  0%,
-  60% {
-    transform: translateX(-80px) skewX(-45deg);
-  }
-  100% {
-    transform: translateX(420px) skewX(-45deg);
-  }
+.play-button.fresh::before {
+  background: var(--blue);
 }
-/* Tired: the same red to press, framed in hazard tape. The frame comes out of the padding, so the
-   button keeps its size. */
-.play-button.tired {
-  padding: 0 30px 0 22px;
-  border: 6px solid;
-  border-image: repeating-linear-gradient(-45deg, var(--rose) 0 8px, var(--ground) 8px 16px) 6;
+.play-button.steady::before {
+  background: var(--text);
+}
+.play-button.tired::before {
+  background: var(--rose);
 }
 .play-button:hover:not(:disabled) {
   background: var(--live-hot);

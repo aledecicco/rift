@@ -300,7 +300,7 @@
       {
         "name": "reduced-motion",
         "value": "animations and transitions cut to 0.01ms",
-        "purpose": "prefers-reduced-motion: reduce stops every loop, the fresh Play band, the ready-check pulse and the skill glow included."
+        "purpose": "prefers-reduced-motion: reduce stops every loop the ready-check pulse and the skill glow included."
       }
     ],
     "breakpoints": [
@@ -323,7 +323,7 @@
       "name": "Play Button",
       "kind": "button",
       "refersTo": "button-play",
-      "description": "The idle home's one action: queue up. On-Air Red, square, 72px tall. It wears the session's form while the player can queue: a light band crossing it when fresh, hazard tape around it when tired, never disabled.",
+      "description": "The idle home's one action: queue up. On-Air Red, square, 72px tall. It wears the session's form while the player can queue: a light down its left edge, blue when fresh, Paper when steady, rose when tired, never disabled.",
       "html": "<button class=\"ds-play fresh\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/></svg>PLAY</button> <button class=\"ds-play tired\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/></svg>PLAY</button>",
       "css": ".ds-play { position: relative; isolation: isolate; overflow: hidden; display: inline-flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 36px 0 28px; background: var(--live, #ff2d55); border: 0; border-radius: 0; color: #fff; font: 700 40px/1 var(--display, 'Saira Condensed', sans-serif); text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; transition: background 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-play:hover { background: var(--live-hot, #ff4d6d); } .ds-play:active { transform: translateY(1px); } .ds-play:focus-visible { outline: 2px solid #f4f4f6; outline-offset: 2px; } .ds-play.fresh::before { content: ''; position: absolute; inset: 0 auto 0 0; z-index: -1; width: 40px; background: color-mix(in srgb, #ff4d6d 70%, #fff); transform: translateX(-80px) skewX(-45deg); animation: ds-fresh 4s cubic-bezier(0.16, 1, 0.3, 1) infinite; } @keyframes ds-fresh { 0%, 60% { transform: translateX(-80px) skewX(-45deg); } 100% { transform: translateX(420px) skewX(-45deg); } } .ds-play.tired { padding: 0 30px 0 22px; border: 6px solid; border-image: repeating-linear-gradient(-45deg, #ff6b81 0 8px, #0c0d12 8px 16px) 6; } @media (prefers-reduced-motion: reduce) { .ds-play.fresh::before { animation: none; } }"
     },
@@ -541,7 +541,7 @@
       "Do draw icons as authored 24-grid SVGs with a 2px square-capped stroke; lanes are the exception, Riot's own position icons filled in currentColor.",
       "Do keep mock data badged in Mock Amber.",
       "Do disable a feature that cannot work yet at 50% opacity with no explanation.",
-      "Do honour reduced motion: the tally, calling pulse, search stripes, the fresh Play band, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.",
+      "Do honour reduced motion: the tally, calling pulse, search stripes, the ready-check pulse and loading sweep stop, the skill glow holds still, and ability clips hold on their still.",
       "Do show each champion in the skin its player wears, and the player's own champion in the skin they wear most in place of the default."
     ],
     "donts": [
