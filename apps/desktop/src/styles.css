@@ -1901,6 +1901,61 @@ tbody tr:hover {
   border-color: var(--live);
   color: #fff;
 }
+/* The clock: who wins more of the games of each length. A short table, the higher of the two
+   numbers in Paper and bold, the other dim; the row the running game is in carries a NOW tag. */
+.forecast-head {
+  margin: 0 0 12px;
+  max-width: 60ch;
+}
+.forecast-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.forecast-table th,
+.forecast-table td {
+  padding: 6px 12px 6px 0;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  color: var(--dim);
+  font-weight: 400;
+}
+.forecast-table th:first-child {
+  text-align: left;
+}
+.forecast-table thead th {
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.forecast-table td.more {
+  color: var(--text);
+  font-weight: 700;
+}
+.forecast-table tr[aria-current="true"] th {
+  color: var(--text);
+}
+.forecast-now {
+  margin-left: 8px;
+  padding: 0 6px;
+  background: var(--live);
+  color: #fff;
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.forecast-swings {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  color: var(--dim);
+}
+.forecast-swings b {
+  color: var(--text);
+}
 /* Draft help, each part its own panel. The picks are a short standings list: a portrait, the name
    over what its win rate is measured against, then the win rate, which stays Paper as a choice. */
 .draft-help h3 {

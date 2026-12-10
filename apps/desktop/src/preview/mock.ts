@@ -102,7 +102,19 @@ function snapshot(catalog: Catalog, rank: string): StatsSnapshot {
   const bans = catalog.champions
     .filter((c) => noise(c.id * 5) > 0.85)
     .map((c): [number, number] => [c.id, Math.round(noise(c.id) * 30_000)]);
-  return { patch: catalog.patch, rank: rank as StatsSnapshot["rank"], total_matches: 120_000, bans, rows };
+  // Each champion leans early or late: up to 4 points of win rate between its shortest and longest games.
+  const lengths = rows.map((row) => {
+    const rate = row.wins / row.games;
+    const slope = (noise(row.champion * 11) - 0.5) * 0.04;
+    const games = [0.08, 0.22, 0.33, 0.24, 0.13].map((share) => Math.round(row.games * share));
+    return {
+      champion: row.champion,
+      role: row.role,
+      games,
+      wins: games.map((n, i) => Math.round(n * (rate + slope * (i - 2)))),
+    };
+  });
+  return { patch: catalog.patch, rank: rank as StatsSnapshot["rank"], total_matches: 120_000, bans, rows, lengths };
 }
 
 const id = (slug: string, catalog: Catalog) => catalog.champions.find((c) => c.slug === slug)?.id ?? 0;

@@ -7,7 +7,8 @@ use std::sync::Mutex;
 
 use rift_types::{
     Ability, Account, BadgeBoard, BadgeRarity, BadgeRow, Benchmark, Better, Board, BoardRow, Build, ChampionBuild,
-    ChampionId, ChampionRoleStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role, Spread, StatsSnapshot,
+    ChampionId, ChampionRoleStats, LENGTHS, LengthStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role, Spread,
+    StatsSnapshot, length_of,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -100,6 +101,11 @@ impl Store {
     fn setup(conn: Connection) -> rusqlite::Result<Self> {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.execute_batch(SCHEMA)?;
+        // Databases from before game lengths were kept gain the column; their games have none.
+        let has_seconds = conn.prepare("SELECT seconds FROM matches LIMIT 0").is_ok();
+        if !has_seconds {
+            conn.execute_batch("ALTER TABLE matches ADD COLUMN seconds INTEGER")?;
+        }
         Ok(Self(Mutex::new(conn)))
     }
 
@@ -144,8 +150,8 @@ impl Store {
         self.with(|c| {
             let tx = c.transaction()?;
             let added = tx.execute(
-                "INSERT OR IGNORE INTO matches (id, patch, rank, counted) VALUES (?1, ?2, ?3, 1)",
-                params![game.id, game.patch.as_str(), text(rank)],
+                "INSERT OR IGNORE INTO matches (id, patch, rank, counted, seconds) VALUES (?1, ?2, ?3, 1, ?4)",
+                params![game.id, game.patch.as_str(), text(rank), game.seconds],
             )?;
             if added == 0 {
                 return Ok(());
@@ -321,7 +327,7 @@ impl Store {
     pub fn snapshot(&self, patch: &Patch, rank: RankFilter) -> StatsSnapshot {
         let (patch_text, rank_text) = (patch.as_str().to_owned(), text(rank));
         let filter = "m.counted = 1 AND m.patch = ?1 AND (?2 = 'ALL' OR m.rank = ?2)";
-        let (total_matches, rows, bans) = self.with(|c| {
+        let (total_matches, rows, bans, lengths) = self.with(|c| {
             let total: u32 = c.query_row(
                 &format!("SELECT COUNT(*) FROM matches m WHERE {filter}"),
                 params![patch_text, rank_text],
@@ -352,9 +358,28 @@ impl Store {
             while let Some(row) = query.next()? {
                 bans.push((ChampionId(row.get(0)?), row.get(1)?));
             }
-            Ok((total, rows, bans))
+            let mut lengths: Vec<LengthStats> = Vec::new();
+            let mut stmt = c.prepare(&format!(
+                "SELECT p.champion, p.role, m.seconds, p.win FROM picks p JOIN matches m ON m.id = p.match_id
+                 WHERE {filter} AND m.seconds > 0 ORDER BY p.champion, p.role"
+            ))?;
+            let mut query = stmt.query(params![patch_text, rank_text])?;
+            while let Some(row) = query.next()? {
+                let role: String = row.get(1)?;
+                let Ok(role) = serde_json::from_value::<Role>(role.into()) else { continue };
+                let champion = ChampionId(row.get(0)?);
+                if lengths.last().is_none_or(|l| l.champion != champion || l.role != role) {
+                    lengths.push(LengthStats { champion, role, games: [0; LENGTHS], wins: [0; LENGTHS] });
+                }
+                let (length, win) = (length_of(row.get(2)?), row.get::<_, bool>(3)?);
+                if let Some(stats) = lengths.last_mut() {
+                    stats.games[length] += 1;
+                    stats.wins[length] += u32::from(win);
+                }
+            }
+            Ok((total, rows, bans, lengths))
         });
-        StatsSnapshot { patch: patch.clone(), rank, total_matches, bans, rows }
+        StatsSnapshot { patch: patch.clone(), rank, total_matches, bans, rows, lengths }
     }
 
     /// How many crawled picks earned each badge, out of the picks read for badges.
@@ -641,6 +666,21 @@ pub mod tests {
     }
 
     #[tokio::test]
+    async fn splits_each_rows_games_by_how_long_they_ran() {
+        let snapshot = crawled().await.snapshot(&patch(), RankFilter::All);
+        assert_eq!(snapshot.lengths.len(), snapshot.rows.len());
+        for (row, lengths) in snapshot.rows.iter().zip(&snapshot.lengths) {
+            assert_eq!((row.champion, row.role), (lengths.champion, lengths.role));
+            assert_eq!(lengths.games.iter().sum::<u32>(), row.games);
+            assert_eq!(lengths.wins.iter().sum::<u32>(), row.wins);
+        }
+        assert_eq!(
+            [length_of(0), length_of(1_199), length_of(1_200), length_of(1_799), length_of(2_100)],
+            [0, 0, 1, 2, 4]
+        );
+    }
+
+    #[tokio::test]
     async fn rates_each_badge_over_the_picks_read_for_badges() {
         let store = crawled().await;
         let mut before_badges = game_fixture(1).await.unwrap();
@@ -733,7 +773,13 @@ pub mod tests {
                     pick.core_items[1] = legendary;
                 }
                 played += 1;
-                let game = Game { id: format!("EUW1_{played}"), patch: patch(), picks: vec![pick], bans: vec![] };
+                let game = Game {
+                    id: format!("EUW1_{played}"),
+                    patch: patch(),
+                    seconds: 1_800,
+                    picks: vec![pick],
+                    bans: vec![],
+                };
                 store.insert_game(&game, RankFilter::Gold);
             }
         };
