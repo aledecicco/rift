@@ -290,7 +290,7 @@ The world rejects the category default it replaced: a navy sidebar app with gold
 
 **Key Characteristics:**
 - A score-bug top bar with a red RIFT block and a live tally tab.
-- Stages: champion splash art in the player's own skin under a left-to-right ground scrim, with a display title and lower thirds.
+- Stages: champion splash art in the player's own skin under a left-to-right ground scrim deepest in the text's corner, with a display title and lower thirds.
 - Two-tone lower thirds (light label block plus dark value block) as the signature device, also stood on end as badge plates and set as the champion kit's stat captions.
 - Standings rows: a tier block, a portrait name plate and a hero number per row, 2px apart.
 - One game row everywhere a game is listed, opening one game detail under it.
@@ -362,7 +362,7 @@ Responsive steps: at 1180px the home split narrows to 1.7:1, the lower columns s
 
 ## Elevation & Depth
 
-Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: splash art sits under a ground-coloured scrim that runs from solid on the left to 15% on the right, and portrait cards fade to ground at the bottom. Side tints (7 to 9% blue or rose mixed into Bar) mark teams and match results. The overlay floats as an 86% ground panel over the game. The skill glow is the one glow, and it lifts nothing of Rift's: a soft red edge around League's own ability button, marking the key to press now. Popovers sit 4px below their trigger with no shadow; the region grid is a toolbar grid whose Line frame is its edge.
+Flat. Depth comes from three tonal steps (ground, bar, raise) and from imagery: splash art sits under a ground-coloured scrim that runs from solid on the left to 15% on the right, darkened further in the bottom-left corner where the stage's text sits so a light splash keeps it legible, and portrait cards fade to ground at the bottom. Side tints (7 to 9% blue or rose mixed into Bar) mark teams and match results. The overlay floats as an 86% ground panel over the game. The skill glow is the one glow, and it lifts nothing of Rift's: a soft red edge around League's own ability button, marking the key to press now. Popovers sit 4px below their trigger with no shadow; the region grid is a toolbar grid whose Line frame is its edge.
 
 ### Named Rules
 **The Flat Bar Rule.** A surface is lifted by stepping its tone, never by a shadow or a glow. The skill glow is not a surface: it marks a button in the game.
