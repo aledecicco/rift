@@ -672,6 +672,7 @@ footer {
 }
 .goal-kinds {
   flex-basis: 100%;
+  min-width: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
@@ -2332,6 +2333,7 @@ tbody tr:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  min-width: 0;
   margin: 14px 0 8px;
 }
 .picker button {
