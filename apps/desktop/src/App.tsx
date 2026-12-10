@@ -173,15 +173,9 @@ export function App(props: { now?: () => number }) {
     const v = view();
     return v.kind === "player" ? v : null;
   };
-  // Spread, not attributes, while the pages' owners add these props.
-  const pageProps = {
-    get online() {
-      return online();
-    },
-    get selected() {
-      const v = view();
-      return v.kind === "games" ? v.game : undefined;
-    },
+  const selectedGame = () => {
+    const v = view();
+    return v.kind === "games" ? v.game : undefined;
   };
   const live = () => phase() !== "home";
   const calling = () => live() && view().kind !== "now";
@@ -288,6 +282,7 @@ export function App(props: { now?: () => number }) {
                   <AfterNow
                     game={g()}
                     catalog={catalog()}
+                    online={online()}
                     onChange={loadGames}
                     onDone={() => setMovedOnFrom(g().ended_at)}
                   />
@@ -310,13 +305,18 @@ export function App(props: { now?: () => number }) {
                 <TierList catalog={catalog()} rows={rows()} rank={rank()} onRank={setRank} onOpen={openChampion} />
               </Match>
               <Match when={view().kind === "games"}>
-                <GamesPage catalog={catalog()} snapshot={stats().snapshot} {...pageProps} />
+                <GamesPage
+                  catalog={catalog()}
+                  snapshot={stats().snapshot}
+                  online={online()}
+                  selected={selectedGame()}
+                />
               </Match>
               <Match when={view().kind === "insights"}>
-                <InsightsPage catalog={catalog()} {...pageProps} />
+                <InsightsPage catalog={catalog()} online={online()} />
               </Match>
               <Match when={view().kind === "boards"}>
-                <BoardsPage catalog={catalog()} {...pageProps} />
+                <BoardsPage catalog={catalog()} online={online()} />
               </Match>
               <Match when={view().kind === "patch-notes"}>
                 <PatchNotesPage catalog={catalog()} onOpen={openChampion} />
