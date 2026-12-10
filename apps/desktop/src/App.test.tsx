@@ -5,7 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
 import { ahriBuild, caps, loadingScreen, midDraft } from "./testing/fixtures";
-import type { Catalog, ChampSelect, LivePlayer, RankFilter, StatsResponse } from "./types";
+import { game } from "./testing/games";
+import type { Catalog, ChampSelect, GameRecord, LivePlayer, Me, RankFilter, StatsResponse } from "./types";
 
 const catalog: Catalog = {
   version: "16.23.1",
@@ -50,42 +51,72 @@ function statsFor(rank: RankFilter, mocked = true): StatsResponse {
 
 let calls: { cmd: string; args: unknown }[];
 
+const NOW = new Date(2026, 0, 5, 18).getTime();
+
+const fennec: Me = {
+  riot_id: { game_name: "Fennec", tag_line: "EUW" },
+  level: 287,
+  profile_icon: 7,
+  solo: { tier: "EMERALD", division: 2, league_points: 64, wins: 88, losses: 79 },
+};
+
 function serve(
   handlers: {
     stats?: (rank: RankFilter) => StatsResponse;
     failCatalog?: boolean;
     champSelect?: ChampSelect;
     liveGame?: LivePlayer[];
+    games?: GameRecord[];
+    me?: Me | null;
   } = {},
 ) {
   mockIPC(
     (cmd, args) => {
       calls.push({ cmd, args });
-      if (cmd === "catalog") {
-        if (handlers.failCatalog) throw "network: offline";
-        return catalog;
-      }
-      if (cmd === "stats") return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
-      if (cmd === "check_update") return null;
-      if (cmd === "champ_select") return handlers.champSelect ?? null;
-      if (cmd === "live_game") return handlers.liveGame ?? null;
-      if (cmd === "profile") return caps();
-      if (cmd === "goals") return { goal: null, results: [], streak: 0 };
-      if (cmd === "patch_notes") return { from: "16.22", to: "16.23", champions: [], items: [] };
-      if (cmd === "my_champions") return [];
-      if (cmd === "account") return null;
-      if (cmd === "build") return ahriBuild((args as { role: "TOP" }).role);
-      if (cmd === "champion") {
-        const slug = (args as { slug: string }).slug;
-        const summary = catalog.champions.find((c) => c.slug === slug);
-        return {
-          ...summary,
-          tags: [],
-          blurb: "",
-          resource: "Mana",
-          passive: { name: "P", description: "", image: "p.png" },
-          spells: [],
-        };
+      switch (cmd) {
+        case "catalog":
+          if (handlers.failCatalog) throw "network: offline";
+          return catalog;
+        case "stats":
+          return (handlers.stats ?? statsFor)((args as { rank: RankFilter }).rank);
+        case "check_update":
+        case "account":
+        case "queue_phase":
+        case "benchmark":
+          return null;
+        case "champ_select":
+          return handlers.champSelect ?? null;
+        case "live_game":
+          return handlers.liveGame ?? null;
+        case "games":
+          return handlers.games ?? [];
+        case "me":
+          return handlers.me === undefined ? fennec : handlers.me;
+        case "profile":
+          return caps();
+        case "goals":
+          return { goal: null, results: [], streak: 0 };
+        case "patch_notes":
+          return { from: "16.22", to: "16.23", champions: [], items: [] };
+        case "my_champions":
+        case "matchups":
+          return [];
+        case "timelines":
+          return { available: false, games: [], missing: 0 };
+        case "build":
+          return ahriBuild((args as { role: "TOP" }).role);
+        case "champion": {
+          const slug = (args as { slug: string }).slug;
+          const summary = catalog.champions.find((c) => c.slug === slug);
+          return {
+            ...summary,
+            tags: [],
+            blurb: "",
+            resource: "Mana",
+            passive: { name: "P", description: "", image: "p.png" },
+            spells: [],
+          };
+        }
       }
       throw new Error(`unexpected command ${cmd}`);
     },
@@ -93,11 +124,19 @@ function serve(
   );
 }
 
+const sections = () => within(screen.getByRole("navigation", { name: "Sections" }));
+const tab = (name: string | RegExp) => sections().getByRole("button", { name });
+
 const championOrder = () =>
   screen
     .getAllByRole("row")
     .slice(1)
     .map((row) => within(row).getAllByRole("cell")[1]?.textContent?.trim());
+
+async function openChampions(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Champions" }));
+  await screen.findByRole("table");
+}
 
 beforeEach(() => {
   calls = [];
@@ -110,22 +149,51 @@ afterEach(async () => {
 });
 
 describe("App", () => {
+  test("opens on the next game: Play, the player's rank, their champions and games", async () => {
+    const games = [
+      game({ ended_at: NOW - 3 * 3_600_000, champion: "Ahri", won: true }),
+      game({ ended_at: NOW - 5 * 3_600_000, champion: "Ahri", won: false }),
+      game({ ended_at: NOW - 7 * 3_600_000, champion: "MonkeyKing", role: "TOP", won: true }),
+    ];
+    serve({ games });
+    render(() => <App now={() => NOW} />);
+
+    expect(await screen.findByRole("button", { name: "Play" })).toBeTruthy();
+    expect(tab("Home").getAttribute("aria-current")).toBe("page");
+    expect(await screen.findByText("Emerald II · 64 LP")).toBeTruthy();
+    const pool = within(screen.getByRole("region", { name: "Your champions" }));
+    expect(pool.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      expect.stringMatching(/^Ahri2 games50\.0%/),
+      expect.stringMatching(/^Wukong1 games100\.0%/),
+    ]);
+    const recent = within(screen.getByRole("region", { name: "Recent games" }));
+    expect(recent.getAllByRole("listitem")).toHaveLength(3);
+    expect(recent.getByText("3h ago")).toBeTruthy();
+  });
+
+  test("asks for the client when it cannot tell who is playing", async () => {
+    serve({ me: null });
+    render(() => <App now={() => NOW} />);
+    expect(await screen.findByText("Open the League client to see your rank.")).toBeTruthy();
+    expect(screen.getByText("Play a game with Rift open to see it here.")).toBeTruthy();
+  });
+
   test("opens what changed this patch, and a champion from there", async () => {
     serve();
     const user = userEvent.setup();
     render(() => <App />);
 
-    await user.click(await screen.findByRole("button", { name: "What changed" }));
+    await user.click(await screen.findByRole("button", { name: "Patch 16.23" }));
     expect(await screen.findByText("What changed in 16.23")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "← All champions" }));
-    expect(championOrder()).toEqual(["Ahri", "Wukong"]);
+    expect(tab("Patch 16.23").getAttribute("aria-current")).toBe("page");
   });
 
   test("lists champions with derived rates, best proven win rate first", async () => {
     serve();
+    const user = userEvent.setup();
     render(() => <App />);
+    await openChampions(user);
 
-    expect(await screen.findByText("Patch 16.23")).toBeTruthy();
     expect(championOrder()).toEqual(["Ahri", "Wukong"]);
     const ahri = screen.getByText(/^60\.0% ±/);
     expect(ahri.title).toMatch(/^From 100 games, the true win rate is very likely between 50\.\d% and 69\.\d%\.$/);
@@ -141,7 +209,7 @@ describe("App", () => {
 
     serve({ stats: (rank) => statsFor(rank, false) });
     render(() => <App />);
-    await screen.findByText("Patch 16.23");
+    await screen.findByRole("button", { name: "Patch 16.23" });
     expect(screen.queryByText("Mock stats")).toBeNull();
   });
 
@@ -149,12 +217,14 @@ describe("App", () => {
     serve();
     const user = userEvent.setup();
     render(() => <App />);
-    await screen.findByText("Ahri");
+    await openChampions(user);
 
-    await user.click(screen.getByRole("button", { name: "Top" }));
+    const role = within(screen.getByRole("group", { name: "Role" }));
+    await user.click(role.getByRole("button", { name: "Top" }));
     expect(championOrder()).toEqual(["Wukong"]);
+    expect(role.getByRole("button", { name: "Top" }).getAttribute("aria-pressed")).toBe("true");
 
-    await user.click(screen.getByRole("button", { name: "All roles" }));
+    await user.click(role.getByRole("button", { name: "All roles" }));
     await user.type(screen.getByPlaceholderText("Search champion"), "ah");
     expect(championOrder()).toEqual(["Ahri"]);
   });
@@ -169,9 +239,9 @@ describe("App", () => {
     });
     const user = userEvent.setup();
     render(() => <App />);
-    await screen.findByText("Ahri");
+    await openChampions(user);
 
-    await user.click(screen.getByRole("button", { name: "Games" }));
+    await user.click(within(screen.getByRole("table")).getByRole("button", { name: "Games" }));
     expect(championOrder()).toEqual(["Wukong", "Ahri"]);
   });
 
@@ -179,7 +249,7 @@ describe("App", () => {
     serve();
     const user = userEvent.setup();
     render(() => <App />);
-    await screen.findByText("Ahri");
+    await openChampions(user);
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Rank" }), "DIAMOND");
     await expect.poll(championOrder).toEqual(["Wukong", "Ahri"]);
@@ -202,23 +272,24 @@ describe("App", () => {
     serve();
     const user = userEvent.setup();
     render(() => <App />);
+    await openChampions(user);
 
-    await user.click(await screen.findByRole("button", { name: "Wukong" }));
+    await user.click(screen.getByRole("button", { name: "Wukong" }));
     expect(await screen.findByRole("heading", { name: "Wukong" })).toBeTruthy();
     expect(calls.find((c) => c.cmd === "champion")?.args).toEqual({ slug: "MonkeyKing" });
     expect(await screen.findByText("Teleport")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "build")?.args).toEqual({ slug: "MonkeyKing", role: "TOP", rank: "ALL" });
-    expect(screen.queryByRole("button", { name: "Ahri" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Role" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "← All champions" }));
-    expect(await screen.findByRole("button", { name: "Ahri" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("table")).toBeTruthy();
   });
 
   test("finds a player by Riot ID and region, and opens a champion from their games", async () => {
     serve();
     const user = userEvent.setup();
     render(() => <App />);
-    await screen.findByRole("button", { name: "Ahri" });
+    await screen.findByRole("button", { name: "Play" });
 
     const search = within(screen.getByRole("form", { name: "Find a player" }));
     await user.click(search.getByRole("button", { name: "Find player" }));
@@ -229,27 +300,51 @@ describe("App", () => {
 
     await user.selectOptions(search.getByRole("combobox", { name: "Region" }), "KR");
     await user.type(search.getByRole("searchbox", { name: "Riot ID" }), " Caps#EUW {Enter}");
-    expect(await screen.findByText("#EUW")).toBeTruthy();
+    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Caps#EUW" });
-    expect(screen.queryByRole("table")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: /Wukong/ }));
     expect(await screen.findByRole("heading", { name: "Wukong" })).toBeTruthy();
-    expect(screen.queryByText("#EUW")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
   });
 
-  test("goes back from a profile to the champion list", async () => {
+  test("cuts to champion select, stops following once the player browses away, and takes them back", async () => {
     serve();
     const user = userEvent.setup();
     render(() => <App />);
-    await screen.findByRole("button", { name: "Ahri" });
+    await screen.findByRole("button", { name: "Play" });
 
-    await user.type(screen.getByRole("searchbox", { name: "Riot ID" }), "Caps#EUW{Enter}");
-    await user.click(await screen.findByRole("button", { name: "← All champions" }));
-    expect(await screen.findByRole("table")).toBeTruthy();
+    // Let the app read the client's current state first, as it does on start.
+    await expect.poll(() => calls.some((c) => c.cmd === "champ_select")).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await emit("champ-select", midDraft());
+    const panel = await screen.findByRole("region", { name: "Champion select" });
+    expect(within(panel).getByText("Bans and picks")).toBeTruthy();
+    expect(tab(/Champ select/).getAttribute("aria-current")).toBe("page");
+    expect(await screen.findByRole("heading", { name: "Ahri" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Import runes" })).toBeTruthy();
+
+    await user.click(tab("Champions"));
+    await screen.findByRole("table");
+    expect(tab(/Champ select/).className).toContain("calling");
+    await emit("champ-select", { ...midDraft(), phase: "FINALIZATION" });
+    await emit("live-game", loadingScreen());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByRole("table"), "the player chose to browse").toBeTruthy();
+
+    await user.click(tab(/Champ select/));
+    expect(
+      await within(await screen.findByRole("region", { name: "Champion select" })).findByText("Finalizing"),
+    ).toBeTruthy();
+    expect(tab(/Champ select/).className).not.toContain("calling");
+
+    await emit("champ-select", null);
+    expect(await screen.findByRole("region", { name: "Live game" })).toBeTruthy();
+    expect(tab(/In game/).getAttribute("aria-current")).toBe("page");
   });
 
-  test("shows the running game's players, follows the game, and opens a player's profile", async () => {
+  test("shows the running game's players and opens a player's profile", async () => {
     serve({ liveGame: loadingScreen() });
     const user = userEvent.setup();
     render(() => <App />);
@@ -261,33 +356,28 @@ describe("App", () => {
     expect(calls.filter((c) => c.cmd === "profile").at(-1)?.args).toEqual({ region: "EUW1", riotId: "Rekkles#EUW" });
 
     await emit("live-game", null);
-    await expect.poll(() => screen.queryByRole("region", { name: "Live game" })).toBeNull();
-    await emit("live-game", loadingScreen().slice(0, 1));
-    expect(await screen.findByRole("region", { name: "Live game" })).toBeTruthy();
+    await user.click(tab("Home"));
+    expect(await screen.findByRole("button", { name: "Play" })).toBeTruthy();
   });
 
-  test("shows champion select from the client as it changes, and opens the player's build", async () => {
-    serve({ champSelect: midDraft() });
+  test("reviews a game that just ended, until the player moves on to the next", async () => {
+    serve({ games: [game({ ended_at: NOW - 60_000, champion: "Ahri", won: false })] });
     const user = userEvent.setup();
-    render(() => <App />);
+    render(() => <App now={() => NOW} />);
 
-    const panel = await screen.findByRole("region", { name: "Champion select" });
-    expect(within(panel).getByText("Bans and picks")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Defeat" })).toBeTruthy();
+    expect(tab(/After game/).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("region", { name: "Game review" })).toBeTruthy();
 
-    await emit("champ-select", { ...midDraft(), phase: "FINALIZATION" });
-    expect(await within(panel).findByText("Finalizing")).toBeTruthy();
-
-    await user.click(within(panel).getByRole("button", { name: "Ahri build" }));
-    expect(await screen.findByRole("heading", { name: "Ahri" })).toBeTruthy();
-
-    await emit("champ-select", null);
-    await expect.poll(() => screen.queryByRole("region", { name: "Champion select" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Next game" }));
+    expect(await screen.findByRole("button", { name: "Play" })).toBeTruthy();
+    expect(tab("Home")).toBeTruthy();
   });
 
-  test("shows no champion select outside one", async () => {
-    serve();
-    render(() => <App />);
-    await screen.findByText("Ahri");
-    expect(screen.queryByRole("region", { name: "Champion select" })).toBeNull();
+  test("leaves an old game for the games page", async () => {
+    serve({ games: [game({ ended_at: NOW - 2 * 3_600_000, champion: "Ahri" })] });
+    render(() => <App now={() => NOW} />);
+    expect(await screen.findByRole("button", { name: "Play" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Victory" })).toBeNull();
   });
 });

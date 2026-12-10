@@ -636,6 +636,13 @@ async fn patch_notes(state: tauri::State<'_, AppState>) -> Result<patch_notes::P
     state.patch_notes().await.cloned()
 }
 
+/// The signed-in player's Riot ID, level, icon and Solo/Duo rank. `None` without a client or before sign-in.
+#[tauri::command]
+async fn me() -> Result<Option<lcu::card::Card>, Error> {
+    let Ok(rest) = client_rest().await else { return Ok(None) };
+    Ok(lcu::card::card(&rest).await?)
+}
+
 /// The champions the signed-in player plays lately, most recent first. Empty without a client.
 #[tauri::command]
 async fn my_champions() -> Result<Vec<ChampionId>, Error> {
@@ -893,6 +900,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             set_goal,
             patch_notes,
             my_champions,
+            me,
             check_update,
             install_update
         ])

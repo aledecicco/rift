@@ -25,8 +25,9 @@ import { YourYear } from "./YourYear";
 interface Props {
   catalog: Catalog;
   snapshot: StatsSnapshot;
-  onBack: () => void;
 }
+
+const deathsText = (n: number) => (n === 1 ? "1 death" : `${n} deaths`);
 
 export const OPENED_TEXT: Record<ReplayOpened, string> = {
   watching: "Opening the replay. It jumps to the moment once it has loaded.",
@@ -58,11 +59,7 @@ export function GamesPage(props: Props) {
 
   return (
     <article class="games-page">
-      <button type="button" class="back" onClick={() => props.onBack()}>
-        ← Champions
-      </button>
       <h2>Your games</h2>
-      <p class="meta">Recorded on this computer while you play, from what your scoreboard shows. Nothing leaves it.</p>
       <Loading fallback={<p class="meta">Reading your games…</p>}>
         <Show
           when={game()}
@@ -73,18 +70,18 @@ export function GamesPage(props: Props) {
               <ol class="game-list" aria-label="Recent games">
                 <For each={games()}>
                   {(g) => (
-                    <li>
+                    <li class={g.won === null ? "" : g.won ? "win" : "loss"}>
                       <button
                         type="button"
                         class={{ chosen: g.ended_at === shown().ended_at }}
                         aria-pressed={g.ended_at === shown().ended_at ? "true" : "false"}
                         onClick={() => void setChosen(g.ended_at)}
                       >
+                        <span class="result">{g.won === null ? "–" : g.won ? "W" : "L"}</span>
                         <img src={championIcon(props.catalog.version, g.champion)} alt="" width="28" height="28" />
-                        <span>{name(g.champion)}</span>
-                        <Result won={g.won} />
-                        <span class="dim">
-                          {clock(g.seconds)} · {g.deaths.length} deaths
+                        <span class="name">{name(g.champion)}</span>
+                        <span class="dim num">
+                          {clock(g.seconds)} · {deathsText(g.deaths.length)}
                         </span>
                         <Show when={badgesOf(g).length > 0}>
                           <span class="game-badge-row">
@@ -181,7 +178,7 @@ function Result(props: { won: boolean | null }) {
   );
 }
 
-function GameReview(props: { game: GameRecord; name: (slug: string) => string; onChange: () => void }) {
+export function GameReview(props: { game: GameRecord; name: (slug: string) => string; onChange: () => void }) {
   const [opened, setOpened] = createSignal<{ at: number; text: string } | null>(null);
   const watch = async (death: Death) => {
     const gameId = props.game.game_id;
@@ -202,10 +199,26 @@ function GameReview(props: { game: GameRecord; name: (slug: string) => string; o
         <Result won={props.game.won} /> <span class="dim">· {clock(props.game.seconds)}</span>
       </h3>
       <Show when={props.game.clear.length > 0}>
-        <p class="clear-splits">
-          <span class="dim">Clear</span> {props.game.clear.map((t, i) => `${i + 1}: ${preciseClock(t)}`).join(" · ")}
-          <Show when={fullClear(props.game.clear)}>{(t) => <strong> · full clear {preciseClock(t())}</strong>}</Show>
-        </p>
+        <div class="clear-splits">
+          <ol aria-label="Clear">
+            <For each={props.game.clear}>
+              {(t, i) => (
+                <li>
+                  <b>{i() + 1}</b>
+                  <span>{preciseClock(t)}</span>
+                </li>
+              )}
+            </For>
+          </ol>
+          <Show when={fullClear(props.game.clear)}>
+            {(t) => (
+              <span class="third">
+                <b>Full clear</b>
+                <span>{preciseClock(t())}</span>
+              </span>
+            )}
+          </Show>
+        </div>
       </Show>
       <Show when={props.game.game_id !== null && props.game.player}>
         <GameBoards endedAt={props.game.ended_at} />
@@ -265,7 +278,7 @@ function GameBoards(props: { endedAt: number }) {
   };
   return (
     <p class="game-boards">
-      <button type="button" class="link" onClick={() => void submit()}>
+      <button type="button" onClick={() => void submit()}>
         Put this game on the boards
       </button>
       <Show when={text()}>
@@ -308,7 +321,7 @@ function Clips(props: { gameId: number }) {
   };
   return (
     <div class="clips">
-      <button type="button" class="link" onClick={() => void make()}>
+      <button type="button" onClick={() => void make()}>
         Make highlight clips
       </button>
       <Show when={text()}>

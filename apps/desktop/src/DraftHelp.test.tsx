@@ -77,7 +77,7 @@ describe("DraftHelp", () => {
     serve([103], [game({ won: false, note: "Wukong wins early trades: farm until 6" }), game({ won: true })]);
     help();
     const notes = await screen.findByRole("region", { name: "Your notes against Wukong" });
-    expect(notes.textContent).toBe("You against Wukong: 1W 1LOn Ahri: Wukong wins early trades: farm until 6");
+    expect(notes.textContent).toBe("You vs Wukong1W 1LOn Ahri: Wukong wins early trades: farm until 6");
   });
 
   test("explains itself when the client has not said which champions the player plays", async () => {

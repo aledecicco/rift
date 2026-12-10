@@ -58,7 +58,7 @@ function serve(timelines: Timelines, failing = false) {
   return calls;
 }
 
-const page = () => render(() => <InsightsPage catalog={catalog} onBack={() => {}} now={() => 5000} />);
+const page = () => render(() => <InsightsPage catalog={catalog} now={() => 5000} />);
 const region = (name: string) => within(screen.getByRole("region", { name }));
 
 describe("InsightsPage", () => {

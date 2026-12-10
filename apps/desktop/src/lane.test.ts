@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { lane, planLine, spikes } from "./lane";
+import { lane, spikes } from "./lane";
 import type { Benchmark, LivePlayer } from "./types";
 
 const player = (champion: string, ally: boolean, position: LivePlayer["position"], is_me = false): LivePlayer => ({
@@ -34,22 +34,10 @@ describe("lane", () => {
   });
 });
 
-describe("spikes and planLine", () => {
-  test("orders both sides' first two items, and says whose window it is", () => {
+describe("spikes", () => {
+  test("orders both sides' first two items", () => {
     const all = spikes(bench(580, 900, 1300), bench(640, 1000));
     expect(all.map((s) => `${s.who}${s.item}@${s.at}`)).toEqual(["you1@580", "them1@640", "you2@900", "them2@1000"]);
-    expect(planLine(all, "Zed")).toBe(
-      "Your first item usually lands 60 s before Zed's (9:40 against 10:40). That gap is your window to trade.",
-    );
-    expect(planLine(spikes(bench(700), bench(600)), "Zed")).toBe(
-      "Zed's first item usually lands 100 s before yours (10:00 against 11:40). Give ground then, until yours is done.",
-    );
-    expect(planLine(spikes(bench(600), bench(620)), "Zed")).toBe(
-      "Your first items usually land together, around 10:00. Track who backs first.",
-    );
-  });
-
-  test("says nothing without both sides' numbers", () => {
-    expect(planLine(spikes(bench(600), null), "Zed")).toBeNull();
+    expect(spikes(bench(600), null).map((s) => s.who)).toEqual(["you"]);
   });
 });

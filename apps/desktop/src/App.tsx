@@ -1,311 +1,315 @@
-import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
 import {
-  championIcon,
+  createEffect,
+  createMemo,
+  createSignal,
+  Errored,
+  For,
+  Loading,
+  Match,
+  onCleanup,
+  Show,
+  Switch,
+} from "solid-js";
+import {
   fetchCatalog,
   fetchChampSelect,
+  fetchGames,
   fetchLiveGame,
   fetchStats,
   onChampSelect,
+  onGames,
   onLiveGame,
 } from "./api";
 import { BoardsPage } from "./BoardsPage";
 import { ChampionPage } from "./ChampionPage";
-import { ChampSelectPanel } from "./ChampSelectPanel";
-import { DraftHelp } from "./DraftHelp";
 import { GamesPage } from "./GamesPage";
-import { GoalCard } from "./GoalCard";
+import { type Destination, Home } from "./Home";
 import { InsightsPage } from "./InsightsPage";
-import { LanePlan } from "./LanePlan";
-import { LiveGamePanel } from "./LiveGamePanel";
+import { Icon } from "./icons";
+import { AfterNow, DraftNow, GameNow } from "./NowViews";
 import { PatchNotesPage } from "./PatchNotesPage";
-import { PlayButton } from "./PlayButton";
 import { ProfilePage } from "./ProfilePage";
+import { type LivePhase, livePhase, PHASE_LABEL } from "./phase";
 import { SignIn } from "./SignIn";
-import {
-  intervalText,
-  percent,
-  ROLE_LABEL,
-  type SortKey,
-  sortRows,
-  TIER_RULE,
-  tierRows,
-  titleCase,
-  withMargin,
-} from "./tier";
-import {
-  type ChampSelect,
-  type LivePlayer,
-  RANKS,
-  type RankFilter,
-  REGIONS,
-  type Region,
-  ROLES,
-  type Role,
-} from "./types";
+import { TierList } from "./TierList";
+import { tierRows } from "./tier";
+import type { ChampSelect, GameRecord, LivePlayer, RankFilter, Region } from "./types";
+import { REGIONS } from "./types";
 import { UpdateBanner } from "./UpdateBanner";
 
-export function App() {
+type View =
+  | { kind: "now" }
+  | { kind: Destination }
+  | { kind: "champion"; slug: string }
+  | { kind: "player"; region: Region; riotId: string };
+
+const SECTIONS: { kind: Destination; label: string }[] = [
+  { kind: "champions", label: "Champions" },
+  { kind: "games", label: "Games" },
+  { kind: "insights", label: "Insights" },
+  { kind: "boards", label: "Boards" },
+];
+
+/** How often the app rechecks the clock, so a finished game leaves the Now tab on time. */
+const TICK_MS = 30_000;
+
+export function App(props: { now?: () => number }) {
   const [rank, setRank] = createSignal<RankFilter>("ALL");
-  const [role, setRole] = createSignal<Role | null>(null);
-  const [query, setQuery] = createSignal("");
-  const [sort, setSort] = createSignal<SortKey>("winLow");
-  const [selected, setSelected] = createSignal<string | null>(null);
-  const [champSelect, setChampSelect] = createSignal<ChampSelect | null>(null);
   const [region, setRegion] = createSignal<Region>("EUW1");
   const [riotId, setRiotId] = createSignal("");
-  const [player, setPlayer] = createSignal<{ region: Region; riotId: string } | null>(null);
 
-  /** A page that replaces the champion list, or `null` for the list itself. */
-  const [page, setPage] = createSignal<"patch-notes" | "games" | "insights" | "boards" | null>(null);
+  // `?view=games` opens a section directly in the browser preview (src/preview).
+  const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get("view") : null;
+  const [view, setView] = createSignal<View>(
+    SECTIONS.some((s) => s.kind === asked) || asked === "patch-notes"
+      ? { kind: asked as Destination }
+      : { kind: "now" },
+  );
+  const [back, setBack] = createSignal<View>({ kind: "now" });
+  /** Set when the player browses away during a live phase; Rift stops cutting to the phase until they return. */
+  const [paused, setPaused] = createSignal(false);
 
-  const openChampion = (slug: string) => {
-    setPage(null);
-    setPlayer(null);
-    setSelected(slug);
-  };
-  const searchPlayer = (e: SubmitEvent) => {
-    e.preventDefault();
-    if (!riotId().trim()) return;
-    setPage(null);
-    setPlayer({ region: region(), riotId: riotId().trim() });
-  };
-
-  // Listen before reading the current state, so no change between the two is missed.
-  const stopListening = onChampSelect(setChampSelect).then((stop) => {
-    fetchChampSelect().then(setChampSelect, () => {});
-    return stop;
-  });
+  const [champSelect, setChampSelect] = createSignal<ChampSelect | null>(null);
   const [liveGame, setLiveGame] = createSignal<LivePlayer[] | null>(null);
-  const stopLiveGame = onLiveGame(setLiveGame).then((stop) => {
-    fetchLiveGame().then(setLiveGame, () => {});
-    return stop;
-  });
+  // Listen before reading the current state, so no change between the two is missed, and let an
+  // event that lands first win over the older answer to the read.
+  const follow = <T,>(
+    listen: (cb: (v: T) => void) => Promise<() => void>,
+    read: () => Promise<T>,
+    set: (v: T) => void,
+  ) => {
+    let heard = false;
+    return listen((v) => {
+      heard = true;
+      set(v);
+    }).then((stop) => {
+      read().then(
+        (v) => heard || set(v),
+        () => {},
+      );
+      return stop;
+    });
+  };
+  const stopSelect = follow(onChampSelect, fetchChampSelect, setChampSelect);
+  const stopLive = follow(onLiveGame, fetchLiveGame, setLiveGame);
+  // Read without suspending: the phase and the home screen work before (and without) the player's games.
+  const [games, setGames] = createSignal<GameRecord[]>([]);
+  const loadGames = () =>
+    void fetchGames().then(
+      (all) => setGames(all),
+      () => {},
+    );
+  loadGames();
+  const stopGames = onGames(loadGames);
+  const [clock, setClock] = createSignal((props.now ?? Date.now)());
+  const tick = setInterval(() => setClock((props.now ?? Date.now)()), TICK_MS);
   onCleanup(() => {
-    stopListening.then((stop) => stop());
-    stopLiveGame.then((stop) => stop());
+    clearInterval(tick);
+    for (const stop of [stopSelect, stopLive, stopGames]) void stop.then((unlisten) => unlisten());
   });
 
   const catalog = createMemo(() => fetchCatalog());
   const stats = createMemo(() => fetchStats(rank()));
+  const rows = createMemo(() => tierRows(catalog(), stats().snapshot));
 
-  const allRows = createMemo(() => tierRows(catalog(), stats().snapshot));
-  const rows = createMemo(() => sortRows(allRows(), { role: role(), query: query(), sort: sort() }));
+  const [movedOnFrom, setMovedOnFrom] = createSignal<number | null>(null);
+  const phase = createMemo(() => livePhase(champSelect(), liveGame(), games()[0], clock(), movedOnFrom()));
 
-  const SortHeader = (props: { key: SortKey; label: string; title?: string }) => (
-    <th class="num">
-      <button
-        type="button"
-        class={["sort", { active: sort() === props.key }]}
-        title={props.title}
-        onClick={() => setSort(props.key)}
-      >
-        {props.label}
-      </button>
-    </th>
+  let previous: LivePhase = "home";
+  createEffect(
+    () => ({ next: phase(), browsing: paused() }),
+    ({ next, browsing }) => {
+      const changed = next !== previous;
+      previous = next;
+      if (!changed) return;
+      // A new champion select starts a new game: follow it again even if the player browsed away last time.
+      if (next === "draft") setPaused(false);
+      else if (browsing) return;
+      setView({ kind: "now" });
+    },
   );
+
+  const go = (next: View) => {
+    if (next.kind === "now") setPaused(false);
+    else if (phase() !== "home") setPaused(true);
+    setBack(view());
+    setView(next);
+  };
+  const goBack = () => go(back().kind === view().kind ? { kind: "now" } : back());
+  const openChampion = (slug: string) => go({ kind: "champion", slug });
+  const openPlayer = (id: string) => go({ kind: "player", region: region(), riotId: id });
+  const searchPlayer = (e: SubmitEvent) => {
+    e.preventDefault();
+    if (riotId().trim()) openPlayer(riotId().trim());
+  };
+
+  const championSlug = () => {
+    const v = view();
+    return v.kind === "champion" ? v.slug : null;
+  };
+  const player = () => {
+    const v = view();
+    return v.kind === "player" ? v : null;
+  };
+  const live = () => phase() !== "home";
+  const calling = () => live() && view().kind !== "now";
 
   return (
     <div class="app">
       <UpdateBanner />
-      <header>
-        <h1>Rift</h1>
-        <Errored fallback={null}>
-          <Loading fallback={null}>
-            <span class="meta">Patch {catalog().patch}</span>
-            <button type="button" class="link" onClick={() => setPage("patch-notes")}>
-              What changed
-            </button>
-            <button type="button" class="link" onClick={() => setPage("games")}>
-              Your games
-            </button>
-            <button type="button" class="link" onClick={() => setPage("insights")}>
-              Insights
-            </button>
-            <button type="button" class="link" onClick={() => setPage("boards")}>
-              Boards
-            </button>
-            <SignIn />
-            <Show when={stats().mocked}>
-              <span class="badge" title="No stats server configured. Set RIFT_STATS_URL to use real data.">
-                Mock stats
-              </span>
+      <header class="bug">
+        <span class="brand">Rift</span>
+        <nav class="sections" aria-label="Sections">
+          <button
+            type="button"
+            class={["tab", "now-tab", { live: live(), calling: calling() }]}
+            aria-current={view().kind === "now" ? "page" : undefined}
+            onClick={() => go({ kind: "now" })}
+          >
+            <Show when={live()}>
+              <span class="tally" aria-hidden="true" />
             </Show>
-          </Loading>
-        </Errored>
-        <form class="player-search" aria-label="Find a player" onSubmit={searchPlayer}>
-          <select aria-label="Region" value={region()} onChange={(e) => setRegion(e.currentTarget.value as Region)}>
-            <For each={REGIONS}>{(r) => <option value={r}>{r}</option>}</For>
-          </select>
-          <input
-            type="search"
-            aria-label="Riot ID"
-            placeholder="Name#TAG"
-            value={riotId()}
-            onInput={(e) => setRiotId(e.currentTarget.value)}
-          />
-          <button type="submit">Find player</button>
-        </form>
-      </header>
-
-      <nav class="filters">
-        <div class="roles">
-          <button type="button" class={{ active: role() === null }} onClick={() => setRole(null)}>
-            All roles
+            {PHASE_LABEL[phase()]}
           </button>
-          <For each={ROLES}>
-            {(r) => (
-              <button type="button" class={{ active: role() === r }} onClick={() => setRole(r)}>
-                {ROLE_LABEL[r]}
+          <For each={SECTIONS}>
+            {(s) => (
+              <button
+                type="button"
+                class="tab"
+                aria-current={view().kind === s.kind ? "page" : undefined}
+                onClick={() => go({ kind: s.kind })}
+              >
+                {s.label}
               </button>
             )}
           </For>
+          <Errored fallback={null}>
+            <Loading fallback={null}>
+              <button
+                type="button"
+                class="tab"
+                aria-current={view().kind === "patch-notes" ? "page" : undefined}
+                onClick={() => go({ kind: "patch-notes" })}
+              >
+                Patch {catalog().patch}
+              </button>
+            </Loading>
+          </Errored>
+        </nav>
+        <div class="bug-right">
+          <Errored fallback={null}>
+            <Loading fallback={null}>
+              <Show when={stats().mocked}>
+                <span class="mock" title="No stats server configured. Set RIFT_STATS_URL to use real data.">
+                  Mock stats
+                </span>
+              </Show>
+            </Loading>
+          </Errored>
+          <form class="player-search" aria-label="Find a player" onSubmit={searchPlayer}>
+            <select aria-label="Region" value={region()} onChange={(e) => setRegion(e.currentTarget.value as Region)}>
+              <For each={REGIONS}>{(r) => <option value={r}>{r}</option>}</For>
+            </select>
+            <input
+              type="search"
+              aria-label="Riot ID"
+              placeholder="Name#TAG"
+              value={riotId()}
+              onInput={(e) => setRiotId(e.currentTarget.value)}
+            />
+            <button type="submit" aria-label="Find player">
+              <Icon name="search" />
+            </button>
+          </form>
+          <SignIn />
         </div>
-        <select aria-label="Rank" value={rank()} onChange={(e) => setRank(e.currentTarget.value as RankFilter)}>
-          <For each={RANKS}>{(r) => <option value={r}>{r === "ALL" ? "All ranks" : titleCase(r)}</option>}</For>
-        </select>
-        <input
-          type="search"
-          placeholder="Search champion"
-          value={query()}
-          onInput={(e) => setQuery(e.currentTarget.value)}
-        />
-      </nav>
+      </header>
 
       <main>
         <Errored fallback={(err) => <p class="error">Could not load data. {String(err())}</p>}>
-          <Loading fallback={<p class="meta">Loading champions…</p>}>
-            <Show when={champSelect()}>
-              {(select) => (
-                <>
-                  <ChampSelectPanel select={select()} catalog={catalog()} onOpen={openChampion} />
-                  <DraftHelp
+          <Loading fallback={<div class="loading-bar" role="status" aria-label="Loading" />}>
+            <Switch>
+              <Match when={view().kind === "now" && phase() === "draft" && champSelect()}>
+                {(select) => (
+                  <DraftNow
                     select={select()}
                     catalog={catalog()}
                     snapshot={stats().snapshot}
+                    rows={rows()}
                     rank={rank()}
                     onOpen={openChampion}
                   />
-                </>
-              )}
-            </Show>
-            <Show when={liveGame()}>
-              {(players) => (
-                <>
-                  <LanePlan players={players()} catalog={catalog()} rank={rank()} />
-                  <LiveGamePanel
+                )}
+              </Match>
+              <Match when={view().kind === "now" && phase() === "game" && liveGame()}>
+                {(players) => (
+                  <GameNow
                     players={players()}
-                    region={region()}
                     catalog={catalog()}
-                    onOpenPlayer={(riotId) => setPlayer({ region: region(), riotId })}
+                    rank={rank()}
+                    region={region()}
+                    onOpenPlayer={openPlayer}
                   />
-                </>
-              )}
-            </Show>
-            <Show
-              when={page() === null}
-              fallback={
-                page() === "games" ? (
-                  <GamesPage catalog={catalog()} snapshot={stats().snapshot} onBack={() => setPage(null)} />
-                ) : page() === "insights" ? (
-                  <InsightsPage catalog={catalog()} onBack={() => setPage(null)} />
-                ) : page() === "boards" ? (
-                  <BoardsPage catalog={catalog()} onBack={() => setPage(null)} />
-                ) : (
-                  <PatchNotesPage catalog={catalog()} onBack={() => setPage(null)} onOpen={openChampion} />
-                )
-              }
-            >
-              <Show
-                when={player()}
-                fallback={
-                  <Show
-                    when={selected()}
-                    fallback={
-                      <>
-                        <PlayButton />
-                        <GoalCard />
-                        <table>
-                          <thead>
-                            <tr>
-                              <th class="num">#</th>
-                              <th>Champion</th>
-                              <th>Role</th>
-                              <SortHeader key="winLow" label="Tier" title={TIER_RULE} />
-                              <SortHeader key="winRate" label="Win rate" />
-                              <SortHeader key="pickRate" label="Pick rate" />
-                              <SortHeader key="banRate" label="Ban rate" />
-                              <SortHeader key="games" label="Games" />
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <For each={rows()} keyed={(row) => `${row.champion.id}:${row.role}`}>
-                              {(row, i) => (
-                                <tr>
-                                  <td class="num dim">{i() + 1}</td>
-                                  <td class="champ">
-                                    <img
-                                      src={championIcon(catalog().version, row().champion.slug)}
-                                      alt=""
-                                      width="32"
-                                      height="32"
-                                      loading="lazy"
-                                    />
-                                    <button type="button" class="link" onClick={() => setSelected(row().champion.slug)}>
-                                      {row().champion.name}
-                                    </button>
-                                  </td>
-                                  <td class="dim">{ROLE_LABEL[row().role]}</td>
-                                  <td class="num">
-                                    <span
-                                      class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}
-                                      title={row().tier ? TIER_RULE : "Too few games to place it yet."}
-                                    >
-                                      {row().tier ?? "–"}
-                                    </span>
-                                  </td>
-                                  <td
-                                    class={[
-                                      "num",
-                                      { good: row().winLow >= 0.5, bad: row().winHigh < 0.5, dim: !row().tier },
-                                    ]}
-                                    title={intervalText(row())}
-                                  >
-                                    {withMargin(row())}
-                                  </td>
-                                  <td class="num">{percent(row().pickRate)}</td>
-                                  <td class="num">{percent(row().banRate)}</td>
-                                  <td class="num dim">{row().games.toLocaleString()}</td>
-                                </tr>
-                              )}
-                            </For>
-                          </tbody>
-                        </table>
-                      </>
-                    }
-                  >
-                    {(slug) => (
-                      <ChampionPage
-                        slug={slug()}
-                        version={catalog().version}
-                        rank={rank()}
-                        roles={allRows().filter((r) => r.champion.slug === slug())}
-                        onBack={() => setSelected(null)}
-                      />
-                    )}
-                  </Show>
-                }
-              >
+                )}
+              </Match>
+              <Match when={view().kind === "now" && phase() === "after" && games()[0]}>
+                {(g) => (
+                  <AfterNow
+                    game={g()}
+                    catalog={catalog()}
+                    onChange={loadGames}
+                    onDone={() => setMovedOnFrom(g().ended_at)}
+                  />
+                )}
+              </Match>
+              <Match when={view().kind === "now"}>
+                <Home
+                  catalog={catalog()}
+                  games={games()}
+                  rows={rows()}
+                  onOpen={openChampion}
+                  onGo={(to) => go({ kind: to })}
+                  now={props.now}
+                />
+              </Match>
+              <Match when={view().kind === "champions"}>
+                <TierList catalog={catalog()} rows={rows()} rank={rank()} onRank={setRank} onOpen={openChampion} />
+              </Match>
+              <Match when={view().kind === "games"}>
+                <GamesPage catalog={catalog()} snapshot={stats().snapshot} />
+              </Match>
+              <Match when={view().kind === "insights"}>
+                <InsightsPage catalog={catalog()} />
+              </Match>
+              <Match when={view().kind === "boards"}>
+                <BoardsPage catalog={catalog()} />
+              </Match>
+              <Match when={view().kind === "patch-notes"}>
+                <PatchNotesPage catalog={catalog()} onOpen={openChampion} />
+              </Match>
+              <Match when={championSlug()}>
+                {(slug) => (
+                  <ChampionPage
+                    slug={slug()}
+                    version={catalog().version}
+                    rank={rank()}
+                    roles={rows().filter((r) => r.champion.slug === slug())}
+                    onBack={goBack}
+                  />
+                )}
+              </Match>
+              <Match when={player()}>
                 {(p) => (
                   <ProfilePage
                     region={p().region}
                     riotId={p().riotId}
                     catalog={catalog()}
-                    onBack={() => setPlayer(null)}
+                    onBack={goBack}
                     onOpen={openChampion}
                   />
                 )}
-              </Show>
-            </Show>
+              </Match>
+            </Switch>
           </Loading>
         </Errored>
       </main>

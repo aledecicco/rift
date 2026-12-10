@@ -52,7 +52,7 @@ function serve(served: GameRecord[], opened: ReplayOpened = "watching", clips: R
   return { watched, games, goals };
 }
 
-const page = () => render(() => <GamesPage catalog={catalog} snapshot={snapshot} onBack={() => {}} />);
+const page = () => render(() => <GamesPage catalog={catalog} snapshot={snapshot} />);
 
 describe("GamesPage", () => {
   test("explains each death of the latest game and opens its replay before it", async () => {
@@ -131,9 +131,13 @@ describe("GamesPage", () => {
     serve([game({ champion: "MonkeyKing", role: "JUNGLE", clear: [103.3, 124.9, 141.1, 170, 181.6, 192.4, 230] })]);
     page();
     const review = await screen.findByRole("region", { name: "Game review" });
-    expect(review.querySelector(".clear-splits")?.textContent).toBe(
-      "Clear 1: 1:43.3 · 2: 2:04.9 · 3: 2:21.1 · 4: 2:50.0 · 5: 3:01.6 · 6: 3:12.4 · 7: 3:50.0 · full clear 3:12.4",
-    );
+    const camps = within(review).getByRole("list", { name: "Clear" });
+    expect(
+      within(camps)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["11:43.3", "22:04.9", "32:21.1", "42:50.0", "53:01.6", "63:12.4", "73:50.0"]);
+    expect(review.querySelector(".clear-splits .third")?.textContent).toBe("Full clear3:12.4");
   });
 
   test("films the game's highlights and follows the clips as they are made", async () => {

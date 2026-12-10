@@ -74,7 +74,7 @@ describe("ProfilePage", () => {
     page(onOpen, onBack);
 
     await user.click(await screen.findByRole("button", { name: /Wukong/ }));
-    await user.click(screen.getByRole("button", { name: "← All champions" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
     expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
     expect(onBack).toHaveBeenCalledOnce();
   });

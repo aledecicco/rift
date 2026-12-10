@@ -32,6 +32,9 @@ export function ChampSelectPanel(props: Props) {
 
   const Bans = (bansProps: { ids: ChampionId[]; label: string }) => (
     <ul class="bans" aria-label={bansProps.label}>
+      <li class="bans-label" aria-hidden="true">
+        Bans
+      </li>
       <For each={bansProps.ids}>
         {(id) => (
           <li title={champion(id)?.name}>
@@ -72,7 +75,7 @@ export function ChampSelectPanel(props: Props) {
     <section class="champ-select" aria-label="Champion select">
       <header>
         <h2>Champion select</h2>
-        <span class="meta">{PHASE_LABEL[props.select.phase]}</span>
+        <span class="phase-tag">{PHASE_LABEL[props.select.phase]}</span>
         <Show when={mine()}>
           {(c) => (
             <button type="button" class="open-mine" onClick={() => props.onOpen(c().slug)}>

@@ -3,8 +3,10 @@ import { $, $$, browser, expect } from "@wdio/globals";
 describe("Rift", () => {
   it("lists every champion with mock stats and the Riot notice", async () => {
     await expect($("span=Mock stats")).toBeDisplayed();
-    await expect($("header .meta")).toHaveText(/^Patch \d+\.\d+$/);
+    await expect($(".play-button")).toBeDisplayed();
+    await expect($('nav[aria-label="Sections"] button*=Patch')).toHaveText(/^PATCH \d+\.\d+$/i);
     await expect($("footer")).toHaveText(expect.stringContaining("isn't endorsed by Riot Games"));
+    await $('nav[aria-label="Sections"] button=Champions').click();
     await browser.waitUntil(async () => (await $$("main tbody tr").length) > 150, {
       timeoutMsg: "the tier list never filled",
     });
@@ -21,19 +23,20 @@ describe("Rift", () => {
     await expect($$(".skills td.taken")).toBeElementsArrayOfSize(18);
     await expect($(".max-order")).toHaveText(/^[QWE] › [QWE] › [QWE]$/);
 
-    await $("button=← All champions").click();
+    await $("button.back").click();
     await expect($("button.link=Ahri")).toBeDisplayed();
   });
 
   it("finds a player and lists their recent games", async () => {
     await $('input[aria-label="Riot ID"]').setValue("Caps#EUW");
-    await $("button=Find player").click();
+    await $('button[aria-label="Find player"]').click();
 
-    await expect($(".profile-header h2")).toHaveText("Caps #EUW");
+    // Headings render in capitals, and WebDriver reads the rendered text.
+    await expect($(".profile-header h2")).toHaveText("Caps #EUW", { ignoreCase: true });
     await expect($$(".matches > li")).toBeElementsArrayOfSize(20);
     await expect($(".matches > li:first-child .spells + .score")).toHaveText(/^\d+ \/ \d+ \/ \d+/);
 
-    await $("button=← All champions").click();
+    await $("button.back").click();
     await expect($("main table")).toBeDisplayed();
   });
 });

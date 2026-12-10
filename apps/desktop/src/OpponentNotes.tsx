@@ -11,8 +11,11 @@ export function OpponentNotes(props: { opponent: string; name: (slug: string) =>
       <Loading fallback={null}>
         <Show when={record().wins + record().losses + record().notes.length > 0}>
           <section class="opponent-notes" aria-label={`Your notes against ${props.name(props.opponent)}`}>
-            <p>
-              You against {props.name(props.opponent)}: {record().wins}W {record().losses}L
+            <p class="third">
+              <b>You vs {props.name(props.opponent)}</b>
+              <span>
+                {record().wins}W {record().losses}L
+              </span>
             </p>
             <ul>
               <For each={record().notes}>

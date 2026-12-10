@@ -1,0 +1,129 @@
+import { Show } from "solid-js";
+import { BuildPanel } from "./BuildPanel";
+import { ChampSelectPanel } from "./ChampSelectPanel";
+import { DraftHelp } from "./DraftHelp";
+import { GameReview } from "./GamesPage";
+import { Icon } from "./icons";
+import { LanePlan } from "./LanePlan";
+import { LiveGamePanel } from "./LiveGamePanel";
+import { clock } from "./PacePanel";
+import type { TierRow } from "./tier";
+import type { Catalog, ChampSelect, GameRecord, LivePlayer, RankFilter, Region, StatsSnapshot } from "./types";
+
+const splash = (slug: string) => `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${slug}_0.jpg`;
+
+/** Champion select: both teams, the player's build ready to import, and picks from their pool. */
+export function DraftNow(props: {
+  select: ChampSelect;
+  catalog: Catalog;
+  snapshot: StatsSnapshot;
+  rows: TierRow[];
+  rank: RankFilter;
+  onOpen: (slug: string) => void;
+}) {
+  const mine = () => {
+    const id = props.select.allies.find((p) => p.is_me)?.champion ?? null;
+    return props.catalog.champions.find((c) => c.id === id);
+  };
+  const roles = (slug: string) => {
+    const own = props.select.allies.find((p) => p.is_me)?.position;
+    const played = props.rows.filter((r) => r.champion.slug === slug).map((r) => r.role);
+    const all = own ? [own, ...played.filter((r) => r !== own)] : played;
+    return all.length > 0 ? all : (["MIDDLE"] as const).slice();
+  };
+  return (
+    <article class="now draft-now">
+      <ChampSelectPanel select={props.select} catalog={props.catalog} onOpen={props.onOpen} />
+      <div class="draft-center">
+        <Show
+          when={mine()}
+          fallback={
+            <DraftHelp
+              select={props.select}
+              catalog={props.catalog}
+              snapshot={props.snapshot}
+              rank={props.rank}
+              onOpen={props.onOpen}
+            />
+          }
+        >
+          {(c) => (
+            <>
+              <section class="my-pick" aria-label="Your pick">
+                <img class="stage-art" src={splash(c().slug)} alt="" />
+                <h2>{c().name}</h2>
+              </section>
+              <BuildPanel slug={c().slug} version={props.catalog.version} rank={props.rank} roles={roles(c().slug)} />
+              <DraftHelp
+                select={props.select}
+                catalog={props.catalog}
+                snapshot={props.snapshot}
+                rank={props.rank}
+                onOpen={props.onOpen}
+              />
+            </>
+          )}
+        </Show>
+      </div>
+    </article>
+  );
+}
+
+/** From the loading screen on: the lane plan, then both teams with their ranks. */
+export function GameNow(props: {
+  players: LivePlayer[];
+  catalog: Catalog;
+  rank: RankFilter;
+  region: Region;
+  onOpenPlayer: (riotId: string) => void;
+}) {
+  return (
+    <article class="now game-now">
+      <LanePlan players={props.players} catalog={props.catalog} rank={props.rank} />
+      <LiveGamePanel
+        players={props.players}
+        region={props.region}
+        catalog={props.catalog}
+        onOpenPlayer={props.onOpenPlayer}
+      />
+    </article>
+  );
+}
+
+/** Just after a game: the result, the one thing to work on, and each death. */
+export function AfterNow(props: { game: GameRecord; catalog: Catalog; onChange: () => void; onDone: () => void }) {
+  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+  const cs = () => (props.game.cs.at(-1) ?? 0) / Math.max(1, props.game.seconds / 60);
+  const result = () => (props.game.won === null ? "Game over" : props.game.won ? "Victory" : "Defeat");
+  return (
+    <article class="now after-now">
+      <section
+        class={["result-stage", props.game.won ? "win" : props.game.won === false ? "loss" : ""]}
+        aria-label="Result"
+      >
+        <img class="stage-art" src={splash(props.game.champion)} alt="" />
+        <div class="stage-body">
+          <h1 class="stage-title">{result()}</h1>
+          <div class="thirds">
+            <span class="third">
+              <b>{name(props.game.champion)}</b>
+              <span>{clock(props.game.seconds)}</span>
+            </span>
+            <span class="third">
+              <b>CS/min</b>
+              <span>{cs().toFixed(1)}</span>
+            </span>
+            <span class="third">
+              <b>Deaths</b>
+              <span>{props.game.deaths.length}</span>
+            </span>
+          </div>
+          <button type="button" class="next-game" onClick={() => props.onDone()}>
+            Next game <Icon name="right" />
+          </button>
+        </div>
+      </section>
+      <GameReview game={props.game} name={name} onChange={props.onChange} />
+    </article>
+  );
+}

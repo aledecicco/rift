@@ -1,6 +1,6 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championIcon, fetchBenchmark, fetchMatchups } from "./api";
-import { lane, planLine, spikes } from "./lane";
+import { lane, spikes } from "./lane";
 import { OpponentNotes } from "./OpponentNotes";
 import { clock } from "./PacePanel";
 import { percent, winInterval } from "./tier";
@@ -43,15 +43,19 @@ export function LanePlan(props: { players: LivePlayer[]; catalog: Catalog; rank:
               <Loading fallback={<p class="meta">Reading the matchup…</p>}>
                 <Show when={matchup()}>
                   {(m) => (
-                    <p>
-                      This patch {name(p().me.champion)} wins {percent(m().wins / m().games)} of this lane{" "}
+                    <p class="thirds">
+                      <span class="third">
+                        <b>This patch</b>
+                        <span>
+                          {name(p().me.champion)} {percent(m().wins / m().games)}
+                        </span>
+                      </span>
                       <span class="dim">
-                        (likely {winInterval(m().wins, m().games).map(percent).join("–")}, {m().games} games)
+                        likely {winInterval(m().wins, m().games).map(percent).join("–")} · {m().games} games
                       </span>
                     </p>
                   )}
                 </Show>
-                <Show when={planLine(timeline(), name(p().opponent.champion))}>{(line) => <p>{line()}</p>}</Show>
                 <Show when={timeline().length > 0}>
                   <ol class="spikes" aria-label="Item timeline">
                     <For each={timeline()}>
