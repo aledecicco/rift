@@ -2601,6 +2601,7 @@ tbody tr:hover {
   font: 400 13px var(--display);
 }
 .lineup .items {
+  display: flex;
   flex-wrap: nowrap;
   gap: 2px;
   margin: 0;
