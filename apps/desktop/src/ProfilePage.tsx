@@ -36,8 +36,8 @@ export function ProfilePage(props: Props) {
   const games = () => profileLines(profile(), props.catalog, props.own);
   /** Remakes count for neither side. */
   const record = () => {
-    const counted = profile().matches.filter((m) => !m.remake);
-    const wins = counted.filter((m) => m.win).length;
+    const counted = games().filter((g) => !g.remake && g.won !== null);
+    const wins = counted.filter((g) => g.won).length;
     return { wins, losses: counted.length - wins };
   };
 
@@ -102,7 +102,7 @@ export function ProfilePage(props: Props) {
           </Show>
 
           <h3>
-            Last {profile().matches.length} games{" "}
+            Last {games().length} games{" "}
             <span class="dim">
               {record().wins}W {record().losses}L
             </span>
