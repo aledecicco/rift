@@ -1925,6 +1925,12 @@ tbody tr:hover {
   background: rgb(12 13 18 / 0.86);
   border-top: 3px solid var(--live);
   font-size: 13px;
+  /* Faint over the game until Tab holds it forward. */
+  opacity: 0.55;
+}
+.overlay.held {
+  opacity: 1;
+  cursor: move;
 }
 .overlay p {
   display: flex;

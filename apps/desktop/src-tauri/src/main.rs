@@ -14,6 +14,7 @@ mod overlay;
 mod patch_notes;
 mod profiles;
 mod stats;
+mod tab;
 mod timelines;
 mod updater;
 
@@ -762,8 +763,13 @@ fn live_game(live: tauri::State<'_, LiveGamePlayers>) -> Option<Vec<LivePlayer>>
 }
 
 /// The in-game overlay: a small, transparent window over the game that the mouse passes through
-/// and that never takes focus from it. Hidden until a game runs.
-fn overlay_window(app: &tauri::App, browser_args: &str) -> tauri::Result<tauri::WebviewWindow> {
+/// and that never takes focus from it. Hidden until a game runs. It opens where the player left
+/// it while a monitor still shows that corner, else at the top right of the main monitor.
+fn overlay_window(
+    app: &tauri::App,
+    browser_args: &str,
+    kept: Option<tab::Placement>,
+) -> tauri::Result<tauri::WebviewWindow> {
     let window = tauri::WebviewWindowBuilder::new(app, "overlay", tauri::WebviewUrl::default())
         .title("Rift overlay")
         .inner_size(220.0, 240.0)
@@ -780,11 +786,35 @@ fn overlay_window(app: &tauri::App, browser_args: &str) -> tauri::Result<tauri::
         .additional_browser_args(browser_args)
         .build()?;
     window.set_ignore_cursor_events(true)?;
-    if let Some(monitor) = window.primary_monitor()? {
+    let on_screen =
+        |p: &tab::Placement| matches!(window.monitor_from_point(f64::from(p.x), f64::from(p.y)), Ok(Some(_)));
+    if let Some(p) = kept.filter(on_screen) {
+        window.set_position(tauri::PhysicalPosition::new(p.x, p.y))?;
+    } else if let Some(monitor) = window.primary_monitor()? {
         let right = f64::from(monitor.size().width) / monitor.scale_factor();
         window.set_position(tauri::LogicalPosition::new(right - 240.0, 120.0))?;
     }
     Ok(window)
+}
+
+/// While a game runs and Tab is down, the overlay takes the mouse so the player can drag it, and
+/// the overlay window hears `overlay-held`. Letting go keeps where it was left.
+fn hold_overlay_on_tab(
+    handle: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    mut kept: tab::Kept,
+    game: tokio::sync::watch::Receiver<bool>,
+) {
+    tauri::async_runtime::spawn(tab::watch(game, tab::POLL, tab::tab_down, move |held| {
+        let _ = window.set_ignore_cursor_events(!held);
+        let _ = handle.emit_to("overlay", "overlay-held", held);
+        if !held
+            && let Ok(at) = window.outer_position()
+            && let Err(e) = kept.keep(tab::Placement { x: at.x, y: at.y })
+        {
+            eprintln!("could not keep the overlay's place: {e}");
+        }
+    }));
 }
 
 #[tauri::command]
@@ -863,7 +893,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             app.manage(GameLog::open(history::history_path(&data_dir)));
             app.manage(timelines::Store::new(&data_dir));
             app.manage(account::Accounts::open(account::account_path(&data_dir)));
-            let window = overlay_window(app, &args)?;
+            let kept = tab::Kept::open(tab::placement_path(&data_dir));
+            let window = overlay_window(app, &args, kept.placement())?;
+            let (game_shown, shown_rx) = tokio::sync::watch::channel(false);
+            hold_overlay_on_tab(app.handle().clone(), window.clone(), kept, shown_rx);
             let (games, mut snapshots) = tokio::sync::watch::channel(None);
             tauri::async_runtime::spawn(game::watch(
                 lcu::live::ALL_GAME_DATA_URL.to_owned(),
@@ -886,7 +919,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let _ = handle.emit_to("main", "live-game", players);
                     }
                     let shown = overlay_for(&handle, game).await;
-                    let _ = if shown.is_some() { window.show() } else { window.hide() };
+                    let showing = shown.is_some();
+                    let _ = if showing { window.show() } else { window.hide() };
+                    game_shown.send_if_modified(|was| std::mem::replace(was, showing) != showing);
                     let _ = handle.emit_to("overlay", "overlay", shown);
                 }
             });

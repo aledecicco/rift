@@ -1,6 +1,6 @@
-import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { emit } from "@tauri-apps/api/event";
-import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Overlay } from "./Overlay";
 import type { Overlay as OverlayData } from "./types";
@@ -150,6 +150,40 @@ describe("Overlay", () => {
 
     await update({ ...midGame(), clear: { camp: 1, at: 103.3, best: null } });
     expect(document.querySelector(".clear")?.textContent).toBe("Camp 1 1:43.3");
+  });
+
+  test("stays faint and still until Tab holds it forward, then drags with the mouse", async () => {
+    mockWindows("overlay");
+    const calls: string[] = [];
+    mockIPC(
+      (cmd) => {
+        calls.push(cmd);
+        return null;
+      },
+      { shouldMockEvents: true },
+    );
+    render(() => <Overlay />);
+    await update(midGame());
+    const overlay = screen.getByRole("region", { name: "Overlay" });
+    const held = async (down: boolean) => {
+      await emit("overlay-held", down);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    expect(overlay.classList.contains("held")).toBe(false);
+    fireEvent.mouseDown(overlay);
+
+    await held(true);
+    expect(overlay.classList.contains("held")).toBe(true);
+    fireEvent.mouseDown(overlay, { button: 2 });
+    expect(calls).not.toContain("plugin:window|start_dragging");
+    fireEvent.mouseDown(overlay);
+    expect(calls.filter((c) => c === "plugin:window|start_dragging")).toHaveLength(1);
+
+    await held(false);
+    expect(overlay.classList.contains("held")).toBe(false);
+    fireEvent.mouseDown(overlay);
+    expect(calls.filter((c) => c === "plugin:window|start_dragging")).toHaveLength(1);
   });
 
   test("clears when the game ends", async () => {

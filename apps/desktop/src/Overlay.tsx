@@ -1,22 +1,31 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { itemIcon, onOverlay } from "./api";
+import { itemIcon, onOverlay, onOverlayHeld } from "./api";
 import { maxOrder } from "./BuildPanel";
 import { gap, preciseClock } from "./clear";
 import { progressText, STATE_LABEL } from "./goals";
 import type { Overlay as OverlayData } from "./types";
 
-/** The in-game overlay window. It only repeats the build picked before the game. */
+/**
+ * The in-game overlay window. It only repeats the build picked before the game. It stays faint and
+ * lets the mouse through, until Tab holds it forward and it can be dragged.
+ */
 export function Overlay() {
   const [overlay, setOverlay] = createSignal<OverlayData | null>(null);
-  const stop = onOverlay(setOverlay);
-  onCleanup(() => void stop.then((unlisten) => unlisten()));
+  const [held, setHeld] = createSignal(false);
+  const stops = [onOverlay(setOverlay), onOverlayHeld(setHeld)];
+  onCleanup(() => stops.forEach((stop) => void stop.then((unlisten) => unlisten())));
+
+  const drag = (event: MouseEvent) => {
+    if (held() && event.button === 0) void getCurrentWindow().startDragging();
+  };
 
   const nextItem = () => overlay()?.items.find((i) => !i.owned)?.item.id;
 
   return (
     <Show when={overlay()}>
       {(o) => (
-        <section class="overlay" aria-label="Overlay">
+        <section class={{ overlay: true, held: held() }} aria-label="Overlay" onMouseDown={drag}>
           <p class="cs">
             <span class="dim">CS/min</span> {o().cs_per_minute.toFixed(1)}
           </p>

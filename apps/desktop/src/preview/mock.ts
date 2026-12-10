@@ -531,6 +531,17 @@ export async function installPreview() {
         }),
       300,
     );
+    // Holding Tab in the preview holds the overlay forward, as in game.
+    for (const [type, down] of [
+      ["keydown", true],
+      ["keyup", false],
+    ] as const) {
+      window.addEventListener(type, (event) => {
+        if (event.key !== "Tab") return;
+        event.preventDefault();
+        void emit("overlay-held", down);
+      });
+    }
   }
   void ROLES;
 }
