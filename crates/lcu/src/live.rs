@@ -718,7 +718,15 @@ fn side_of(structure: &str) -> Option<&'static str> {
 }
 
 fn champion(player: &RawPlayer) -> Option<String> {
-    Some(player.raw_champion_name.strip_prefix(CHAMPION_PREFIX)?.to_owned())
+    Some(champion_id(&player.raw_champion_name)?.to_owned())
+}
+
+/// The champion's Data Dragon id in the game's raw name. The game names most champions
+/// `game_character_displayname_Ahri`, and some, Aatrox among them, `Character_Aatrox_Name`.
+fn champion_id(raw: &str) -> Option<&str> {
+    raw.strip_prefix(CHAMPION_PREFIX)
+        .or_else(|| raw.strip_prefix("Character_")?.strip_suffix("_Name"))
+        .filter(|id| !id.is_empty())
 }
 
 /// The skin number, while the skin's name, if the game sends one, names the player's champion.
@@ -727,9 +735,9 @@ fn skin(player: &RawPlayer) -> Option<u16> {
     let Some(name) = &player.raw_skin_name else { return Some(skin) };
     let owner = match name.strip_prefix(SKIN_PREFIX) {
         Some(named) => named.rsplit_once('_').map(|(champion, _)| champion),
-        None => name.strip_prefix(CHAMPION_PREFIX),
+        None => champion_id(name),
     };
-    (owner == player.raw_champion_name.strip_prefix(CHAMPION_PREFIX)).then_some(skin)
+    (owner == champion_id(&player.raw_champion_name)).then_some(skin)
 }
 
 #[cfg(test)]
@@ -742,6 +750,23 @@ mod tests {
     fn fixture(name: &str) -> Value {
         let path = format!("{}/fixtures/live/{name}.json", env!("CARGO_MANIFEST_DIR"));
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    /// A real ranked game named Aatrox `Character_Aatrox_Name`; before this, one such player left
+    /// Rift with no snapshot at all, the whole game long.
+    #[test]
+    fn reads_champions_the_game_names_the_newer_way() {
+        let mut data = fixture("mid");
+        data["allPlayers"][0]["rawChampionName"] = "Character_Aatrox_Name".into();
+        data["allPlayers"][0]["rawSkinName"] = "game_character_displayname_Aatrox".into();
+        data["allPlayers"][0]["skinID"] = 0.into();
+
+        let game = parse(&data).expect("a snapshot despite the newer name");
+        let aatrox = game.players.iter().find(|p| p.champion == "Aatrox").expect("Aatrox is read");
+        assert_eq!(aatrox.skin, Some(0));
+        assert_eq!(game.champion, "Viego");
+        assert_eq!(champion_id("Character__Name"), None);
+        assert_eq!(champion_id("something_else"), None);
     }
 
     #[test]
