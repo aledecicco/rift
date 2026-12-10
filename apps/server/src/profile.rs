@@ -1,11 +1,14 @@
 //! Builds a [`Profile`] from account-v1, summoner-v4, league-v4 and match-v5.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use futures_util::{StreamExt, TryStreamExt, stream};
-use rift_types::{ChampionId, MatchSummary, Profile, RankedEntry, RankedQueue, Region, RiotId, Role, Tier};
+use rift_types::{
+    ChampionId, MatchDetail, MatchSummary, PlayerDetail, Profile, RankedEntry, RankedQueue, Region, RiotId, Role,
+    TeamDetail, Tier,
+};
 use serde::Deserialize;
 
 use crate::riot::{Cluster, Error, Host, Riot};
@@ -15,10 +18,12 @@ pub const MATCHES: usize = 20;
 const PARALLEL_MATCHES: usize = 4;
 /// How long a looked-up profile is reused. Ranks and new games show up after this.
 const PROFILE_TTL: Duration = Duration::from_secs(120);
-/// Matches never change, but the cache must not grow without end.
-const MAX_CACHED_MATCHES: usize = 50_000;
+/// Matches never change, but the cache must not grow without end. Each holds all ten players.
+const MAX_CACHED_MATCHES: usize = 10_000;
 /// Custom games stay private: Riot allows showing them only to their own player.
 const CUSTOM_QUEUE: u16 = 0;
+/// match-v5 `teamId`s, in the order [`MatchDetail::teams`] lists them.
+const SIDES: [u16; 2] = [100, 200];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,19 +51,19 @@ struct LeagueEntry {
     losses: u32,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 struct Match {
     metadata: MatchMetadata,
     info: MatchInfo,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MatchMetadata {
     match_id: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MatchInfo {
     queue_id: u16,
@@ -68,11 +73,18 @@ struct MatchInfo {
     participants: Vec<Participant>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Participant {
     puuid: String,
+    /// Empty for bots.
+    #[serde(default)]
+    riot_id_game_name: String,
+    #[serde(default)]
+    riot_id_tagline: String,
+    team_id: u16,
     champion_id: u32,
+    champ_level: u8,
     #[serde(default)]
     team_position: String,
     win: bool,
@@ -83,6 +95,8 @@ struct Participant {
     assists: u16,
     total_minions_killed: u32,
     neutral_minions_killed: u32,
+    gold_earned: u32,
+    total_damage_dealt_to_champions: u32,
     item0: u32,
     item1: u32,
     item2: u32,
@@ -98,8 +112,8 @@ struct Participant {
 #[derive(Debug, Default)]
 pub struct Cache {
     profiles: Mutex<HashMap<String, (Instant, Profile)>>,
-    /// By match id and PUUID: the player's side of a match.
-    matches: Mutex<HashMap<(String, String), Option<MatchSummary>>>,
+    /// By match id; `None` for a custom game.
+    matches: Mutex<HashMap<String, Option<Arc<Match>>>>,
 }
 
 fn profile_key(region: Region, id: &RiotId) -> String {
@@ -168,6 +182,20 @@ pub async fn profile(riot: &Riot, cache: &Cache, region: Region, id: &RiotId) ->
     Ok(Some(profile))
 }
 
+/// Both teams of one match. `None` for custom games and matches Riot does not have.
+///
+/// # Errors
+/// When Riot fails or limits the rate beyond a short wait.
+pub async fn match_detail(riot: &Riot, cache: &Cache, region: Region, id: &str) -> Result<Option<MatchDetail>, Error> {
+    // Every match id starts with its platform; anything else is not worth asking Riot about.
+    let game = id.strip_prefix(region.as_str()).and_then(|rest| rest.strip_prefix('_'));
+    if !game.is_some_and(|g| !g.is_empty() && g.bytes().all(|b| b.is_ascii_digit())) {
+        return Ok(None);
+    }
+    let found = fetch_match(riot, cache, Host::Cluster(Cluster::for_matches(region)), id).await?;
+    Ok(found.map(|m| to_detail(&m)))
+}
+
 /// The player's side of one match. `None` for custom games and matches without the player.
 async fn summary(
     riot: &Riot,
@@ -176,28 +204,63 @@ async fn summary(
     match_id: String,
     puuid: &str,
 ) -> Result<Option<MatchSummary>, Error> {
-    let key = (match_id, puuid.to_owned());
-    if let Some(cached) = cache.matches.lock().ok().and_then(|m| m.get(&key).cloned()) {
+    Ok(fetch_match(riot, cache, host, &match_id).await?.and_then(|m| to_summary(&m, puuid)))
+}
+
+/// One fetch per match serves both profiles and match details. `None` for custom games.
+async fn fetch_match(riot: &Riot, cache: &Cache, host: Host, id: &str) -> Result<Option<Arc<Match>>, Error> {
+    if let Some(cached) = cache.matches.lock().ok().and_then(|m| m.get(id).cloned()) {
         return Ok(cached);
     }
-    let found = riot.get::<Match>(host, &["lol", "match", "v5", "matches", &key.0], &[]).await?;
-    let summary = found.and_then(|m| to_summary(m, puuid));
+    let Some(found) = riot.get::<Match>(host, &["lol", "match", "v5", "matches", id], &[]).await? else {
+        return Ok(None);
+    };
+    let found = (found.info.queue_id != CUSTOM_QUEUE).then(|| Arc::new(found));
     if let Ok(mut matches) = cache.matches.lock() {
         if matches.len() >= MAX_CACHED_MATCHES {
             matches.clear();
         }
-        matches.insert(key, summary.clone());
+        matches.insert(id.to_owned(), found.clone());
     }
-    Ok(summary)
+    Ok(found)
 }
 
-fn to_summary(m: Match, puuid: &str) -> Option<MatchSummary> {
-    if m.info.queue_id == CUSTOM_QUEUE {
-        return None;
+fn to_detail(m: &Match) -> MatchDetail {
+    let team = |side: u16| {
+        let players: Vec<&Participant> = m.info.participants.iter().filter(|p| p.team_id == side).collect();
+        TeamDetail { win: players.iter().any(|p| p.win), players: players.into_iter().map(to_player).collect() }
+    };
+    MatchDetail {
+        id: m.metadata.match_id.clone(),
+        queue_id: m.info.queue_id,
+        started_at: m.info.game_start_timestamp,
+        duration_seconds: m.info.game_duration,
+        teams: SIDES.map(team),
     }
-    let p = m.info.participants.into_iter().find(|p| p.puuid == puuid)?;
+}
+
+fn to_player(p: &Participant) -> PlayerDetail {
+    PlayerDetail {
+        riot_id: (!p.riot_id_game_name.is_empty())
+            .then(|| RiotId { game_name: p.riot_id_game_name.clone(), tag_line: p.riot_id_tagline.clone() }),
+        champion: ChampionId(p.champion_id),
+        role: Role::from_team_position(&p.team_position),
+        champion_level: p.champ_level,
+        kills: p.kills,
+        deaths: p.deaths,
+        assists: p.assists,
+        creep_score: p.total_minions_killed + p.neutral_minions_killed,
+        gold: p.gold_earned,
+        damage: p.total_damage_dealt_to_champions,
+        items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6],
+        summoner_spells: [p.summoner1_id, p.summoner2_id],
+    }
+}
+
+fn to_summary(m: &Match, puuid: &str) -> Option<MatchSummary> {
+    let p = m.info.participants.iter().find(|p| p.puuid == puuid)?;
     Some(MatchSummary {
-        id: m.metadata.match_id,
+        id: m.metadata.match_id.clone(),
         queue_id: m.info.queue_id,
         started_at: m.info.game_start_timestamp,
         duration_seconds: m.info.game_duration,
@@ -385,5 +448,94 @@ pub mod tests {
             .filter(|r| r.url.path().starts_with("/europe/lol/match/v5/matches/EUW1_"))
             .count();
         assert_eq!(matches, 3, "matches are fetched once, custom ones included");
+    }
+
+    fn match_requests(requests: &[wiremock::Request]) -> usize {
+        requests.iter().filter(|r| r.url.path().starts_with("/europe/lol/match/v5/matches/EUW1_")).count()
+    }
+
+    #[tokio::test]
+    async fn details_both_teams_blue_side_first() {
+        let server = fake_riot().await;
+
+        let detail = match_detail(&riot(&server), &Cache::default(), Region::Euw1, "EUW1_7300000003").await.unwrap();
+
+        let caps = PlayerDetail {
+            riot_id: Some(RiotId { game_name: "Caps".into(), tag_line: "EUW".into() }),
+            champion: ChampionId(103),
+            role: Some(Role::Middle),
+            champion_level: 16,
+            kills: 5,
+            deaths: 2,
+            assists: 9,
+            creep_score: 211,
+            gold: 12_000,
+            damage: 23_874,
+            items: [3089, 3020, 0, 6655, 0, 0, 3340],
+            summoner_spells: [4, 14],
+        };
+        let someone = PlayerDetail {
+            riot_id: Some(RiotId { game_name: "Someone".into(), tag_line: "EUW".into() }),
+            champion: ChampionId(62),
+            role: Some(Role::Top),
+            champion_level: 15,
+            kills: 1,
+            deaths: 5,
+            assists: 2,
+            creep_score: 154,
+            gold: 12_000,
+            damage: 14_210,
+            items: [0; 7],
+            summoner_spells: [4, 12],
+        };
+        assert_eq!(
+            detail,
+            Some(MatchDetail {
+                id: "EUW1_7300000003".into(),
+                queue_id: 420,
+                started_at: 1_796_396_400_000,
+                duration_seconds: 1694,
+                teams: [
+                    TeamDetail { win: true, players: vec![caps] },
+                    TeamDetail { win: false, players: vec![someone] },
+                ],
+            }),
+            "Riot lists the red side's player first"
+        );
+    }
+
+    #[tokio::test]
+    async fn bots_have_no_riot_id() {
+        let server = MockServer::start().await;
+        let mut game = fixture("match-3");
+        game["info"]["participants"][0]["riotIdGameName"] = "".into();
+        game["info"]["participants"][0]["riotIdTagline"] = "".into();
+        serve(&server, "/europe/lol/match/v5/matches/EUW1_7300000003", game).await;
+
+        let detail = match_detail(&riot(&server), &Cache::default(), Region::Euw1, "EUW1_7300000003").await.unwrap();
+
+        let [blue, red] = detail.unwrap().teams;
+        assert_eq!(red.players[0].riot_id, None);
+        assert!(blue.players[0].riot_id.is_some());
+    }
+
+    #[tokio::test]
+    async fn details_reuse_the_profiles_fetch_and_leave_out_custom_and_unknown_games() {
+        let server = fake_riot().await;
+        let riot = riot(&server);
+        let cache = Cache::default();
+
+        profile(&riot, &cache, Region::Euw1, &caps()).await.unwrap();
+        let fetched = match_requests(&server.received_requests().await.unwrap());
+        assert!(match_detail(&riot, &cache, Region::Euw1, "EUW1_7300000003").await.unwrap().is_some());
+        assert_eq!(match_requests(&server.received_requests().await.unwrap()), fetched, "no second fetch");
+
+        assert_eq!(match_detail(&riot, &cache, Region::Euw1, "EUW1_7300000001").await.unwrap(), None, "custom");
+        assert_eq!(match_detail(&riot, &cache, Region::Euw1, "EUW1_7399999999").await.unwrap(), None, "unknown");
+        let asked = server.received_requests().await.unwrap().len();
+        for other in ["KR_7300000003", "EUW1_", "EUW1_73x", "EUW1-7300000003", "EUW17300000003"] {
+            assert_eq!(match_detail(&riot, &cache, Region::Euw1, other).await.unwrap(), None, "{other}");
+        }
+        assert_eq!(server.received_requests().await.unwrap().len(), asked, "ids of no game on EUW1 never reach Riot");
     }
 }
