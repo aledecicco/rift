@@ -1219,6 +1219,8 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     tauri::async_runtime::spawn(game::watch(
         lcu::live::ALL_GAME_DATA_URL.to_owned(),
         Duration::from_secs(1),
+        game::SILENCE,
+        || async { client_rest().await.ok() },
         move |game| {
             games.send_replace(game);
         },
