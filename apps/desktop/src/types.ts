@@ -150,6 +150,8 @@ export interface ChampSelectPlayer {
   /** A teammate's hovered ban, before it locks. */
   banning: ChampionId | null;
   summoner_spells: [number, number] | null;
+  /** A teammate's chosen skin, by Data Dragon skin number; null for enemies, whose skins the client hides. */
+  skin: number | null;
 }
 
 export interface ChampSelect {
@@ -369,6 +371,8 @@ export interface LivePlayer {
   position: Role | null;
   ally: boolean;
   is_me: boolean;
+  /** The skin the player wears, by Data Dragon skin number; null when the game does not say. */
+  skin: number | null;
 }
 
 export type Verdict = "buff" | "nerf" | "changed";
@@ -427,6 +431,8 @@ export interface GameRecord {
   game_id: number | null;
   /** Data Dragon id. */
   champion: string;
+  /** The skin the player wore, by Data Dragon skin number; null for games recorded before Rift kept it. */
+  skin: number | null;
   role: Role | null;
   opponent: string | null;
   won: boolean | null;

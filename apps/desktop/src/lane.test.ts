@@ -8,6 +8,7 @@ const player = (champion: string, ally: boolean, position: LivePlayer["position"
   position,
   ally,
   is_me,
+  skin: null,
 });
 
 describe("lane", () => {

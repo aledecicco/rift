@@ -11,6 +11,7 @@ const player = (cell_id: number, overrides: Partial<ChampSelectPlayer> = {}): Ch
   acting: null,
   banning: null,
   summoner_spells: null,
+  skin: null,
   ...overrides,
 });
 

@@ -49,6 +49,8 @@ describe("LiveGamePanel", () => {
     expect(team("Enemy team").getByRole("img", { name: "Bot" })).toBeTruthy();
     expect(team("Enemy team").getByText("Wukong")).toBeTruthy();
     expect(await team("Enemy team").findByText("No profile")).toBeTruthy();
+    const art = [...document.querySelectorAll(".team img")].map((img) => img.getAttribute("src")?.split("/").at(-1));
+    expect(art, "each player in the skin they wear").toEqual(["Ahri_14.jpg", "MonkeyKing_0.jpg", "MonkeyKing_5.jpg"]);
     expect(lookups, "bots are never looked up").toEqual([
       { region: "EUW1", riotId: "Caps#EUW" },
       { region: "EUW1", riotId: "Rekkles#EUW" },

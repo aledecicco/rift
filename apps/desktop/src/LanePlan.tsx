@@ -1,5 +1,5 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchBenchmark, fetchMatchups } from "./api";
+import { championArt, fetchBenchmark, fetchMatchups } from "./api";
 import { lane } from "./lane";
 import { OpponentNotes } from "./OpponentNotes";
 import { clock } from "./PacePanel";
@@ -46,7 +46,12 @@ export function LanePlan(props: {
             <h3>
               <span class="dim">vs</span>
               <button type="button" class="link pick" onClick={() => props.onOpen(p().opponent.champion)}>
-                <img src={championIcon(props.catalog.version, p().opponent.champion)} alt="" width="28" height="28" />
+                <img
+                  src={championArt("tiles", p().opponent.champion, p().opponent.skin)}
+                  alt=""
+                  width="28"
+                  height="28"
+                />
                 {name(p().opponent.champion)}
               </button>
             </h3>

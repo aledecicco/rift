@@ -67,6 +67,16 @@ describe("ChampSelectPanel", () => {
     expect(onOpen.mock.calls).toEqual([["Ahri"], ["MonkeyKing"], ["Ahri"]]);
   });
 
+  test("shows each teammate in the skin they chose and every enemy in the default", () => {
+    render(() => <ChampSelectPanel select={midDraft()} catalog={catalog} onOpen={() => {}} />);
+
+    const art = (team: string) =>
+      [...screen.getByRole("list", { name: team }).querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    const tile = "https://ddragon.leagueoflegends.com/cdn/img/champion/tiles";
+    expect(art("Your team")).toEqual([`${tile}/Ahri_14.jpg`, `${tile}/MonkeyKing_0.jpg`]);
+    expect(art("Enemy team")).toEqual([`${tile}/MonkeyKing_0.jpg`]);
+  });
+
   test("has no build shortcut before the player has a champion", () => {
     const select = midDraft();
     select.allies = select.allies.map((p) => (p.is_me ? { ...p, champion: null, pick: "none" } : p));

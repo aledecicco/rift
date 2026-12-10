@@ -34,6 +34,7 @@ import { type LivePhase, livePhase, PHASE_LABEL } from "./phase";
 import { mainRoles } from "./pool";
 import { ReadyCheck } from "./ReadyCheck";
 import { SignIn } from "./SignIn";
+import { favouriteSkins } from "./skins";
 import { TierList } from "./TierList";
 import { tierRows } from "./tier";
 import type { ChampSelect, GameRecord, LivePlayer, QueuePhase, RankFilter, Region, Role } from "./types";
@@ -106,6 +107,7 @@ export function App(props: { now?: () => number }) {
     );
   loadGames();
   const stopGames = onGames(loadGames);
+  const favourites = createMemo(() => favouriteSkins(games()));
   const [clock, setClock] = createSignal((props.now ?? Date.now)());
   const tick = setInterval(() => setClock((props.now ?? Date.now)()), TICK_MS);
   onCleanup(() => {
@@ -264,6 +266,7 @@ export function App(props: { now?: () => number }) {
                     rows={rows()}
                     mainRoles={roles()}
                     rank={rank()}
+                    favourites={favourites()}
                     onOpen={openChampion}
                   />
                 )}
@@ -275,6 +278,7 @@ export function App(props: { now?: () => number }) {
                     catalog={catalog()}
                     rank={rank()}
                     region={ownRegion()}
+                    favourites={favourites()}
                     onOpen={openChampion}
                     onOpenPlayer={openPlayer}
                   />
@@ -293,6 +297,7 @@ export function App(props: { now?: () => number }) {
                     game={g()}
                     catalog={catalog()}
                     online={online()}
+                    favourites={favourites()}
                     onChange={loadGames}
                     onDone={() => setMovedOnFrom(g().ended_at)}
                   />

@@ -15,6 +15,7 @@ export const game = (overrides: Partial<GameRecord> = {}): GameRecord => ({
   ended_at: 1_700_000_000_000,
   game_id: 42,
   champion: "Ahri",
+  skin: null,
   role: "MIDDLE",
   opponent: "MonkeyKing",
   won: true,

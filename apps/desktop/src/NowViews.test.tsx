@@ -13,8 +13,8 @@ afterEach(() => {
 });
 
 const players: LivePlayer[] = [
-  { riot_id: null, champion: "Ahri", position: "MIDDLE", ally: true, is_me: true },
-  { riot_id: null, champion: "MonkeyKing", position: "MIDDLE", ally: false, is_me: false },
+  { riot_id: null, champion: "Ahri", position: "MIDDLE", ally: true, is_me: true, skin: null },
+  { riot_id: null, champion: "MonkeyKing", position: "MIDDLE", ally: false, is_me: false, skin: null },
 ];
 
 function serve() {
@@ -48,7 +48,15 @@ describe("GameNow", () => {
   test("puts the player's champion, goal and badge runs, their build and their lane above both teams", async () => {
     serve();
     render(() => (
-      <GameNow players={players} catalog={catalog} rank="ALL" region="EUW1" onOpen={() => {}} onOpenPlayer={() => {}} />
+      <GameNow
+        players={players}
+        catalog={catalog}
+        rank="ALL"
+        region="EUW1"
+        favourites={new Map()}
+        onOpen={() => {}}
+        onOpenPlayer={() => {}}
+      />
     ));
 
     const stage = within(screen.getByRole("region", { name: "Your game" }));
@@ -70,11 +78,38 @@ describe("GameNow", () => {
         catalog={catalog}
         rank="ALL"
         region="EUW1"
+        favourites={new Map()}
         onOpen={() => {}}
         onOpenPlayer={() => {}}
       />
     ));
     expect(regions()).toEqual(["Live game"]);
+  });
+
+  test("sets the player's champion in the skin they wear, or their favourite in place of the default", () => {
+    serve();
+    const stage = (skin: number) => {
+      cleanup();
+      render(() => (
+        <GameNow
+          players={[
+            { ...(players[0] as LivePlayer), skin },
+            { ...(players[1] as LivePlayer), skin: 5 },
+          ]}
+          catalog={catalog}
+          rank="ALL"
+          region="EUW1"
+          favourites={new Map([["Ahri", 7]])}
+          onOpen={() => {}}
+          onOpenPlayer={() => {}}
+        />
+      ));
+      const art = (name: string) => screen.getByRole("region", { name }).querySelector("img")?.getAttribute("src");
+      return [art("Your game"), art("Live game")].map((src) => src?.split("/").slice(-2).join("/"));
+    };
+
+    expect(stage(14)).toEqual(["splash/Ahri_14.jpg", "tiles/Ahri_14.jpg"]);
+    expect(stage(0), "the team shows the skin worn").toEqual(["splash/Ahri_7.jpg", "tiles/Ahri_0.jpg"]);
   });
 });
 
@@ -106,6 +141,7 @@ describe("DraftNow", () => {
         rows={tierRows(catalog, both)}
         mainRoles={mainRoles}
         rank="ALL"
+        favourites={new Map()}
         onOpen={() => {}}
       />
     ));
