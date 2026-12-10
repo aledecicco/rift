@@ -18,6 +18,7 @@ function midGame(): OverlayData {
     version: "16.23.1",
     champion: "Ahri",
     role: "MIDDLE",
+    time: 213,
     cs_per_minute: 7.46,
     next_skill: { ability: "Q", now: true },
     // Q first, then E, then W.
@@ -88,14 +89,17 @@ describe("Overlay", () => {
   test("counts the gold still missing for the next item", async () => {
     render(() => <Overlay />);
     await update(midGame());
-    expect(document.querySelector(".gold")?.textContent).toBe("Next item 338 gold to go");
+    expect(document.querySelector(".next-item")?.textContent).toBe("Next item Sorcerer's Shoes");
+    expect(document.querySelector(".next-item img")?.getAttribute("src")).toContain("3020");
+    expect(document.querySelector(".gold")?.textContent).toBe("Gold 338 to go");
 
     await update({ ...midGame(), next_item: { gold: 2338, parts: [] } });
-    expect(document.querySelector(".gold")?.textContent).toBe("Next item 2,338 gold to go");
+    expect(document.querySelector(".gold")?.textContent).toBe("Gold 2,338 to go");
     expect(screen.queryByRole("list", { name: "Its parts" })).toBeNull();
 
     await update({ ...midGame(), next_item: { gold: 0, parts: [] } });
-    expect(document.querySelector(".gold")?.textContent).toBe("Next item Gold in hand");
+    expect(document.querySelector(".gold")?.textContent).toBe("Gold In hand");
+    expect(document.querySelector(".gold")?.classList.contains("ready")).toBe(true);
 
     await update({ ...midGame(), next_item: null });
     expect(document.querySelector(".gold")).toBeNull();
@@ -191,7 +195,7 @@ describe("Overlay", () => {
     expect(clear()).toBeNull();
   });
 
-  test("says when the cleared camps come back, small camps and buffs on lines of their own", async () => {
+  test("counts down to the next cleared camp and the next buff, and says how many follow", async () => {
     render(() => <Overlay />);
     const lines = () => [...document.querySelectorAll(".respawns")].map((p) => p.textContent);
     await update(midGame());
@@ -200,10 +204,10 @@ describe("Overlay", () => {
     const camp = (at: number) => ({ at, buff: false });
     const buff = (at: number) => ({ at, buff: true });
     await update({ ...midGame(), respawns: [camp(253), camp(280), camp(304), camp(338), buff(391), buff(490)] });
-    expect(lines()).toEqual(["Camps up 4:13 · 4:40 · 5:04", "Buffs up 6:31 · 8:10"]);
+    expect(lines()).toEqual(["Next camp in 0:40 then 3 more", "Next buff in 2:58 then 1 more"]);
 
-    await update({ ...midGame(), respawns: [buff(391), buff(490)] });
-    expect(lines()).toEqual(["Buffs up 6:31 · 8:10"]);
+    await update({ ...midGame(), time: 400, respawns: [buff(490)] });
+    expect(lines()).toEqual(["Next buff in 1:30"]);
   });
 
   test("stays faint and still until Tab holds it forward, then drags with the mouse", async () => {
@@ -314,14 +318,15 @@ describe("Overlay", () => {
       "Kindred Kraken Slayer",
       "Level up Q",
       "Max Q › E › W",
-      "Next item 338 gold to go",
+      "Next item Sorcerer's Shoes",
+      "Gold 338 to go",
     ]);
     expect(document.querySelector(".levels .gap")?.className).toBe("gap behind");
   });
 
   test("the recap says only what the death shows, and keeps a focus goal only about deaths", async () => {
     render(() => <Overlay />);
-    const recap = () => lines().slice(0, -3);
+    const recap = () => lines().slice(0, -4);
     const cs = { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" } as const;
 
     await update({ ...midGame(), goal: cs, dead: { respawn: 0.38, death: null, killer: null } });

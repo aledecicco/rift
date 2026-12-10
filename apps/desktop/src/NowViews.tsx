@@ -170,7 +170,12 @@ export function GameNow(props: {
               )}
             </Show>
             <div class="game-body">
-              <GameBuild slug={m().champion} position={m().position ?? "MIDDLE"} rank={props.rank} />
+              <GameBuild
+                slug={m().champion}
+                position={m().position ?? "MIDDLE"}
+                rank={props.rank}
+                worn={props.live?.runes ?? null}
+              />
               <LanePlan players={props.players} catalog={props.catalog} rank={props.rank} onOpen={props.onOpen} />
             </div>
           </>

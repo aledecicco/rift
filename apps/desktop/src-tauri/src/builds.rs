@@ -53,6 +53,28 @@ pub struct StyleView {
     pub runes: Vec<Rune>,
 }
 
+/// The runes a player wears in a game, looked up.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RunesView {
+    pub primary: StyleView,
+    pub secondary: StyleView,
+    pub shards: Vec<Rune>,
+}
+
+/// The runes the game says the player wears, each in the style it belongs to, the keystone first.
+/// `None` when the game names a style this patch's data does not have.
+pub fn worn(runes: &lcu::live::Runes, data: &GameData) -> Option<RunesView> {
+    let style = |id| data.rune_styles.iter().find(|s| s.id == id);
+    let (primary, secondary) = (style(runes.primary_style)?, style(runes.sub_style)?);
+    let of = |style: &RuneStyle| {
+        let mut found: Vec<(usize, Rune)> = runes.runes.iter().filter_map(|&id| find_row(style, id)).collect();
+        found.sort_by_key(|(row, _)| *row);
+        style_view(style, found.into_iter().map(|(_, rune)| rune).collect())
+    };
+    let shards = runes.shards.iter().enumerate().filter_map(|(row, &id)| ddragon::shard(row, id)).collect();
+    Some(RunesView { primary: of(primary), secondary: of(secondary), shards })
+}
+
 /// Checks every page is one the client accepts and looks up every ID.
 pub fn resolve(build: &ChampionBuild, data: &GameData) -> Result<BuildView, Error> {
     Ok(BuildView {
@@ -337,6 +359,33 @@ mod tests {
         assert_eq!(view.main.primary.runes[0].name, "Electrocute");
         assert_eq!(view.main.summoner_spells[0].name, "Flash");
         assert_eq!(view.main.core_items.iter().filter(|i| i.has_tag("Boots")).count(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_runes_a_player_wears_resolve_in_page_order_whatever_order_the_game_names_them_in() {
+        let data = game_data().await;
+        let build = mock(ChampionId(103), "Mage", Role::Middle, &patch(), RankFilter::All, &data).unwrap();
+        let main = resolve(&build, &data).unwrap().main;
+        let perks = main.page.perks;
+        let worn = |runes: &[u32]| lcu::live::Runes {
+            primary_style: main.page.primary_style,
+            sub_style: main.page.sub_style,
+            runes: runes.to_vec(),
+            shards: perks[6..].to_vec(),
+        };
+
+        let view = super::worn(&worn(&[perks[5], perks[2], perks[0], perks[3], perks[1], perks[4]]), &data).unwrap();
+        assert_eq!(view.primary, main.primary);
+        assert_eq!(view.shards, main.shards);
+        let ids = |runes: &[Rune]| runes.iter().map(|r| r.id).collect::<Vec<_>>();
+        let mut secondary = ids(&main.secondary.runes);
+        secondary.sort_unstable();
+        let mut seen = ids(&view.secondary.runes);
+        seen.sort_unstable();
+        assert_eq!(seen, secondary);
+
+        let unknown = lcu::live::Runes { primary_style: 1, ..worn(&perks[..6]) };
+        assert_eq!(super::worn(&unknown, &data), None, "a style this patch does not have");
     }
 
     #[tokio::test]

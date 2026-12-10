@@ -183,16 +183,18 @@ export function Overlay() {
           </Show>
           <For each={RESPAWN_LINES}>
             {(line) => {
-              const times = () =>
-                o()
-                  .respawns.filter((r) => r.buff === line.buff)
-                  .slice(0, RESPAWNS_SHOWN)
-                  .map((r) => clock(r.at));
+              const due = () => o().respawns.filter((r) => r.buff === line.buff);
               return (
-                <Show when={times().length > 0}>
-                  <Line class="respawns" label={line.label} title="When the camps of your first clear come back">
-                    <b>{times().join(" · ")}</b>
-                  </Line>
+                <Show when={due()[0]}>
+                  {(soonest) => (
+                    <Line class="respawns" label={line.label} title={line.title}>
+                      <b>in {clock(Math.max(0, soonest().at - o().time))}</b>
+                      <Show when={due().length > 1}>
+                        {" "}
+                        <span class="dim">then {due().length - 1} more</span>
+                      </Show>
+                    </Line>
+                  )}
                 </Show>
               );
             }}
@@ -212,13 +214,21 @@ export function Overlay() {
           <Show when={o().next_item}>
             {(next) => (
               <>
-                <Line class="gold" label="Next item">
+                <Show when={o().items.find((i) => !i.owned)}>
+                  {(entry) => (
+                    <Line class="next-item" label="Next item">
+                      <img src={itemIcon(o().version, entry().item.id)} alt="" width="24" height="24" />
+                      <b>{entry().item.name}</b>
+                    </Line>
+                  )}
+                </Show>
+                <Line class={next().gold ? "gold" : "gold ready"} label="Gold">
                   {next().gold ? (
                     <>
-                      <b>{gold(next().gold)}</b> <span class="dim">gold to go</span>
+                      <b>{gold(next().gold)}</b> <span class="dim">to go</span>
                     </>
                   ) : (
-                    <b>Gold in hand</b>
+                    <b>In hand</b>
                   )}
                 </Line>
                 <Show when={next().parts.length > 0}>
@@ -256,12 +266,13 @@ const gold = (n: number) => n.toLocaleString("en-US");
 /** Focus goals about deaths, which the death recap keeps. */
 const DEATH_GOALS = new Set<GoalProgress["goal"]["kind"] | undefined>(["deaths", "deaths_before_ten"]);
 
-/** Respawns shown on each line. */
-const RESPAWNS_SHOWN = 3;
-/** Small camps and buffs come back on lines of their own: a buff takes five minutes, the rest 2:15. */
+/**
+ * Small camps and buffs come back on lines of their own, a buff taking five minutes and the rest
+ * 2:15. Each line counts down to the soonest and says how many follow: one number to read.
+ */
 const RESPAWN_LINES = [
-  { label: "Camps up", buff: false },
-  { label: "Buffs up", buff: true },
+  { label: "Next camp", buff: false, title: "Until the next camp of your first clear is back" },
+  { label: "Next buff", buff: true, title: "Until the next buff of your first clear is back" },
 ] as const;
 
 /**

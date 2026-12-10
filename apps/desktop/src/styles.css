@@ -3721,6 +3721,25 @@ tbody tr:hover {
 .overlay .path li.next {
   border-color: var(--text);
 }
+/* The next item by name, the one line of the build to read first: its icon framed in Paper as its
+   slot on the path is, its name a size up, a long one giving way. */
+.overlay .next-item {
+  align-items: center;
+}
+.overlay .next-item img {
+  flex: none;
+  border: 2px solid var(--text);
+  background: var(--raise);
+}
+.overlay .next-item > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 17px;
+}
+.overlay .gold.ready > b {
+  color: var(--blue-ink);
+}
 /* The next item's parts, cheapest first: the ones the gold in hand covers in Paper, held ones faint. */
 .overlay .parts {
   display: flex;

@@ -10,7 +10,10 @@ import type { LiveTrack, LiveView } from "./types";
 
 const whole = (n: number) => n.toLocaleString("en-US");
 
-/** The player's numbers now, as lower thirds on the in-game stage: the respawn countdown first while dead. */
+/**
+ * The player's numbers now, as lower thirds on the in-game stage: the respawn countdown first while
+ * dead. No game clock: the game shows its own, and the timeline carries the times that matter.
+ */
 export function LiveThirds(props: { view: LiveView }) {
   const s = () => props.view.score;
   return (
@@ -23,10 +26,6 @@ export function LiveThirds(props: { view: LiveView }) {
           </span>
         )}
       </Show>
-      <span class="third">
-        <b>Time</b>
-        <span>{clock(props.view.at)}</span>
-      </span>
       <span class="third">
         <b>K / D / A</b>
         <span>

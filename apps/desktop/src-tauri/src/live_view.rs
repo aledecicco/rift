@@ -12,7 +12,7 @@ use tauri::{Emitter, Manager};
 use tokio::sync::watch;
 
 use crate::AppState;
-use crate::builds::BuildView;
+use crate::builds::{self, BuildView};
 use crate::ddragon::Item;
 use crate::history::Death;
 use crate::overlay::{self, NextItem, Standing};
@@ -39,6 +39,8 @@ pub struct LiveView {
     pub path: Vec<Step>,
     /// The path's next item, as the shop prices it for the player, as the overlay shows it.
     pub next: Option<NextItem>,
+    /// The runes the player wears, as the game names them; `None` when it does not say.
+    pub runes: Option<builds::RunesView>,
 }
 
 /// The player's own numbers now.
@@ -120,7 +122,7 @@ pub struct Screen {
 }
 
 /// Whole seconds from a game time.
-fn whole(seconds: f64) -> u32 {
+pub fn whole(seconds: f64) -> u32 {
     #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "game time is positive and small")]
     let whole = seconds.max(0.0) as u32;
     whole
@@ -214,6 +216,7 @@ impl Screen {
             badges: badges::secured(&game.feats),
             path,
             next,
+            runes: None,
         }
     }
 }
@@ -337,7 +340,8 @@ pub async fn follow(
             {
                 plan = Some(Plan::ask(state, &game.champion, role, at).await);
             }
-            Some(screen.view(&game, &data.items, plan.as_ref()))
+            let runes = game.runes.as_ref().and_then(|worn| builds::worn(worn, data));
+            Some(LiveView { runes, ..screen.view(&game, &data.items, plan.as_ref()) })
         } else {
             screen = Screen::default();
             plan = None;
@@ -593,6 +597,7 @@ mod tests {
             built: vec![],
             deaths: vec![],
             badges: vec![],
+            runes: None,
             path: vec![],
             next: None,
         };

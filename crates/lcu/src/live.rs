@@ -45,6 +45,19 @@ pub struct LiveGame {
     pub feats: Feats,
     /// The kill feed's takedowns by the local player and every objective taken, oldest first.
     pub feed: Vec<Moment>,
+    /// The runes the local player wears; `None` when the game does not say.
+    pub runes: Option<Runes>,
+}
+
+/// The runes a player wears in the running game, by id.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Runes {
+    pub primary_style: u32,
+    pub sub_style: u32,
+    /// The keystone and the five other runes of both styles.
+    pub runes: Vec<u32>,
+    /// The three shards, from the offense row down.
+    pub shards: Vec<u32>,
 }
 
 /// A line of the kill feed, from the local player's side. Their deaths are `LiveGame::my_deaths`.
@@ -310,6 +323,25 @@ struct RawActivePlayer {
     current_gold: f64,
     #[serde(default, deserialize_with = "lenient")]
     abilities: RawAbilities,
+    /// `None` when the game leaves the runes out or shapes them another way.
+    #[serde(default, deserialize_with = "lenient")]
+    full_runes: Option<RawRunes>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawRunes {
+    #[serde(default, deserialize_with = "each")]
+    general_runes: Vec<RawId>,
+    primary_rune_tree: RawId,
+    secondary_rune_tree: RawId,
+    #[serde(default, deserialize_with = "each")]
+    stat_runes: Vec<RawId>,
+}
+
+#[derive(Deserialize)]
+struct RawId {
+    id: u32,
 }
 
 #[derive(Deserialize, Default)]
@@ -533,7 +565,15 @@ pub fn read(data: &Value) -> Result<Snapshot, ParseError> {
         _ => None,
     });
     let abilities = raw.active_player.abilities;
+    let ids = |runes: &[RawId]| runes.iter().map(|r| r.id).collect();
+    let runes = raw.active_player.full_runes.map(|worn| Runes {
+        primary_style: worn.primary_rune_tree.id,
+        sub_style: worn.secondary_rune_tree.id,
+        runes: ids(&worn.general_runes),
+        shards: ids(&worn.stat_runes),
+    });
     let game = LiveGame {
+        runes,
         game_time: raw.game_data.game_time,
         champion: my_champion,
         position: role(&me.position),
@@ -1006,6 +1046,29 @@ mod tests {
         data["events"]["Events"].as_array_mut().unwrap().push(kill(1800.0, "Moi"));
         let named = parse(&data).unwrap().my_kills;
         assert_eq!((named.name.as_str(), named.each.len()), ("Moi", 4), "the game name as the game gives it");
+    }
+
+    #[test]
+    fn reads_the_runes_the_player_wears_when_the_game_names_them() {
+        assert_eq!(parse(&fixture("mid")).unwrap().runes, None, "a snapshot without them");
+
+        let rune = |id: u32| serde_json::json!({ "id": id, "displayName": "x", "rawDescription": "y" });
+        let general = [8112, 8126, 8138, 8135, 8226, 8237].map(rune);
+        let mut data = fixture("mid");
+        data["activePlayer"]["fullRunes"] = serde_json::json!({
+            "keystone": rune(8112),
+            "generalRunes": general,
+            "primaryRuneTree": rune(8100),
+            "secondaryRuneTree": rune(8200),
+            "statRunes": [{ "id": 5008 }, { "id": 5008 }, { "id": 5001 }],
+        });
+        let runes = parse(&data).unwrap().runes.unwrap();
+        assert_eq!((runes.primary_style, runes.sub_style), (8100, 8200));
+        assert_eq!(runes.runes, [8112, 8126, 8138, 8135, 8226, 8237]);
+        assert_eq!(runes.shards, [5008, 5008, 5001]);
+
+        data["activePlayer"]["fullRunes"] = serde_json::json!({ "generalRunes": "none" });
+        assert_eq!(parse(&data).unwrap().runes, None, "runes of another shape are left out, not the snapshot");
     }
 
     #[test]
