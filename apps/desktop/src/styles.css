@@ -133,14 +133,12 @@ img {
 
 /* Controls. */
 button,
-select,
 input,
 textarea {
   font: inherit;
   color: inherit;
 }
 button,
-select,
 input[type="search"],
 input[type="number"],
 input[type="text"],
@@ -168,13 +166,6 @@ button:disabled {
 input::placeholder,
 textarea::placeholder {
   color: var(--dim);
-}
-select {
-  padding-right: 28px;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%239c9eae' stroke-width='2'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
 }
 fieldset {
   border: 0;
@@ -569,9 +560,10 @@ footer {
 .play-button.ready_check {
   animation: answer 1s var(--ease) infinite alternate;
 }
+/* A match to answer: the blue steps a tone deeper and back, flat like every bar. */
 @keyframes answer {
   to {
-    box-shadow: 0 0 0 6px rgb(76 141 255 / 0.35);
+    background: color-mix(in srgb, var(--blue) 72%, var(--ground));
   }
 }
 .play-row .decline {
@@ -1079,7 +1071,7 @@ tbody tr:hover {
   height: 48px;
   font-size: 28px;
 }
-.tier-list .plate {
+.name-plate {
   position: relative;
   display: grid;
   grid-template-columns: 40px auto;
@@ -1090,7 +1082,7 @@ tbody tr:hover {
   text-transform: uppercase;
   line-height: 1;
 }
-.tier-list .plate img {
+.name-plate img {
   grid-row: span 2;
   background: var(--raise);
 }
@@ -2403,9 +2395,6 @@ tbody tr:hover {
 }
 .board-champion input[type="search"] {
   width: 180px;
-}
-.boards .role-tabs button:disabled {
-  opacity: 0.4;
 }
 .board-grid {
   display: grid;

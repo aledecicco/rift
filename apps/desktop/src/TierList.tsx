@@ -84,7 +84,7 @@ export function TierList(props: Props) {
                   <span class={["tier", row().tier ? `tier-${row().tier}` : "unsure"]}>{row().tier ?? "–"}</span>
                 </td>
                 <td>
-                  <div class="plate">
+                  <div class="name-plate">
                     <img
                       src={championIcon(props.catalog.version, row().champion.slug)}
                       alt=""
