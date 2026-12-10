@@ -53,6 +53,18 @@ describe("recordLine", () => {
     expect(recordLine(game({ skin: 7 }), null, null, catalog).skin, "the skin the player wore").toBe(7);
   });
 
+  test("shows the badges the game itself proved until Riot's record of it comes", () => {
+    const immortal = { id: "immortal", title: "Immortal", description: "Never died in a game of 20 minutes or more" };
+    const proved = game({ badges: [immortal] });
+    expect(recordLine(proved, null, null, catalog).badges).toEqual([immortal]);
+    expect(recordLine(proved, timeline({ badges: null }), null, catalog).badges, "a timeline without badges").toEqual([
+      immortal,
+    ]);
+    expect(recordLine(proved, timeline({ badges: [penta] }), null, catalog).badges, "Riot's record wins").toEqual([
+      penta,
+    ]);
+  });
+
   test("takes the score and level from the scoreboard the game showed at its end", () => {
     const t = timeline({ me: [{ ...minute(14), level: 12 }], events: events("kill", 3, 1) });
     const line = recordLine(game({ teams: scoreboard(), deaths: [death()] }), t, null, catalog);

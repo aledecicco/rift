@@ -494,6 +494,11 @@ export interface GameRecord {
    * before Rift kept them.
    */
   teams: [ScoreTeam, ScoreTeam] | null;
+  /**
+   * The badges the game itself proved as it was played, the few its scoreboard and kill feed can
+   * show; null for games recorded before Rift read them.
+   */
+  badges: Badge[] | null;
 }
 
 /** One side of a recorded game's scoreboard, top to support. */

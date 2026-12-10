@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use lcu::identity::Identity;
 use lcu::live::{Kills, LiveGame};
 use lcu::scoreboard::Teams;
-use rift_types::Role;
+use rift_types::badges::{self, Feats};
+use rift_types::{Badge, Role};
 use serde::{Deserialize, Serialize};
 
 use crate::clear::{ClearTimer, Respawn, Split, full_clear};
@@ -67,6 +68,10 @@ pub struct GameRecord {
     /// record of the game. `None` for games recorded before Rift kept them.
     #[serde(default)]
     pub kills: Option<Kills>,
+    /// The badges the game itself proved as it was played (`rift_types::badges::PROVABLE`), in the
+    /// order badges show. `None` for games recorded before Rift read them.
+    #[serde(default)]
+    pub badges: Option<Vec<Badge>>,
 }
 
 impl GameRecord {
@@ -128,6 +133,7 @@ pub struct Tape {
     clear: ClearTimer,
     teams: Option<Teams>,
     kills: Option<Kills>,
+    feats: Feats,
 }
 
 impl Tape {
@@ -175,6 +181,7 @@ impl Tape {
         self.won = game.won.or(self.won);
         self.teams = Some(game.teams.clone());
         self.kills = Some(game.my_kills.clone());
+        self.feats = fold(self.feats, game.feats);
     }
 
     /// The game as kept, or `None` for a remake or a tape that saw no game.
@@ -202,7 +209,24 @@ impl Tape {
             player: ended.player,
             teams: self.teams,
             kills: self.kills,
+            badges: Some(badges::proven(&Feats { won: self.won == Some(true), seconds, ..self.feats })),
         })
+    }
+}
+
+/// The game's feats so far with a later snapshot's. The kill feed starts over when the game is
+/// rejoined, so what it proved stays proved; the scoreboard's worst deficit stays the worst.
+fn fold(so_far: Feats, now: Feats) -> Feats {
+    Feats {
+        won: now.won,
+        deaths: now.deaths,
+        seconds: now.seconds,
+        pentas: so_far.pentas.max(now.pentas),
+        kill_deficit: so_far.kill_deficit.max(now.kill_deficit),
+        lost_inhibitor: so_far.lost_inhibitor || now.lost_inhibitor,
+        smiteless_steals: so_far.smiteless_steals.max(now.smiteless_steals),
+        solo_barons: so_far.solo_barons.max(now.solo_barons),
+        assist_runs: so_far.assist_runs.max(now.assist_runs),
     }
 }
 
@@ -328,13 +352,16 @@ pub mod tests {
     }
 
     fn snapshot(seconds: f64, cs: u32, deaths: Vec<DeathEvent>) -> LiveGame {
+        let died = u32::try_from(deaths.len()).unwrap();
         LiveGame {
             game_time: seconds,
             champion: "Ahri".into(),
             position: Some(Role::Middle),
             level: 9,
             creep_score: cs,
+            deaths: died,
             current_gold: 1450,
+            feats: Feats { deaths: died, ..Feats::default() },
             my_deaths: deaths,
             players: vec![
                 player("Ahri", Role::Middle, true),
@@ -398,6 +425,26 @@ pub mod tests {
         tape.update(&game);
 
         assert_eq!(tape.finish(Ended { at: 1, ..Ended::default() }).unwrap().skin, Some(14));
+    }
+
+    #[test]
+    fn a_tape_keeps_the_badges_the_game_proved_even_after_a_rejoin() {
+        assert_eq!(played(20, 7).badges, Some(vec![]), "a game that proved none");
+
+        let mut tape = Tape::default();
+        let mut game = snapshot(600.0, 60, vec![]);
+        game.feats = Feats { pentas: 1, kill_deficit: 16, ..Feats::default() };
+        tape.update(&game);
+        // Rejoined: the kill feed starts over, and the team has caught up.
+        game.game_time = 1_500.0;
+        game.feats = Feats { kill_deficit: 2, ..Feats::default() };
+        game.won = Some(true);
+        tape.update(&game);
+
+        let badges = tape.finish(Ended { at: 1, ..Ended::default() }).unwrap().badges.unwrap();
+        let ids: Vec<_> = badges.iter().map(|b| b.id.as_str()).collect();
+        assert_eq!(ids, ["penta", "immortal", "kill-deficit"]);
+        assert_eq!(badges[0].title, "Penta");
     }
 
     #[test]

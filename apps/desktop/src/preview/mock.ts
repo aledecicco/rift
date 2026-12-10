@@ -136,6 +136,8 @@ function games(now: number, justEnded: boolean): GameRecord[] {
       first_clear: jungle ? [92, 118, 141, 168, 195, 221] : [],
       player: { puuid: "puuid-me", region: "EUW1" },
       teams: null,
+      // What the game itself proved: the newest game kept its Immortal and Penta.
+      badges: i === 0 ? [BADGES.penta, ...(deaths.length === 0 && seconds >= 1200 ? [BADGES.immortal] : [])] : [],
     });
   }
   return out;
@@ -210,6 +212,8 @@ function history(now: number): GameRecord[] {
           first_clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
           player: { puuid: "puuid-me", region: "EUW1" },
           teams: null,
+          // Recorded before Rift read badges from the game.
+          badges: null,
         };
         start = game.ended_at + 5 * 60_000;
         return game;
@@ -939,7 +943,10 @@ export async function installPreview() {
           return r?.teams ? recordedTeams(r, catalog, now) : null;
         }
         case "timelines":
-          return { available: true, games: timelines(catalog, records), missing: 1 };
+          // Riot's timelines come through the Rift server.
+          return online
+            ? { available: true, games: timelines(catalog, records), missing: 1 }
+            : { available: false, games: [], missing: 0 };
         case "goals":
           return goals;
         case "set_goal":

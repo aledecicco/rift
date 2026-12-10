@@ -1,7 +1,10 @@
 //! Badges: rare things a player did in a game, read from match-v5's record of it, mostly its
 //! challenges. The thresholds are where each one starts to be rare; they are tuning, not checks.
+//! Names, descriptions and the badges the desktop app also proves from the game itself live in
+//! [`rift_types::badges`].
 
 use rift_types::Badge;
+use rift_types::badges::{self as kinds, Feats, Kind};
 use serde_json::{Map, Value};
 
 /// One player's numbers in one game, as match-v5 records them.
@@ -25,6 +28,23 @@ impl Stats<'_> {
     /// Every ping of every kind.
     fn pings(&self) -> f64 {
         self.fields.iter().filter(|(k, _)| k.ends_with("Pings")).filter_map(|(_, v)| v.as_f64()).sum()
+    }
+
+    /// The numbers the desktop app also reads from the game itself.
+    fn feats(&self) -> Feats {
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "counts and seconds are small")]
+        let count = |n: f64| n.max(0.0) as u32;
+        Feats {
+            won: self.win,
+            deaths: count(self.field("deaths")),
+            seconds: count(self.field("timePlayed")),
+            pentas: count(self.field("pentaKills")),
+            kill_deficit: count(self.challenge("maxKillDeficit")),
+            lost_inhibitor: self.challenge("lostAnInhibitor") >= 1.0,
+            smiteless_steals: count(self.challenge("epicMonsterStolenWithoutSmite")),
+            solo_barons: count(self.challenge("soloBaronKills")),
+            assist_runs: count(self.challenge("12AssistStreakCount")),
+        }
     }
 }
 
@@ -50,82 +70,44 @@ impl Rule {
     }
 }
 
-const fn rule(id: &'static str, title: &'static str, description: &'static str, earned: fn(&Stats) -> bool) -> Rule {
-    Rule { id, title, description, earned }
+const fn rule(kind: Kind, earned: fn(&Stats) -> bool) -> Rule {
+    Rule { id: kind.id, title: kind.title, description: kind.description, earned }
 }
 
 /// Every badge, in the order they show.
 pub const RULES: &[Rule] = &[
-    rule("penta", "Penta", "A pentakill", |s| s.field("pentaKills") >= 1.0),
-    rule("one-hp", "1 HP Club", "Lived through a fight on single-digit health", |s| {
-        s.challenge("survivedSingleDigitHpCount") >= 1.0
-    }),
-    rule("main-character", "Main Character", "Took damage from the whole enemy team, got a kill, and lived", |s| {
-        s.challenge("killedChampTookFullTeamDamageSurvived") >= 1.0
-    }),
-    rule("unstoppable", "Unstoppable", "Lived through three crowd control effects in one fight", |s| {
-        s.challenge("survivedThreeImmobilizesInFight") >= 1.0
-    }),
-    rule("immortal", "Immortal", "Never died in a game of 20 minutes or more", |s| {
-        s.field("deaths") == 0.0 && s.field("timePlayed") >= 1200.0
-    }),
-    rule("gray-screen", "Gray Screen Enjoyer", "Spent a quarter of the game dead", |s| {
+    rule(kinds::PENTA, |s| kinds::earns(&s.feats(), kinds::PENTA)),
+    rule(kinds::ONE_HP, |s| s.challenge("survivedSingleDigitHpCount") >= 1.0),
+    rule(kinds::MAIN_CHARACTER, |s| s.challenge("killedChampTookFullTeamDamageSurvived") >= 1.0),
+    rule(kinds::UNSTOPPABLE, |s| s.challenge("survivedThreeImmobilizesInFight") >= 1.0),
+    rule(kinds::IMMORTAL, |s| kinds::earns(&s.feats(), kinds::IMMORTAL)),
+    rule(kinds::GRAY_SCREEN, |s| {
         s.field("timePlayed") > 0.0 && s.field("totalTimeSpentDead") >= s.field("timePlayed") / 4.0
     }),
-    rule("matrix", "Matrix", "Dodged 10 skillshots at the last moment", |s| {
-        s.challenge("dodgeSkillShotsSmallWindow") >= 10.0
-    }),
-    rule("one-button", "One Button", "A multikill with a single spell", |s| s.challenge("multiKillOneSpell") >= 1.0),
-    rule("flash-forward", "Flash Forward", "A multikill right after an aggressive Flash", |s| {
-        s.challenge("multikillsAfterAggressiveFlash") >= 1.0
-    }),
-    rule("delivery", "Delivery Service", "Knocked an enemy into your team, and they died", |s| {
-        s.challenge("knockEnemyIntoTeamAndKill") >= 1.0
-    }),
-    rule("one-v-x", "1vX", "Three kills while outnumbered", |s| s.challenge("outnumberedKills") >= 3.0),
-    rule("level-1", "Level 1 Menace", "A takedown before the jungle camps spawned", |s| {
-        s.challenge("takedownsBeforeJungleMinionSpawn") >= 1.0
-    }),
-    rule("fountain", "Fountain Diver", "A takedown in the enemy fountain", |s| {
-        s.challenge("takedownsInEnemyFountain") >= 1.0
-    }),
-    rule("smiteless", "Smiteless", "Stole an epic monster without Smite", |s| {
-        s.challenge("epicMonsterStolenWithoutSmite") >= 1.0
-    }),
-    rule("solo-baron", "Solo Baron", "Killed Baron alone", |s| s.challenge("soloBaronKills") >= 1.0),
-    rule("backdoor", "Backdoor", "Killed the Nexus while outnumbered", |s| s.challenge("outnumberedNexusKill") >= 1.0),
-    rule("open-nexus", "Open Nexus, Still Won", "Won after your Nexus was open", |s| {
-        s.win && s.challenge("hadOpenNexus") >= 1.0
-    }),
-    rule("kill-deficit", "Down 15, Still Won", "Won after trailing by 15 kills", |s| {
-        s.win && s.challenge("maxKillDeficit") >= 15.0
-    }),
-    rule("lost-inhibitor", "Lost an Inhibitor, Still Won", "Won after losing an inhibitor", |s| {
-        s.win && s.challenge("lostAnInhibitor") >= 1.0
-    }),
-    rule("four-v-five", "4v5 Victory", "Won with a teammate away", |s| s.win && s.challenge("hadAfkTeammate") >= 1.0),
-    rule("dance", "Dance Partner", "Danced with the Rift Herald", |s| s.challenge("dancedWithRiftHerald") >= 1.0),
-    rule("ninja-recall", "Ninja Recall", "Recalled unseen five times", |s| s.challenge("unseenRecalls") >= 5.0),
-    rule("plant-yeet", "Plant Yeet", "Used a Blast Cone to jump away from an enemy", |s| {
-        s.challenge("blastConeOppositeOpponentCount") >= 1.0
-    }),
-    rule("wave-eater", "Wave Eater", "Killed 20 minions in 3 seconds", |s| {
-        s.challenge("twentyMinionsIn3SecondsCount") >= 1.0
-    }),
-    rule("turret-hugger", "Turret Hugger", "Three kills under your own turret", |s| {
-        s.challenge("killsUnderOwnTurret") >= 3.0
-    }),
-    rule("thief", "Thief", "Stole two enemy buffs", |s| s.challenge("buffsStolen") >= 2.0),
-    rule("mejais", "Full Mejai's", "Fully stacked Mejai's Soulstealer in time", |s| {
-        s.challenge("mejaisFullStackInTime") >= 1.0
-    }),
-    rule("assist-machine", "Assist Machine", "12 assists in a row without dying", |s| {
-        s.challenge("12AssistStreakCount") >= 1.0
-    }),
-    rule("sweeper", "Sweeper", "Cleared three wards with one Oracle Lens sweep", |s| {
-        s.challenge("threeWardsOneSweeperCount") >= 1.0
-    }),
-    rule("ping-spammer", "Ping Spammer", "Pinged 150 times", |s| s.pings() >= 150.0),
+    rule(kinds::MATRIX, |s| s.challenge("dodgeSkillShotsSmallWindow") >= 10.0),
+    rule(kinds::ONE_BUTTON, |s| s.challenge("multiKillOneSpell") >= 1.0),
+    rule(kinds::FLASH_FORWARD, |s| s.challenge("multikillsAfterAggressiveFlash") >= 1.0),
+    rule(kinds::DELIVERY, |s| s.challenge("knockEnemyIntoTeamAndKill") >= 1.0),
+    rule(kinds::ONE_V_X, |s| s.challenge("outnumberedKills") >= 3.0),
+    rule(kinds::LEVEL_1, |s| s.challenge("takedownsBeforeJungleMinionSpawn") >= 1.0),
+    rule(kinds::FOUNTAIN, |s| s.challenge("takedownsInEnemyFountain") >= 1.0),
+    rule(kinds::SMITELESS, |s| kinds::earns(&s.feats(), kinds::SMITELESS)),
+    rule(kinds::SOLO_BARON, |s| kinds::earns(&s.feats(), kinds::SOLO_BARON)),
+    rule(kinds::BACKDOOR, |s| s.challenge("outnumberedNexusKill") >= 1.0),
+    rule(kinds::OPEN_NEXUS, |s| s.win && s.challenge("hadOpenNexus") >= 1.0),
+    rule(kinds::KILL_DEFICIT, |s| kinds::earns(&s.feats(), kinds::KILL_DEFICIT)),
+    rule(kinds::LOST_INHIBITOR, |s| kinds::earns(&s.feats(), kinds::LOST_INHIBITOR)),
+    rule(kinds::FOUR_V_FIVE, |s| s.win && s.challenge("hadAfkTeammate") >= 1.0),
+    rule(kinds::DANCE, |s| s.challenge("dancedWithRiftHerald") >= 1.0),
+    rule(kinds::NINJA_RECALL, |s| s.challenge("unseenRecalls") >= 5.0),
+    rule(kinds::PLANT_YEET, |s| s.challenge("blastConeOppositeOpponentCount") >= 1.0),
+    rule(kinds::WAVE_EATER, |s| s.challenge("twentyMinionsIn3SecondsCount") >= 1.0),
+    rule(kinds::TURRET_HUGGER, |s| s.challenge("killsUnderOwnTurret") >= 3.0),
+    rule(kinds::THIEF, |s| s.challenge("buffsStolen") >= 2.0),
+    rule(kinds::MEJAIS, |s| s.challenge("mejaisFullStackInTime") >= 1.0),
+    rule(kinds::ASSIST_MACHINE, |s| kinds::earns(&s.feats(), kinds::ASSIST_MACHINE)),
+    rule(kinds::SWEEPER, |s| s.challenge("threeWardsOneSweeperCount") >= 1.0),
+    rule(kinds::PING_SPAMMER, |s| s.pings() >= 150.0),
 ];
 
 /// The badges a game earned, in [`RULES`] order.
@@ -166,6 +148,27 @@ mod tests {
         let dead = json!({ "deaths": 9, "timePlayed": 1600, "totalTimeSpentDead": 400 });
         assert_eq!(ids(&dead, &json!({}), false), ["gray-screen"]);
         assert_eq!(ids(&json!({}), &json!({}), true), Vec::<&str>::new(), "no time played");
+    }
+
+    /// The badges the desktop app also proves from the game read Riot's names at the same
+    /// thresholds, so a game earns them the same from either.
+    #[test]
+    fn the_badges_the_app_proves_too_read_riots_numbers_at_the_shared_thresholds() {
+        let at = |deficit: u32, streaks: u32, seconds: u32| {
+            let fields = json!({ "deaths": 0, "timePlayed": seconds, "pentaKills": 1 });
+            let challenges = json!({
+                "maxKillDeficit": deficit, "lostAnInhibitor": 1, "epicMonsterStolenWithoutSmite": 1,
+                "soloBaronKills": 1, "12AssistStreakCount": streaks
+            });
+            ids(&fields, &challenges, true)
+        };
+        let shared: Vec<&str> = kinds::PROVABLE.iter().map(|(kind, _)| kind.id).collect();
+        assert_eq!(at(kinds::KILLS_DOWN, 1, kinds::IMMORTAL_SECONDS), shared);
+        assert_eq!(
+            at(kinds::KILLS_DOWN - 1, 0, kinds::IMMORTAL_SECONDS - 1),
+            ["penta", "smiteless", "solo-baron", "lost-inhibitor"]
+        );
+        assert!(shared.iter().all(|id| RULES.iter().any(|r| r.id == *id)));
     }
 
     #[test]

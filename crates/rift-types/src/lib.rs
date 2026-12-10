@@ -1,4 +1,6 @@
-//! Wire types shared by the desktop app and the stats server.
+//! Wire types shared by the desktop app and the stats server, and the badges both award.
+
+pub mod badges;
 
 use serde::{Deserialize, Serialize};
 
