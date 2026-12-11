@@ -13,3 +13,4 @@ fixtures-inbox/
 *.db
 *.db-wal
 *.db-shm
+_site

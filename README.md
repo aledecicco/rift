@@ -123,6 +123,7 @@ Every change lands through a pull request, and `frontend`, `rust`, `build` and `
 | `crates/rift-types` | Wire types shared by the app and the server |
 | `crates/lcu` | Reading the League client and the live game API |
 | `tools/kit-survey` | Reads every champion's abilities for a patch and reports what Rift could work out |
+| `site` | The website: one page, plus the privacy policy and terms built from `PRIVACY.md` and `TERMS.md` by `site/build.py` |
 | `scripts` | The policy check, the release bot's token helper, and `rift-dev`, which runs Rift on your development key |
 
 [PLAN.md](PLAN.md) has the data sources, the Riot policy review behind each feature, and the build order.
@@ -161,6 +162,6 @@ On Linux or macOS, `scripts/rift-dev.sh [platform]` does the same from a checkou
 
 ## License
 
-[AGPL-3.0](LICENSE).
+[AGPL-3.0](LICENSE). See also the [privacy policy](PRIVACY.md), the [terms of use](TERMS.md), [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
