@@ -14,7 +14,6 @@
                 {
                     "name": "HUD",
                     "settings": [
-                        { "name": "GlobalScale", "value": "0.9000" },
                         { "name": "MinimapScale", "value": "1.2000" }
                     ]
                 }

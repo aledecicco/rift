@@ -254,14 +254,15 @@ impl AppState {
             let benchmark = self.benchmark(&game.champion, role, RankFilter::default()).await.ok().flatten();
             *cached = Some((game.champion.clone(), role, build, benchmark));
         }
-        let name = self.champion(&game.champion).await?.name;
+        let champion = self.champion(&game.champion).await?;
+        let (name, free_ranks) = (&champion.name, champion.free_ranks());
         let catalog = self.catalog().await?;
         let store = &self.game_data().await?.items;
         let named = |slug: &str| {
             catalog.champions.iter().find(|c| c.slug == slug).map_or_else(|| slug.to_owned(), |c| c.name.clone())
         };
         Ok(cached.as_ref().map(|(_, _, build, benchmark)| {
-            overlay::derive(game, &catalog.version, &name, build, store, benchmark.as_ref())
+            overlay::derive(game, &catalog.version, name, free_ranks, build, store, benchmark.as_ref())
                 .seen(game, seen, store, named)
         }))
     }

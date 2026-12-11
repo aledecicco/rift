@@ -116,6 +116,21 @@ pub struct Spell {
     /// The in-game tooltip with its markup, which names the damage the ability deals.
     #[serde(skip)]
     pub tooltip: String,
+    /// How many ranks the spell has. 0 when Riot's data does not say.
+    #[serde(skip)]
+    pub max_rank: u8,
+}
+
+impl ChampionDetail {
+    /// The ranks of the ultimate the champion has without spending a point on them. An ultimate
+    /// takes a point at levels 6, 11 and 16, so three ranks. Riot's data gives four to the ones
+    /// that start with a rank at level 1 (Elise, Karma, Nidalee), and one to the one that starts
+    /// with its only rank (Jayce). An R with more is an ability like the others (Udyr).
+    #[must_use]
+    pub fn free_ranks(&self) -> u8 {
+        let ultimate = self.spells.iter().find(|s| s.key == Ability::R).map_or(0, |s| s.max_rank);
+        u8::from(matches!(ultimate, 1 | 4))
+    }
 }
 
 #[derive(Deserialize)]
@@ -164,6 +179,8 @@ struct RawSpell {
     image: RawImage,
     #[serde(default)]
     tooltip: String,
+    #[serde(default)]
+    maxrank: u8,
 }
 
 #[derive(Deserialize)]
@@ -217,6 +234,7 @@ pub async fn fetch_champion(
                 range: Some(s.range_burn).filter(|r| r != "self" && r != "0"),
                 image: s.image.full,
                 tooltip: s.tooltip,
+                max_rank: s.maxrank,
             })
             .collect(),
         skins: Skins(raw.skins.iter().map(|s| (s.num, s.parent_skin.unwrap_or(s.num))).collect()),
@@ -671,6 +689,13 @@ pub mod tests {
         let ahri = fetch_champion(&reqwest::Client::new(), &server.uri(), "16.23.1", "Ahri").await.unwrap();
 
         assert_eq!(ahri.id, ChampionId(103));
+        // An ultimate takes three points; a fourth rank, or an only one, came free at level 1.
+        let free = |ultimate: u8| {
+            let mut champion = ahri.clone();
+            champion.spells[3].max_rank = ultimate;
+            champion.free_ranks()
+        };
+        assert_eq!([3, 4, 1, 6, 0].map(free), [0, 1, 1, 0, 0], "Ahri, Elise, Jayce, Udyr, unknown");
         assert_eq!(ahri.blurb, "A fox-like vastaya.");
         assert_eq!(ahri.resource, "Mana");
         assert_eq!(
