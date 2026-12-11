@@ -9,6 +9,7 @@ mod client;
 mod clips;
 mod ddragon;
 mod diag;
+mod duel;
 mod game;
 mod game_cfg;
 mod goals;
@@ -55,6 +56,13 @@ pub enum Error {
     Malformed(&'static str),
     #[error("update: {0}")]
     Updater(#[from] tauri_plugin_updater::Error),
+    /// The Rift server said no, in words for the player.
+    #[error("{0}")]
+    Refused(String),
+    #[error("sign in with Riot to duel")]
+    NotSignedIn,
+    #[error("duels need the Rift server, which this build is not connected to")]
+    NoServer,
     #[error("no update to install; check for one first")]
     NoPendingUpdate,
     #[error("the League client is not running")]
@@ -1133,6 +1141,183 @@ async fn history_teams(
     state.own_history_teams(&rest, &match_id).await
 }
 
+/// How often the app asks the server about the player's duels. Asking is also how the server
+/// knows the player is there to be challenged.
+const DUEL_EVERY: Duration = Duration::from_secs(3);
+
+/// Follows the signed-in player's duels: asks the server, plays the duel that is on, and tells
+/// the window. A challenge that has just arrived asks for the player's attention, wherever Rift is.
+fn follow_duels(handle: tauri::AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        // The game presents Riot's self-signed certificate, on 127.0.0.1 only.
+        let Ok(game_http) =
+            reqwest::Client::builder().danger_accept_invalid_certs(true).timeout(Duration::from_secs(2)).build()
+        else {
+            return;
+        };
+        let mut known: HashSet<String> = HashSet::new();
+        let mut throttle = diag::Throttle::new(diag::EVERY);
+        loop {
+            tokio::time::sleep(DUEL_EVERY).await;
+            let state = handle.state::<AppState>();
+            let arena = handle.state::<duel::Arena>();
+            let accounts = handle.state::<account::Accounts>();
+            let (Some(base_url), Some(token), Some(account)) =
+                (state.profiles.base_url(), accounts.token(), accounts.account())
+            else {
+                if arena.latest().is_some() {
+                    arena.clear();
+                    let _ = handle.emit_to("main", "duels", None::<duel::View>);
+                }
+                continue;
+            };
+            // The client plays the duel only when it is signed in to the same account as Rift.
+            let mut rest = client_rest().await.ok();
+            if let Some(client) = &rest {
+                match lcu::identity::me(client).await {
+                    Ok(Some(me)) if me.puuid == account.puuid => arena.set_region(me.region),
+                    _ => rest = None,
+                }
+            }
+            let Some(region) = arena.region() else { continue };
+            let playing = arena.latest().is_some_and(|v| v.home.active.is_some());
+            let game: Option<serde_json::Value> = if playing && rest.is_some() {
+                match game_http.get(lcu::live::ALL_GAME_DATA_URL).send().await {
+                    Ok(response) => response.json().await.ok(),
+                    Err(_) => None,
+                }
+            } else {
+                None
+            };
+            let catalog = state.catalog().await.ok();
+            let champion =
+                |slug: &str| catalog.and_then(|c| c.champions.iter().find(|ch| ch.slug == slug).map(|ch| ch.id));
+            let server = duel::Server { http: &state.http, base_url, token: &token, region };
+            match arena.step(&server, &account.puuid, rest.as_ref(), game.as_ref(), champion).await {
+                Ok(view) => {
+                    let arrived = view.home.incoming.iter().any(|d| !known.contains(&d.id));
+                    known = view.home.incoming.iter().map(|d| d.id.clone()).collect();
+                    if arrived && let Some(window) = handle.get_webview_window("main") {
+                        let _ = window.unminimize();
+                        let _ = window.request_user_attention(Some(tauri::UserAttentionType::Critical));
+                    }
+                    let _ = handle.emit_to("main", "duels", Some(view));
+                }
+                Err(e) => throttle.warn(&format!("duels: {e}")),
+            }
+        }
+    });
+}
+
+/// The Rift server as the signed-in player, or why duels cannot be asked about.
+fn duel_server<'a>(state: &'a AppState, arena: &duel::Arena, token: &'a str) -> Result<duel::Server<'a>, Error> {
+    let base_url = state.profiles.base_url().ok_or(Error::NoServer)?;
+    let region = arena.region().ok_or(Error::ClientNotRunning)?;
+    Ok(duel::Server { http: &state.http, base_url, token, region })
+}
+
+/// What the last look at the server showed of the player's duels; null when signed out or
+/// without a server.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn duel_view(arena: tauri::State<'_, duel::Arena>) -> Option<duel::View> {
+    arena.latest()
+}
+
+/// Challenges the player `opponent` to a duel on `terms`.
+#[tauri::command]
+async fn duel_challenge(
+    state: tauri::State<'_, AppState>,
+    arena: tauri::State<'_, duel::Arena>,
+    accounts: tauri::State<'_, account::Accounts>,
+    opponent: String,
+    terms: rift_types::DuelTerms,
+) -> Result<rift_types::Duel, Error> {
+    let token = accounts.token().ok_or(Error::NotSignedIn)?;
+    duel_server(&state, &arena, &token)?.challenge(&rift_types::DuelChallenge { opponent, terms }).await
+}
+
+/// Answers the challenge `id`: `accept`, `decline`, or `cancel` for the player's own.
+#[tauri::command]
+async fn duel_answer(
+    state: tauri::State<'_, AppState>,
+    arena: tauri::State<'_, duel::Arena>,
+    accounts: tauri::State<'_, account::Accounts>,
+    id: String,
+    answer: String,
+) -> Result<rift_types::Duel, Error> {
+    let token = accounts.token().ok_or(Error::NotSignedIn)?;
+    if !["accept", "decline", "cancel"].contains(&answer.as_str()) {
+        return Err(Error::Malformed("no such answer"));
+    }
+    duel_server(&state, &arena, &token)?.answer(&id, &answer).await
+}
+
+/// Waits in the duel queue, or leaves it.
+#[tauri::command]
+async fn duel_queue(
+    state: tauri::State<'_, AppState>,
+    arena: tauri::State<'_, duel::Arena>,
+    accounts: tauri::State<'_, account::Accounts>,
+    wait: bool,
+) -> Result<(), Error> {
+    let token = accounts.token().ok_or(Error::NotSignedIn)?;
+    duel_server(&state, &arena, &token)?.queue(wait).await
+}
+
+/// The duel ladder of the player's region, or the world's.
+#[tauri::command]
+async fn duel_ladder(
+    state: tauri::State<'_, AppState>,
+    arena: tauri::State<'_, duel::Arena>,
+    accounts: tauri::State<'_, account::Accounts>,
+    world: bool,
+) -> Result<rift_types::DuelLadder, Error> {
+    let token = accounts.token().ok_or(Error::NotSignedIn)?;
+    duel_server(&state, &arena, &token)?.ladder(world).await
+}
+
+/// The enemy who played the player's role in a game, to challenge after it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct DuelTarget {
+    player: rift_types::DuelPlayer,
+    /// What they played, and what the player did.
+    champion: ChampionId,
+    mine: ChampionId,
+    presence: rift_types::DuelPresence,
+}
+
+/// Who the player can challenge after game `game_id`: the enemy in their role, when that player
+/// is on Rift. Null when the game names no such enemy, or duels cannot be asked about.
+#[tauri::command]
+async fn duel_target(
+    state: tauri::State<'_, AppState>,
+    arena: tauri::State<'_, duel::Arena>,
+    accounts: tauri::State<'_, account::Accounts>,
+    game_id: u64,
+) -> Result<Option<DuelTarget>, Error> {
+    let (Some(token), Some(account)) = (accounts.token(), accounts.account()) else { return Ok(None) };
+    let Ok(server) = duel_server(&state, &arena, &token) else { return Ok(None) };
+    let Ok(rest) = client_rest().await else { return Ok(None) };
+    let Some(game) = lcu::match_history::game(&rest, game_id).await? else { return Ok(None) };
+    let Some((mine, theirs)) = lcu::match_history::laners(&game, &account.puuid) else { return Ok(None) };
+    let presence = server.presence(&theirs.puuid).await?;
+    Ok(Some(DuelTarget {
+        player: rift_types::DuelPlayer { puuid: theirs.puuid, name: theirs.name },
+        champion: theirs.champion,
+        mine: mine.champion,
+        presence,
+    }))
+}
+
+/// The runes of the page the player has selected in the client, to set a duel to; empty without
+/// a client.
+#[tauri::command]
+async fn duel_runes() -> Vec<u32> {
+    let Ok(rest) = client_rest().await else { return Vec::new() };
+    lcu::duel::current_runes(&rest).await.unwrap_or_default()
+}
+
 /// The groups the player keeps queuing with, from every game the client's match history has
 /// shown the app; the games it lists now are read first when the client is there.
 #[tauri::command]
@@ -1557,6 +1742,8 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     let data_dir = app.path().app_data_dir()?;
     app.manage(Goals::open(goals::book_path(&data_dir)));
     app.manage(groups::Store::open(groups::book_path(&data_dir)));
+    app.manage(duel::Arena::default());
+    follow_duels(app.handle().clone());
     app.manage(GameLog::open(history::history_path(&data_dir)));
     app.manage(timelines::Store::new(&data_dir));
     app.manage(account::Accounts::open(account::account_path(&data_dir)));
@@ -1656,6 +1843,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             goals,
             groups,
             name_group,
+            duel_view,
+            duel_challenge,
+            duel_answer,
+            duel_queue,
+            duel_ladder,
+            duel_target,
+            duel_runes,
             set_goal,
             lane_levels,
             level_six,

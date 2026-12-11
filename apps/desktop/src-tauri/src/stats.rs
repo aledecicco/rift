@@ -37,6 +37,14 @@ impl StatsSource {
         }
     }
 
+    /// Where the server answers; `None` on mock data.
+    pub fn base_url(&self) -> Option<&str> {
+        match self {
+            Self::Remote { base_url } => Some(base_url),
+            Self::Mock => None,
+        }
+    }
+
     pub fn is_mock(&self) -> bool {
         matches!(self, Self::Mock)
     }
