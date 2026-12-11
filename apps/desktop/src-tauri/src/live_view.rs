@@ -181,7 +181,7 @@ impl Screen {
         built.sort_by_key(|b| b.at);
         let (path, next) = plan.and_then(|p| p.build.as_ref()).map_or_else(Default::default, |build| {
             let own = LiveGame { items: self.held.iter().map(|&(id, _)| id).collect(), ..game.clone() };
-            let shown = overlay::derive(&own, "", "", build, store, None);
+            let shown = overlay::derive(&own, "", "", 0, build, store, None);
             let path = shown
                 .items
                 .into_iter()

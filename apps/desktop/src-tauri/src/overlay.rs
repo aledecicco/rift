@@ -290,12 +290,14 @@ pub struct Part {
     pub affordable: bool,
 }
 
-/// `store` is every item in the shop, by ID, to price the next item's components.
+/// `store` is every item in the shop, by ID, to price the next item's components. `free_ranks` is
+/// how many ranks of the ultimate the champion has without spending a point.
 #[must_use]
 pub fn derive(
     game: &LiveGame,
     version: &str,
     champion: &str,
+    free_ranks: u8,
     build: &BuildView,
     store: &BTreeMap<u32, Item>,
     benchmark: Option<&Benchmark>,
@@ -309,7 +311,7 @@ pub fn derive(
         role: build.role,
         time: crate::live_view::whole(game.game_time),
         cs_per_minute: game.cs_per_minute(),
-        next_skill: next_skill(&main.skill_order, game.ranks, game.level),
+        next_skill: next_skill(&main.skill_order, game.ranks, game.level, free_ranks),
         skill_order: main.skill_order.clone(),
         items,
         next_item,
@@ -382,12 +384,18 @@ fn shop_price(id: u32, held: &mut Vec<u32>, store: &BTreeMap<u32, Item>) -> Opti
 
 /// The first point of `order` the player has not spent. A player who strays from the order keeps
 /// getting the build's next point for each skill, so one early mistake does not stall the advice.
-fn next_skill(order: &[Ability], ranks: [u8; 4], level: u8) -> Option<NextSkill> {
+/// A point waits for it now only while the player has one unspent: fewer points spent than levels
+/// gained. Spending it on another skill than the one named uses it up all the same. `free_ranks`
+/// of the ultimate came without a point, so they count as neither spent nor planned.
+fn next_skill(order: &[Ability], mut ranks: [u8; 4], level: u8, free_ranks: u8) -> Option<NextSkill> {
+    let ultimate = &mut ranks[Ability::R as usize];
+    *ultimate = ultimate.saturating_sub(free_ranks);
+    let spent: u32 = ranks.iter().map(|&r| u32::from(r)).sum();
+    let now = spent < u32::from(level);
     let mut planned = [0u8; 4];
-    order.iter().enumerate().find_map(|(i, &ability)| {
+    order.iter().find_map(|&ability| {
         planned[ability as usize] += 1;
-        (planned[ability as usize] > ranks[ability as usize])
-            .then(|| NextSkill { ability, now: i < usize::from(level) })
+        (planned[ability as usize] > ranks[ability as usize]).then_some(NextSkill { ability, now })
     })
 }
 
@@ -424,20 +432,43 @@ mod tests {
     #[test]
     fn follows_the_skill_order_one_point_at_a_time() {
         let order = [Q, W, E, Q, Q, R];
-        assert_eq!(next_skill(&order, [0, 0, 0, 0], 1), Some(NextSkill { ability: Q, now: true }));
-        assert_eq!(next_skill(&order, [1, 0, 0, 0], 1), Some(NextSkill { ability: W, now: false }), "for level 2");
-        assert_eq!(next_skill(&order, [2, 1, 1, 0], 5), Some(NextSkill { ability: Q, now: true }));
-        assert_eq!(next_skill(&order, [3, 1, 1, 0], 6), Some(NextSkill { ability: R, now: true }));
-        assert_eq!(next_skill(&order, [3, 1, 1, 1], 6), None, "the order is done");
+        assert_eq!(next_skill(&order, [0, 0, 0, 0], 1, 0), Some(NextSkill { ability: Q, now: true }));
+        assert_eq!(next_skill(&order, [1, 0, 0, 0], 1, 0), Some(NextSkill { ability: W, now: false }), "for level 2");
+        assert_eq!(next_skill(&order, [2, 1, 1, 0], 5, 0), Some(NextSkill { ability: Q, now: true }));
+        assert_eq!(next_skill(&order, [3, 1, 1, 0], 6, 0), Some(NextSkill { ability: R, now: true }));
+        assert_eq!(next_skill(&order, [3, 1, 1, 1], 6, 0), None, "the order is done");
     }
 
     #[test]
     fn a_player_off_the_order_gets_the_points_still_missing() {
         let order = [Q, W, E, Q, Q, R];
-        // W at level 1 instead of Q: Q is still owed.
-        assert_eq!(next_skill(&order, [0, 1, 0, 0], 2), Some(NextSkill { ability: Q, now: true }));
+        // W at level 1 instead of Q: Q is still owed, for the point of level 2.
+        assert_eq!(next_skill(&order, [0, 1, 0, 0], 1, 0), Some(NextSkill { ability: Q, now: false }));
+        assert_eq!(next_skill(&order, [0, 1, 0, 0], 2, 0), Some(NextSkill { ability: Q, now: true }));
         // Two points in E: the build's points in Q come next, then R.
-        assert_eq!(next_skill(&order, [1, 1, 2, 0], 4), Some(NextSkill { ability: Q, now: true }));
+        assert_eq!(next_skill(&order, [1, 1, 2, 0], 4, 0), Some(NextSkill { ability: Q, now: false }));
+        assert_eq!(next_skill(&order, [1, 1, 2, 0], 5, 0), Some(NextSkill { ability: Q, now: true }));
+    }
+
+    #[test]
+    fn a_point_spent_on_another_skill_than_the_one_named_is_spent() {
+        let order = [Q, W, E, Q, Q, R];
+        // Level 4 names Q; the player takes W instead. No point waits, so nothing glows.
+        assert_eq!(next_skill(&order, [1, 1, 1, 0], 4, 0), Some(NextSkill { ability: Q, now: true }));
+        assert_eq!(next_skill(&order, [1, 2, 1, 0], 4, 0), Some(NextSkill { ability: Q, now: false }));
+        // Two levels gained without spending: a point still waits after the first is spent.
+        assert_eq!(next_skill(&order, [1, 2, 1, 0], 6, 0).map(|s| s.now), Some(true));
+    }
+
+    #[test]
+    fn an_ultimate_that_starts_with_a_rank_took_no_point() {
+        // Elise, Karma, Nidalee and Jayce have R at rank 1 from the first level.
+        let order = [Q, W, E, Q, Q, R];
+        assert_eq!(next_skill(&order, [0, 0, 0, 1], 1, 1), Some(NextSkill { ability: Q, now: true }));
+        assert_eq!(next_skill(&order, [1, 0, 0, 1], 1, 1), Some(NextSkill { ability: W, now: false }));
+        // At 6 the ultimate's point is the first it takes.
+        assert_eq!(next_skill(&order, [3, 1, 1, 1], 6, 1), Some(NextSkill { ability: R, now: true }));
+        assert_eq!(next_skill(&order, [3, 1, 1, 2], 6, 1), None);
     }
 
     fn benchmark() -> Benchmark {
@@ -486,7 +517,7 @@ mod tests {
         let store = ddragon::tests::game_data().await.items;
         let first = build.main.core_items[0].id;
 
-        let overlay = derive(&game(9, [5, 1, 3, 0], &[first, 1055, 3340]), "16.23.1", "Ahri", &build, &store, None);
+        let overlay = derive(&game(9, [5, 1, 3, 0], &[first, 1055, 3340]), "16.23.1", "Ahri", 0, &build, &store, None);
 
         assert_eq!(overlay.items.len(), build.main.core_items.len());
         assert!(overlay.items[0].owned);
@@ -503,7 +534,7 @@ mod tests {
         // Luden's Echo, Sorcerer's Shoes, Rabadon's Deathcap; the player buys Mercury's Treads.
         build.main.core_items = [6655, 3020, 3089].map(|id| store[&id].clone()).to_vec();
         let path = |items: &[u32]| {
-            let overlay = derive(&game(9, [5, 1, 3, 0], items), "16.23.1", "Ahri", &build, &store, None);
+            let overlay = derive(&game(9, [5, 1, 3, 0], items), "16.23.1", "Ahri", 0, &build, &store, None);
             let next = overlay.items.iter().find(|i| !i.owned).map(|i| i.item.id);
             (overlay.items.iter().map(|i| (i.item.id, i.owned)).collect::<Vec<_>>(), next)
         };
@@ -525,7 +556,7 @@ mod tests {
         build.main.core_items = [6655, 3020, 3089].map(|id| store[&id].clone()).to_vec();
         let gold_for = |items: &[u32], gold: u32| {
             let game = LiveGame { current_gold: gold, ..game(9, [5, 1, 3, 0], items) };
-            derive(&game, "16.23.1", "Ahri", &build, &store, None).next_item.map(|next| next.gold)
+            derive(&game, "16.23.1", "Ahri", 0, &build, &store, None).next_item.map(|next| next.gold)
         };
 
         assert_eq!(gold_for(&[3340], 412), Some(2750 - 412), "nothing of it built yet");
@@ -538,7 +569,7 @@ mod tests {
 
         // Bloodsong upgrades a support item the shop does not sell.
         build.main.core_items = vec![store[&3877].clone()];
-        assert_eq!(derive(&game(9, [5, 1, 3, 0], &[]), "16.23.1", "Ahri", &build, &store, None).next_item, None);
+        assert_eq!(derive(&game(9, [5, 1, 3, 0], &[]), "16.23.1", "Ahri", 0, &build, &store, None).next_item, None);
     }
 
     #[tokio::test]
@@ -549,7 +580,7 @@ mod tests {
         build.main.core_items = vec![store[&3071].clone()];
         let parts_for = |items: &[u32], gold: u32| {
             let game = LiveGame { current_gold: gold, ..game(9, [5, 1, 3, 0], items) };
-            let next = derive(&game, "16.23.1", "Ahri", &build, &store, None).next_item.unwrap();
+            let next = derive(&game, "16.23.1", "Ahri", 0, &build, &store, None).next_item.unwrap();
             next.parts.into_iter().map(|p| (p.item.id, p.price, p.affordable)).collect::<Vec<_>>()
         };
 
@@ -573,7 +604,7 @@ mod tests {
             let path = format!("{}/../../../crates/lcu/fixtures/live/{name}.json", env!("CARGO_MANIFEST_DIR"));
             let data = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
             let game = lcu::live::parse(&data).unwrap();
-            let overlay = derive(&game, "16.23.1", "Viego", &build, &store, None);
+            let overlay = derive(&game, "16.23.1", "Viego", 0, &build, &store, None);
             if game.level < 18 {
                 assert!(overlay.next_skill.is_some(), "{name}");
             }
@@ -601,7 +632,7 @@ mod tests {
         let game = live("dead");
         let mut tape = crate::history::Tape::default();
         tape.update(&game);
-        derive(&game, "16.23.1", "Viego", &build, &store, None).seen(&game, seen(&tape), &store, name)
+        derive(&game, "16.23.1", "Viego", 0, &build, &store, None).seen(&game, seen(&tape), &store, name)
     }
 
     #[tokio::test]

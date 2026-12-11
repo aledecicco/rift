@@ -76,14 +76,22 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// The settings in `dir`, League's `Config` folder: game.cfg first, which the game writes as
-    /// the player changes them, then `PersistedSettings.json`, the client's copy, for what game.cfg
-    /// lacks. Missing or unreadable files give nothing.
+    /// The settings in `dir`, League's `Config` folder, from its two copies of them: game.cfg and
+    /// `PersistedSettings.json`. The one written last is read first, so a setting changed in a
+    /// running game is followed whichever file the game writes it to, and the other gives what
+    /// that one lacks. Written at the same moment, game.cfg comes first. Missing or unreadable
+    /// files give nothing.
     pub async fn read(dir: &Path) -> Self {
-        let read = |name: &str| tokio::fs::read_to_string(dir.join(name));
-        let cfg = read("game.cfg").await.map_or_default(|text| Self::from_cfg(&text));
-        let persisted = read("PersistedSettings.json").await.map_or_default(|text| Self::from_persisted(&text));
-        cfg.or(persisted)
+        let read = |name: &'static str| async move {
+            let path = dir.join(name);
+            let written = tokio::fs::metadata(&path).await.and_then(|m| m.modified()).ok();
+            (written, tokio::fs::read_to_string(path).await)
+        };
+        let (cfg_at, cfg) = read("game.cfg").await;
+        let (persisted_at, persisted) = read("PersistedSettings.json").await;
+        let cfg = cfg.map_or_default(|text| Self::from_cfg(&text));
+        let persisted = persisted.map_or_default(|text| Self::from_persisted(&text));
+        if persisted_at > cfg_at { persisted.or(cfg) } else { cfg.or(persisted) }
     }
 
     /// From game.cfg: `[Section]` headers over `Key=Value` lines.
@@ -319,8 +327,32 @@ mod tests {
                 hud_scale: Some(0.3)
             }
         );
-        // game.cfg wins where both have a value: the borderless fixture's PersistedSettings.json says 0.9.
-        assert_eq!(Settings::read(&fixtures("borderless")).await.hud_scale, Some(0.45));
+    }
+
+    #[tokio::test]
+    async fn where_both_files_have_a_value_the_one_written_last_is_read() {
+        // The borderless fixture's game.cfg says 0.45; the client's copy here says 0.9.
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::copy(fixtures("borderless").join("game.cfg"), dir.path().join("game.cfg")).unwrap();
+        let hud = r#"{ "name": "HUD", "settings": [{ "name": "GlobalScale", "value": "0.9000" }] }"#;
+        let persisted = format!(r#"{{ "files": [{{ "name": "Game.cfg", "sections": [{hud}] }}] }}"#);
+        std::fs::write(dir.path().join("PersistedSettings.json"), persisted).unwrap();
+        let written = |name: &str, seconds: u64| {
+            let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds);
+            std::fs::File::options().write(true).open(dir.path().join(name)).unwrap().set_modified(at).unwrap();
+        };
+        written("game.cfg", 2_000);
+        written("PersistedSettings.json", 1_000);
+        assert_eq!(Settings::read(dir.path()).await.hud_scale, Some(0.45));
+
+        // The HUD scale changed in a running game, written to the other file.
+        written("PersistedSettings.json", 3_000);
+        let settings = Settings::read(dir.path()).await;
+        assert_eq!(settings.hud_scale, Some(0.9));
+        assert_eq!(settings.height, Some(1440), "what the newer file lacks still comes from the older");
+
+        written("game.cfg", 3_000);
+        assert_eq!(Settings::read(dir.path()).await.hud_scale, Some(0.45), "written together, game.cfg");
     }
 
     #[tokio::test]
