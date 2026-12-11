@@ -44,9 +44,6 @@ export function PatchCalls(props: { catalog: Catalog; patch?: string; onOpen: (s
         {(c) => (
           <section class="patch-calls" aria-label="Rift's calls">
             <h3>Rift's calls</h3>
-            <p class="meta">
-              Made from the patch's numbers, before its games. Win rates are in each champion's most played role.
-            </p>
             <table>
               <thead>
                 <tr>

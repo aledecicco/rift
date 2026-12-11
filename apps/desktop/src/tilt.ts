@@ -30,30 +30,6 @@ export const SITUATION_LABEL: Record<Situation, string> = {
   late_night: `Midnight to ${LATE_UNTIL_HOUR} a.m.`,
 };
 
-/** What each situation's verdict means for the player, in a line. */
-const SITUATION_MEANING: Record<Situation, Record<Verdict, string>> = {
-  cold_start: {
-    better: "You start sessions strong.",
-    worse: "Your first game of a session goes worse.",
-    same: "Your first game goes like the rest.",
-  },
-  losing_streak: {
-    better: "You bounce back after losses.",
-    worse: "You win less after losses.",
-    same: "Losses do not carry over.",
-  },
-  long_session: {
-    better: "You win more the longer you play.",
-    worse: "Long sessions cost you games.",
-    same: "Long sessions change little.",
-  },
-  late_night: {
-    better: "Late nights suit you.",
-    worse: "Late nights cost you games.",
-    same: "Late nights change little.",
-  },
-};
-
 /** Wins in some of the player's games, and in the rest. */
 export interface Split {
   games: number;
@@ -213,34 +189,19 @@ export interface Pattern {
   other: number;
   against: string;
   verdict: Verdict;
-  meaning: string;
 }
-
-const DAY_PART_MEANING: Record<Verdict, (part: string) => string> = {
-  better: (part) => `Your ${part} go better than the rest.`,
-  worse: (part) => `Your ${part} go worse than the rest.`,
-  same: (part) => `Your ${part} go like the rest.`,
-};
 
 /**
  * The situations and parts of the day where the player's games say something, the widest gap
  * first. A slice without enough games on both sides is left out.
  */
 export function patterns(newestFirst: GameRecord[]): Pattern[] {
-  const called = (s: Split, label: string, against: string, meaning: (v: Verdict) => string) => {
+  const called = (s: Split, label: string, against: string) => {
     const v = verdict(s);
-    return v
-      ? [{ label, rate: s.wins / s.games, other: s.otherWins / s.otherGames, against, verdict: v, meaning: meaning(v) }]
-      : [];
+    return v ? [{ label, rate: s.wins / s.games, other: s.otherWins / s.otherGames, against, verdict: v }] : [];
   };
   return [
-    ...records(newestFirst).flatMap((t) =>
-      called(t, SITUATION_LABEL[t.situation], "otherwise", (v) => SITUATION_MEANING[t.situation][v]),
-    ),
-    ...byDayPart(newestFirst).flatMap((p) =>
-      called(p, DAY_PART_TEXT[p.part], "other times", (v) =>
-        DAY_PART_MEANING[v](p.part === "night" ? "nights" : `${p.part}s`),
-      ),
-    ),
+    ...records(newestFirst).flatMap((t) => called(t, SITUATION_LABEL[t.situation], "otherwise")),
+    ...byDayPart(newestFirst).flatMap((p) => called(p, DAY_PART_TEXT[p.part], "other times")),
   ].sort((a, b) => Math.abs(b.rate - b.other) - Math.abs(a.rate - a.other));
 }

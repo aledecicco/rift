@@ -15,7 +15,7 @@ test("calls the player's patterns, and leaves them out until there are enough ga
   render(() => <YourPatterns games={sessions} />);
   const found = within(screen.getByRole("region", { name: "Your patterns" }));
   const first = found.getAllByRole("listitem")[0] as HTMLElement;
-  expect(first.textContent).toBe("First game of a session100%Better0% otherwiseYou start sessions strong.");
+  expect(first.textContent).toBe("First game of a session100%Better0% otherwise");
   expect(first.classList.contains("better")).toBe(true);
   expect(found.getAllByRole("listitem").map((li) => li.querySelector(".call")?.textContent)).toEqual([
     "Better",

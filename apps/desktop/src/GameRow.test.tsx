@@ -253,7 +253,7 @@ describe("GameRow", () => {
     await vi.waitFor(() => expect(asked, "only the client's match history").toEqual([{ matchId: "EUW1_7200000014" }]));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(within(panel).queryByRole("table")).toBeNull();
-    expect(within(panel).queryByText(/Riot has no record/), "nothing said when only the client was asked").toBeNull();
+    expect(within(panel).queryByText(/No record/), "nothing said when only the client was asked").toBeNull();
   });
 
   test("starts open when asked, and leaves the teams out without a Riot ID to ask with", async () => {

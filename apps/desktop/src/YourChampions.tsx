@@ -70,7 +70,7 @@ export function YourChampions(props: {
         {(a) => (
           <div class="pool-doctor">
             <h4>Your {ROLE_LABEL[a().role]} pool</h4>
-            <Show when={a().notes.length > 0} fallback={<p>No gaps: deep enough, varied, and no weak link.</p>}>
+            <Show when={a().notes.length > 0} fallback={<p>No gaps.</p>}>
               <ul>
                 <For each={a().notes}>{(n) => <li>{n}</li>}</For>
               </ul>

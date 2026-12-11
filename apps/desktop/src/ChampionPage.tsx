@@ -47,7 +47,6 @@ export function ChampionPage(props: Props) {
               <p class="meta">
                 {champion().title} · {champion().tags.join(", ")}
               </p>
-              <p class="blurb">{champion().blurb}</p>
               <Roles rows={byGames()} role={role()} onRole={setChosen} />
             </div>
           </header>

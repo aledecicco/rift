@@ -47,8 +47,7 @@ export function GoalCard() {
               when={summary()?.goal}
               fallback={
                 <p>
-                  <strong>Pick one thing to work on.</strong>{" "}
-                  <span class="dim">Rift tracks it in the overlay and keeps your streak.</span>
+                  <strong>Pick one thing to work on.</strong>
                 </p>
               }
             >

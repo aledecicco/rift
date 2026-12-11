@@ -2,16 +2,14 @@ import { CONSTRUCTION, type Feature } from "./construction";
 
 /** The screen in place of a feature Rift cannot show working yet. */
 export function UnderConstruction(props: { feature: Feature }) {
-  const feature = () => CONSTRUCTION[props.feature];
+  const name = () => CONSTRUCTION[props.feature];
   return (
-    <section class="stage construction" aria-label={`${feature().name}: under construction`}>
+    <section class="stage construction" aria-label={`${name()}: under construction`}>
       <div class="stage-body">
         <span class="third">
           <b>Under construction</b>
-          <span>Not open yet</span>
         </span>
-        <h1 class="stage-title">{feature().name}</h1>
-        <p>{feature().what}</p>
+        <h1 class="stage-title">{name()}</h1>
       </div>
     </section>
   );
@@ -23,7 +21,7 @@ export function ConstructionNote(props: { feature: Feature }) {
     <p class="construction-note">
       <span class="third">
         <b>Under construction</b>
-        <span>{CONSTRUCTION[props.feature].name}</span>
+        <span>{CONSTRUCTION[props.feature]}</span>
       </span>
     </p>
   );

@@ -311,11 +311,11 @@ describe("ProfilePage", () => {
     expect(within((await teams())[0] as HTMLElement).getByText("Someone")).toBeTruthy();
   });
 
-  test("says when Riot has no record of the game", async () => {
+  test("says when there is no record of the game", async () => {
     serve(caps(), null);
     page();
     await openFirstGame();
-    expect(await screen.findByText("Riot has no record of this game.")).toBeTruthy();
+    expect(await screen.findByText("No record of this game.")).toBeTruthy();
   });
 
   test("shows the reason when the game fails to load", async () => {

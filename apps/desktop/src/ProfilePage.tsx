@@ -64,9 +64,7 @@ export function ProfilePage(props: Props) {
                 Level {profile().level} · {profile().region}
               </p>
               <Show when={profile().mocked}>
-                <span class="badge" title="Made-up games, not this player's">
-                  Mock profile
-                </span>
+                <span class="badge">Mock profile</span>
               </Show>
             </div>
           </header>

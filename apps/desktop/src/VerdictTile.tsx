@@ -22,7 +22,7 @@ export function Call(props: { verdict: Verdict }) {
 
 /**
  * One finding as a verdict: what it is, its win rate as the hero with the call in the side colours,
- * the rate it is measured against, and a line on what it means.
+ * the rate it is measured against, and what to do about it when there is something to do.
  */
 export function VerdictTile(props: {
   label: string;
@@ -31,7 +31,8 @@ export function VerdictTile(props: {
   /** What `other` is, after the number: "otherwise", "other times". */
   against: string;
   verdict: Verdict;
-  meaning: string;
+  /** What to do about it. */
+  advice?: string;
   children?: JSX.Element;
 }) {
   return (
@@ -44,7 +45,9 @@ export function VerdictTile(props: {
       <span class="tile-label">
         {whole(props.other)} {props.against}
       </span>
-      <p>{props.meaning}</p>
+      <Show when={props.advice}>
+        <p>{props.advice}</p>
+      </Show>
       {props.children}
     </li>
   );

@@ -165,7 +165,7 @@ export function Teams(props: Props) {
       <Loading fallback={<p class="meta">Loading…</p>}>
         <Show
           when={teams()}
-          fallback={props.sources.at(-1)?.kind === "riot" ? <p class="meta">Riot has no record of this game.</p> : null}
+          fallback={props.sources.at(-1)?.kind === "riot" ? <p class="meta">No record of this game.</p> : null}
         >
           {(t) => {
             const players = () => t().flatMap((team) => team.players);

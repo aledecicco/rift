@@ -37,12 +37,10 @@ export function readComp(allies: ChampionSummary[], enemies: ChampionSummary[]):
   const mine = lopsided(allies);
   const other: Record<Damage, Damage> = { magic: "physical", physical: "magic" };
   if (mine) {
-    lines.push(
-      `Your team so far deals mostly ${mine} damage. A ${other[mine]} pick keeps the enemy from building against one type.`,
-    );
+    lines.push(`Your team so far deals mostly ${mine} damage.`);
   }
   if (allies.length >= MIN_PICKS && !allies.some(frontline)) {
-    lines.push("No tank or fighter on your team yet. Someone will need to stand in front.");
+    lines.push("No tank or fighter on your team yet.");
   }
   const theirs = lopsided(enemies);
   if (theirs) {

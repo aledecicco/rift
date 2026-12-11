@@ -37,13 +37,7 @@ export function SignIn(props: { online?: boolean }) {
         when={account()}
         fallback={
           <Show when={!waiting()} fallback={<span class="meta">Continue in your browser…</span>}>
-            <button
-              type="button"
-              class="link"
-              disabled={props.online === false}
-              title={props.online === false ? "Not open yet" : undefined}
-              onClick={() => void start()}
-            >
+            <button type="button" class="link" disabled={props.online === false} onClick={() => void start()}>
               Sign in with Riot
             </button>
           </Show>

@@ -133,14 +133,14 @@ describe("duels", () => {
 
   it("asks for a sign-in when the player has none", () => {
     const { getByText } = render(() => <DuelsPage view={null} />);
-    expect(getByText("Sign in with Riot to play duels.")).toBeTruthy();
+    expect(getByText("Sign in with Riot to duel.")).toBeTruthy();
   });
 
   it("tells where the duel that is on stands", () => {
     const active = duel({ state: "accepted", ranked: true });
     const { getByText } = render(() => <DuelsPage view={{ ...view({ active }), stage: "playing" }} />);
     expect(getByText("Season duel against Mako · First blood")).toBeTruthy();
-    expect(getByText("Playing. Rift is refereeing.")).toBeTruthy();
+    expect(getByText("Playing.")).toBeTruthy();
   });
 
   it("challenges the lane opponent after a game, set to what the player picks", async () => {
@@ -178,7 +178,7 @@ describe("duels", () => {
         },
       ]),
     );
-    expect(await findByText("Challenge sent. Mako has a minute to answer.")).toBeTruthy();
+    expect(await findByText("Challenge sent.")).toBeTruthy();
   });
 
   it("offers no duel when the lane opponent is not on Rift", async () => {

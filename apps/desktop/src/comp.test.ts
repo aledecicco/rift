@@ -24,8 +24,8 @@ describe("readComp", () => {
   test("names a one-sided team, a missing frontline, and a dive-heavy enemy", () => {
     const read = readComp([ahri, lux, brand], [zed, talon, darius, jinx]);
     expect(read.lines).toEqual([
-      "Your team so far deals mostly magic damage. A physical pick keeps the enemy from building against one type.",
-      "No tank or fighter on your team yet. Someone will need to stand in front.",
+      "Your team so far deals mostly magic damage.",
+      "No tank or fighter on your team yet.",
       "The enemy deals mostly physical damage, so armor pays off.",
       "2 assassins on the enemy team. Ward deeper and move together.",
     ]);

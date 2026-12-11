@@ -71,11 +71,11 @@ function Gap(props: { by: number; standing: NonNullable<LiveTrack["standing"]> }
 const CHART = { width: 300, height: 72 };
 
 /** One number over the game so far: yours now against the usual now, then both as lines from the first minute. */
-function PaceTrack(props: { label: string; title: string; track: LiveTrack }) {
+function PaceTrack(props: { label: string; track: LiveTrack }) {
   const now = (): Against | null => against(props.track);
   const drawn = () => lines(props.track, CHART.width, CHART.height);
   return (
-    <figure class="pace-track" title={props.title}>
+    <figure class="pace-track">
       <figcaption class="pace-now">
         <span class="third">
           <b>{props.label}</b>
@@ -105,16 +105,8 @@ function PaceTrack(props: { label: string; title: string; track: LiveTrack }) {
 export function LivePace(props: { pace: LiveView["pace"] }) {
   return (
     <section class="live-pace" aria-label="Pace">
-      <PaceTrack
-        label="CS"
-        title="Your CS against what players on this champion and role have by now, this patch"
-        track={props.pace.cs}
-      />
-      <PaceTrack
-        label="Gold"
-        title="Gold you earned against what players on this champion and role have earned by now, this patch"
-        track={props.pace.gold}
-      />
+      <PaceTrack label="CS" track={props.pace.cs} />
+      <PaceTrack label="Gold" track={props.pace.gold} />
     </section>
   );
 }
@@ -150,10 +142,7 @@ export function LiveTimeline(props: {
   return (
     <section class="live-timeline" aria-label="Timeline">
       <h3>Timeline</h3>
-      <Show
-        when={entries().length > 0}
-        fallback={<p class="meta">Takedowns, deaths, objectives and items show here.</p>}
-      >
+      <Show when={entries().length > 0}>
         <ol class="feed">
           <For each={entries()} keyed={(e) => e.key}>
             {(e) => (
@@ -276,8 +265,7 @@ export function LiveAgainst(props: { view: LiveView; version: string }) {
         <section class="live-against" aria-label="Against their five">
           <h3>Against their five</h3>
           <p class="dim">
-            Their five have {against().armor} armor and {against().magic_resist} magic resist each, from level and
-            items.
+            Their five have {against().armor} armor and {against().magic_resist} magic resist each.
           </p>
           <ul class="against-options">
             <For each={against().options} keyed={(o) => o.item.id}>

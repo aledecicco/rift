@@ -62,7 +62,7 @@ export function poolDoctor(newestFirst: GameRecord[], catalog: Catalog, snapshot
 
   if (pool.length < DEPTH) {
     notes.push(
-      `${pool.length === 0 ? "No champion" : pool.length === 1 ? "One champion" : "Two champions"} in your ${label} pool. One ban or counter pick leaves you on something you rarely play.`,
+      `${pool.length === 0 ? "No champion" : pool.length === 1 ? "One champion" : "Two champions"} in your ${label} pool.`,
     );
   }
   for (const c of champions) {
@@ -73,9 +73,7 @@ export function poolDoctor(newestFirst: GameRecord[], catalog: Catalog, snapshot
   const allMagic = champions.length >= 2 && champions.every(magical);
   const allPhysical = champions.length >= 2 && champions.every((c) => !magical(c));
   if (allMagic || allPhysical) {
-    notes.push(
-      `All your ${label} champions deal mostly ${allMagic ? "magic" : "physical"} damage. A ${allMagic ? "physical" : "magic"} pick helps when your team leans the same way.`,
-    );
+    notes.push(`All your ${label} champions deal mostly ${allMagic ? "magic" : "physical"} damage.`);
   }
   for (const c of champions) {
     const mine = played.get(c.slug) ?? [];

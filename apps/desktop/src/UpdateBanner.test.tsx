@@ -65,7 +65,7 @@ describe("UpdateBanner", () => {
     render(() => <UpdateBanner />);
 
     await user.click(await screen.findByRole("button", { name: "Update and restart" }));
-    expect(await screen.findByText("Could not update. Try again later.")).toBeTruthy();
+    expect(await screen.findByText("Could not update.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Update and restart" })).toBeTruthy();
   });
 });

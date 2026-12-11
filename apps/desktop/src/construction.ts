@@ -5,12 +5,12 @@
  */
 export type Feature = "duels" | "boards" | "sign-in" | "clips";
 
-/** Each feature's name and what it will do, as the Under construction screen says it. */
-export const CONSTRUCTION: Record<Feature, { name: string; what: string }> = {
-  duels: { name: "Duels", what: "Challenge your lane opponent to a 1v1 and keep your record against them." },
-  boards: { name: "Boards", what: "Each player's best ranked games by role, from Riot's record of them." },
-  "sign-in": { name: "Sign in with Riot", what: "Your Riot ID beside your places on the boards." },
-  clips: { name: "Highlight clips", what: "Your kill streaks, filmed from the replay." },
+/** Each feature's name, as the Under construction screen says it. */
+export const CONSTRUCTION: Record<Feature, string> = {
+  duels: "Duels",
+  boards: "Boards",
+  "sign-in": "Sign in with Riot",
+  clips: "Highlight clips",
 };
 
 const ALL = Object.keys(CONSTRUCTION) as Feature[];

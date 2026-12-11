@@ -27,14 +27,7 @@ export function GroupsPage(props: { catalog: Catalog }) {
     <article class="groups">
       <h2>Your groups</h2>
       <Loading fallback={<p class="meta">Reading your match history…</p>}>
-        <Show
-          when={found().groups.length > 0}
-          fallback={
-            <p class="meta">
-              No one has been on your side in three games yet. Groups appear here from your match history.
-            </p>
-          }
-        >
+        <Show when={found().groups.length > 0} fallback={<p class="meta">No groups yet.</p>}>
           <Show when={aloneText(found().alone)}>{(text) => <p class="meta">{text()}</p>}</Show>
           <For each={found().groups}>{(g) => <GroupCard group={g} catalog={props.catalog} onName={rename} />}</For>
         </Show>

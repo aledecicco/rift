@@ -1962,12 +1962,6 @@ tbody tr:hover {
 .construction .stage-body {
   min-height: 360px;
 }
-.construction p {
-  max-width: 52ch;
-  margin: 0;
-  color: var(--dim);
-  font-size: 16px;
-}
 .construction-note {
   margin: 0;
 }
@@ -2460,10 +2454,6 @@ tbody tr:hover {
   font: 700 15px var(--display);
   text-transform: uppercase;
   letter-spacing: var(--track-micro);
-}
-.blurb {
-  max-width: 72ch;
-  color: #c9cad6;
 }
 /* A role as a lower third: its name, then the win and pick rates, each before its Dim label. */
 .role-picks {

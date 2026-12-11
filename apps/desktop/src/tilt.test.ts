@@ -101,19 +101,13 @@ describe("patterns", () => {
     // Twenty sessions of a win then three losses: ten in the evening, ten in the morning.
     const games = Array.from({ length: 20 }, (_, i) => session(20 - i, i < 10 ? 9 : 18, [true, false, false, false]));
     expect(
-      patterns(games.flat()).map((p) => [
-        p.label,
-        whole(p.rate),
-        p.verdict,
-        `${whole(p.other)} ${p.against}`,
-        p.meaning,
-      ]),
+      patterns(games.flat()).map((p) => [p.label, whole(p.rate), p.verdict, `${whole(p.other)} ${p.against}`]),
     ).toEqual([
-      ["First game of a session", "100%", "better", "0% otherwise", "You start sessions strong."],
-      ["After 2 losses in a row", "0%", "worse", "33% otherwise", "You win less after losses."],
-      ["Game 4 and later", "0%", "worse", "33% otherwise", "Long sessions cost you games."],
-      ["Mornings (5–12)", "25%", "same", "25% other times", "Your mornings go like the rest."],
-      ["Evenings (18–24)", "25%", "same", "25% other times", "Your evenings go like the rest."],
+      ["First game of a session", "100%", "better", "0% otherwise"],
+      ["After 2 losses in a row", "0%", "worse", "33% otherwise"],
+      ["Game 4 and later", "0%", "worse", "33% otherwise"],
+      ["Mornings (5–12)", "25%", "same", "25% other times"],
+      ["Evenings (18–24)", "25%", "same", "25% other times"],
     ]);
     expect(patterns(games.slice(0, 2).flat()), "too few games to say").toEqual([]);
   });
@@ -124,19 +118,13 @@ describe("patterns", () => {
       session(20 - i, i < 10 ? 9 : 18, i < 10 ? [true, true, false, false] : [true, false, false, false]),
     );
     expect(
-      patterns(games.flat()).map((p) => [
-        p.label,
-        whole(p.rate),
-        p.verdict,
-        `${whole(p.other)} ${p.against}`,
-        p.meaning,
-      ]),
+      patterns(games.flat()).map((p) => [p.label, whole(p.rate), p.verdict, `${whole(p.other)} ${p.against}`]),
     ).toEqual([
-      ["First game of a session", "100%", "better", "17% otherwise", "You start sessions strong."],
-      ["Game 4 and later", "0%", "worse", "50% otherwise", "Long sessions cost you games."],
-      ["After 2 losses in a row", "0%", "worse", "43% otherwise", "You win less after losses."],
-      ["Mornings (5–12)", "50%", "better", "25% other times", "Your mornings go better than the rest."],
-      ["Evenings (18–24)", "25%", "worse", "50% other times", "Your evenings go worse than the rest."],
+      ["First game of a session", "100%", "better", "17% otherwise"],
+      ["Game 4 and later", "0%", "worse", "50% otherwise"],
+      ["After 2 losses in a row", "0%", "worse", "43% otherwise"],
+      ["Mornings (5–12)", "50%", "better", "25% other times"],
+      ["Evenings (18–24)", "25%", "worse", "50% other times"],
     ]);
   });
 });

@@ -92,7 +92,7 @@ describe("duels", () => {
       },
     });
     expect(stageText(view("inviting"))).toBe("Lobby made. Waiting for Mako to join.");
-    expect(stageText(view("playing"))).toBe("Playing. Rift is refereeing.");
+    expect(stageText(view("playing"))).toBe("Playing.");
     expect(stageText(view(null))).toBe("Open the League client to play Mako.");
   });
 

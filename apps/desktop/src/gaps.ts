@@ -57,7 +57,7 @@ export function oneThing(game: GameRecord, benchmark: Benchmark | null, name: st
   if (game.deaths.length >= MANY_DEATHS) {
     found.push({
       weight: 0.05 * (game.deaths.length - 5),
-      text: `You died ${game.deaths.length} times. Each one hands the enemy gold and time.`,
+      text: `You died ${game.deaths.length} times.`,
       goal: { kind: "deaths", max: Math.max(3, game.deaths.length - 3) },
     });
   }

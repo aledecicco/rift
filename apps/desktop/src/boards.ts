@@ -27,15 +27,13 @@ export const SUBMITTED_TEXT = (s: Submitted) => {
   switch (s.kind) {
     case "placed": {
       const placed = places(s.boards);
-      return placed.length > 0
-        ? `On the boards: ${placed.join(", ")}. Every number is Riot's own record of the game.`
-        : "Riot's record of this game has none of the numbers the boards rank.";
+      return placed.length > 0 ? `On the boards: ${placed.join(", ")}.` : "Not on any board.";
     }
     case "not_yet":
-      return "Riot has not published this game yet. Try again in a few minutes.";
+      return "Try again in a few minutes.";
     case "rejected":
       return `Not taken: ${s.reason}.`;
     case "no_server":
-      return "The boards are not open yet.";
+      return "Could not send the game.";
   }
 };

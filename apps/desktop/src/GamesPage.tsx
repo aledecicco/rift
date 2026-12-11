@@ -27,10 +27,7 @@ export function GamesPage(props: Props) {
   return (
     <article class="games-page">
       <h2>Your games</h2>
-      <Show
-        when={props.games.length > 0}
-        fallback={<p class="meta">Play a game with Rift open to see it here, with each death explained.</p>}
-      >
+      <Show when={props.games.length > 0} fallback={<p class="meta">Play a game with Rift open to see it here.</p>}>
         <ol class="game-rows" aria-label="Your games">
           <For each={props.games} keyed={(g) => g.endedAt}>
             {(g) => (
