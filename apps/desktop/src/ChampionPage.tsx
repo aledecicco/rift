@@ -32,7 +32,7 @@ export function ChampionPage(props: Props) {
             <button type="button" class="back" onClick={() => props.onBack()}>
               <Icon name="back" /> Back
             </button>
-            <p class="error">Could not load this champion. {String(err())}</p>
+            <p class="error">Could not load this champion: {String(err())}</p>
           </>
         )}
       >
@@ -82,7 +82,7 @@ export function ChampionPage(props: Props) {
 function Roles(props: { rows: TierRow[]; role: Role | undefined; onRole: (role: Role) => void }) {
   return (
     <ul class="role-picks" aria-label="Roles">
-      <For each={props.rows} fallback={<li class="dim">No games recorded for this champion at this rank.</li>}>
+      <For each={props.rows} fallback={<li class="dim">No games for this champion at this rank.</li>}>
         {(row) => (
           <li>
             <button

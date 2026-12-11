@@ -22,7 +22,7 @@ export interface Entry {
   calls: string[];
 }
 
-const MULTIKILL: Record<number, string> = { 2: "Double kill", 3: "Triple kill", 4: "Quadra kill", 5: "Penta kill" };
+const MULTIKILL: Record<number, string> = { 2: "Double kill", 3: "Triple kill", 4: "Quadra kill", 5: "Pentakill" };
 
 /** What was taken, as the timeline names it after Took or Lost. */
 const TAKEN: Record<Objective, (count: number) => string> = {

@@ -38,7 +38,7 @@ export const DEVIATION_TEXT = (d: Deviation, keystone: string): string => {
     case "skills":
       return `maxed ${d.got.join(" then ")}`;
     case "keystone":
-      return `ran another keystone than ${keystone}`;
+      return `ran a keystone other than ${keystone}`;
   }
 };
 

@@ -4,6 +4,7 @@ import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
 import { fullClear, preciseClock } from "./clear";
+import { underConstruction } from "./construction";
 import { GameStory } from "./GameStory";
 import { GoalVerdict } from "./GoalCard";
 import { OneThing } from "./OneThing";
@@ -11,6 +12,7 @@ import { clock } from "./PacePanel";
 import { LEAD, stepText, UNAVAILABLE, watchFrom } from "./replay";
 import { causes, PATTERN_TEXT, pattern } from "./review";
 import type { Badge, Death, GameRecord } from "./types";
+import { ConstructionNote } from "./UnderConstruction";
 import { cutStory, streakName } from "./upright";
 
 function Result(props: { won: boolean | null }) {
@@ -71,7 +73,7 @@ export function GameReview(props: {
       </h3>
       <Show when={props.game.first_clear.length > 0}>
         <div class="clear-splits">
-          <ol aria-label="Clear">
+          <ol aria-label="First clear">
             <For each={props.game.first_clear}>
               {(t, i) => (
                 <li>
@@ -91,18 +93,24 @@ export function GameReview(props: {
           </Show>
         </div>
       </Show>
-      <Show when={props.game.game_id !== null && props.game.player}>
+      <Show when={!underConstruction("boards") && props.game.game_id !== null && props.game.player}>
         <GameBoards endedAt={props.game.ended_at} online={props.online} />
       </Show>
       <GameStory game={props.game} name={props.name} online={props.online} />
       <OneThing game={props.game} name={props.name(props.game.champion)} online={props.online} />
       <Show when={props.game.game_id}>
-        {(id) => <Clips gameId={id()} champion={props.name(props.game.champion)} />}
+        {(id) =>
+          underConstruction("clips") ? (
+            <ConstructionNote feature="clips" />
+          ) : (
+            <Clips gameId={id()} champion={props.name(props.game.champion)} />
+          )
+        }
       </Show>
       <Show when={props.game.opponent}>
         {(opponent) => <NoteBox game={props.game} opponent={props.name(opponent())} onSaved={props.onChange} />}
       </Show>
-      <Show when={props.game.deaths.length > 0} fallback={<p>No deaths. A clean game.</p>}>
+      <Show when={props.game.deaths.length > 0} fallback={<p>No deaths.</p>}>
         <Show when={repeated()}>{(p) => <p class="pattern">{PATTERN_TEXT[p().cause](p().count)}</p>}</Show>
         <ol class="deaths" aria-label="Deaths">
           <For each={props.game.deaths}>
@@ -139,7 +147,7 @@ function GameBoards(props: { endedAt: number; online?: boolean }) {
     try {
       setText(SUBMITTED_TEXT(await submitGame(props.endedAt)));
     } catch (e) {
-      setText(`Could not send the game. ${String(e)}`);
+      setText(`Could not send the game: ${String(e)}`);
     }
   };
   return (
@@ -254,10 +262,10 @@ function NoteBox(props: { game: GameRecord; opponent: string; onSaved: () => voi
     const note = new FormData(e.currentTarget as HTMLFormElement).get("note");
     try {
       await setNote(props.game.ended_at, String(note ?? ""));
-      setStatus("Saved. It comes back in champion select.");
+      setStatus(`Saved. It shows in champion select against ${props.opponent}.`);
       props.onSaved();
     } catch (err) {
-      setStatus(`Could not save the note. ${String(err)}`);
+      setStatus(`Could not save the note: ${String(err)}`);
     }
   };
   return (

@@ -60,6 +60,6 @@ describe("GroupsPage", () => {
   it("says where groups come from when there are none", async () => {
     mockIPC(() => ({ groups: [], alone: { games: 0, wins: 0 } }));
     const { findByText } = render(() => <GroupsPage catalog={catalog} />);
-    expect(await findByText(/No one has been on your side three times yet/)).toBeTruthy();
+    expect(await findByText(/No one has been on your side in three games yet/)).toBeTruthy();
   });
 });

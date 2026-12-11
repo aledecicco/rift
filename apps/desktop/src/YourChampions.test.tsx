@@ -23,9 +23,7 @@ describe("YourChampions", () => {
       "Ahri30 games · 50.0%Clicked around game 13",
     ]);
     expect(document.querySelectorAll(".sparkline polyline")).toHaveLength(2);
-    expect(
-      screen.getByText("Your champions usually click around game 13: that is how long a new one takes you."),
-    ).toBeTruthy();
+    expect(screen.getByText("A new champion usually clicks for you around game 13.")).toBeTruthy();
     const doctor = within(screen.getByRole("heading", { name: "Your Top pool" }).parentElement as HTMLElement);
     expect(doctor.getByText(/One champion in your Top pool/)).toBeTruthy();
   });

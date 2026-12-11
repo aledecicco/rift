@@ -295,7 +295,7 @@ describe("ChampionPage", () => {
     render(() => (
       <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={[]} canImport={false} onBack={() => {}} />
     ));
-    expect(await screen.findByText("No games recorded for this champion at this rank.")).toBeTruthy();
+    expect(await screen.findByText("No games for this champion at this rank.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Build" })).toBeNull();
     expect(asked.map((a) => (a as { cmd: string }).cmd)).not.toContain("build");
   });
@@ -308,7 +308,7 @@ describe("ChampionPage", () => {
       <ChampionPage slug="Ahri" version="16.23.1" rank="ALL" roles={roles} canImport={false} onBack={onBack} />
     ));
 
-    expect(await screen.findByText(/Could not load this champion\. .*offline/)).toBeTruthy();
+    expect(await screen.findByText(/Could not load this champion: .*offline/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(onBack).toHaveBeenCalledOnce();
   });

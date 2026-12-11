@@ -1924,8 +1924,56 @@ tbody tr:hover {
   font: 700 15px var(--display);
   text-transform: uppercase;
 }
-.loading-stage {
-  min-height: 240px;
+/* The game is loading: the stage the game will take, a sweep along its foot until it answers. */
+.loading-stage .stage-body {
+  min-height: 320px;
+}
+.loading-stage .loading-bar {
+  position: absolute;
+  inset: auto 0 0;
+}
+.third.on-air b {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.loading-now .teams {
+  grid-template-columns: 1fr 1fr;
+}
+.loading-now .team img {
+  width: 32px;
+  height: 32px;
+}
+.loading-now .team .name {
+  font: 700 17px var(--display);
+  text-transform: uppercase;
+  letter-spacing: var(--track-name);
+}
+
+/* Under construction: a feature's name on an empty stage, hatched like a set still being built. */
+.construction {
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 22px, color-mix(in srgb, var(--line) 45%, transparent) 22px 24px),
+    var(--bar);
+}
+.construction::after {
+  display: none;
+}
+.construction .stage-body {
+  min-height: 360px;
+}
+.construction p {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--dim);
+  font-size: 16px;
+}
+.construction-note {
+  margin: 0;
+}
+.construction-note .third,
+.construction .third {
+  font-size: 15px;
 }
 .team li {
   display: flex;

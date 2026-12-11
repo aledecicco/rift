@@ -29,7 +29,7 @@ export function GamesPage(props: Props) {
       <h2>Your games</h2>
       <Show
         when={props.games.length > 0}
-        fallback={<p class="meta">Play a game with Rift open and it shows up here, with each death explained.</p>}
+        fallback={<p class="meta">Play a game with Rift open to see it here, with each death explained.</p>}
       >
         <ol class="game-rows" aria-label="Your games">
           <For each={props.games} keyed={(g) => g.endedAt}>

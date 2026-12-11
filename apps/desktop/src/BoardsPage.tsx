@@ -67,7 +67,7 @@ function Boards(props: { catalog: Catalog; tab: Tab }) {
   return (
     <>
       <ChampionPicker catalog={props.catalog} value={champion()} onChange={setChampion} />
-      <Errored fallback={(err) => <p class="error">Could not load the boards. {String(err())}</p>}>
+      <Errored fallback={(err) => <p class="error">Could not load the boards: {String(err())}</p>}>
         <Loading fallback={<p class="meta">Loading the boards…</p>}>
           <Show when={shown().roles.length + shown().badges.length > 0} fallback={<p class="meta">No boards yet.</p>}>
             <div class="board-grid">

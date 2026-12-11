@@ -2,10 +2,11 @@ import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { openConstruction } from "./construction";
 import { ownLines } from "./gameline";
 import { Home, pool } from "./Home";
 import { catalog, snapshot } from "./testing/fixtures";
-import { game } from "./testing/games";
+import { death, game } from "./testing/games";
 import { tierRows } from "./tier";
 import type { GameRecord, Me, PatchNotes } from "./types";
 
@@ -88,7 +89,7 @@ describe("Home", () => {
     const onOpenPlayer = vi.fn();
     const user = userEvent.setup();
     const games = [
-      game({ ended_at: NOW - 30 * 60_000, champion: "Ahri", won: null, seconds: 1200 }),
+      game({ ended_at: NOW - 30 * 60_000, champion: "Ahri", won: null, seconds: 1200, deaths: [death()] }),
       game({ ended_at: NOW - 3 * 24 * 3_600_000, champion: "MonkeyKing", role: "TOP", won: false }),
     ];
     render(() => (
@@ -113,6 +114,7 @@ describe("Home", () => {
     expect(screen.getByTitle("Wukong: nerf")).toBeTruthy();
     expect(screen.getByText("30 min ago")).toBeTruthy();
     expect(screen.getByText("3 d ago")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Last game/ }).textContent).toContain("1 death · ");
     expect(screen.getByRole("button", { name: /Last game/ }).textContent).toContain("CS/min · 30 min ago");
     expect(screen.getByRole("heading", { name: "Best Mid picks" })).toBeTruthy();
 
@@ -214,9 +216,34 @@ describe("Home", () => {
     expect((year as HTMLButtonElement).disabled, "no profile to open without the client").toBe(true);
     expect(screen.getByRole("heading", { name: "Best picks" })).toBeTruthy();
     const boards = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Boards/ });
-    expect((boards as HTMLButtonElement).disabled).toBe(true);
-    expect(boards.textContent).toContain("Not open yet");
+    expect(boards.textContent).toContain("Under construction");
     await userEvent.setup().click(boards);
+    expect(onGo).toHaveBeenCalledWith("boards");
+    cleanup();
+
+    // With the boards open, they wait for real numbers.
+    openConstruction();
+    onGo.mockClear();
+    render(() => (
+      <Home
+        catalog={catalog}
+        me={null}
+        games={[]}
+        recent={[]}
+        rows={[]}
+        online={false}
+        onOpen={() => {}}
+        onOpenGame={() => {}}
+        onOpenPlayer={() => {}}
+        onGo={onGo}
+      />
+    ));
+    const shut = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Boards/ });
+    expect((shut as HTMLButtonElement).disabled).toBe(true);
+    expect(shut.textContent).toContain("Not open yet");
+    expect(screen.getByText("Clips from your replays")).toBeTruthy();
+    await userEvent.setup().click(shut);
     expect(onGo).not.toHaveBeenCalled();
+    openConstruction(false);
   });
 });

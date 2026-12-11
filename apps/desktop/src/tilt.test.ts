@@ -78,8 +78,8 @@ describe("sessionForm", () => {
     const form = sessionForm(rough, (rough[0]?.ended_at ?? 0) + 60_000);
     expect(form).toMatchObject({ form: "tired", played: 3, losses: 2 });
     expect(form.warnings.map(line)).toEqual([
-      "After 2 or more losses in a row you win 0.0%, against 33.3% otherwise.",
-      "From game 4 of a session you win 0.0%, against 33.3% otherwise.",
+      "After 2 or more losses in a row, you win 0.0%, against 33.3% otherwise.",
+      "From game 4 of a session, you win 0.0%, against 33.3% otherwise.",
     ]);
   });
 });
@@ -110,7 +110,7 @@ describe("patterns", () => {
       ]),
     ).toEqual([
       ["First game of a session", "100%", "better", "0% otherwise", "You start sessions strong."],
-      ["After 2 losses in a row", "0%", "worse", "33% otherwise", "Losses tend to bring more losses."],
+      ["After 2 losses in a row", "0%", "worse", "33% otherwise", "You win less after losses."],
       ["Game 4 and later", "0%", "worse", "33% otherwise", "Long sessions cost you games."],
       ["Mornings (5–12)", "25%", "same", "25% other times", "Your mornings go like the rest."],
       ["Evenings (18–24)", "25%", "same", "25% other times", "Your evenings go like the rest."],
@@ -134,7 +134,7 @@ describe("patterns", () => {
     ).toEqual([
       ["First game of a session", "100%", "better", "17% otherwise", "You start sessions strong."],
       ["Game 4 and later", "0%", "worse", "50% otherwise", "Long sessions cost you games."],
-      ["After 2 losses in a row", "0%", "worse", "43% otherwise", "Losses tend to bring more losses."],
+      ["After 2 losses in a row", "0%", "worse", "43% otherwise", "You win less after losses."],
       ["Mornings (5–12)", "50%", "better", "25% other times", "Your mornings go better than the rest."],
       ["Evenings (18–24)", "25%", "worse", "50% other times", "Your evenings go worse than the rest."],
     ]);

@@ -150,7 +150,10 @@ export function LiveTimeline(props: {
   return (
     <section class="live-timeline" aria-label="Timeline">
       <h3>Timeline</h3>
-      <Show when={entries().length > 0} fallback={<p class="meta">Takedowns, objectives and items show here.</p>}>
+      <Show
+        when={entries().length > 0}
+        fallback={<p class="meta">Takedowns, deaths, objectives and items show here.</p>}
+      >
         <ol class="feed">
           <For each={entries()} keyed={(e) => e.key}>
             {(e) => (

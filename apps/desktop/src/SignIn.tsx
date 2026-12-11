@@ -17,7 +17,7 @@ export function SignIn(props: { online?: boolean }) {
     try {
       setAccount(await signIn());
     } catch (e) {
-      setError(`Could not sign in. ${String(e)}`);
+      setError(`Could not sign in: ${String(e)}`);
     } finally {
       setWaiting(false);
     }
@@ -27,7 +27,7 @@ export function SignIn(props: { online?: boolean }) {
       await signOut();
       setAccount(null);
     } catch (e) {
-      setError(`Could not sign out. ${String(e)}`);
+      setError(`Could not sign out: ${String(e)}`);
     }
   };
 
@@ -36,7 +36,7 @@ export function SignIn(props: { online?: boolean }) {
       <Show
         when={account()}
         fallback={
-          <Show when={!waiting()} fallback={<span class="meta">Finish signing in in your browser…</span>}>
+          <Show when={!waiting()} fallback={<span class="meta">Continue in your browser…</span>}>
             <button
               type="button"
               class="link"

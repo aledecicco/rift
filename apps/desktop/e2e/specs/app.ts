@@ -16,7 +16,7 @@ describe("Rift", () => {
   });
 
   it("opens a champion page with its kit and build, then goes back", async () => {
-    await $('input[placeholder="Search champion"]').setValue("Ahri");
+    await $('input[placeholder="Find a champion"]').setValue("Ahri");
     await ahri().click();
 
     await expect($("h1=Ahri")).toBeDisplayed();

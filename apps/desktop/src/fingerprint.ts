@@ -24,13 +24,13 @@ export const AXES: Axis[] = [
   {
     id: "farming",
     label: "Farming",
-    scale: "10 CS a minute to 15",
+    scale: "10 CS a minute to 15:00",
     read: (games) => clamp(mean(long(games).map((t) => (t.me[14]?.cs ?? 0) / 15)) / 10),
   },
   {
     id: "aggression",
     label: "Aggression",
-    scale: "6 kills and deaths before 15",
+    scale: "6 kills and deaths before 15:00",
     read: (games) => clamp(mean(long(games).map((t) => before(t, "kill", 15) + before(t, "death", 15))) / 6),
   },
   {
@@ -52,13 +52,13 @@ export const AXES: Axis[] = [
   {
     id: "safety",
     label: "Safety",
-    scale: "no death before 15",
+    scale: "no death before 15:00",
     read: (games) => clamp(1 - mean(long(games).map((t) => before(t, "death", 15))) / 4),
   },
   {
     id: "consistency",
     label: "Consistency",
-    scale: "the same CS at 10 every game",
+    scale: "the same CS at 10:00 every game",
     read: (games) => {
       const cs = games.flatMap((t) => (t.me[9] ? [t.me[9].cs] : []));
       const m = mean(cs);

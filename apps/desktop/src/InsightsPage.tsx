@@ -59,7 +59,7 @@ function Readings(props: { catalog: Catalog; now: () => number }) {
   const icon = (id: ChampionId) => championIcon(props.catalog.version, champion(id)?.slug ?? "");
 
   return (
-    <Errored fallback={(err) => <p class="error">Could not read your games. {String(err())}</p>}>
+    <Errored fallback={(err) => <p class="error">Could not read your games: {String(err())}</p>}>
       <Loading fallback={<p class="meta">Reading your games from Riot…</p>}>
         <Show when={data().available} fallback={<OffAir />}>
           <div class="thirds">
@@ -120,7 +120,7 @@ function Habits(props: { timelines: OwnGame["timeline"][] }) {
   const found = () => habits(props.timelines);
   return (
     <Show when={found().length > 0}>
-      <section aria-label="Habits">
+      <section aria-label="Habits that cost you">
         <h3>Habits that cost you</h3>
         <ul class="verdicts">
           <For each={found()}>
@@ -155,7 +155,7 @@ function Fingerprint(props: { timelines: OwnGame["timeline"][] }) {
   return (
     <Show when={print()}>
       {(axes) => (
-        <section aria-label="Fingerprint">
+        <section aria-label="How you play">
           <h3>How you play</h3>
           <div class="fingerprint">
             <svg viewBox="0 0 200 200" role="img" aria-label="Your play style">
@@ -207,7 +207,7 @@ function Throws(props: { games: OwnGame[]; name: (id: ChampionId) => string; ico
   const date = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return (
     <Show when={found().length > 0}>
-      <section aria-label="Thrown games">
+      <section aria-label="Where the lead slipped">
         <h3>Where the lead slipped</h3>
         <ol class="throws">
           <For each={found()}>
@@ -289,7 +289,7 @@ function Experiments(props: {
     try {
       update([...all(), fromBuild(pick.champion, await fetchBuild(slug, pick.role, "ALL"), props.now())]);
     } catch (e) {
-      setError(`Could not read this patch's build. ${String(e)}`);
+      setError(`Could not read this patch's build: ${String(e)}`);
     }
   };
 

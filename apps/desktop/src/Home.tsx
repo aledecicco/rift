@@ -1,5 +1,6 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championArt, championIcon, fetchPatchNotes } from "./api";
+import { underConstruction } from "./construction";
 import { GameRow } from "./GameRow";
 import { GoalCard } from "./GoalCard";
 import type { GameLine } from "./gameline";
@@ -87,7 +88,7 @@ function Rank(props: { me: Me | null; now: number; onOpenPlayer: (riotId: string
           </Show>
           <Show when={me().seen_at}>
             {(at) => (
-              <span class="seen" title="Open the League client to update your rank.">
+              <span class="seen" title="Open the League client to update your rank">
                 Last seen {ago(at(), props.now)}
               </span>
             )}
@@ -113,7 +114,8 @@ function LastGame(props: { game: GameRecord; catalog: Catalog; now: number; onOp
           </Show>
         </strong>
         <span class="dim">
-          {props.game.deaths.length} deaths · {cs().toFixed(1)} CS/min · {ago(props.game.ended_at, props.now)}
+          {props.game.deaths.length === 1 ? "1 death" : `${props.game.deaths.length} deaths`} · {cs().toFixed(1)} CS/min
+          · {ago(props.game.ended_at, props.now)}
         </span>
       </span>
       <Icon name="right" />
@@ -267,15 +269,25 @@ export function Home(props: Props) {
           <strong>Insights</strong>
           <span class="dim">What your wins have in common</span>
         </button>
-        <button type="button" disabled={!props.online} onClick={() => props.onGo("boards")}>
+        <button
+          type="button"
+          disabled={!props.online && !underConstruction("boards")}
+          onClick={() => props.onGo("boards")}
+        >
           <Icon name="trophy" size={20} />
           <strong>Boards</strong>
-          <span class="dim">{props.online ? "Your best games against everyone's" : "Not open yet"}</span>
+          <span class="dim">
+            {underConstruction("boards")
+              ? "Under construction"
+              : props.online
+                ? "Your best games against everyone's"
+                : "Not open yet"}
+          </span>
         </button>
         <button type="button" onClick={() => props.onGo("games")}>
           <Icon name="film" size={20} />
           <strong>Highlights</strong>
-          <span class="dim">Clips from your replays</span>
+          <span class="dim">{underConstruction("clips") ? "Under construction" : "Clips from your replays"}</span>
         </button>
         <button
           type="button"

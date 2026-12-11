@@ -90,15 +90,15 @@ describe("InsightsPage", () => {
     expect(screen.getByText("On the way").parentElement?.textContent).toBe("On the way2");
 
     expect(tiles("What wins your games")[0]).toBe(
-      "CS at 10 over 70100%Better0% otherwiseWith CS at 10 above 70, your usual, you win more.",
+      "CS at 10:00 over 70100%Better0% otherwiseWith CS at 10:00 above 70, your usual, you win more.",
     );
-    expect(tiles("Habits")).toEqual([
+    expect(tiles("Habits that cost you")).toEqual([
       "Death before 5:000%Worse100% without itRespect level 2 and 3 spikes, and play the first waves for farm, not kills.In 20 of 40 games",
     ]);
-    expect(region("Fingerprint").getByRole("img", { name: "Your play style" })).toBeTruthy();
-    expect(tiles("Fingerprint")[0]).toBe("Farming70100 is 10 CS a minute to 15");
+    expect(region("How you play").getByRole("img", { name: "Your play style" })).toBeTruthy();
+    expect(tiles("How you play")[0]).toBe("Farming70100 is 10 CS a minute to 15:00");
 
-    const thrown = region("Thrown games").getByRole("listitem");
+    const thrown = region("Where the lead slipped").getByRole("listitem");
     expect(thrown.textContent).toMatch(
       /^Ahri[A-Z][a-z]{2} \d+−3,600gold, 4:00 to 7:00Led by 2,400 at 4:00Watch from 3:45$/,
     );
@@ -157,7 +157,7 @@ describe("InsightsPage", () => {
       throw "network down";
     });
     page();
-    expect(await screen.findByText("Could not read your games. network down")).toBeTruthy();
+    expect(await screen.findByText("Could not read your games: network down")).toBeTruthy();
   });
 
   test("switches off without timelines, and leaves out blocks with too few games", async () => {
@@ -169,7 +169,7 @@ describe("InsightsPage", () => {
     serve({ available: true, games: [own(1)], missing: 0 });
     page();
     expect((await screen.findByText("Games")).parentElement?.textContent).toBe("Games1");
-    for (const name of ["What wins your games", "Habits", "Fingerprint", "Thrown games"]) {
+    for (const name of ["What wins your games", "Habits that cost you", "How you play", "Where the lead slipped"]) {
       expect(screen.queryByRole("region", { name })).toBeNull();
     }
     expect(screen.getByRole("region", { name: "Experiments" })).toBeTruthy();
@@ -204,16 +204,18 @@ describe("InsightsPage", () => {
     expect(kept.closest(".thirds")?.textContent).toBe("Kept the plan1 gameWon100%Before50%");
     expect(region("Experiments").getAllByText("Loss: never bought Luden's Companion")).toHaveLength(3);
 
-    const thrown = region("Thrown games")
+    const thrown = region("Where the lead slipped")
       .getAllByRole("listitem")
       .map((li) => li.querySelector(".throw-facts")?.textContent ?? "");
     expect(thrown).toContain("Led by 2,200 at 4:002 deaths2 objectives lost");
     expect(thrown).toContain("Led by 2,200 at 4:001 death1 objective lost");
     expect(thrown).toContain("Led by 1,700 at 3:00");
-    fireEvent.click(region("Thrown games").getAllByRole("button", { name: "Watch from 3:45" })[0] as HTMLElement);
+    fireEvent.click(
+      region("Where the lead slipped").getAllByRole("button", { name: "Watch from 3:45" })[0] as HTMLElement,
+    );
     expect(await screen.findByText("Could not jump: the client is closed")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Start from this patch's build" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Could not read this patch's build. no build yet");
+    expect((await screen.findByRole("alert")).textContent).toBe("Could not read this patch's build: no build yet");
   });
 });

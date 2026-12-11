@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { createSignal } from "solid-js";
 import { afterEach, describe, expect, test } from "vitest";
-import { AfterNow, DraftNow, GameNow } from "./NowViews";
+import { AfterNow, DraftNow, GameNow, LoadingNow } from "./NowViews";
 import { ahriBuild, catalog, liveView, midDraft, snapshot } from "./testing/fixtures";
 import { death, game, scoreboard, scoreboardTeams } from "./testing/games";
 import { own } from "./testing/timelines";
@@ -150,6 +150,44 @@ describe("GameNow", () => {
 
     expect(stage(14)).toEqual(["splash/Ahri_14.jpg", "tiles/Ahri_14.jpg"]);
     expect(stage(0), "the team shows the skin worn").toEqual(["splash/Ahri_7.jpg", "tiles/Ahri_0.jpg"]);
+  });
+});
+
+describe("LoadingNow", () => {
+  test("holds the stage on the player's champion, with both teams as champion select left them", async () => {
+    serve();
+    render(() => <LoadingNow select={midDraft()} catalog={catalog} favourites={new Map()} />);
+    const stage = screen.getByRole("region", { name: "Loading in" });
+    expect(within(stage).getByRole("heading", { name: "Ahri" })).toBeTruthy();
+    expect(within(stage).getByText("Loading in")).toBeTruthy();
+    expect(stage.querySelector<HTMLImageElement>(".stage-art")?.src).toContain("Ahri_14");
+    expect(within(stage).getByRole("status", { name: "Loading" })).toBeTruthy();
+    expect(await within(stage).findByText("Focus goal")).toBeTruthy();
+    // A champion the catalog does not know, and a player with none, are left out.
+    const names = (label: string) =>
+      within(screen.getByRole("list", { name: label }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent);
+    expect(names("Your team")).toEqual(["Ahri", "Wukong"]);
+    expect(names("Enemy team")).toEqual(["Wukong"]);
+    expect(screen.getByRole("list", { name: "Your team" }).querySelector(".me")?.textContent).toBe("Ahri");
+  });
+
+  test("without a champion select seen, says only that the game is loading", () => {
+    serve();
+    render(() => <LoadingNow select={null} catalog={catalog} favourites={new Map()} />);
+    expect(screen.getByRole("heading", { name: "Loading in" })).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+    cleanup();
+
+    // A select with no pick of the player's and no enemy shown: the title, and the one team.
+    const select = midDraft();
+    select.allies = select.allies.map((p) => ({ ...p, is_me: false }));
+    select.enemies = select.enemies.map((p) => ({ ...p, champion: null }));
+    render(() => <LoadingNow select={select} catalog={catalog} favourites={new Map()} />);
+    expect(screen.getByRole("heading", { name: "Loading in" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Enemy team" })).toBeNull();
+    expect(screen.getByRole("list", { name: "Your team" })).toBeTruthy();
   });
 });
 

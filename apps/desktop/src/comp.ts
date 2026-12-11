@@ -42,14 +42,16 @@ export function readComp(allies: ChampionSummary[], enemies: ChampionSummary[]):
     );
   }
   if (allies.length >= MIN_PICKS && !allies.some(frontline)) {
-    lines.push("No tank or fighter on your team yet: somebody will need to stand in front.");
+    lines.push("No tank or fighter on your team yet. Someone will need to stand in front.");
   }
   const theirs = lopsided(enemies);
   if (theirs) {
-    lines.push(`The enemy deals mostly ${theirs} damage: ${theirs === "magic" ? "magic resist" : "armor"} pays off.`);
+    lines.push(
+      `The enemy deals mostly ${theirs} damage, so ${theirs === "magic" ? "magic resist" : "armor"} pays off.`,
+    );
   }
   const divers = enemies.filter((c) => c.tags[0] === "Assassin").length;
-  if (divers >= 2) lines.push(`${divers} assassins on the enemy team: ward deeper and move together.`);
+  if (divers >= 2) lines.push(`${divers} assassins on the enemy team. Ward deeper and move together.`);
   return { lines, missing: mine ? other[mine] : null };
 }
 

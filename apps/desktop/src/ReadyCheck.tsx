@@ -5,9 +5,9 @@ import type { QueuePhase } from "./types";
 /** The match found, answered from Rift as from the client's own buttons. */
 export function ReadyCheck(props: { phase: QueuePhase | null }) {
   const [error, setError] = createSignal("");
-  const answer = (call: () => Promise<void>) => {
+  const answer = (call: () => Promise<void>, verb: string) => {
     setError("");
-    call().catch((e) => setError(String(e)));
+    call().catch((e) => setError(`Could not ${verb}: ${String(e)}`));
   };
   return (
     <Show when={props.phase === "ready_check" || props.phase === "accepted"}>
@@ -18,10 +18,10 @@ export function ReadyCheck(props: { phase: QueuePhase | null }) {
           when={props.phase === "ready_check"}
           fallback={<span class="dim">Accepted · waiting for the others</span>}
         >
-          <button type="button" class="accept" onClick={() => answer(acceptMatch)}>
+          <button type="button" class="accept" onClick={() => answer(acceptMatch, "accept")}>
             Accept
           </button>
-          <button type="button" class="decline" onClick={() => answer(declineMatch)}>
+          <button type="button" class="decline" onClick={() => answer(declineMatch, "decline")}>
             Decline
           </button>
         </Show>

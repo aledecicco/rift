@@ -113,7 +113,7 @@ describe("PatchNotesPage", () => {
   test("without a client, asks for it and lists every champion", async () => {
     serve([]);
     page();
-    expect(await screen.findByText("Open the League client to see the champions you play here first.")).toBeTruthy();
+    expect(await screen.findByText("Open the League client to see your champions here.")).toBeTruthy();
     expect(section("Other champions").getByRole("heading", { name: "Champions" })).toBeTruthy();
   });
 
@@ -125,7 +125,7 @@ describe("PatchNotesPage", () => {
 
     serve("the client did not answer");
     page();
-    expect(await screen.findByText("Open the League client to see the champions you play here first.")).toBeTruthy();
+    expect(await screen.findByText("Open the League client to see your champions here.")).toBeTruthy();
   });
 
   test("opens a champion's page", async () => {
@@ -157,7 +157,7 @@ describe("PatchNotesPage", () => {
         .getAllByRole("listitem")
         .map((li) => li.textContent),
       "a game a side says nothing yet, so Wukong is left out",
-    ).toEqual(["AhriWin rate 80.0% → 20.0%CS at 10 80 → 705 games on 16.22 · 5 on 16.23"]);
+    ).toEqual(["AhriWin rate 80.0% → 20.0%CS at 10:00 80 → 705 games on 16.22 · 5 on 16.23"]);
   });
 
   test("lists earlier patches under this one, each opening its own changes", async () => {
@@ -182,7 +182,7 @@ describe("PatchNotesPage", () => {
     await user.click(heads[1] as HTMLElement);
     expect(
       await within(await screen.findByRole("region", { name: "Patch 16.21" })).findByText(
-        "Could not compare patches. Data Dragon did not answer",
+        "Could not compare patches: Data Dragon did not answer",
       ),
     ).toBeTruthy();
 

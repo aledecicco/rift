@@ -46,7 +46,7 @@ export function YourYear(props: { games: GameRecord[]; name: (slug: string) => s
             nemesis && {
               label: "Your nemesis",
               value: props.name(nemesis.champion),
-              detail: `beaten ${nemesis.wins} of ${nemesis.games} times`,
+              detail: `you won ${nemesis.wins} of ${nemesis.games}`,
             },
             killer && {
               label: "Killed you most",

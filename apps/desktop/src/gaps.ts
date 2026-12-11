@@ -39,7 +39,7 @@ export function oneThing(game: GameRecord, benchmark: Benchmark | null, name: st
     if (usual > 0 && mine < usual * MID_GAME_SHARE) {
       found.push({
         weight: 1 - mine / usual,
-        text: `From 10 to 20 minutes you took ${mine} CS. Players on ${name} usually take ${Math.round(usual)}.`,
+        text: `From 10:00 to 20:00 you took ${mine} CS. Players on ${name} usually take ${Math.round(usual)}.`,
         goal: { kind: "cs_per_minute", target: Math.round((usualAtTwenty.mid / 20) * 10) / 10 },
       });
     }

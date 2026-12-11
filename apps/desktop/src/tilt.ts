@@ -39,11 +39,11 @@ const SITUATION_MEANING: Record<Situation, Record<Verdict, string>> = {
   },
   losing_streak: {
     better: "You bounce back after losses.",
-    worse: "Losses tend to bring more losses.",
+    worse: "You win less after losses.",
     same: "Losses do not carry over.",
   },
   long_session: {
-    better: "You get better the longer you play.",
+    better: "You win more the longer you play.",
     worse: "Long sessions cost you games.",
     same: "Long sessions change little.",
   },
@@ -179,7 +179,7 @@ export function sessionForm(newestFirst: GameRecord[], now: number): SessionForm
 
 /** A situation's record as a sentence. */
 export const line = (t: Tally) =>
-  `${SITUATION_TEXT[t.situation]} you win ${percent(t.wins / t.games)}, against ${percent(t.otherWins / t.otherGames)} otherwise.`;
+  `${SITUATION_TEXT[t.situation]}, you win ${percent(t.wins / t.games)}, against ${percent(t.otherWins / t.otherGames)} otherwise.`;
 
 export type DayPart = "morning" | "afternoon" | "evening" | "night";
 

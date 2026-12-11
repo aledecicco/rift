@@ -82,9 +82,9 @@ describe("PacePanel", () => {
 
     expect(await screen.findByRole("heading", { name: "Pace · Mid" })).toBeTruthy();
     expect(await thirds()).toEqual([
-      ["CS at 10", "You 85", "Usual 70"],
-      ["CS at 15", "You 100", "Usual 105"],
-      ["CS at 20", "You 120", "Usual 140"],
+      ["CS at 10:00", "You 85", "Usual 70"],
+      ["CS at 15:00", "You 100", "Usual 105"],
+      ["CS at 20:00", "You 120", "Usual 140"],
     ]);
     expect(asked).toEqual([{ slug: "Ahri", role: "MIDDLE", rank: "GOLD" }]);
     const calls = screen.getAllByRole("img").map((arrow) => arrow.getAttribute("aria-label"));
@@ -96,9 +96,9 @@ describe("PacePanel", () => {
     serve(benchmark(30), [game("Ahri", "TOP", [60, 90, 120])]);
     panel();
     expect(await thirds()).toEqual([
-      ["CS at 10", "Usual 70"],
-      ["CS at 15", "Usual 105"],
-      ["CS at 20", "Usual 140"],
+      ["CS at 10:00", "Usual 70"],
+      ["CS at 15:00", "Usual 105"],
+      ["CS at 20:00", "Usual 140"],
     ]);
   });
 
@@ -106,9 +106,9 @@ describe("PacePanel", () => {
     serve(null, [game("Ahri", "MIDDLE", [61, 95, 131])]);
     panel();
     expect(await thirds()).toEqual([
-      ["CS at 10", "You 61"],
-      ["CS at 15", "You 95"],
-      ["CS at 20", "You 131"],
+      ["CS at 10:00", "You 61"],
+      ["CS at 15:00", "You 95"],
+      ["CS at 20:00", "You 131"],
     ]);
     expect(screen.queryByRole("img")).toBeNull();
   });
@@ -117,8 +117,8 @@ describe("PacePanel", () => {
     serve(benchmark(12), [game("Ahri", "MIDDLE", [61, 95, 131], 16)]);
     panel();
     expect(await thirds()).toEqual([
-      ["CS at 10", "You 61", "Usual 70"],
-      ["CS at 15", "You 95"],
+      ["CS at 10:00", "You 61", "Usual 70"],
+      ["CS at 15:00", "You 95"],
     ]);
   });
 
@@ -132,7 +132,7 @@ describe("PacePanel", () => {
 
     serve("network: offline");
     panel();
-    expect(await screen.findByText("Could not load the pace. network: offline")).toBeTruthy();
+    expect(await screen.findByText("Could not load the pace: network: offline")).toBeTruthy();
   });
 
   test("clock", () => {

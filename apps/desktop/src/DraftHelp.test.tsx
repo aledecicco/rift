@@ -199,7 +199,7 @@ describe("DraftHelp", () => {
         .map((li) => li.textContent),
     ).toEqual([
       "Your team so far deals mostly magic damage. A physical pick keeps the enemy from building against one type.",
-      "No tank or fighter on your team yet: somebody will need to stand in front.",
+      "No tank or fighter on your team yet. Someone will need to stand in front.",
     ]);
     expect(await screen.findByText("Balances your damage")).toBeTruthy();
   });

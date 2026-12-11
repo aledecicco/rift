@@ -48,9 +48,7 @@ export function YourChampions(props: {
   return (
     <section class="your-champions" aria-label="Your champions">
       <h3>Your champions</h3>
-      <Show when={typicalClick(all())}>
-        {(at) => <p>Your champions usually click around game {at()}: that is how long a new one takes you.</p>}
-      </Show>
+      <Show when={typicalClick(all())}>{(at) => <p>A new champion usually clicks for you around game {at()}.</p>}</Show>
       <ul class="curves">
         <For each={all()}>
           {(c: Curve) => (
