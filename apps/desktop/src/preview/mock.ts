@@ -1173,6 +1173,14 @@ export async function installPreview() {
           return matchDetail(String(a.riotId), String(a.matchId), catalog, now);
         case "patch_notes":
           return notes(catalog, typeof a.patch === "string" ? a.patch : catalog.patch);
+        case "level_six":
+          // Every sixth champion has an ultimate that deals no damage to work out.
+          return (a.champions as number[])
+            .filter((champion) => champion % 6 !== 0)
+            .map((champion) => {
+              const before = 280 + noise(champion * 29) * 220;
+              return { champion, combo: { before, after: before + 90 + noise(champion * 31) * 260 } };
+            });
         case "patch_calls": {
           // The stats server sizes calls from earlier patches; here every numeric change gets one.
           if (!online) return null;

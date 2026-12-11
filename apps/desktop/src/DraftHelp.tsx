@@ -3,6 +3,7 @@ import { championIcon, fetchGames, fetchMatchups, fetchMyChampions } from "./api
 import { champions, type Damage, damageOf, readComp } from "./comp";
 import { banSuggestions, likelyOpponent, MIN_ROLE_GAMES, myRole, type Suggestion, suggest } from "./draft";
 import { Forecast } from "./Forecast";
+import { LevelSixPanel } from "./LevelSixPanel";
 import type { Drafted } from "./lengths";
 import { OpponentNotes } from "./OpponentNotes";
 import { percent, ROLE_LABEL } from "./tier";
@@ -106,6 +107,11 @@ export function DraftHelp(props: Props) {
             allies={drafted(props.select.allies)}
             enemies={drafted(props.select.enemies)}
             snapshot={props.snapshot}
+            catalog={props.catalog}
+          />
+          <LevelSixPanel
+            allies={drafted(props.select.allies).map((p) => p.champion)}
+            enemies={drafted(props.select.enemies).map((p) => p.champion)}
             catalog={props.catalog}
           />
           <Show when={comp().lines.length > 0}>
