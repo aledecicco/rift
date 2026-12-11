@@ -2,9 +2,9 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    BadgeBoard, BadgeRarity, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, GameClaim, LENGTHS,
-    LengthStats, MatchDetail, Matchup, Matchups, Patch, PlayerTimeline, Profile, RankFilter, Region, RiotId, Role,
-    Session, SignInFinish, SignInStart, Spread, StatsSnapshot, routes,
+    BadgeBoard, BadgeRarity, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, DayStats, GameClaim,
+    LENGTHS, LengthStats, MatchDetail, Matchup, Matchups, Patch, PlayerTimeline, Profile, RankFilter, Region, RiotId,
+    Role, Session, SignInFinish, SignInStart, Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -63,6 +63,21 @@ impl StatsSource {
 }
 
 impl StatsSource {
+    /// Each champion's games and wins on each day of `patch`, oldest first. The mock has no days.
+    pub async fn days(&self, http: &reqwest::Client, patch: &Patch) -> Result<Vec<DayStats>, Error> {
+        match self {
+            Self::Mock => Ok(vec![]),
+            Self::Remote { base_url } => Ok(http
+                .get(format!("{base_url}{}", routes::DAYS))
+                .query(&StatsQuery { patch, rank: RankFilter::All })
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?),
+        }
+    }
+
     /// The most played build for a champion in a role. The mock picks from `data`, so it is
     /// always valid for the patch; a remote build is checked when it is resolved.
     pub async fn build(

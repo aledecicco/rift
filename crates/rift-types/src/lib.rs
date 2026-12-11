@@ -117,6 +117,17 @@ pub fn length_of(seconds: u32) -> usize {
     LENGTH_EDGES.iter().filter(|&&edge| seconds >= edge * 60).count()
 }
 
+/// A champion's games and wins in one role on one day of a patch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayStats {
+    pub champion: ChampionId,
+    pub role: Role,
+    /// Days since the Unix epoch, by UTC.
+    pub day: u32,
+    pub games: u32,
+    pub wins: u32,
+}
+
 /// A champion's games and wins in one role by game length, shortest first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LengthStats {
@@ -694,6 +705,8 @@ pub struct Profile {
 /// Paths the stats server serves. The desktop app builds its URLs from these.
 pub mod routes {
     pub const STATS: &str = "/v1/stats";
+    /// Each champion's games and wins by day, oldest first. Takes `patch` and `rank` in the query.
+    pub const DAYS: &str = "/v1/days";
     /// Build for one champion in one role, e.g. `/v1/builds/103/MIDDLE`. Takes `patch` and `rank` in the query.
     pub const BUILDS: &str = "/v1/builds";
     /// A champion's results against each lane opponent, e.g. `/v1/matchups/103/MIDDLE`. Takes `patch` and `rank`.

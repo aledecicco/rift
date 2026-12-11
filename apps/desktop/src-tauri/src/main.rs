@@ -451,7 +451,11 @@ impl AppState {
             .collect();
         let weights = patch_calls::fit(&samples(None));
         let (before, now) = (snapshot(notes.from.clone()).await?, snapshot(notes.to.clone()).await?);
-        let champions = patch_calls::calls(&notes, &before, &now, weights.as_ref());
+        let mut champions = patch_calls::calls(&notes, &before, &now, weights.as_ref());
+        // A server from before days were kept answers with an error: the calls stand without a track.
+        if let Ok(days) = self.stats.days(&self.http, &notes.to).await {
+            patch_calls::follow(&mut champions, &days);
+        }
         Ok(Some(patch_calls::PatchCalls { from: notes.from, to: notes.to, champions, record }))
     }
 

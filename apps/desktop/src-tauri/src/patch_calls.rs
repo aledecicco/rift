@@ -3,7 +3,7 @@
 //! the patch's games show. The size of a call is learned from how earlier patches' changes moved
 //! win rates; until enough of those are known, a call is a direction only.
 
-use rift_types::{ChampionId, Patch, Role, StatsSnapshot};
+use rift_types::{ChampionId, DayStats, Patch, Role, StatsSnapshot};
 use serde::Serialize;
 
 use crate::patch_notes::{Change, PatchNotes, Verdict};
@@ -55,6 +55,19 @@ pub struct Call {
     pub predicted: Option<f64>,
     /// On the patch itself, once it has the games.
     pub now: Option<Rate>,
+    /// The patch's win rate as its days went by, oldest first, from the day it had the games.
+    pub track: Vec<Tracked>,
+}
+
+/// A champion's win rate on a patch up to and with one of its days.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Tracked {
+    /// The patch's day, 1 for the first day any of its games were played.
+    pub day: u32,
+    /// Games so far.
+    pub games: u32,
+    /// Win rate so far, in points.
+    pub rate: f64,
 }
 
 /// How one earlier patch's calls went.
@@ -204,6 +217,7 @@ pub fn calls(notes: &PatchNotes, before: &StatsSnapshot, now: &StatsSnapshot, we
                 direction,
                 predicted,
                 now: rate(now, c.id, Some(role)).map(|(_, rate)| rate),
+                track: vec![],
             })
         })
         .collect();
@@ -211,6 +225,28 @@ pub fn calls(notes: &PatchNotes, before: &StatsSnapshot, now: &StatsSnapshot, we
         b.predicted.map(f64::abs).partial_cmp(&a.predicted.map(f64::abs)).unwrap_or(std::cmp::Ordering::Equal)
     });
     found
+}
+
+/// Gives each call the patch's win rate day by day, from `days`, the patch's games by day,
+/// oldest first: one point a day the champion was played, once it has the games a win rate needs.
+pub fn follow(calls: &mut [Call], days: &[DayStats]) {
+    let Some(first) = days.iter().map(|d| d.day).min() else { return };
+    for call in calls {
+        let (mut games, mut wins) = (0, 0);
+        call.track = days
+            .iter()
+            .filter(|d| d.champion == call.id && d.role == call.role)
+            .filter_map(|d| {
+                games += d.games;
+                wins += d.wins;
+                (games >= MIN_GAMES).then(|| Tracked {
+                    day: d.day - first + 1,
+                    games,
+                    rate: f64::from(wins) / f64::from(games) * 100.0,
+                })
+            })
+            .collect();
+    }
 }
 
 /// What earlier calls teach: each call with an outcome, as its features and the points it moved.
@@ -379,5 +415,31 @@ mod tests {
         assert_eq!(learned.len(), 2);
         assert!(close(learned[0].0[0], 0.1) && close(learned[0].1, 2.0));
         assert!(close(learned[1].0[1], -0.2) && close(learned[1].1, 1.0));
+    }
+
+    #[test]
+    fn a_call_is_followed_day_by_day_once_the_patch_has_the_games() {
+        let before = snapshot(&[(1, Role::Middle, 1_000, 500)]);
+        let now = snapshot(&[(1, Role::Middle, 450, 234)]);
+        let mut found =
+            calls(&notes(vec![(1, vec![change("Q cooldown", "10", "8", Verdict::Buff)])]), &before, &now, None);
+        let day =
+            |day: u32, role: Role, games: u32, wins: u32| DayStats { champion: ChampionId(1), role, day, games, wins };
+        let days = [
+            // Another champion's games open the patch a day earlier.
+            DayStats { champion: ChampionId(2), role: Role::Top, day: 20_800, games: 40, wins: 20 },
+            day(20_801, Role::Middle, 150, 90),
+            day(20_801, Role::Top, 500, 100),
+            day(20_802, Role::Middle, 100, 45),
+            day(20_804, Role::Middle, 200, 99),
+        ];
+        follow(&mut found, &days);
+        assert_eq!(
+            found[0].track,
+            [Tracked { day: 3, games: 250, rate: 54.0 }, Tracked { day: 5, games: 450, rate: 52.0 }],
+            "nothing on the day it had 150 games; other roles are not counted"
+        );
+        follow(&mut found, &[]);
+        assert_eq!(found[0].track.len(), 2, "no days, nothing changed");
     }
 }

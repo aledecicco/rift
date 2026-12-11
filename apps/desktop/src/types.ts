@@ -614,6 +614,8 @@ export interface PatchCall {
   predicted: number | null;
   /** On the patch itself, once it has the games. */
   now: PatchRate | null;
+  /** The patch's win rate so far at the end of each of its days, oldest first; day 1 is the patch's first. */
+  track: { day: number; games: number; rate: number }[];
 }
 
 /** Rift's calls for a patch, and how earlier patches' calls went, newest first. */

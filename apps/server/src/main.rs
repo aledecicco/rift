@@ -49,6 +49,7 @@ fn router(app: Arc<App>) -> Router {
         .route(&format!("{}/{{region}}/{{name}}/{{tag}}", routes::PROFILES), get(get_profile))
         .route(&format!("{}/{{region}}/{{match_id}}", routes::MATCHES), get(get_match))
         .route(routes::STATS, get(get_stats))
+        .route(routes::DAYS, get(get_days))
         .route(&format!("{}/{{champion}}/{{role}}", routes::BUILDS), get(get_build))
         .route(&format!("{}/{{champion}}/{{role}}", routes::MATCHUPS), get(get_matchups))
         .route(&format!("{}/{{champion}}/{{role}}", routes::BENCHMARKS), get(get_benchmark))
@@ -66,6 +67,10 @@ fn router(app: Arc<App>) -> Router {
 
 async fn get_stats(State(app): State<Arc<App>>, Query(q): Query<StatsQuery>) -> Response {
     Json(app.store.snapshot(&q.patch, q.rank)).into_response()
+}
+
+async fn get_days(State(app): State<Arc<App>>, Query(q): Query<StatsQuery>) -> Response {
+    Json(app.store.days(&q.patch, q.rank)).into_response()
 }
 
 async fn get_build(

@@ -1185,6 +1185,7 @@ export async function installPreview() {
               const predicted = (up ? 1 : -1) * (0.4 + noise(c.id) * 1.6);
               const before = 48 + noise(c.id * 13) * 5;
               const games = Math.round(400 + noise(c.id * 17) * 3000);
+              const now = before + predicted + (noise(c.id * 19) - 0.5) * 1.4;
               return {
                 id: c.id,
                 slug: c.slug,
@@ -1193,7 +1194,16 @@ export async function installPreview() {
                 before: { games: games * 4, rate: before },
                 direction: up ? "up" : "down",
                 predicted,
-                now: i % 3 === 2 ? null : { games, rate: before + predicted + (noise(c.id * 19) - 0.5) * 1.4 },
+                now: i % 3 === 2 ? null : { games, rate: now },
+                // Early days swing wide, then settle on the patch's win rate.
+                track:
+                  i % 3 === 2
+                    ? []
+                    : [1, 2, 3, 4, 5, 6].map((day) => ({
+                        day,
+                        games: Math.round((games * day) / 6),
+                        rate: now + ((noise(c.id * 23 + day) - 0.5) * 6) / day ** 1.5,
+                      })),
               };
             }),
             record: [

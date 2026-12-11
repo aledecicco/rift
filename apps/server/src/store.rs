@@ -7,8 +7,8 @@ use std::sync::Mutex;
 
 use rift_types::{
     Ability, Account, BadgeBoard, BadgeRarity, BadgeRow, Benchmark, Better, Board, BoardRow, Build, ChampionBuild,
-    ChampionId, ChampionRoleStats, LENGTHS, LengthStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role, Spread,
-    StatsSnapshot, length_of,
+    ChampionId, ChampionRoleStats, DayStats, LENGTHS, LengthStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role,
+    Spread, StatsSnapshot, length_of,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -106,6 +106,10 @@ impl Store {
         if !has_seconds {
             conn.execute_batch("ALTER TABLE matches ADD COLUMN seconds INTEGER")?;
         }
+        // And from before the day a game was played was kept.
+        if conn.prepare("SELECT day FROM matches LIMIT 0").is_err() {
+            conn.execute_batch("ALTER TABLE matches ADD COLUMN day INTEGER")?;
+        }
         Ok(Self(Mutex::new(conn)))
     }
 
@@ -150,8 +154,8 @@ impl Store {
         self.with(|c| {
             let tx = c.transaction()?;
             let added = tx.execute(
-                "INSERT OR IGNORE INTO matches (id, patch, rank, counted, seconds) VALUES (?1, ?2, ?3, 1, ?4)",
-                params![game.id, game.patch.as_str(), text(rank), game.seconds],
+                "INSERT OR IGNORE INTO matches (id, patch, rank, counted, seconds, day) VALUES (?1, ?2, ?3, 1, ?4, ?5)",
+                params![game.id, game.patch.as_str(), text(rank), game.seconds, game.day],
             )?;
             if added == 0 {
                 return Ok(());
@@ -380,6 +384,32 @@ impl Store {
             Ok((total, rows, bans, lengths))
         });
         StatsSnapshot { patch: patch.clone(), rank, total_matches, bans, rows, lengths }
+    }
+
+    /// Each champion's games and wins in each role on each day of `patch`, oldest day first.
+    /// Games from before days were kept are left out.
+    pub fn days(&self, patch: &Patch, rank: RankFilter) -> Vec<DayStats> {
+        self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT p.champion, p.role, m.day, COUNT(*), SUM(p.win) FROM picks p JOIN matches m ON m.id = p.match_id
+                 WHERE m.counted = 1 AND m.patch = ?1 AND (?2 = 'ALL' OR m.rank = ?2) AND m.day > 0
+                 GROUP BY p.champion, p.role, m.day ORDER BY m.day, p.champion, p.role",
+            )?;
+            let mut query = stmt.query(params![patch.as_str(), text(rank)])?;
+            let mut days = Vec::new();
+            while let Some(row) = query.next()? {
+                let role: String = row.get(1)?;
+                let Ok(role) = serde_json::from_value::<Role>(role.into()) else { continue };
+                days.push(DayStats {
+                    champion: ChampionId(row.get(0)?),
+                    role,
+                    day: row.get(2)?,
+                    games: row.get(3)?,
+                    wins: row.get(4)?,
+                });
+            }
+            Ok(days)
+        })
     }
 
     /// How many crawled picks earned each badge, out of the picks read for badges.
@@ -777,6 +807,7 @@ pub mod tests {
                     id: format!("EUW1_{played}"),
                     patch: patch(),
                     seconds: 1_800,
+                    day: 20_797 + played / 300,
                     picks: vec![pick],
                     bans: vec![],
                 };
@@ -847,5 +878,33 @@ pub mod tests {
         Store::open(&path).unwrap().mark_crawled("p", 5);
         assert!(Store::open(&path).unwrap().crawled_since("p", 5));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn days_count_each_champions_games_by_the_day_they_were_played() {
+        let store = Store::in_memory();
+        let ahri = game_fixture(1).await.unwrap().picks[0].clone();
+        let play = |id: u32, day: u32, win: bool| {
+            let game = Game {
+                id: format!("EUW1_{id}"),
+                patch: patch(),
+                seconds: 1_800,
+                day,
+                picks: vec![Pick { win, ..ahri.clone() }],
+                bans: vec![],
+            };
+            store.insert_game(&game, RankFilter::Gold);
+        };
+        play(1, 20_801, true);
+        play(2, 20_801, false);
+        play(3, 20_802, true);
+        // A game from before days were kept.
+        play(4, 0, true);
+
+        let days = store.days(&patch(), RankFilter::All);
+        let read: Vec<(u32, u32, u32)> = days.iter().map(|d| (d.day, d.games, d.wins)).collect();
+        assert_eq!(read, [(20_801, 2, 1), (20_802, 1, 1)]);
+        assert_eq!((days[0].champion, days[0].role), (ahri.champion, ahri.role));
+        assert_eq!(store.days(&patch(), RankFilter::Diamond), []);
     }
 }
