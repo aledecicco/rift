@@ -58,7 +58,8 @@ If any of these fails in your pass, the fix is either a repair or one more line 
 - **Code signing.** The installer is unsigned, so Windows SmartScreen warns a reviewer before they see Rift. The plan is SignPath Foundation, which needs its own application and a privacy policy. Say so in the application until it is signed.
 - **Mock stats.** Without the server every number is made up and labelled "Mock stats". That is honest, but tell the reviewer in the application, so they do not read the tier list as real.
 - **Repo page.** The GitHub description, website and topics are empty. They need an owner's hand, or the bot given that permission.
-- **PLAN.md is stale.** It still describes 95% intervals, a removed feature, and a feature table that predates half the app. Fold what still matters into the application doc and delete it, or move it to `docs/` marked as history.
+- **PLAN.md is out of date.** It still describes 95% intervals, a removed feature, and a feature table that predates half the app. It now opens with a note that says so and points to PRODUCT.md and the application doc. Delete it once nothing in it is still needed.
+- **Two lines of copy lean past the voice.** Champion select's team tips are imperative ("Ward deeper and move together"), which reads closer to dictating than the rest of Rift, and the one thing shows a range ("usually have 62–78"), which the voice bans. Both are wording decisions with a behaviour change behind them, so they were left for you.
 - **Bundle identifier.** `gg.rift.desktop` implies the domain rift.gg, which is not yours. Changing it moves every player's data folder, so leave it unless the name changes.
 - **Sign in with Riot** has never run against Riot. It cannot until Riot grants the RSO client, which comes after the production key.
 

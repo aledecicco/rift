@@ -115,7 +115,7 @@ describe("BuildPanel", () => {
   test("reports a build that cannot load", async () => {
     serve("unexpected data: unknown rune style");
     panel("ALL", ["MIDDLE"], true);
-    expect(await screen.findByText(/Could not load the build\. .*unknown rune style/)).toBeTruthy();
+    expect(await screen.findByText(/Could not load the build: .*unknown rune style/)).toBeTruthy();
   });
 });
 
@@ -170,7 +170,7 @@ describe("importing into the client", () => {
     panel("ALL", ["MIDDLE"], true);
 
     await user.click(await screen.findByRole("button", { name: "Import runes" }));
-    expect(await screen.findByText("the League client is not running")).toBeTruthy();
+    expect(await screen.findByText("Could not import: the League client is not running")).toBeTruthy();
   });
 });
 

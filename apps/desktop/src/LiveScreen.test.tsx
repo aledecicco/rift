@@ -85,7 +85,7 @@ describe("LiveTimeline", () => {
         skin={() => null}
       />
     ));
-    expect(screen.getByText("Takedowns, objectives and items show here.")).toBeTruthy();
+    expect(screen.getByText("Takedowns, deaths, objectives and items show here.")).toBeTruthy();
   });
 });
 
@@ -130,8 +130,8 @@ describe("LiveAgainst", () => {
     );
     expect([...section.querySelectorAll(".against-options > li")].map((li) => li.textContent)).toEqual([
       "Serylda's Grudge3,000 goldYour AD after their armor148 to 171 (+16%)",
-      "Youmuu's Ghostblade2,800 goldMost to a combo for its goldEach ability once and an attack900 to 1,080 (+20%)Your damage a second300 to 330 (+10%)",
-      "Black Cleaver3,000 goldMost a second for its goldEach ability once and an attack900 to 990 (+10%)Your damage a second300 to 345 (+15%)",
+      "Youmuu's Ghostblade2,800 goldMost combo damage for its goldEach ability once and an attack900 to 1,080 (+20%)Your damage a second300 to 330 (+10%)",
+      "Black Cleaver3,000 goldMost damage a second for its goldEach ability once and an attack900 to 990 (+10%)Your damage a second300 to 345 (+15%)",
       "Thornmail2,450 goldTheir AD after your armor−12%Your health2,000 to 2,200 (+10%)",
     ]);
   });

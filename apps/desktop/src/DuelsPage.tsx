@@ -202,7 +202,7 @@ function Ladder(props: { me: string }) {
           </button>
         </fieldset>
       </div>
-      <Loading fallback={<p class="meta">Reading the ladder.</p>}>
+      <Loading fallback={<p class="meta">Reading the ladder…</p>}>
         <Show
           when={ladder().top.length > 0}
           fallback={<p class="meta">Nobody has played a queue duel here yet. The first one tops the ladder.</p>}

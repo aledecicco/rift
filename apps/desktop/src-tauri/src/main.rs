@@ -73,7 +73,7 @@ pub enum Error {
     Import(#[from] lcu::import::Error),
     #[error("enter a Riot ID as Name#TAG")]
     InvalidRiotId,
-    #[error("no player {0} on this server")]
+    #[error("no player {0} in this region")]
     NoSuchPlayer(String),
     #[error("could not save: {0}")]
     Io(#[from] std::io::Error),
@@ -2572,7 +2572,7 @@ mod tests {
 
         let err = state.profile(Region::Na1, "Nobody#NA1").await.unwrap_err();
 
-        assert_eq!(err.to_string(), "no player Nobody#NA1 on this server");
+        assert_eq!(err.to_string(), "no player Nobody#NA1 in this region");
         assert!(state.stats(RankFilter::All).await.unwrap().mocked, "stats stay on their own source");
     }
 

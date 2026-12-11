@@ -413,7 +413,7 @@ export function App(props: { now?: () => number }) {
         </Loading>
       </Show>
       <main>
-        <Errored fallback={(err) => <p class="error">Could not load data. {String(err())}</p>}>
+        <Errored fallback={(err) => <p class="error">Could not load data: {String(err())}</p>}>
           <Loading fallback={<div class="loading-bar" role="status" aria-label="Loading" />}>
             <Switch>
               <Match when={view().kind === "now" && phase() === "draft" && champSelect()}>

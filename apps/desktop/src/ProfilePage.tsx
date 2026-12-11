@@ -46,7 +46,7 @@ export function ProfilePage(props: Props) {
       <button type="button" class="back" onClick={() => props.onBack()}>
         <Icon name="back" /> Back
       </button>
-      <Errored fallback={(err) => <p class="error">Could not load this player. {String(err())}</p>}>
+      <Errored fallback={(err) => <p class="error">Could not load this player: {String(err())}</p>}>
         <Loading fallback={<p class="meta">Loading…</p>}>
           <header class="profile-header">
             <img

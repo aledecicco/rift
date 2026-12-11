@@ -29,7 +29,7 @@ describe("oneThing", () => {
   test("names a mid game that stopped farming", () => {
     const stalled = game({ cs: farming((m) => (m <= 10 ? m * 7 : 70 + (m - 10) * 3)) });
     expect(oneThing(stalled, benchmark, "Ahri")).toEqual({
-      text: "From 10 to 20 minutes you took 30 CS. Players on Ahri usually take 70.",
+      text: "From 10:00 to 20:00 you took 30 CS. Players on Ahri usually take 70.",
       goal: { kind: "cs_per_minute", target: 7 },
     });
   });

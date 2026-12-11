@@ -53,7 +53,7 @@ export function SettingsPage(props: {
       () => setReset("failed"),
     );
   const widgets = [
-    { key: "overlay_pace", label: WIDGETS.pace, hint: "CS a minute, your goal, CS against the usual, vision." },
+    { key: "overlay_pace", label: WIDGETS.pace, hint: "CS a minute, your focus goal, CS against the usual, vision." },
     { key: "overlay_lane", label: WIDGETS.lane, hint: "Your first clear and its camps, and your lane opponent." },
     { key: "overlay_build", label: WIDGETS.build, hint: "The skill to level, the next item and the build path." },
   ] as const;
@@ -102,12 +102,12 @@ export function SettingsPage(props: {
             </For>
           </fieldset>
         </Setting>
-        <Setting label="Positions" hint="Hold Tab in game to drag a widget. This puts them back in one column.">
+        <Setting label="Positions" hint="Hold Tab in game to drag a widget. Reset puts them back in one column.">
           <span class="setting-action">
             <Show when={reset()}>
               {(r) => (
                 <span class={r() === "done" ? "dim" : "error"} role="status">
-                  {r() === "done" ? "Put back." : "Could not put them back."}
+                  {r() === "done" ? "Positions reset." : "Could not reset positions."}
                 </span>
               )}
             </Show>
@@ -120,10 +120,10 @@ export function SettingsPage(props: {
 
       <section aria-label="App">
         <h3>App</h3>
-        <Setting label="Follow the game" hint="Opens the Now tab when a champion select or a game starts.">
+        <Setting label="Follow the game" hint="Opens the Now tab when champion select or a game starts.">
           <Switch label="Follow the game" on={props.prefs.follow_game} onChange={(on) => set("follow_game", on)} />
         </Setting>
-        <Setting label="Champion stats" hint="The rank the champion numbers open on." wide>
+        <Setting label="Champion stats" hint="The rank champion stats open on." wide>
           <fieldset class="segmented" aria-label="Champion stats rank">
             <For each={RANKS}>
               {(r) => (

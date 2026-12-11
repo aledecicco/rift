@@ -49,7 +49,7 @@ export function BuildPanel(props: Props) {
     setStatus("Importing…");
     action(props.slug, role(), props.rank, choice()).then(
       (result) => setStatus(done(result)),
-      (err) => setStatus(String(err)),
+      (err) => setStatus(`Could not import: ${String(err)}`),
     );
   };
 
@@ -77,7 +77,7 @@ export function BuildPanel(props: Props) {
           </div>
         </Show>
       </div>
-      <Errored fallback={(err) => <p class="error">Could not load the build. {String(err())}</p>}>
+      <Errored fallback={(err) => <p class="error">Could not load the build: {String(err())}</p>}>
         <Loading fallback={<p class="meta">Loading build…</p>}>
           <Choices
             builds={builds()}

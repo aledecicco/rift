@@ -17,7 +17,7 @@ function serve() {
     if (cmd !== "profile") throw new Error(`unexpected ${cmd}`);
     lookups.push(args);
     if ((args as { riotId: string }).riotId === "Caps#EUW") return caps();
-    throw "no player Rekkles#EUW on this server";
+    throw "no player Rekkles#EUW in this region";
   });
   return lookups;
 }

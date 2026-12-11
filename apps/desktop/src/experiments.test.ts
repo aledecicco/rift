@@ -41,7 +41,7 @@ describe("experiments", () => {
       "never bought Shadowflame",
       "bought Sorcerer's Shoes before Luden's Companion",
       "maxed E",
-      "ran another keystone than Electrocute",
+      "ran a keystone other than Electrocute",
     ]);
     expect(maxOrderOf(timeline({ events: qThenE }))).toEqual(["Q", "E"]);
   });

@@ -20,9 +20,9 @@ export function OneThing(props: { game: GameRecord; name: string; online?: boole
     if (!thing) return;
     try {
       await setGoal(thing.goal);
-      setStatus("Set. The overlay tracks it next game.");
+      setStatus("Goal set. The overlay tracks it next game.");
     } catch (e) {
-      setStatus(`Could not set the goal. ${String(e)}`);
+      setStatus(`Could not set the goal: ${String(e)}`);
     }
   };
   return (

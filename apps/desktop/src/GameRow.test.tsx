@@ -191,7 +191,7 @@ describe("GameRow", () => {
 
     serve("the League client is not running");
     row({ ...matchLine(aram, "EUW1", catalog), mine: true }, { open: true });
-    expect(await screen.findByText(/Could not load this game\. the League client is not running/)).toBeTruthy();
+    expect(await screen.findByText(/Could not load this game: the League client is not running/)).toBeTruthy();
   });
 
   test("opens a recorded game on the scoreboard it kept, the same without the stats server", async () => {

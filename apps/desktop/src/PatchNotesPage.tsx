@@ -24,7 +24,7 @@ function EffectLine(props: { effect: Effect; from: string; to: string }) {
         Win rate {rate(e().before)} → {rate(e().after)}
       </span>
       <span>
-        CS at 10 {cs(e().before)} → {cs(e().after)}
+        CS at 10:00 {cs(e().before)} → {cs(e().after)}
       </span>
       <span class="dim">
         {e().before.games} games on {props.from} · {e().after.games} on {props.to}
@@ -86,7 +86,7 @@ function Notes(props: { notes: PatchNotes; mine: ChampionId[]; catalog: Catalog;
         <h3>Your champions</h3>
         <Show
           when={split().played > 0}
-          fallback={<p class="meta">Open the League client to see the champions you play here first.</p>}
+          fallback={<p class="meta">Open the League client to see your champions here.</p>}
         >
           <Show when={split().yours.length > 0} fallback={<p class="meta">None of your recent champions changed.</p>}>
             <ChampionList champions={split().yours} />
@@ -146,7 +146,7 @@ function OlderNotes(props: { patch: string; mine: ChampionId[]; catalog: Catalog
   const notes = createMemo(() => fetchPatchNotes(props.patch));
   return (
     <section class="earlier-body" aria-label={`Patch ${props.patch}`}>
-      <Errored fallback={(err) => <p class="error">Could not compare patches. {String(err())}</p>}>
+      <Errored fallback={(err) => <p class="error">Could not compare patches: {String(err())}</p>}>
         <Loading fallback={<p class="meta">Comparing patches…</p>}>
           <Notes notes={notes()} mine={props.mine} catalog={props.catalog} onOpen={props.onOpen} />
         </Loading>
@@ -164,7 +164,7 @@ export function PatchNotesPage(props: Props) {
 
   return (
     <article class="patch-notes">
-      <Errored fallback={(err) => <p class="error">Could not compare patches. {String(err())}</p>}>
+      <Errored fallback={(err) => <p class="error">Could not compare patches: {String(err())}</p>}>
         <Loading fallback={<p class="meta">Comparing patches…</p>}>
           <h2>
             What changed in {notes().to} <span class="dim">since {notes().from}</span>

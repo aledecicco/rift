@@ -132,7 +132,7 @@ describe("GameReview", () => {
     const box = await screen.findByLabelText("A line for next time against Wukong");
     fireEvent.input(box, { target: { value: "Dodge his E, then trade" } });
     fireEvent.submit(box.closest("form") as HTMLFormElement);
-    expect(await screen.findByText("Saved. It comes back in champion select.")).toBeTruthy();
+    expect(await screen.findByText("Saved. It shows in champion select against Wukong.")).toBeTruthy();
     expect(notes).toEqual([{ endedAt: 1_700_000_000_000, note: "Dodge his E, then trade" }]);
     expect(onChange).toHaveBeenCalledOnce();
   });
@@ -145,7 +145,7 @@ describe("GameReview", () => {
     fireEvent.click(
       within(card).getByRole("button", { name: "Make “At most 1 death before 10 minutes” my focus goal" }),
     );
-    expect(await within(card).findByText("Set. The overlay tracks it next game.")).toBeTruthy();
+    expect(await within(card).findByText("Goal set. The overlay tracks it next game.")).toBeTruthy();
     expect(goals).toEqual([{ kind: "deaths_before_ten", max: 1 }]);
   });
 
@@ -153,7 +153,7 @@ describe("GameReview", () => {
     serve();
     review(game({ game_id: null, opponent: null, won: null }));
     const shown = await screen.findByRole("region", { name: "Game review" });
-    expect(shown.textContent).toMatch(/^Ahri\s+· 30:34No deaths\. A clean game\.$/);
+    expect(shown.textContent).toMatch(/^Ahri\s+· 30:34No deaths\.$/);
     cleanup();
 
     review(game({ game_id: null, deaths: [death()] }));
@@ -165,7 +165,7 @@ describe("GameReview", () => {
     serve();
     review(game({ champion: "MonkeyKing", role: "JUNGLE", first_clear: [103.3, 124.9, 141.1, 170, 181.6, 192.4] }));
     const shown = await screen.findByRole("region", { name: "Game review" });
-    const camps = within(shown).getByRole("list", { name: "Clear" });
+    const camps = within(shown).getByRole("list", { name: "First clear" });
     expect(
       within(camps)
         .getAllByRole("listitem")
@@ -274,7 +274,7 @@ describe("GameReview", () => {
     );
     review(game({ champion: "MonkeyKing" }), { online: true });
     fireEvent.click(await screen.findByRole("button", { name: "Put this game on the boards" }));
-    expect(await screen.findByText(/Could not send the game\. network down/)).toBeTruthy();
+    expect(await screen.findByText(/Could not send the game: network down/)).toBeTruthy();
   });
 
   test("offline, keeps the boards button off and reads the game without usual numbers", async () => {

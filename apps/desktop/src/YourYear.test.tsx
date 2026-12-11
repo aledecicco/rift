@@ -42,7 +42,7 @@ describe("YourYear", () => {
       game({ ended_at: Date.UTC(2026, 3, 1 + i, 12), won: i >= 4, opponent: i < 4 ? "Zed" : null, deaths: [] }),
     );
     render(() => <YourYear games={games} name={name} now={NOW} />);
-    expect(screen.getByText("Your nemesis").parentElement?.textContent).toBe("Your nemesisZedbeaten 0 of 4 times");
+    expect(screen.getByText("Your nemesis").parentElement?.textContent).toBe("Your nemesisZedyou won 0 of 4");
   });
 
   test("shows nothing before twenty games this year", () => {

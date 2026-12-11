@@ -6,7 +6,7 @@ export const CHALLENGE_SECONDS = 60;
 export const RULES: { rule: DuelRule; label: string; told: string }[] = [
   { rule: "CLASSIC", label: "Classic", told: "First blood, 100 CS or first tower, whichever comes first" },
   { rule: "FIRST_BLOOD", label: "First blood", told: "First kill wins" },
-  { rule: "HUNDRED_CS", label: "100 CS", told: "First to 100 creep score wins" },
+  { rule: "HUNDRED_CS", label: "100 CS", told: "First to 100 CS wins" },
   { rule: "FIRST_TOWER", label: "First tower", told: "First tower down wins" },
 ];
 

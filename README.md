@@ -1,44 +1,94 @@
+<!-- logo -->
+
 # Rift
 
 A light, fast League of Legends companion for Windows.
 
-Rift shows champion win, pick and ban rates by role and rank. It is a native Tauri app of a few megabytes, not a bundled browser and not an Overwolf app.
+Rift follows you through each game, from the queue to the review. It shows champion stats and builds, helps in champion select, puts a small overlay over the game, and turns your own games into one concrete thing to work on next. It is a native app of a few megabytes, not a bundled browser and not an Overwolf app. It is free, has no ads, and is open source under AGPL-3.0.
 
-> **Status: early development.** Champion data is real, from Data Dragon. Stats, builds and profiles come from the Rift server (`apps/server`) when `RIFT_STATS_URL` and `RIFT_SERVER_URL` point at it, and from labelled mock data otherwise.
+Rift is for every League player who wants builds and imports without ads, for ranked players who want to improve from their own games, and for players who chase exact numbers such as jungle clear times and badges.
+
+<!-- screenshots -->
 
 ## What it does
 
-- Champion tier list by role and rank, and champion pages with abilities, the most played build, runes and skill order
-- Live picks and bans during champion select, with one-click import of runes, summoner spells and an item set
-- Rank of every visible player from the loading screen on
-- Your own games, recorded on your computer, with each death explained
-- An in-game overlay with your build path, the next skill to level and CS per minute
-- A live screen for a second monitor while you play: your numbers, CS and gold against the usual, a timeline of your takedowns, deaths, objectives and items, and the badges you earn as you earn them
-- Player profiles and match history by Riot ID
+### Before the game
 
-And what no other app has:
+- Home follows the League client: your Riot ID and rank, your focus goal, your last game, and this patch's changes to the champions you play.
+- **Play** queues for your two roles through the client, and **Accept** and **Decline** answer a found match. Each acts only on a click.
+- Session form beside **Play** reads fresh, steady or tired from your own win rate in the same situation, such as after a losing streak or late at night. It reports past games and never blocks a game.
+- A tier list by role and rank, and a page for each champion with its abilities, its most played build and the alternatives, runes, skill order, and your CS at 10, 15 and 20 minutes beside the usual.
+- Patch notes compared from Data Dragon, with your champions first. Beside each changed champion, the win rate Rift called from the patch's numbers and the win rate the patch's games then showed.
+- Player profiles and match history by Riot ID.
 
-- **Honest numbers.** Every win rate shows its margin, and tiers rank by what the games prove, not by lucky small samples.
-- **Patch notes for your champions.** The exact changes this patch, with the champions you play first.
-- **Pace.** Your CS against what players on the same champion and role have by that second, live in the overlay.
-- **Draft help from your own pool.** Three picks from the champions you play, each with its reason.
-- **Focus goals.** One goal per game, tracked live, with a streak.
-- **Death review.** Each death explained after the game, with one click into the replay just before it.
-- **Matchup journal.** Your notes and record against a lane opponent, back in champ select when you meet them again.
-- **Tilt guard.** Your own record after losing streaks, in long sessions and late at night, shown before you queue when it matters.
-- **The one thing.** The biggest gap in each game, and one click to make it your next goal.
+### Champion select
 
-No ads, no Overwolf, and no game memory reads.
+- Picks and bans as the client shows them, with your teammates' hovered bans.
+- Rune, summoner spell and item set import from the main build or an alternative, each on a click.
+- Picks from your own champions and bans for your lane, each with the win rate behind it.
+- Three panels on the draft: each team's win rate in games of each length this patch, the champions whose damage grows most at level 6, and your lane against your opponent's level by level.
+- Your notes and your record against your lane opponent.
 
-[PLAN.md](PLAN.md) has the data sources, the Riot policy review behind each feature, and the build order.
+### In game
 
-## Playing by Riot's rules
+- From the loading screen on, the rank and recent record of each player whose name the game shows.
+- An overlay of three small windows over the game, each where you drag it while holding Tab:
+  - Your numbers: CS per minute, your focus goal, CS against the usual for your champion and role, and vision.
+  - Lane and jungle: your first clear camp by camp and when its camps come back, and, as the Tab scoreboard shows them, your lane opponent's level while it is above yours and a legendary item they just finished.
+  - Build: the next skill, the next item with its parts, and the build path.
+- While you are dead, a death recap: the respawn countdown, your killer, and what the scoreboard showed of the death.
+- A faint ring on League's own Q, W, E or R button for the skill to level, while a skill point waits.
+- A live screen for a second monitor: your numbers, CS and gold against the usual, a timeline of your kills, deaths, objectives and items, badges as the game proves them, and what each item of your build changes against the enemy team.
 
-Rift is built to stay within the [Riot Games developer policies](https://developer.riotgames.com/policies/general):
+### After the game
+
+- The result, both teams' scoreboard, how your focus goal went, and the badges the game earned.
+- A review of each death from what the scoreboard showed, and the one thing to work on next. One click makes it your focus goal.
+- A note for the next time you meet that lane opponent, shown again in champion select.
+- How the game went, from Riot's record of it: your team's largest lead or deficit, your lane at 10:00, and the minutes where the gold moved most.
+- **Watch from** opens the replay just before a death or a lost lead.
+- Insights from your own games: the early numbers that go with your wins, the habits that cost you, where your leads slipped, and build experiments you run on yourself.
+- Groups: the players you keep queuing with, found in your match history, with your record together.
+- Your own profile adds your year, your badges, your champions and your patterns.
+
+### Under construction
+
+These are built but shut in the app. Duels and Boards open on an **Under construction** screen, Sign in with Riot is left out, and highlight clips show an **Under construction** line in their place.
+
+- Duels: 1v1 custom games between two Rift players, with a record against each opponent.
+- Boards: each player's best ranked games by role, from Riot's record of them.
+- Sign in with Riot: your Riot ID beside your places on the boards.
+- Highlight clips: your kill streaks, filmed from the replay.
+
+Duels, Boards and Sign in with Riot wait on Riot's production key, Riot Sign On and a hosted server. Highlight clips wait on a check on a Windows client.
+
+## How Rift follows Riot's policies
+
+Rift is built to stay within the [Riot Games developer policies](https://developer.riotgames.com/policies/general).
 
 - It never reads game memory and never injects into the game. The overlay is separate windows over the game.
-- It reads only what the League client and the game expose locally, plus Riot's public APIs through the Rift backend. The Riot API key never ships inside the app, and CI fails if one does.
-- It never identifies players the game hides, such as allies in ranked champion select.
+- On your computer, it reads only what the League client and the game expose through their local APIs. Only the Rift server calls Riot's web APIs, and only the server holds the API key.
+- The API key never ships in the app. `scripts/check-policy.sh` runs in CI and fails if the desktop app's code holds a Riot API key or calls Riot's web API.
+- It never identifies players the game hides, such as allies in ranked champion select. Loading-screen lookups use only the names the game shows.
+- It never estimates MMR or Elo. The only ranks it shows are Riot's own.
+- It shows no Arena or Augment win rates.
+- It imports runes, spells and item sets, queues, and accepts a match only when you click.
+- Your recorded games, notes and settings stay on your computer, kept per League account.
+- It has no ads and no paid tier.
+
+## Status
+
+Rift is in early development and is applying to Riot for a production API key.
+
+Champion data is real, from Data Dragon, and so is everything Rift reads from the League client and the game. Stats, builds, profiles, Insights, How the game went and Rift's patch calls need Riot's data, which only the Rift server fetches. Until Riot grants the production key, the server is not hosted. Without it, stats, builds and profiles come from mock data, labelled **Mock stats**, and Insights, How the game went and the patch calls stay off. To see real numbers, [run Rift with your development key](#run-rift-with-your-development-key).
+
+## Install
+
+1. Download the latest installer from [Releases](https://github.com/aledecicco/rift/releases).
+2. Run it. The installer is not code-signed yet, so Windows SmartScreen asks before it runs.
+3. Open Rift beside the League client. There is no account and nothing to set up.
+
+Rift offers each new version in the app with **Update and restart**.
 
 ## Development
 
@@ -75,33 +125,35 @@ Every change lands through a pull request, and `frontend`, `rust`, `build` and `
 | `tools/kit-survey` | Reads every champion's abilities for a patch and reports what Rift could work out |
 | `scripts` | The policy check, the release bot's token helper, and `rift-dev`, which runs Rift on your development key |
 
+[PLAN.md](PLAN.md) has the data sources, the Riot policy review behind each feature, and the build order.
+
 ## When a patch lands
 
-Nothing needs doing by hand. The app and the server read Riot's data for the patch that is current: champions, items and tooltips from Data Dragon, and each champion's ability formulas from the game's own files as CommunityDragon unpacks them (the patch's folder, or `latest` until it exists). The math in `crates/rift-model` holds no number of any champion or item, only the game's own rules (how resists reduce damage, how stats grow with level).
+Nothing needs doing by hand. The app and the server read Riot's data for the current patch: champions, items and tooltips from Data Dragon, and each champion's ability formulas from the game's own files as CommunityDragon unpacks them (the patch's folder, or `latest` until that folder exists). The math in `crates/rift-model` holds no number of any champion or item, only the game's own rules, such as how resists reduce damage and how stats grow with level.
 
-What can change without notice is the shape of Riot's files. `tools/kit-survey` reads every champion's abilities the way Rift does and reports how many it could work out, which ones it could not, and any damage number worth a look:
+The shape of Riot's files can change without notice. `tools/kit-survey` reads every champion's abilities the way Rift does. It reports how many it could work out, which ones it could not, and any damage number worth a look:
 
 ```bash
 cargo run -p kit-survey
 ```
 
-It takes a patch, such as `16.24`, to survey an older one. The `kits` workflow runs it every day and fails when fewer than 80% of the abilities that state damage are worked out, so a patch that breaks the reading shows up as a failed run, not as wrong numbers in the app. When a file cannot be read, the app shows what it showed before abilities were counted.
+Pass a patch, such as `16.24`, to survey an older one. The `kits` workflow runs the survey every day and fails when Rift works out fewer than 80% of the abilities that state damage. A patch that breaks the reading then shows up as a failed run, not as wrong numbers in the app. When a file cannot be read, the app shows what it showed before it counted abilities.
 
-The fixtures the tests use are recorded once and do not need refreshing each patch: `scripts/ddragon-fixture.sh` records Data Dragon's, and `crates/rift-model/fixtures` holds three champions' files cut down to what the model reads.
+The test fixtures are recorded once and do not need a refresh each patch. `scripts/ddragon-fixture.sh` records Data Dragon's files, and `crates/rift-model/fixtures` holds three champions' files cut down to what the model reads.
 
 ## Run Rift with your development key
 
-Until Rift has a production key, its server runs on your own PC with your Riot development key. One script starts the server and opens the installed Rift against it. Every feature that needs the server then works, except Sign in with Riot, which waits on Riot.
+Until Rift has a production key, its server runs on your own PC with your Riot development key. One script starts the server and opens the installed Rift against it. Every feature that needs the server then works, except the ones under construction.
 
 1. Sign in at [developer.riotgames.com](https://developer.riotgames.com) and copy your development key, which starts with `RGAPI-`. The key expires 24 hours after you make it, so click **Regenerate API Key** each day you play.
 2. On the PC you play on, open the latest [`ci` run on `main`](https://github.com/aledecicco/rift/actions/workflows/ci.yml?query=branch%3Amain), download the `rift-server-windows` artifact, and unzip it into one folder. It holds `rift-server.exe`, `rift-dev.ps1` and `rift-dev.cmd`.
 3. Double-click `rift-dev.cmd`, and paste the key when it asks. The key stays hidden as you paste it.
 
-The script starts the server, closes Rift if it is open, and opens Rift against the server. It asks before it closes Rift, and it refuses while a game runs. Keep the window open while you play. Closing it, or Ctrl+C, stops the server.
+The script starts the server, closes Rift if it is open, and opens Rift against the server. It asks before it closes Rift, and it refuses while a game runs. Keep the window open while you play. Closing it, or pressing Ctrl+C, stops the server.
 
 - The key stays in memory and goes only into the server's environment. Nothing shows, logs or saves it.
 - The server listens on `127.0.0.1:8787`, so no other computer can reach it.
-- The server crawls ranked games on the platform your League client is signed in to (it asks when League is closed). To pick one yourself, run `.\rift-dev.cmd -Region LA2` in a terminal in that folder.
+- The server crawls ranked games on the platform your League client is signed in to, and asks for one when League is closed. To pick one yourself, run `.\rift-dev.cmd -Region LA2` in a terminal in that folder.
 - Crawled games stay in `%LOCALAPPDATA%\Rift\dev\rift.db` between runs. Stats and builds fill in as the crawler stores games, at most about 1,000 an hour on a development key.
 - When the server's log says that Riot refused the key, the key expired. Regenerate it and run the script again.
 

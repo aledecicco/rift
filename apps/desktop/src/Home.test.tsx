@@ -6,7 +6,7 @@ import { openConstruction } from "./construction";
 import { ownLines } from "./gameline";
 import { Home, pool } from "./Home";
 import { catalog, snapshot } from "./testing/fixtures";
-import { game } from "./testing/games";
+import { death, game } from "./testing/games";
 import { tierRows } from "./tier";
 import type { GameRecord, Me, PatchNotes } from "./types";
 
@@ -89,7 +89,7 @@ describe("Home", () => {
     const onOpenPlayer = vi.fn();
     const user = userEvent.setup();
     const games = [
-      game({ ended_at: NOW - 30 * 60_000, champion: "Ahri", won: null, seconds: 1200 }),
+      game({ ended_at: NOW - 30 * 60_000, champion: "Ahri", won: null, seconds: 1200, deaths: [death()] }),
       game({ ended_at: NOW - 3 * 24 * 3_600_000, champion: "MonkeyKing", role: "TOP", won: false }),
     ];
     render(() => (
@@ -114,6 +114,7 @@ describe("Home", () => {
     expect(screen.getByTitle("Wukong: nerf")).toBeTruthy();
     expect(screen.getByText("30 min ago")).toBeTruthy();
     expect(screen.getByText("3 d ago")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Last game/ }).textContent).toContain("1 death · ");
     expect(screen.getByRole("button", { name: /Last game/ }).textContent).toContain("CS/min · 30 min ago");
     expect(screen.getByRole("heading", { name: "Best Mid picks" })).toBeTruthy();
 

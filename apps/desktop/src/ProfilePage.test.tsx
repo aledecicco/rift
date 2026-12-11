@@ -150,9 +150,9 @@ describe("ProfilePage", () => {
   });
 
   test("shows the server's reason when the lookup fails", async () => {
-    serve("no player Caps#EUW on this server");
+    serve("no player Caps#EUW in this region");
     page();
-    expect(await screen.findByText("Could not load this player. no player Caps#EUW on this server")).toBeTruthy();
+    expect(await screen.findByText("Could not load this player: no player Caps#EUW in this region")).toBeTruthy();
   });
 
   test("opens a game's two teams under its row, the player's team first and their line marked", async () => {
@@ -322,6 +322,6 @@ describe("ProfilePage", () => {
     serve(caps(), "Riot API rate limit");
     page();
     await openFirstGame();
-    expect(await screen.findByText("Could not load this game. Riot API rate limit")).toBeTruthy();
+    expect(await screen.findByText("Could not load this game: Riot API rate limit")).toBeTruthy();
   });
 });

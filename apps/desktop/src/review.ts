@@ -42,7 +42,7 @@ export const PATTERN_TEXT: Record<Cause, (count: number) => string> = {
   outnumbered: (n) => `${n} deaths came against two or more enemies. Check the map before you commit.`,
   unspent: (n) =>
     `${n} deaths came with ${UNSPENT_GOLD.toLocaleString("en-US")}+ gold in your pocket. Back and spend it.`,
-  levels: (n) => `${n} deaths came against a killer ${LEVEL_GAP}+ levels up. Avoid fights while behind in XP.`,
+  levels: (n) => `${n} deaths came against a killer ${LEVEL_GAP}+ levels up. Avoid fights while behind in levels.`,
   duel: (n) => `${n} deaths were lost duels. Learn when your champion wins one.`,
   structure: (n) => `${n} deaths came from turrets or monsters.`,
 };

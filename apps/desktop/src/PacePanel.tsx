@@ -52,7 +52,7 @@ export function PacePanel(props: { slug: string; lane: Role; rank: RankFilter })
   const games = createMemo(() => fetchGames());
   const shown = () => marks(games(), props.slug, props.lane, benchmark());
   return (
-    <Errored fallback={(err) => <p class="error">Could not load the pace. {String(err())}</p>}>
+    <Errored fallback={(err) => <p class="error">Could not load the pace: {String(err())}</p>}>
       <Loading>
         <Show when={shown().length > 0}>
           <section class="pace-panel" aria-label="Pace">
@@ -61,7 +61,7 @@ export function PacePanel(props: { slug: string; lane: Role; rank: RankFilter })
               <For each={shown()}>
                 {(mark) => (
                   <li class="third">
-                    <b>CS at {mark.minute}</b>
+                    <b>CS at {mark.minute}:00</b>
                     <Show when={mark.you !== null}>
                       <span class={["you", mark.standing]}>
                         <small>You</small> {mark.you}

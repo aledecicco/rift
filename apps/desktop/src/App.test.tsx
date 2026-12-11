@@ -438,7 +438,7 @@ describe("App", () => {
     expect(role.getByRole("button", { name: "Top" }).getAttribute("aria-pressed")).toBe("true");
 
     await user.click(role.getByRole("button", { name: "All roles" }));
-    await user.type(screen.getByPlaceholderText("Search champion"), "ah");
+    await user.type(screen.getByPlaceholderText("Find a champion"), "ah");
     expect(championOrder()).toEqual(["Ahri"]);
   });
 
@@ -495,7 +495,7 @@ describe("App", () => {
   test("shows the error when data cannot load", async () => {
     serve({ failCatalog: true });
     render(() => <App />);
-    expect(await screen.findByText(/Could not load data\. .*offline/)).toBeTruthy();
+    expect(await screen.findByText(/Could not load data: .*offline/)).toBeTruthy();
   });
 
   test("always shows the Riot legal notice", () => {

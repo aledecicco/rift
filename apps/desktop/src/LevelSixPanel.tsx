@@ -20,7 +20,7 @@ export function LevelSixPanel(props: { allies: ChampionId[]; enemies: ChampionId
       <Show when={spikes(found(), props.allies, props.enemies).length > 0}>
         <section class="draft-help level-six" aria-label="Level 6">
           <h3>Level 6</h3>
-          <p class="meta">One of each ability and an attack, before items and resists.</p>
+          <p class="meta">Each ability once and an attack, before items and resists.</p>
           <ul>
             <For each={spikes(found(), props.allies, props.enemies)}>
               {(spike) => (

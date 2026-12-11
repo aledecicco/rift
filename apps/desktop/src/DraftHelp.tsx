@@ -169,7 +169,7 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
         <h3>Picks for you</h3>
         <span class="label">From your champions · {ROLE_LABEL[props.role]}</span>
       </header>
-      <Errored fallback={<p class="meta">Rift could not read your champions from the client.</p>}>
+      <Errored fallback={<p class="meta">Could not read your champions from the client.</p>}>
         <Loading fallback={<p class="meta">Reading your champions…</p>}>
           <Show when={pool().length > 0} fallback={<p class="meta">No champions of yours to pick from yet.</p>}>
             <Show

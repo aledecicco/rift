@@ -86,11 +86,11 @@ describe("mostForGold", () => {
 
   it("marks the item that adds the most for each gold spent, a measure at a time", () => {
     const marks = mostForGold([option(1, 3_000, 150, 20), option(2, 2_000, 120, 30), option(3, 2_500, 0, 0)]);
-    expect([...marks]).toEqual([[2, ["Most to a combo for its gold", "Most a second for its gold"]]]);
+    expect([...marks]).toEqual([[2, ["Most combo damage for its gold", "Most damage a second for its gold"]]]);
     const split = mostForGold([option(1, 3_000, 300, 20), option(2, 2_000, 120, 30)]);
     expect([...split]).toEqual([
-      [1, ["Most to a combo for its gold"]],
-      [2, ["Most a second for its gold"]],
+      [1, ["Most combo damage for its gold"]],
+      [2, ["Most damage a second for its gold"]],
     ]);
   });
 

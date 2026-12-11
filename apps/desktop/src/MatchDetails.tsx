@@ -161,7 +161,7 @@ export function Teams(props: Props) {
   );
 
   return (
-    <Errored fallback={(err) => <p class="error">Could not load this game. {String(err())}</p>}>
+    <Errored fallback={(err) => <p class="error">Could not load this game: {String(err())}</p>}>
       <Loading fallback={<p class="meta">Loading…</p>}>
         <Show
           when={teams()}

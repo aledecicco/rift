@@ -74,7 +74,7 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
         setPhase(await play(roles()));
       }
     } catch (e) {
-      setError(`${phase() === "ready_check" ? "Could not accept." : "Could not queue."} ${String(e)}`);
+      setError(`${phase() === "ready_check" ? "Could not accept" : "Could not queue"}: ${String(e)}`);
     }
   };
   const label = () => {
@@ -99,7 +99,7 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
     setError("");
     declineMatch().then(
       () => setPhase("searching"),
-      (e) => setError(`Could not decline. ${String(e)}`),
+      (e) => setError(`Could not decline: ${String(e)}`),
     );
   };
 

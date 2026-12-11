@@ -158,6 +158,6 @@ describe("BoardsPage", () => {
 
     serve(() => new Error("network down"));
     render(() => <BoardsPage catalog={catalog} online />);
-    expect(await screen.findByText("Could not load the boards. network down")).toBeTruthy();
+    expect(await screen.findByText("Could not load the boards: network down")).toBeTruthy();
   });
 });

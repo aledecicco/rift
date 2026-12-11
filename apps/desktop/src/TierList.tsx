@@ -55,8 +55,8 @@ export function TierList(props: Props) {
         </fieldset>
         <input
           type="search"
-          aria-label="Search champion"
-          placeholder="Search champion"
+          aria-label="Find a champion"
+          placeholder="Find a champion"
           value={query()}
           onInput={(e) => setQuery(e.currentTarget.value)}
         />

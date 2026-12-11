@@ -30,7 +30,7 @@ describe("duels", () => {
     ]);
     expect(termsLines(set, "them", name)[1]).toBe("You on Zed, Me on Ahri");
     const mirror = duel({ terms: { rule: "HUNDRED_CS", champions: { kind: "mirror", champion: 103 }, runes: null } });
-    expect(termsLines(mirror, "me", name)).toEqual(["First to 100 creep score wins", "Both on Ahri"]);
+    expect(termsLines(mirror, "me", name)).toEqual(["First to 100 CS wins", "Both on Ahri"]);
     expect(rival(set, "them").name).toBe("Me");
   });
 

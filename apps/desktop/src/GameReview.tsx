@@ -73,7 +73,7 @@ export function GameReview(props: {
       </h3>
       <Show when={props.game.first_clear.length > 0}>
         <div class="clear-splits">
-          <ol aria-label="Clear">
+          <ol aria-label="First clear">
             <For each={props.game.first_clear}>
               {(t, i) => (
                 <li>
@@ -110,7 +110,7 @@ export function GameReview(props: {
       <Show when={props.game.opponent}>
         {(opponent) => <NoteBox game={props.game} opponent={props.name(opponent())} onSaved={props.onChange} />}
       </Show>
-      <Show when={props.game.deaths.length > 0} fallback={<p>No deaths. A clean game.</p>}>
+      <Show when={props.game.deaths.length > 0} fallback={<p>No deaths.</p>}>
         <Show when={repeated()}>{(p) => <p class="pattern">{PATTERN_TEXT[p().cause](p().count)}</p>}</Show>
         <ol class="deaths" aria-label="Deaths">
           <For each={props.game.deaths}>
@@ -147,7 +147,7 @@ function GameBoards(props: { endedAt: number; online?: boolean }) {
     try {
       setText(SUBMITTED_TEXT(await submitGame(props.endedAt)));
     } catch (e) {
-      setText(`Could not send the game. ${String(e)}`);
+      setText(`Could not send the game: ${String(e)}`);
     }
   };
   return (
@@ -262,10 +262,10 @@ function NoteBox(props: { game: GameRecord; opponent: string; onSaved: () => voi
     const note = new FormData(e.currentTarget as HTMLFormElement).get("note");
     try {
       await setNote(props.game.ended_at, String(note ?? ""));
-      setStatus("Saved. It comes back in champion select.");
+      setStatus(`Saved. It shows in champion select against ${props.opponent}.`);
       props.onSaved();
     } catch (err) {
-      setStatus(`Could not save the note. ${String(err)}`);
+      setStatus(`Could not save the note: ${String(err)}`);
     }
   };
   return (

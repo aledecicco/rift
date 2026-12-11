@@ -25,7 +25,7 @@ function moments(s: Story): Moment[] {
   const deaths = s.costly
     .filter((death) => !inSwing(death.at))
     .map((death): Moment => {
-      const title = `After your death the enemy took ${death.lost.join(" and ")}.`;
+      const title = `After your death, the enemy took ${death.lost.join(" and ")}.`;
       return { kind: "death", at: death.at, title, lines: [] };
     });
   return [...turning, ...deaths].sort((a, b) => a.at - b.at);

@@ -65,8 +65,8 @@ export function effectLines(effect: ItemEffect): EffectLine[] {
 export function mostForGold(options: Against["options"]): Map<number, string[]> {
   const marks = new Map<number, string[]>();
   const measures = [
-    ["combo", "Most to a combo for its gold"],
-    ["per_second", "Most a second for its gold"],
+    ["combo", "Most combo damage for its gold"],
+    ["per_second", "Most damage a second for its gold"],
   ] as const;
   for (const [key, label] of measures) {
     const gains = options

@@ -20,7 +20,7 @@ export function LaneLevels(props: { mine: ChampionId; theirs: ChampionId; catalo
         {(rows) => (
           <section class="draft-help lane-levels" aria-label="Your lane, level by level">
             <h3>Your lane, level by level</h3>
-            <p class="meta">One of each ability and an attack, before items and resists.</p>
+            <p class="meta">Each ability once and an attack, before items and resists.</p>
             <table>
               <thead>
                 <tr>

@@ -26,12 +26,12 @@ export function GroupsPage(props: { catalog: Catalog }) {
   return (
     <article class="groups">
       <h2>Your groups</h2>
-      <Loading fallback={<p class="meta">Reading your match history.</p>}>
+      <Loading fallback={<p class="meta">Reading your match history…</p>}>
         <Show
           when={found().groups.length > 0}
           fallback={
             <p class="meta">
-              No one has been on your side three times yet. Groups show up here on their own, from your match history.
+              No one has been on your side in three games yet. Groups appear here from your match history.
             </p>
           }
         >
