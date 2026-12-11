@@ -1,8 +1,9 @@
 //! The Tab key, which holds the scoreboard open in game. While a game runs and Tab is down, the
 //! overlay's widgets come forward: fully opaque, and under the mouse so the player can drag each.
-//! Where they leave each is kept for the next game.
+//! Where they leave each is kept in the player's settings for the next game.
 
-use std::path::{Path, PathBuf};
+use std::collections::BTreeMap;
+use std::path::Path;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -59,50 +60,22 @@ pub struct Placement {
     pub y: i32,
 }
 
-/// Where one widget was left, on disk. Writes only when the place changed, since Tab is let go
-/// many times a game.
-#[derive(Debug)]
-pub struct Kept {
-    path: PathBuf,
-    placement: Option<Placement>,
-}
-
-impl Kept {
-    /// The place saved at `path`, if any. A missing or unreadable file keeps none.
-    #[must_use]
-    pub fn open(path: PathBuf) -> Self {
-        let placement = std::fs::read(&path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok());
-        Self { path, placement }
-    }
-
-    #[must_use]
-    pub const fn placement(&self) -> Option<Placement> {
-        self.placement
-    }
-
-    /// # Errors
-    /// When the folder cannot be created or the file written.
-    pub fn keep(&mut self, placement: Placement) -> std::io::Result<()> {
-        if self.placement == Some(placement) {
-            return Ok(());
-        }
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        std::fs::write(&self.path, serde_json::to_vec(&placement)?)?;
-        self.placement = Some(placement);
-        Ok(())
-    }
-}
-
-/// The file that keeps `widget`'s place. The player's numbers keep the file of the overlay that
-/// was one window, so they open where it was left.
-pub fn placement_path(data_dir: &Path, widget: Widget) -> PathBuf {
-    data_dir.join(match widget {
-        Widget::Pace => "overlay.json",
-        Widget::Lane => "overlay-lane.json",
-        Widget::Build => "overlay-build.json",
-    })
+/// Where each widget was left before the player's settings kept it: one file a widget, in
+/// `data_dir`. The player's numbers have the file of the overlay that was one window.
+#[must_use]
+pub fn placements_before_settings(data_dir: &Path) -> BTreeMap<String, Placement> {
+    Widget::ALL
+        .into_iter()
+        .filter_map(|widget| {
+            let file = match widget {
+                Widget::Pace => "overlay.json",
+                Widget::Lane => "overlay-lane.json",
+                Widget::Build => "overlay-build.json",
+            };
+            let bytes = std::fs::read(data_dir.join(file)).ok()?;
+            Some((widget.label().to_owned(), serde_json::from_slice(&bytes).ok()?))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -172,27 +145,12 @@ mod tests {
     }
 
     #[test]
-    fn keeps_where_the_overlay_was_left_and_writes_only_a_new_place() {
-        let dir = std::env::temp_dir().join(format!("rift-overlay-{}", std::process::id()));
-        let path = placement_path(&dir, Widget::Pace);
-        assert_ne!(path, placement_path(&dir, Widget::Lane), "each widget keeps its own place");
-        assert_ne!(placement_path(&dir, Widget::Lane), placement_path(&dir, Widget::Build));
-        let _ = std::fs::remove_file(&path);
-        assert_eq!(Kept::open(path.clone()).placement(), None);
-
-        let mut kept = Kept::open(path.clone());
-        let corner = Placement { x: 1650, y: -40 };
-        kept.keep(corner).unwrap();
-        assert_eq!(Kept::open(path.clone()).placement(), Some(corner));
-
-        std::fs::remove_file(&path).unwrap();
-        kept.keep(corner).unwrap();
-        assert!(!path.exists(), "the same place is not written again");
-        kept.keep(Placement { x: 10, y: 20 }).unwrap();
-        assert_eq!(Kept::open(path.clone()).placement(), Some(Placement { x: 10, y: 20 }));
-
-        std::fs::write(&path, "not json").unwrap();
-        assert_eq!(Kept::open(path).placement(), None);
-        std::fs::remove_dir_all(dir).unwrap();
+    fn reads_where_each_widget_was_left_before_settings_kept_it() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(placements_before_settings(dir.path()).is_empty());
+        std::fs::write(dir.path().join("overlay.json"), r#"{"x":1650,"y":-40}"#).unwrap();
+        std::fs::write(dir.path().join("overlay-build.json"), "not json").unwrap();
+        let found = placements_before_settings(dir.path());
+        assert_eq!(found, BTreeMap::from([("overlay-pace".to_owned(), Placement { x: 1650, y: -40 })]));
     }
 }

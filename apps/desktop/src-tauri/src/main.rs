@@ -23,6 +23,7 @@ mod patch_notes;
 mod player;
 mod profiles;
 mod replays;
+mod settings;
 mod stats;
 mod stories;
 mod tab;
@@ -1333,33 +1334,67 @@ async fn duel_runes() -> Vec<u32> {
     lcu::duel::current_runes(&rest).await.unwrap_or_default()
 }
 
+/// The session token to share group names with, when the player signed in to Rift is the League
+/// account `puuid`: a group's name is its members', and the server knows a member by their sign-in.
+fn sharing_as(accounts: &account::Accounts, puuid: &str) -> Option<String> {
+    accounts.account().filter(|account| account.puuid == puuid).and_then(|_| accounts.token())
+}
+
 /// The groups the player keeps queuing with, from every game the client's match history has
-/// shown the app; the games it lists now are read first when the client is there.
+/// shown the app; the games it lists now are read first when the client is there. A group's name
+/// is the one its members share when the player is signed in to Rift, and a name only this
+/// computer has is sent for the others then; otherwise the names are this computer's.
 #[tauri::command]
 async fn groups(
+    state: tauri::State<'_, AppState>,
     store: tauri::State<'_, groups::Store>,
     players: tauri::State<'_, player::Players>,
+    accounts: tauri::State<'_, account::Accounts>,
 ) -> Result<groups::Groups, Error> {
+    let mut puuid = players.puuid();
     if let Ok(rest) = client_rest().await
         && let Ok(Some(me)) = lcu::identity::me(&rest).await
     {
         store.refresh(&rest, &me.puuid).await;
-        return Ok(store.groups(&me.puuid));
+        puuid = Some(me.puuid);
     }
-    Ok(players.puuid().map_or_default(|puuid| store.groups(&puuid)))
+    let Some(puuid) = puuid else { return Ok(groups::Groups::default()) };
+    if let Some(token) = sharing_as(&accounts, &puuid)
+        && let Ok(Some(shared)) = state.profiles.group_names(&state.http, &token).await
+    {
+        for (key, group) in store.share(&puuid, &shared) {
+            if state.profiles.name_group(&state.http, &token, &group).await.is_ok() {
+                store.sent(&puuid, &key);
+            }
+        }
+    }
+    Ok(store.groups(&puuid))
 }
 
-/// Names one of the player's groups; an empty name takes it away.
+/// Names one of the player's groups; an empty name takes it away. Signed in to Rift, the name is
+/// for every member of the group.
+///
+/// # Errors
+/// When the name cannot be saved, or the server does not take it: it is then this computer's alone.
 #[tauri::command]
-#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
-fn name_group(
+async fn name_group(
+    state: tauri::State<'_, AppState>,
     store: tauri::State<'_, groups::Store>,
     players: tauri::State<'_, player::Players>,
+    accounts: tauri::State<'_, account::Accounts>,
     key: String,
     name: String,
 ) -> Result<(), Error> {
     let puuid = players.puuid().ok_or(Error::Malformed("no player to name a group for"))?;
-    Ok(store.name(&puuid, &key, &name)?)
+    store.name(&puuid, &key, &name)?;
+    if let Some(token) = sharing_as(&accounts, &puuid) {
+        let group =
+            rift_types::GroupName { members: groups::Store::members(&puuid, &key), name: name.trim().to_owned() };
+        if state.profiles.name_group(&state.http, &token, &group).await? {
+            store.sent(&puuid, &key);
+        }
+    }
+    Ok(())
 }
 
 /// The recorded games of the player the client last showed, newest first.
@@ -1445,6 +1480,11 @@ async fn me(
     if another {
         let _ = handle.emit_to("main", "games", ());
         let _ = handle.emit_to("main", "goals", handle.state::<Goals>().summary(Some(&shown.card.puuid)));
+        // The overlay stands where this player left it.
+        let left = handle.state::<settings::Store>().of(Some(&shown.card.puuid)).overlay;
+        if let Err(e) = place_overlay(&handle, &left) {
+            eprintln!("could not place the overlay: {e}");
+        }
     }
     Ok(Some(shown))
 }
@@ -1584,62 +1624,74 @@ fn physical(logical: f64, scale: f64) -> i32 {
     (logical * scale).round() as i32
 }
 
-/// The overlay's widgets, each a window over the game with where the player left it. A widget
-/// opens where it was left while a monitor still shows that corner. One never moved opens under
-/// the widget before it, the first at the top right of the main monitor: until the player drags
-/// them apart, they stand as one column.
-fn overlay_windows(
-    app: &tauri::App,
-    browser_args: &str,
-    data_dir: &std::path::Path,
-) -> tauri::Result<Vec<(tauri::WebviewWindow, tab::Kept)>> {
-    /// Between two widgets of the column.
-    const GAP: f64 = 8.0;
-    let mut below = None;
+/// The overlay's widgets, each a window over the game.
+fn overlay_windows(app: &tauri::App, browser_args: &str) -> tauri::Result<Vec<tauri::WebviewWindow>> {
     overlay::Widget::ALL
         .into_iter()
         .map(|widget| {
-            let size = (overlay::Widget::WIDTH, widget.height());
-            let window = over_game(app, widget.label(), "Rift overlay", size, browser_args)?;
-            let kept = tab::Kept::open(tab::placement_path(data_dir, widget));
-            let on_screen =
-                |p: &tab::Placement| matches!(window.monitor_from_point(f64::from(p.x), f64::from(p.y)), Ok(Some(_)));
-            let at = match (kept.placement().filter(on_screen), below, window.primary_monitor()?) {
-                (Some(p), ..) => Some((p.x, p.y)),
-                (None, Some(below), _) => Some(below),
-                (None, None, Some(monitor)) => {
-                    let (corner, scale) = (monitor.position(), monitor.scale_factor());
-                    let right = corner.x.saturating_add_unsigned(monitor.size().width);
-                    Some((right - physical(overlay::Widget::WIDTH + 20.0, scale), corner.y + physical(120.0, scale)))
-                }
-                (None, None, None) => None,
-            };
-            if let Some((x, y)) = at {
-                window.set_position(tauri::PhysicalPosition::new(x, y))?;
-                below = Some((x, y + physical(widget.height() + GAP, window.scale_factor()?)));
-            }
-            Ok((window, kept))
+            over_game(app, widget.label(), "Rift overlay", (overlay::Widget::WIDTH, widget.height()), browser_args)
         })
         .collect()
 }
 
+/// Puts each overlay widget where `left` says the player left it, while a monitor still shows that
+/// corner. One never moved goes under the widget before it, the first at the top right of the main
+/// monitor: until the player drags them apart, they stand as one column.
+fn place_overlay(
+    app: &tauri::AppHandle,
+    left: &std::collections::BTreeMap<String, tab::Placement>,
+) -> tauri::Result<()> {
+    /// Between two widgets of the column.
+    const GAP: f64 = 8.0;
+    let mut below = None;
+    for widget in overlay::Widget::ALL {
+        let Some(window) = app.get_webview_window(widget.label()) else { continue };
+        let on_screen =
+            |p: &&tab::Placement| matches!(window.monitor_from_point(f64::from(p.x), f64::from(p.y)), Ok(Some(_)));
+        let at = match (left.get(widget.label()).filter(on_screen), below, window.primary_monitor()?) {
+            (Some(p), ..) => Some((p.x, p.y)),
+            (None, Some(below), _) => Some(below),
+            (None, None, Some(monitor)) => {
+                let (corner, scale) = (monitor.position(), monitor.scale_factor());
+                let right = corner.x.saturating_add_unsigned(monitor.size().width);
+                Some((right - physical(overlay::Widget::WIDTH + 20.0, scale), corner.y + physical(120.0, scale)))
+            }
+            (None, None, None) => None,
+        };
+        if let Some((x, y)) = at {
+            window.set_position(tauri::PhysicalPosition::new(x, y))?;
+            below = Some((x, y + physical(widget.height() + GAP, window.scale_factor()?)));
+        }
+    }
+    Ok(())
+}
+
 /// While a game runs and Tab is down, the overlay's widgets take the mouse so the player can drag
-/// each, and their windows hear `overlay-held`. Letting go keeps where each was left.
+/// each, and their windows hear `overlay-held`. Letting go keeps where each was left, in the
+/// settings of the player the client last showed.
 fn hold_overlay_on_tab(
     handle: tauri::AppHandle,
-    mut widgets: Vec<(tauri::WebviewWindow, tab::Kept)>,
+    widgets: Vec<tauri::WebviewWindow>,
     game: tokio::sync::watch::Receiver<bool>,
 ) {
     tauri::async_runtime::spawn(tab::watch(game, tab::POLL, tab::tab_down, move |held| {
-        for (window, kept) in &mut widgets {
+        for window in &widgets {
             let _ = window.set_ignore_cursor_events(!held);
             let _ = handle.emit_to(window.label(), "overlay-held", held);
-            if !held
-                && let Ok(at) = window.outer_position()
-                && let Err(e) = kept.keep(tab::Placement { x: at.x, y: at.y })
-            {
-                eprintln!("could not keep the place of {}: {e}", window.label());
-            }
+        }
+        if held {
+            return;
+        }
+        let left: Vec<_> = widgets
+            .iter()
+            .filter_map(|window| Some((window.label().to_owned(), window.outer_position().ok()?)))
+            .collect();
+        let owner = handle.state::<player::Players>().puuid();
+        let kept = handle.state::<settings::Store>().change(owner.as_deref(), |settings| {
+            settings.overlay.extend(left.into_iter().map(|(label, at)| (label, tab::Placement { x: at.x, y: at.y })));
+        });
+        if let Err(e) = kept {
+            eprintln!("could not keep where the overlay was left: {e}");
         }
     }));
 }
@@ -1788,10 +1840,16 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     app.manage(GameLog::open(history::history_path(&data_dir)));
     app.manage(timelines::Store::new(&data_dir));
     app.manage(account::Accounts::open(account::account_path(&data_dir)));
-    app.manage(player::Players::open(player::player_path(&data_dir)));
     app.manage(live_view::Latest::default());
-    let widgets = overlay_windows(app, browser_args, &data_dir)?;
-    let windows = widgets.iter().map(|(window, _)| window.clone()).collect();
+    let players = player::Players::open(player::player_path(&data_dir));
+    let settings = settings::Store::open(settings::settings_path(&data_dir), || settings::Settings {
+        overlay: tab::placements_before_settings(&data_dir),
+    });
+    let widgets = overlay_windows(app, browser_args)?;
+    place_overlay(app.handle(), &settings.of(players.puuid().as_deref()).overlay)?;
+    app.manage(players);
+    app.manage(settings);
+    let windows = widgets.clone();
     let glow = over_game(app, "glow", "Rift skill glow", (66.0, 66.0), browser_args)?;
     let (game_shown, shown_rx) = tokio::sync::watch::channel(false);
     hold_overlay_on_tab(app.handle().clone(), widgets, shown_rx);

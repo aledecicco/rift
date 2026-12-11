@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use lcu::import::Rest;
 use lcu::match_history::{self, Side, Sided};
-use rift_types::{ChampionId, Role};
+use rift_types::{ChampionId, GroupName, Role};
 use serde::{Deserialize, Serialize};
 
 /// Games on the player's side before a teammate counts as someone they queue with: twice can be
@@ -30,6 +30,9 @@ pub struct Book {
     games: BTreeMap<u64, Side>,
     /// By a group's key.
     names: BTreeMap<String, String>,
+    /// The keys of the groups whose name here is the one all their members share.
+    #[serde(default)]
+    shared: BTreeSet<String>,
 }
 
 /// Games and wins.
@@ -140,7 +143,41 @@ impl Shelf {
     }
 }
 
+/// A group's members as every member's app names them: the key's players and the player, in order.
+fn members(puuid: &str, key: &str) -> Vec<String> {
+    let mut members: Vec<String> = key.split('+').chain([puuid]).map(str::to_owned).collect();
+    members.sort_unstable();
+    members
+}
+
 impl Book {
+    /// Brings the names here in line with `shared`, the names the server holds for the player's
+    /// groups: a shared name stands over the one here, and a name that was shared and no longer
+    /// is has been taken away by a member. Answers, by key, the names only this book has, for
+    /// the server.
+    fn share(&mut self, shared: &[GroupName]) -> Vec<(String, GroupName)> {
+        let keys: Vec<String> = self.groups().groups.into_iter().map(|g| g.key).collect();
+        let mut unsent = Vec::new();
+        for key in keys {
+            let members = members(&self.owner, &key);
+            match shared.iter().find(|s| s.members == members) {
+                Some(found) => {
+                    self.names.insert(key.clone(), found.name.clone());
+                    self.shared.insert(key);
+                }
+                None if self.shared.remove(&key) => {
+                    self.names.remove(&key);
+                }
+                None => {
+                    if let Some(name) = self.names.get(&key) {
+                        unsent.push((key, GroupName { members, name: name.clone() }));
+                    }
+                }
+            }
+        }
+        unsent
+    }
+
     /// Games that counted, oldest first.
     fn counted(&self) -> Vec<&Side> {
         let mut games: Vec<&Side> = self.games.values().filter(|g| !g.remake).collect();
@@ -280,6 +317,38 @@ impl Store {
         books.save(&self.path)
     }
 
+    /// The members of the group `key` of the account `puuid`, as the server knows a group.
+    #[must_use]
+    pub fn members(puuid: &str, key: &str) -> Vec<String> {
+        members(puuid, key)
+    }
+
+    /// Takes `shared`, the names the server holds for the groups of the account `puuid`, over the
+    /// ones here, and answers by key the names only this computer has, for the server.
+    pub fn share(&self, puuid: &str, shared: &[GroupName]) -> Vec<(String, GroupName)> {
+        let mut books = self.book();
+        let before = books.of(puuid).clone();
+        let unsent = books.of(puuid).share(shared);
+        if *books.of(puuid) != before
+            && let Err(e) = books.save(&self.path)
+        {
+            eprintln!("could not save the groups: {e}");
+        }
+        unsent
+    }
+
+    /// Notes that the server holds the name of the group `key` of the account `puuid` as it is
+    /// here, or that it holds none any more.
+    pub fn sent(&self, puuid: &str, key: &str) {
+        let mut books = self.book();
+        let book = books.of(puuid);
+        let changed =
+            if book.names.contains_key(key) { book.shared.insert(key.to_owned()) } else { book.shared.remove(key) };
+        if changed && let Err(e) = books.save(&self.path) {
+            eprintln!("could not save the groups: {e}");
+        }
+    }
+
     /// Reads the games the client lists for `puuid` that the book does not hold yet. A game the
     /// client does not answer is left for the next time.
     pub async fn refresh(&self, rest: &Rest, puuid: &str) {
@@ -338,7 +407,7 @@ mod tests {
     }
 
     fn book(games: Vec<Side>) -> Book {
-        Book { owner: "me".into(), games: games.into_iter().map(|g| (g.game_id, g)).collect(), names: BTreeMap::new() }
+        Book { owner: "me".into(), games: games.into_iter().map(|g| (g.game_id, g)).collect(), ..Book::default() }
     }
 
     #[test]
@@ -445,6 +514,20 @@ mod tests {
         reopened.refresh(&Rest::new(other.uri(), "Basic x".into()).unwrap(), "someone-else").await;
         assert_eq!(reopened.groups("someone-else"), Groups::default());
         assert_eq!(reopened.groups("me").groups[0].name.as_deref(), Some("Thursdays"));
+
+        // The name only this computer has goes to the server, once.
+        let ours = || GroupName { members: vec!["ana".into(), "me".into()], name: "Thursdays".into() };
+        assert_eq!(reopened.share("me", &[]), [("ana".to_owned(), ours())]);
+        reopened.sent("me", "ana");
+        assert_eq!(reopened.share("me", &[ours()]), []);
+        // A member renames it: their name stands here too.
+        assert_eq!(reopened.share("me", &[GroupName { name: "Fridays".into(), ..ours() }]), []);
+        assert_eq!(reopened.groups("me").groups[0].name.as_deref(), Some("Fridays"));
+        // A member takes the name away: it is not sent back.
+        assert_eq!(reopened.share("me", &[]), []);
+        assert_eq!(reopened.groups("me").groups[0].name, None);
+
+        reopened.name("me", "ana", "Mondays").unwrap();
         reopened.name("me", "ana", "").unwrap();
         assert_eq!(reopened.groups("me").groups[0].name, None);
 
