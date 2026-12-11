@@ -260,19 +260,18 @@ describe("ChampionPage", () => {
     ));
     await screen.findByRole("heading", { name: "Ahri" });
 
-    const table = screen.getAllByRole("table")[0] as HTMLElement;
-    const firstCells = within(table)
-      .getAllByRole("row")
-      .slice(1)
-      .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
-    expect(firstCells).toEqual(["Mid", "Support"]);
-    expect(within(table).getByText("52.3%")).toBeTruthy();
+    const picks = within(screen.getByRole("list", { name: "Roles" })).getAllByRole("button");
+    expect(picks.map((pick) => [pick.textContent, pick.getAttribute("aria-pressed")])).toEqual([
+      ["Mid52.3%Win9.0%Pick", "true"],
+      ["Support47.0%Win1.0%Pick", "false"],
+    ]);
     expect(await screen.findByText("Q › E › W")).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
     expect(await screen.findByRole("heading", { name: "Pace · Mid" })).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "benchmark", slug: "Ahri", role: "MIDDLE", rank: "ALL" });
 
-    await user.click(screen.getByRole("button", { name: "Support" }));
+    await user.click(screen.getByRole("button", { name: /^Support/ }));
+    expect(screen.getByRole("button", { name: /^Support/ }).getAttribute("aria-pressed")).toBe("true");
     expect(await screen.findByRole("heading", { name: "Pace · Support" })).toBeTruthy();
     expect(asked).toContainEqual({ cmd: "build", slug: "Ahri", role: "UTILITY", rank: "ALL" });
     expect(asked).toContainEqual({ cmd: "benchmark", slug: "Ahri", role: "UTILITY", rank: "ALL" });
