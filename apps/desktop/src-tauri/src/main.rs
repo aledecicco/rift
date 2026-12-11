@@ -100,6 +100,10 @@ struct AppState {
     catalog: OnceCell<Catalog>,
     game_data: OnceCell<GameData>,
     champions: Mutex<HashMap<String, ChampionDetail>>,
+    /// Where the game's own character files are read from; `None` reads none.
+    cdragon_url: Option<String>,
+    /// Each champion's abilities as numbers, read once; `None` for one that could not be read.
+    kits: Mutex<HashMap<String, Option<Arc<rift_model::Kit>>>>,
     stats: StatsSource,
     /// Where profiles come from: the Rift server, or the mock.
     profiles: StatsSource,
@@ -120,6 +124,9 @@ struct StatsResponse {
     snapshot: StatsSnapshot,
 }
 
+/// `CommunityDragon`'s copy of the game's files, unpacked, by patch.
+const CDRAGON_URL: &str = "https://raw.communitydragon.org";
+
 impl AppState {
     fn new(http: reqwest::Client, ddragon_url: String, stats: StatsSource) -> Self {
         Self {
@@ -128,6 +135,8 @@ impl AppState {
             catalog: OnceCell::new(),
             game_data: OnceCell::new(),
             champions: Mutex::default(),
+            cdragon_url: None,
+            kits: Mutex::default(),
             stats,
             profiles: StatsSource::Mock,
             patch_notes: Mutex::default(),
@@ -249,6 +258,36 @@ impl AppState {
         let detail = ddragon::fetch_champion(&self.http, &self.ddragon_url, &catalog.version, slug).await?;
         self.champions.lock().await.insert(slug.to_owned(), detail.clone());
         Ok(detail)
+    }
+
+    /// The champion's abilities as numbers, for the patch the catalog is on: formulas from the
+    /// game's character file as `CommunityDragon` unpacks it, damage types from Data Dragon's
+    /// tooltips. Asked once a champion; `None` when either file cannot be read.
+    async fn kit(&self, slug: &str) -> Option<Arc<rift_model::Kit>> {
+        if let Some(kit) = self.kits.lock().await.get(slug) {
+            return kit.clone();
+        }
+        let kit = self.fetch_kit(slug).await.map(Arc::new);
+        self.kits.lock().await.insert(slug.to_owned(), kit.clone());
+        kit
+    }
+
+    async fn fetch_kit(&self, slug: &str) -> Option<rift_model::Kit> {
+        let base = self.cdragon_url.as_ref()?;
+        let tooltips: Vec<String> = self.champion(slug).await.ok()?.spells.into_iter().map(|s| s.tooltip).collect();
+        let patch = self.catalog().await.ok()?.patch.clone();
+        let name = slug.to_lowercase();
+        // The patch's own files; `latest` while `CommunityDragon` has not unpacked the patch yet.
+        for folder in [patch.as_str(), "latest"] {
+            let url = format!("{base}/{folder}/game/data/characters/{name}/{name}.bin.json");
+            let Ok(response) = self.http.get(url).send().await.and_then(reqwest::Response::error_for_status) else {
+                continue;
+            };
+            if let Ok(file) = response.json::<serde_json::Value>().await {
+                return rift_model::Kit::read(&file, &tooltips);
+            }
+        }
+        None
     }
 
     /// The skin whose art shows `skin` of the champion `slug`, as a chroma has no art of its own.
@@ -1392,6 +1431,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let http = reqwest::Client::builder().user_agent(concat!("Rift/", env!("CARGO_PKG_VERSION"))).build()?;
     let mut state = AppState::new(http, ddragon::BASE_URL.to_owned(), StatsSource::from_env());
     state.profiles = StatsSource::profiles_from_env();
+    state.cdragon_url = Some(CDRAGON_URL.to_owned());
 
     let mut context = tauri::generate_context!();
     let args = browser_args(std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok().as_deref());
@@ -1752,6 +1792,37 @@ mod tests {
         assert!(older.to_string().contains("no earlier patch"), "{older}");
         let fetches = server.received_requests().await.unwrap();
         assert_eq!(fetches.iter().filter(|r| r.url.path().ends_with("championFull.json")).count(), 2, "once per patch");
+    }
+
+    #[tokio::test]
+    async fn a_kit_joins_the_game_file_with_the_tooltips_and_is_read_once() {
+        let server = ddragon::tests::fake_ddragon().await;
+        let mut detail = ddragon::tests::ahri_file(4);
+        detail["data"]["Ahri"]["spells"][0]["tooltip"] =
+            "deals <magicDamage>{{ totaldamage }} magic damage</magicDamage>".into();
+        wiremock::Mock::given(wiremock::matchers::path("/cdn/16.23.1/data/en_US/champion/Ahri.json"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(detail))
+            .mount(&server)
+            .await;
+        // CommunityDragon has not unpacked 16.23 here: only `latest` answers.
+        let file: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../crates/rift-model/fixtures/ahri-kit.json")).unwrap();
+        wiremock::Mock::given(wiremock::matchers::path("/latest/game/data/characters/ahri/ahri.bin.json"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(file))
+            .mount(&server)
+            .await;
+        let mut state = AppState::new(reqwest::Client::new(), server.uri(), StatsSource::Mock);
+        assert_eq!(state.kit("Ahri").await, None, "no game files without a place to read them");
+        state.kits = Mutex::default();
+        state.cdragon_url = Some(server.uri());
+
+        let kit = state.kit("Ahri").await.unwrap();
+        assert!(kit.abilities[0].hit.is_some() && kit.abilities[1].hit.is_none(), "{kit:?}");
+        assert_eq!(kit.abilities[0].cooldown(1), 7.0);
+        state.kit("Ahri").await.unwrap();
+        assert_eq!(state.kit("Nobody").await, None);
+        let fetches = server.received_requests().await.unwrap();
+        assert_eq!(fetches.iter().filter(|r| r.url.path().ends_with("ahri.bin.json")).count(), 2, "patch, then latest");
     }
 
     #[tokio::test]

@@ -1561,6 +1561,14 @@ tbody tr:hover {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+/* A fact about the row among the choices, never a call to buy it: Dim caps under the name. */
+.against-options .mark {
+  grid-column: 2 / -1;
+  font: 700 12px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
 .against-options dl {
   grid-column: 2 / -1;
   margin: 0;

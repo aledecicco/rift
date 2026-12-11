@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { effectLines } from "./against";
+import { effectLines, mostForGold } from "./against";
 import type { ItemEffect } from "./types";
 
 const none: ItemEffect = {
+  combo: null,
+  per_second: null,
   physical_dealt: null,
   magic_dealt: null,
   physical_taken: null,
@@ -38,5 +40,45 @@ describe("effectLines", () => {
   it("leaves out what does not change a whole number", () => {
     expect(effectLines({ ...none, physical_dealt: { before: 100.1, after: 100.3 } })).toEqual([]);
     expect(effectLines(none)).toEqual([]);
+  });
+
+  it("tells what the abilities and attacks deal when the champion's abilities are known", () => {
+    expect(
+      effectLines({
+        ...none,
+        combo: { before: 812.2, after: 934.4 },
+        per_second: { before: 240, after: 281 },
+        magic_dealt: { before: 100, after: 180 },
+      }),
+    ).toEqual([
+      { kind: "dealt", label: "Each ability once and an attack", text: "812 to 934 (+15%)" },
+      { kind: "dealt", label: "Your damage a second", text: "240 to 281 (+17%)" },
+    ]);
+  });
+});
+
+describe("mostForGold", () => {
+  const option = (id: number, gold: number, combo: number, perSecond: number) => ({
+    item: { id, name: String(id), gold },
+    effect: {
+      ...none,
+      combo: combo ? { before: 1_000, after: 1_000 + combo } : null,
+      per_second: perSecond ? { before: 200, after: 200 + perSecond } : null,
+    },
+  });
+
+  it("marks the item that adds the most for each gold spent, a measure at a time", () => {
+    const marks = mostForGold([option(1, 3_000, 150, 20), option(2, 2_000, 120, 30), option(3, 2_500, 0, 0)]);
+    expect([...marks]).toEqual([[2, ["Most to a combo for its gold", "Most a second for its gold"]]]);
+    const split = mostForGold([option(1, 3_000, 300, 20), option(2, 2_000, 120, 30)]);
+    expect([...split]).toEqual([
+      [1, ["Most to a combo for its gold"]],
+      [2, ["Most a second for its gold"]],
+    ]);
+  });
+
+  it("marks nothing with one item to compare, or a tie", () => {
+    expect(mostForGold([option(1, 3_000, 150, 20), option(3, 2_500, 0, 0)]).size).toBe(0);
+    expect(mostForGold([option(1, 2_000, 100, 0), option(2, 2_000, 100, 0)]).size).toBe(0);
   });
 });

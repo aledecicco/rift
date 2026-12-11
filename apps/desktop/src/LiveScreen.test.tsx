@@ -92,6 +92,8 @@ describe("LiveTimeline", () => {
 describe("LiveAgainst", () => {
   test("tells what each item of the build changes against the enemy team as it stands", () => {
     const none: ItemEffect = {
+      combo: null,
+      per_second: null,
       physical_dealt: null,
       magic_dealt: null,
       physical_taken: null,
@@ -107,6 +109,14 @@ describe("LiveAgainst", () => {
           effect: { ...none, physical_dealt: { before: 147.6, after: 171.2 } },
         },
         {
+          item: { id: 3142, name: "Youmuu's Ghostblade", gold: 2_800 },
+          effect: { ...none, combo: { before: 900, after: 1_080 }, per_second: { before: 300, after: 330 } },
+        },
+        {
+          item: { id: 3071, name: "Black Cleaver", gold: 3_000 },
+          effect: { ...none, combo: { before: 900, after: 990 }, per_second: { before: 300, after: 345 } },
+        },
+        {
           item: { id: 3075, name: "Thornmail", gold: 2_450 },
           effect: { ...none, physical_taken: { before: 500, after: 440 }, health: { before: 2_000, after: 2_200 } },
         },
@@ -119,6 +129,8 @@ describe("LiveAgainst", () => {
     );
     expect([...section.querySelectorAll(".against-options > li")].map((li) => li.textContent)).toEqual([
       "Serylda's Grudge3,000 goldYour AD after their armor148 to 171 (+16%)",
+      "Youmuu's Ghostblade2,800 goldMost to a combo for its goldEach ability once and an attack900 to 1,080 (+20%)Your damage a second300 to 330 (+10%)",
+      "Black Cleaver3,000 goldMost a second for its goldEach ability once and an attack900 to 990 (+10%)Your damage a second300 to 345 (+15%)",
       "Thornmail2,450 goldTheir AD after your armor−12%Your health2,000 to 2,200 (+10%)",
     ]);
   });
