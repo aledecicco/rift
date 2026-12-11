@@ -16,7 +16,7 @@ const POOL_SIZE = 5;
 /** Games shown in the recent strip. */
 const RECENT = 5;
 
-export type Destination = "games" | "insights" | "boards" | "patch-notes" | "champions";
+export type Destination = "games" | "insights" | "groups" | "boards" | "patch-notes" | "champions";
 
 interface Props {
   catalog: Catalog;

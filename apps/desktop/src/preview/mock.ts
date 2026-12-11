@@ -26,6 +26,7 @@ import type {
   Death,
   GameRecord,
   GoalSummary,
+  Groups,
   Item,
   LivePlayer,
   LiveTrack,
@@ -53,6 +54,47 @@ const DDRAGON = "https://ddragon.leagueoflegends.com";
 type Phase = "home" | "draft" | "game" | "after";
 
 /** A repeatable pseudo-random number in [0, 1) for `n`. */
+/** Names the preview's player gave their groups. */
+const groupNames = new Map<string, string>([["mako+juniper+pidge+sol", "The Thursday five"]]);
+
+/** Three groups of made-up friends: a five, the trio inside it, and a duo. */
+function groups(catalog: Catalog, now: number, names: Map<string, string>): Groups {
+  const pick = (n: number) => catalog.champions[(n * 29) % catalog.champions.length]?.id ?? 0;
+  const member = (name: string, role: Role, seed: number, games: number, me = false) => ({
+    name,
+    me,
+    role,
+    champions: [0, 1, 2].map((k) => {
+      const played = Math.max(1, Math.round(games / (k + 1.6)));
+      return { champion: pick(seed + k), games: played, wins: Math.round(played * (0.45 + noise(seed + k) * 0.3)) };
+    }),
+  });
+  const cast: [string, Role][] = [
+    ["Mako", "TOP"],
+    ["Juniper", "JUNGLE"],
+    ["Pidge", "BOTTOM"],
+    ["Sol", "UTILITY"],
+  ];
+  const group = (others: number[], games: number, wins: number, streak: number, daysAgo: number) => {
+    const key = others.map((i) => cast[i]?.[0].toLowerCase()).join("+");
+    return {
+      key,
+      name: names.get(key) || null,
+      members: [
+        member("Fennec", "MIDDLE", 3, games, true),
+        ...others.map((i) => member(cast[i]?.[0] ?? "", cast[i]?.[1] ?? "TOP", 11 + i * 7, games)),
+      ],
+      record: { games, wins },
+      last_played: now - daysAgo * 86_400_000,
+      streak,
+    };
+  };
+  return {
+    groups: [group([0, 1], 41, 24, 3, 1), group([0, 1, 2, 3], 18, 12, 3, 1), group([2], 9, 3, -2, 6)],
+    alone: { games: 62, wins: 30 },
+  };
+}
+
 const noise = (n: number) => {
   const x = Math.sin(n * 12.9898) * 43758.5453;
   return x - Math.floor(x);
@@ -1255,6 +1297,11 @@ export async function installPreview() {
           return online
             ? { available: true, games: timelines(catalog, records), missing: 1 }
             : { available: false, games: [], missing: 0 };
+        case "groups":
+          return groups(catalog, now, groupNames);
+        case "name_group":
+          groupNames.set(String(a.key), String(a.name).trim());
+          return null;
         case "goals":
           return goals;
         case "set_goal":

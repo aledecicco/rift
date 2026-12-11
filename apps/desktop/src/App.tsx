@@ -33,6 +33,7 @@ import { BoardsPage } from "./BoardsPage";
 import { type Rarity, rarities } from "./badges";
 import { ChampionPage } from "./ChampionPage";
 import { GamesPage } from "./GamesPage";
+import { GroupsPage } from "./GroupsPage";
 import { type Own, ownLines } from "./gameline";
 import { type Destination, Home } from "./Home";
 import { InsightsPage } from "./InsightsPage";
@@ -76,6 +77,7 @@ const SECTIONS: { kind: Destination; label: string; needsOnline: boolean }[] = [
   { kind: "champions", label: "Champions", needsOnline: false },
   { kind: "games", label: "Games", needsOnline: false },
   { kind: "insights", label: "Insights", needsOnline: false },
+  { kind: "groups", label: "Groups", needsOnline: false },
   { kind: "boards", label: "Boards", needsOnline: true },
 ];
 
@@ -447,6 +449,9 @@ export function App(props: { now?: () => number }) {
               </Match>
               <Match when={view().kind === "insights"}>
                 <InsightsPage catalog={catalog()} online={online()} />
+              </Match>
+              <Match when={view().kind === "groups"}>
+                <GroupsPage catalog={catalog()} />
               </Match>
               <Match when={view().kind === "boards"}>
                 <BoardsPage catalog={catalog()} online={online()} />
