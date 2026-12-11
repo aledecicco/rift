@@ -178,7 +178,7 @@ describe("duels", () => {
         },
       ]),
     );
-    expect(await findByText("Challenge sent. Mako has a minute to answer.")).toBeTruthy();
+    expect(await findByText("Challenge sent.")).toBeTruthy();
   });
 
   it("offers no duel when the lane opponent is not on Rift", async () => {
