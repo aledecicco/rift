@@ -25,6 +25,20 @@ pub struct Stats {
     /// Critical strike damage on top of the game's own, as a share: 0.3 for 30%.
     pub crit_damage: f64,
     pub ability_haste: f64,
+    /// Ability power on top of all of it, as a share: 0.3 for an item that increases total
+    /// ability power by 30%. Counted by `resolved`.
+    pub ability_power_more: f64,
+}
+
+impl Stats {
+    /// The stats with what multiplies them worked in: once every item is added, total ability
+    /// power grows by `ability_power_more`.
+    #[must_use]
+    pub fn resolved(mut self) -> Self {
+        self.ability_power *= 1.0 + self.ability_power_more;
+        self.ability_power_more = 0.0;
+        self
+    }
 }
 
 impl Add for Stats {
@@ -48,6 +62,7 @@ impl Add for Stats {
             crit_chance: (self.crit_chance + other.crit_chance).min(1.0),
             crit_damage: self.crit_damage + other.crit_damage,
             ability_haste: self.ability_haste + other.ability_haste,
+            ability_power_more: self.ability_power_more + other.ability_power_more,
         }
     }
 }
@@ -107,12 +122,23 @@ impl Base {
     }
 }
 
+/// The words a passive states an increase of all ability power with, before its percent.
+const MORE_ABILITY_POWER: &str = "total Ability Power by ";
+
 /// What an item adds, read from the `<stats>` block of its Data Dragon description, one stat a
-/// line: `<attention>40%</attention> Magic Penetration`. Lines for stats the model does not use
-/// are passed over; an item without the block adds nothing.
+/// line: `<attention>40%</attention> Magic Penetration`, and from a passive that states in words
+/// that it increases total ability power by a percent. Lines for stats the model does not use
+/// are passed over; an item without the block adds nothing but such a passive.
 #[must_use]
 pub fn item_stats(description: &str) -> Stats {
     let mut stats = Stats::default();
+    let text = plain(description);
+    if let Some((_, after)) = text.split_once(MORE_ABILITY_POWER)
+        && let Some((percent, _)) = after.split_once('%')
+        && let Ok(percent) = percent.trim().parse::<f64>()
+    {
+        stats.ability_power_more = percent / 100.0;
+    }
     let Some(block) = description.split_once("<stats>").and_then(|(_, rest)| rest.split_once("</stats>")) else {
         return stats;
     };
@@ -191,6 +217,12 @@ mod tests {
             "<mainText><stats><attention>45</attention> Attack Damage<br><attention>35%</attention> Armor Penetration<br><attention>15</attention> Ability Haste</stats></mainText>",
         );
         assert_eq!(serylda, Stats { attack_damage: 45.0, armor_pen: 0.35, ability_haste: 15.0, ..Stats::default() });
+        let deathcap = item_stats(
+            "<mainText><stats><attention>130</attention> Ability Power</stats><br><br><passive>Magical Opus</passive><br>Increases your total <scalingAP>Ability Power by 30%</scalingAP>.</mainText>",
+        );
+        assert_eq!(deathcap, Stats { ability_power: 130.0, ability_power_more: 0.3, ..Stats::default() });
+        let wearing = (Stats { ability_power: 70.0, ..Stats::default() } + deathcap).resolved();
+        assert_eq!((wearing.ability_power, wearing.ability_power_more), (260.0, 0.0));
         let edge = item_stats(
             "<mainText><stats><attention>75</attention> Attack Damage<br><attention>25%</attention> Critical Strike Chance<br><attention>30%</attention> Critical Strike Damage</stats></mainText>",
         );

@@ -38,6 +38,15 @@ export function effectLines(effect: ItemEffect): EffectLine[] {
   if (!worked && shows(effect.magic_dealt)) {
     lines.push({ kind: "dealt", label: "Your AP after their magic resist", text: moved(effect.magic_dealt) });
   }
+  // With the enemy team's abilities known, what they and an attack deal stands in for the two
+  // lines on their attack damage and ability power.
+  if (shows(effect.combo_taken)) {
+    lines.push({ kind: "taken", label: "Each of their abilities once and an attack", text: moved(effect.combo_taken) });
+  }
+  if (effect.combo_taken !== null) {
+    if (shows(effect.health)) lines.push({ kind: "health", label: "Your health", text: moved(effect.health) });
+    return lines;
+  }
   if (shows(effect.physical_taken) && effect.physical_taken.before > 0) {
     lines.push({ kind: "taken", label: "Their AD after your armor", text: percent(effect.physical_taken) });
   }

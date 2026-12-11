@@ -763,6 +763,7 @@ function liveView(at: number): LiveView {
               per_second: i % 2 === 0 ? { before: landed * 2.4, after: landed * 2.4 * (1.16 - i * 0.02) } : null,
               physical_dealt: i % 2 === 0 ? { before: landed, after: landed * (1.14 + i * 0.03) } : null,
               magic_dealt: null,
+              combo_taken: i % 2 === 1 ? { before: 2_100 + t, after: (2_100 + t) * (0.9 - i * 0.02) } : null,
               physical_taken: i % 2 === 1 ? { before: 420, after: 420 * 0.86 } : null,
               magic_taken: i === 3 ? { before: 310, after: 310 * 0.8 } : null,
               health: i % 2 === 1 ? { before: 1_400 + t, after: 1_850 + t } : null,
