@@ -2009,6 +2009,36 @@ tbody tr:hover {
 .forecast-swings b {
   color: var(--text);
 }
+/* The lane, level by level: a three-column table as the clock's, the larger number of a row in Paper bold. */
+.lane-levels table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.lane-levels th,
+.lane-levels td {
+  padding: 6px 12px 6px 0;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  color: var(--dim);
+  font-weight: 400;
+}
+.lane-levels th:first-child {
+  text-align: left;
+}
+.lane-levels thead th {
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lane-levels td.more {
+  color: var(--text);
+  font-weight: 700;
+}
+.lane-levels .meta {
+  margin: 0 0 12px;
+}
 /* Level 6: one Dim line a champion, the name and the two numbers in Paper. */
 .level-six ul {
   margin: 0;

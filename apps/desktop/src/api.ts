@@ -14,6 +14,7 @@ import type {
   GameRecord,
   Goal,
   GoalSummary,
+  LaneLevel,
   LevelSix,
   LivePlayer,
   LiveView,
@@ -65,6 +66,9 @@ export const fetchMatchDetail = (region: Region, riotId: string, matchId: string
 export const fetchPatchNotes = (patch?: string) => invoke<PatchNotes>("patch_notes", { patch: patch ?? null });
 /** What each champion gains the level its ultimate comes; champions that cannot be worked out are left out. */
 export const fetchLevelSix = (champions: ChampionId[]) => invoke<LevelSix[]>("level_six", { champions });
+/** The player's champion against the lane opponent, level by level; null when it cannot be worked out. */
+export const fetchLaneLevels = (mine: ChampionId, theirs: ChampionId) =>
+  invoke<LaneLevel[] | null>("lane_levels", { mine, theirs });
 /** Rift's calls for `patch`, the current one when absent; null without the stats server. */
 export const fetchPatchCalls = (patch?: string) => invoke<PatchCalls | null>("patch_calls", { patch: patch ?? null });
 /** Records against lane opponents for each champion, in one role. */

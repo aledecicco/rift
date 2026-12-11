@@ -122,6 +122,17 @@ struct LevelSix {
     combo: rift_model::Change,
 }
 
+/// The levels a lane is told at: each one to the ultimate, then the levels that max an ability.
+const LANE_LEVELS: [u8; 8] = [1, 2, 3, 4, 5, 6, 9, 13];
+
+/// One of each ability and an attack from both laners at one level, before items and resists.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct LaneLevel {
+    level: u8,
+    yours: f64,
+    theirs: f64,
+}
+
 /// What the overlay follows for one champion and role: its build, and pace when known.
 type OverlayPlan = (String, Role, BuildView, Option<rift_types::Benchmark>);
 
@@ -293,6 +304,28 @@ impl AppState {
             }
         }
         Ok(found)
+    }
+
+    /// The player's champion against the lane opponent, level by level: one of each ability and
+    /// an attack from each, before items and resists. `None` unless both champions' abilities
+    /// can be read.
+    async fn lane_levels(&self, mine: ChampionId, theirs: ChampionId) -> Result<Option<Vec<LaneLevel>>, Error> {
+        let catalog = self.catalog().await?;
+        let find = |id: ChampionId| catalog.champions.iter().find(|c| c.id == id);
+        let (Some(mine), Some(theirs)) = (find(mine), find(theirs)) else { return Ok(None) };
+        let (Some(my_kit), Some(their_kit)) = (self.kit(&mine.slug).await, self.kit(&theirs.slug).await) else {
+            return Ok(None);
+        };
+        Ok(Some(
+            LANE_LEVELS
+                .into_iter()
+                .map(|level| LaneLevel {
+                    level,
+                    yours: rift_model::combo_at(&my_kit, &mine.base, level),
+                    theirs: rift_model::combo_at(&their_kit, &theirs.base, level),
+                })
+                .collect(),
+        ))
     }
 
     async fn fetch_kit(&self, slug: &str) -> Option<rift_model::Kit> {
@@ -1071,6 +1104,16 @@ async fn level_six(state: tauri::State<'_, AppState>, champions: Vec<ChampionId>
     state.level_six(&champions).await
 }
 
+/// The player's champion against the lane opponent, level by level; null when it cannot be worked out.
+#[tauri::command]
+async fn lane_levels(
+    state: tauri::State<'_, AppState>,
+    mine: ChampionId,
+    theirs: ChampionId,
+) -> Result<Option<Vec<LaneLevel>>, Error> {
+    state.lane_levels(mine, theirs).await
+}
+
 /// Rift's calls for `patch`, the current one when absent; null without the stats server.
 #[tauri::command]
 async fn patch_calls(
@@ -1535,6 +1578,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             history_teams,
             goals,
             set_goal,
+            lane_levels,
             level_six,
             patch_calls,
             patch_notes,
@@ -1872,6 +1916,10 @@ mod tests {
         assert!(kit.abilities[0].hit.is_some() && kit.abilities[1].hit.is_none(), "{kit:?}");
         // Only the Q's tooltip names its damage here, so the ultimate claims nothing at level 6.
         assert_eq!(state.level_six(&[ChampionId(103), ChampionId(999)]).await.unwrap(), []);
+        let lane = state.lane_levels(ChampionId(103), ChampionId(103)).await.unwrap().unwrap();
+        assert_eq!(lane.iter().map(|l| l.level).collect::<Vec<_>>(), LANE_LEVELS);
+        assert!(lane.iter().all(|l| (l.yours - l.theirs).abs() < 1e-9) && lane[5].yours > lane[0].yours, "{lane:?}");
+        assert_eq!(state.lane_levels(ChampionId(103), ChampionId(999)).await.unwrap(), None);
         assert_eq!(kit.abilities[0].cooldown(1), 7.0);
         state.kit("Ahri").await.unwrap();
         assert_eq!(state.kit("Nobody").await, None);
