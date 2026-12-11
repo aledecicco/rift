@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Errored, For, flush, Loading, onCleanup, Show } from "solid-js";
-import { abilityClip, championIcon, fetchChampion, passiveIcon, spellIcon } from "./api";
+import { abilityClip, championArt, fetchChampion, passiveIcon, spellIcon } from "./api";
 import { BuildPanel } from "./BuildPanel";
 import { Icon } from "./icons";
 import { PacePanel } from "./PacePanel";
@@ -26,45 +26,31 @@ export function ChampionPage(props: Props) {
 
   return (
     <article class="champion">
-      <button type="button" class="back" onClick={() => props.onBack()}>
-        <Icon name="back" /> Back
-      </button>
-      <Errored fallback={(err) => <p class="error">Could not load this champion. {String(err())}</p>}>
+      <Errored
+        fallback={(err) => (
+          <>
+            <button type="button" class="back" onClick={() => props.onBack()}>
+              <Icon name="back" /> Back
+            </button>
+            <p class="error">Could not load this champion. {String(err())}</p>
+          </>
+        )}
+      >
         <Loading fallback={<p class="meta">Loading…</p>}>
-          <header class="champion-header">
-            <img src={championIcon(props.version, props.slug)} alt="" width="72" height="72" />
-            <div>
-              <h2>{champion().name}</h2>
+          <header class="stage champion-stage">
+            <img class="stage-art" src={championArt("splash", props.slug)} alt="" />
+            <div class="stage-body">
+              <button type="button" class="back" onClick={() => props.onBack()}>
+                <Icon name="back" /> Back
+              </button>
+              <h1 class="stage-title">{champion().name}</h1>
               <p class="meta">
                 {champion().title} · {champion().tags.join(", ")}
               </p>
+              <p class="blurb">{champion().blurb}</p>
+              <Roles rows={byGames()} role={role()} onRole={setChosen} />
             </div>
           </header>
-          <p class="blurb">{champion().blurb}</p>
-
-          <h3>By role</h3>
-          <table class="roles-table">
-            <thead>
-              <tr>
-                <th>Role</th>
-                <th class="num">Win rate</th>
-                <th class="num">Pick rate</th>
-                <th class="num">Games</th>
-              </tr>
-            </thead>
-            <tbody>
-              <For each={byGames()} fallback={<NoRoles />}>
-                {(row) => (
-                  <tr>
-                    <td>{ROLE_LABEL[row.role]}</td>
-                    <td class="num">{percent(row.winRate)}</td>
-                    <td class="num">{percent(row.pickRate)}</td>
-                    <td class="num dim">{row.games.toLocaleString()}</td>
-                  </tr>
-                )}
-              </For>
-            </tbody>
-          </table>
 
           <Show when={role()}>
             {(shown) => (
@@ -74,7 +60,7 @@ export function ChampionPage(props: Props) {
                   version={props.version}
                   rank={props.rank}
                   roles={byGames().map((r) => r.role)}
-                  onRole={setChosen}
+                  role={shown()}
                   canImport={props.canImport}
                 />
                 <PacePanel slug={props.slug} lane={shown()} rank={props.rank} />
@@ -89,13 +75,31 @@ export function ChampionPage(props: Props) {
   );
 }
 
-function NoRoles() {
+/**
+ * The roles the champion is played in, most played first, each a lower third with its win and pick rates.
+ * The picked one is Paper; the build and the pace below follow it.
+ */
+function Roles(props: { rows: TierRow[]; role: Role | undefined; onRole: (role: Role) => void }) {
   return (
-    <tr>
-      <td colspan={4} class="dim">
-        No games recorded for this champion at this rank.
-      </td>
-    </tr>
+    <ul class="role-picks" aria-label="Roles">
+      <For each={props.rows} fallback={<li class="dim">No games recorded for this champion at this rank.</li>}>
+        {(row) => (
+          <li>
+            <button
+              type="button"
+              aria-pressed={props.role === row.role ? "true" : "false"}
+              onClick={() => props.onRole(row.role)}
+            >
+              <b>{ROLE_LABEL[row.role]}</b>
+              <span class={row.winRate >= 0.5 ? "good" : "bad"}>{percent(row.winRate)}</span>
+              <small>Win</small>
+              <span>{percent(row.pickRate)}</span>
+              <small>Pick</small>
+            </button>
+          </li>
+        )}
+      </For>
+    </ul>
   );
 }
 

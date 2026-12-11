@@ -53,12 +53,19 @@
   --rose: #ff6b81;
   --display: "Saira Condensed", "Bahnschrift", "Arial Narrow", sans-serif;
   --body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  /* Tracking by role: display titles, names and numbers, labels of 14px and up, small caps labels under 14px. */
+  --track-display: 0.01em;
+  --track-name: 0.02em;
+  --track-label: 0.04em;
+  --track-micro: 0.06em;
   --gap: 20px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: dark;
   font: 14px / 1.45 var(--body);
   background: var(--ground);
   color: var(--text);
+  /* Saira ships at 400 and 700 only: never a faked weight or slant. */
+  font-synthesis: none;
   caret-color: var(--live);
   accent-color: var(--live);
 }
@@ -99,7 +106,7 @@ h4 {
   font-family: var(--display);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
   line-height: 1.05;
   text-wrap: balance;
 }
@@ -118,6 +125,7 @@ h4 {
 }
 p {
   max-width: 72ch;
+  text-wrap: pretty;
 }
 code {
   font:
@@ -198,7 +206,7 @@ fieldset {
   background: var(--raise);
   font: 700 14px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--track-label);
   color: var(--dim);
 }
 .segmented > button:not(:disabled, [aria-pressed="true"], [aria-selected="true"]):hover,
@@ -239,7 +247,7 @@ fieldset {
   color: var(--dim);
   font-family: var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   margin-bottom: 8px;
 }
 
@@ -283,7 +291,7 @@ fieldset {
   background: var(--text);
   color: var(--ground);
   padding: 7px 10px;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 .third > span {
   background: var(--bar);
@@ -316,7 +324,7 @@ fieldset {
   color: #fff;
   font: 700 24px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 .sections {
   display: flex;
@@ -336,7 +344,7 @@ fieldset {
   padding: 0 14px;
   font: 700 15px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   white-space: nowrap;
   color: var(--dim);
 }
@@ -390,7 +398,7 @@ fieldset {
   white-space: nowrap;
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--ground);
   background: #f5c84b;
   padding: 3px 8px;
@@ -420,7 +428,7 @@ fieldset {
   border-radius: 2px 0 0 2px;
   background: var(--ground);
   font: 700 13px var(--display);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .region-tag[aria-expanded="true"] {
@@ -438,7 +446,7 @@ fieldset {
 .region-grid > button {
   padding: 0 8px;
   font-size: 13px;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 .sign-in button {
   white-space: nowrap;
@@ -475,8 +483,8 @@ footer {
   justify-content: space-between;
   gap: 24px;
   padding: 10px 24px;
-  color: #6c6e7d;
-  font-size: 11px;
+  color: var(--dim);
+  font-size: 12px;
   border-top: 1px solid var(--line);
 }
 footer p {
@@ -540,13 +548,16 @@ footer p {
   margin: 0;
   font-size: clamp(56px, 8vw, 96px);
   line-height: 0.85;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--track-display);
 }
 
 /* Home. */
 .home {
   display: grid;
   gap: var(--gap);
+}
+.home > * {
+  min-width: 0;
 }
 .home h2 {
   font-size: 18px;
@@ -558,7 +569,7 @@ footer p {
   gap: var(--gap);
 }
 .home .stage {
-  min-height: 360px;
+  min-height: 320px;
 }
 .play {
   display: grid;
@@ -584,7 +595,7 @@ footer p {
   color: #fff;
   font: 700 40px / 1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 /* The session's form as a light on the button's left edge, like a broadcast console's: blue when
    fresh, Paper when steady, rose when tired. The one block on a side in the app: the button is a
@@ -645,7 +656,7 @@ footer p {
   padding: 0 16px;
   font: 700 15px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--track-label);
 }
 .roles-pick {
   display: flex;
@@ -663,7 +674,7 @@ footer p {
 .role-order {
   width: 34px;
   font-size: 12px;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 .session {
   display: flex;
@@ -690,7 +701,7 @@ footer p {
 .seen {
   font: 700 13px / 1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .pips {
@@ -729,6 +740,10 @@ footer p {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+/* The rows share the stage's height between them, so the column ends where the stage does. */
+.rundown > * {
+  flex: 1 1 auto;
 }
 .goal-card {
   padding: 12px 14px;
@@ -800,7 +815,7 @@ footer p {
 .rundown-row .label {
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
   writing-mode: vertical-rl;
   transform: rotate(180deg);
@@ -854,25 +869,44 @@ footer p {
   color: var(--ground);
 }
 
-.pool ul {
+/* A section's heading with its link out on the same line. */
+.home section > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.home section > header + * {
+  margin-top: 10px;
+}
+.pool ul,
+.peek ol {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
+.pool ul {
+  gap: 8px;
+}
+/* A champion card: the art, then the name over its games on the left and the win rate on the right. */
 .pool-card {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: end;
+  align-items: end;
+  column-gap: 8px;
+  row-gap: 4px;
   width: 100%;
-  height: 210px;
-  padding: 0;
+  height: 136px;
+  padding: 10px 12px;
   border: 0;
   overflow: hidden;
   text-align: left;
+  font-family: var(--display);
+  text-transform: uppercase;
+  line-height: 1;
   isolation: isolate;
 }
 .pool-card img {
@@ -881,7 +915,7 @@ footer p {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 15%;
+  object-position: 50% 12%;
   /* Below the card's fade (::before), which comes first in the card and would otherwise sit under the art. */
   z-index: -2;
   transition: transform 300ms var(--ease);
@@ -892,70 +926,75 @@ footer p {
 .pool-card::before {
   content: "";
   position: absolute;
-  inset: 35% 0 0;
+  inset: 25% 0 0;
   z-index: -1;
-  background: linear-gradient(transparent, rgb(12 13 18 / 0.75) 45%, rgb(12 13 18 / 0.95));
+  background: linear-gradient(transparent, rgb(12 13 18 / 0.8) 55%, rgb(12 13 18 / 0.96));
 }
 .pool-name {
-  padding: 0 12px;
-  font: 700 24px var(--display);
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 24px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pool-games {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: var(--track-micro);
+  color: var(--text);
+  opacity: 0.8;
+}
+.pool-rate {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.home .game-rows {
+  margin-bottom: 0;
+}
+/* The best picks for the player's role: five bars across, on the champion cards' columns. */
+.peek ol {
+  gap: 4px;
+}
+.peek-row {
+  display: grid;
+  grid-template-columns: 24px 36px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  min-height: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: var(--bar);
+  text-align: left;
+  font-family: var(--display);
   text-transform: uppercase;
   line-height: 1;
 }
-.pool-stats {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
-  padding: 5px 12px;
-  background: var(--ground);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.home-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--gap);
-}
-.home-columns section {
-  padding: 14px;
-  background: var(--bar);
-}
-/* The recent games stack on the ground like every list of games, their heading level with the panel beside. */
-.home-columns .recent {
-  padding: 14px 0 0;
-  background: none;
-}
-.home-columns header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 8px;
-}
-.home-columns ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.peek li {
-  border-top: 1px solid var(--line);
-}
-.peek-row {
-  display: grid;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 0;
-  padding: 5px 6px;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-.peek-row {
-  grid-template-columns: 24px 28px 1fr auto;
+.peek-row .tier,
+.peek-row img {
+  grid-row: span 2;
 }
 .peek-row .name {
-  font-weight: 600;
+  align-self: end;
+  overflow: hidden;
+  padding-bottom: 2px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: var(--track-name);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.peek-row .rate {
+  align-self: start;
+  padding-top: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--dim);
+}
+.peek-row .rate.good {
+  color: var(--blue-ink);
 }
 button.third {
   min-height: 0;
@@ -975,29 +1014,37 @@ button.third:hover:not(:disabled) {
 button.third:hover:not(:disabled) > span {
   background: var(--raise);
 }
+/* The rest of Rift as one bar of four, split by 1px rules. */
 .features {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 1px;
+  background: var(--line);
 }
 .features button {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 2px 10px;
   align-items: center;
-  padding: 14px;
-  border: 1px solid var(--line);
-  background: none;
+  padding: 12px 14px;
+  border: 0;
+  background: var(--bar);
   text-align: left;
+}
+.features button:disabled {
+  background: var(--bar);
 }
 .features strong {
   font: 700 17px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: var(--track-name);
 }
 .features .dim {
   grid-column: 2;
+  overflow: hidden;
   font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Tables and tiers. */
@@ -1012,7 +1059,7 @@ thead th {
   text-align: left;
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
   padding: 8px 10px;
   border-bottom: 1px solid var(--line);
@@ -1177,7 +1224,7 @@ tbody tr:hover {
   font: inherit;
   font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
   text-transform: inherit;
   text-underline-offset: 3px;
 }
@@ -1199,7 +1246,7 @@ tbody tr:hover {
   margin-top: 2px;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .tier-list .rate {
@@ -1277,7 +1324,7 @@ tbody tr:hover {
   color: var(--text);
   font: 700 20px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   animation: struck-stamp 360ms var(--ease) 240ms backwards;
 }
 @keyframes struck-jolt {
@@ -1327,7 +1374,7 @@ tbody tr:hover {
 .focus-goal .streak {
   font: 700 17px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 .focus-goal .result-dot {
   flex: none;
@@ -1340,7 +1387,7 @@ tbody tr:hover {
   margin-right: 4px;
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .game-body {
@@ -1359,7 +1406,7 @@ tbody tr:hover {
 .build-rows dt {
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .build-rows dd {
@@ -1429,7 +1476,7 @@ tbody tr:hover {
   gap: 6px;
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 /* The expected line's own dash, so the label names the line. */
 .pace-now .expected::before {
@@ -1484,7 +1531,7 @@ tbody tr:hover {
   background: var(--raise);
   font: 700 15px / 1.1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
 }
 .feed li.ours {
   background: color-mix(in srgb, var(--blue) 9%, var(--raise));
@@ -1528,7 +1575,7 @@ tbody tr:hover {
   flex: none;
   padding: 2px 6px;
   font-size: 12px;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   background: var(--text);
   color: var(--ground);
 }
@@ -1609,7 +1656,7 @@ tbody tr:hover {
   background: var(--raise);
   font: 700 12px / 1.1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
   text-align: center;
 }
 .live-path img {
@@ -1651,7 +1698,7 @@ tbody tr:hover {
 .live-next > .dim {
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 .live-parts {
   display: flex;
@@ -1736,7 +1783,7 @@ tbody tr:hover {
   gap: 6px;
   font: 700 15px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
 }
 .rune-row .keystone {
   margin-right: 6px;
@@ -1796,13 +1843,13 @@ tbody tr:hover {
   margin-right: 4px;
   font: 700 12px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .phase-tag {
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   padding: 2px 8px;
   background: var(--text);
   color: var(--ground);
@@ -1862,7 +1909,7 @@ tbody tr:hover {
 .ready-check strong {
   font: 700 20px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 .ready-check .accept {
   padding: 8px 22px;
@@ -1871,7 +1918,7 @@ tbody tr:hover {
   color: #fff;
   font: 700 17px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--track-label);
 }
 .ready-check .decline {
   font: 700 15px var(--display);
@@ -2075,7 +2122,7 @@ tbody tr:hover {
 .help-head .label {
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .suggestions {
@@ -2115,7 +2162,7 @@ tbody tr:hover {
   font: inherit;
   font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
   text-align: left;
   text-transform: inherit;
   text-underline-offset: 3px;
@@ -2140,7 +2187,7 @@ tbody tr:hover {
   margin-top: 4px;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .suggestions .rate {
@@ -2178,7 +2225,7 @@ tbody tr:hover {
 .item-times th[scope="row"] {
   padding: 4px 28px 4px 0;
   text-align: left;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 .item-times td {
   padding: 4px 20px 4px 0;
@@ -2229,7 +2276,7 @@ tbody tr:hover {
   color: #fff;
   font: 700 20px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
   padding: 10px 20px;
 }
 .next-game:hover:not(:disabled) {
@@ -2325,33 +2372,93 @@ tbody tr:hover {
 /* Pages. */
 .champion {
   max-width: 980px;
+  display: grid;
+  gap: var(--gap);
 }
-.champion-header {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 8px 0 16px;
-}
-.champion-header h2 {
+.champion > * {
+  min-width: 0;
   margin: 0;
-  font-size: 44px;
+}
+.champion > * > h3:first-child {
+  margin-top: 0;
+}
+/* The champion's stage: the way back in its top corner, then the name, the line under it and the roles. */
+.champion-stage {
+  min-height: 248px;
+}
+.champion-stage .stage-art {
+  object-position: 70% 10%;
+}
+.champion-stage .stage-body {
+  gap: 8px;
+  padding: 20px 24px 24px;
+}
+.champion-stage .back {
+  align-self: flex-start;
+  margin-bottom: auto;
+  /* Above the title, whose tall letters reach up past its tight line and would take the click. */
+  position: relative;
+  z-index: 1;
+  /* Scrolled or tabbed to, it stops clear of the score bug that sticks above it. */
+  scroll-margin-top: 72px;
+}
+.champion-stage .stage-title {
+  font-size: 64px;
+}
+.champion-stage p {
+  margin: 0;
+}
+.champion-stage .meta {
+  font: 700 15px var(--display);
+  text-transform: uppercase;
+  letter-spacing: var(--track-micro);
 }
 .blurb {
+  max-width: 72ch;
+  color: #c9cad6;
+}
+/* A role as a lower third: its name, then the win and pick rates, each before its Dim label. */
+.role-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.role-picks button {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-height: 0;
+  padding: 7px 12px 7px 0;
+  border: 0;
+  background: var(--bar);
+  font: 700 17px / 1 var(--display);
+  text-transform: uppercase;
+}
+.role-picks b {
+  align-self: stretch;
+  margin: -7px 5px -7px 0;
+  padding: 7px 10px;
+  background: var(--raise);
+  letter-spacing: var(--track-label);
+}
+.role-picks small {
+  margin-right: 7px;
+  font-size: 12px;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
-.roles-table {
-  width: auto;
-  min-width: 420px;
-  margin-bottom: var(--gap);
+.role-picks small:last-child {
+  margin-right: 0;
 }
-.roles-table td {
-  font-family: var(--display);
-  font-size: 17px;
+.role-picks button:hover:not(:disabled) {
+  background: var(--raise);
 }
-.roles-table td:first-child {
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.role-picks button[aria-pressed="true"] b {
+  background: var(--text);
+  color: var(--ground);
 }
 /* The kit: five keys to pick an ability, and the picked one as a panel. */
 .kit-keys {
@@ -2384,7 +2491,7 @@ tbody tr:hover {
   overflow: hidden;
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
   color: var(--dim);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2452,7 +2559,7 @@ tbody tr:hover {
   padding: 7px 10px;
   background: var(--text);
   color: var(--ground);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 .kit-panel dd {
   display: flex;
@@ -2475,7 +2582,7 @@ tbody tr:hover {
 .kit-panel .unit {
   padding-right: 10px;
   font-size: 13px;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .kit-panel p {
@@ -2527,7 +2634,7 @@ tbody tr:hover {
   align-self: start;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
   text-align: right;
   white-space: nowrap;
@@ -2557,28 +2664,43 @@ tbody tr:hover {
   container: build / inline-size;
   margin: 12px 0 0;
 }
-.build-body > div {
+.build-body dl {
+  margin: 0;
+}
+.build-body dl > div {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
   column-gap: 12px;
   padding: 14px 0;
   border-top: 1px solid var(--line);
 }
-.build-body > div:last-child {
+.build-body dl:last-child > div:last-child {
   padding-bottom: 0;
+}
+/* Wide enough, the two parts sit side by side: before the game on the left, in it on the right. */
+@container build (min-width: 760px) {
+  .build-parts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
+  }
+  .build-body dl > div:last-child {
+    padding-bottom: 0;
+  }
 }
 /* Each label sits on the middle of its row's first line. */
 .build-body dt {
   font: 700 13px var(--display);
   line-height: 20px;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
-.build-body > div:has(.tiles, .core-path) dt {
+.build-body dl > div:has(.tiles, .core-path) dt {
   line-height: 40px;
 }
-.build-body > div:has(.max-line) dt {
+.build-body dl > div:has(.max-line) dt {
   line-height: 22px;
 }
 .build-body dd {
@@ -2592,7 +2714,7 @@ tbody tr:hover {
   align-content: start;
   gap: 16px 20px;
 }
-@container build (min-width: 720px) {
+@container build (min-width: 1280px) {
   .rune-tree {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas: "primary secondary shards";
@@ -2634,14 +2756,14 @@ tbody tr:hover {
   margin: 0 0 8px;
   font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 .tree-head img {
   margin-inline: calc((var(--icon) - 20px) / 2);
 }
 .tree li {
   font-size: 15px;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
 }
 .tree li img {
   margin-inline: calc((var(--icon) - 28px) / 2);
@@ -2673,7 +2795,7 @@ tbody tr:hover {
   border: 1px solid var(--line);
   color: var(--dim);
   font-size: 11px;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 .tiles {
   display: flex;
@@ -2692,7 +2814,7 @@ tbody tr:hover {
   font: 700 15px var(--display);
   line-height: 1;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
 }
 .tiles img,
 .core-path img {
@@ -2719,7 +2841,7 @@ tbody tr:hover {
   font: 700 12px / 1.1 var(--display);
   text-align: center;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 .core-path li::before {
   content: counter(core);
@@ -2748,7 +2870,7 @@ tbody tr:hover {
 .max-line .label {
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .max-line .max-order {
@@ -2857,7 +2979,7 @@ tbody tr:hover {
   border: 0;
   background: none;
   font: 700 17px / 1 var(--display);
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
   text-transform: inherit;
   text-underline-offset: 3px;
   overflow: hidden;
@@ -2883,7 +3005,7 @@ tbody tr:hover {
   min-width: 0;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
   white-space: nowrap;
 }
@@ -2925,7 +3047,7 @@ tbody tr:hover {
 .game-line .score span {
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .game-line > .kda {
@@ -2985,7 +3107,7 @@ tbody tr:hover {
 }
 .game-review h3 {
   margin-top: 0;
-  font-size: 26px;
+  font-size: 24px;
 }
 .deaths {
   margin: 0;
@@ -2999,7 +3121,7 @@ tbody tr:hover {
   background: var(--raise);
 }
 .deaths .time {
-  font: 700 16px var(--display);
+  font: 700 17px var(--display);
   margin-right: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -3025,7 +3147,7 @@ tbody tr:hover {
   min-width: 260px;
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--track-label);
   color: var(--dim);
 }
 .note-box textarea {
@@ -3144,14 +3266,14 @@ tbody tr:hover {
   padding: 4px 10px;
   font: 700 15px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
   white-space: nowrap;
 }
 .lineup thead th {
   position: static;
   padding: 6px 10px;
   font-size: 13px;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 .lineup tbody th {
   width: 100%;
@@ -3320,7 +3442,7 @@ tbody tr:hover {
 .pace-panel small {
   margin-right: 4px;
   font-size: 13px;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .pace-panel .you {
@@ -3380,7 +3502,7 @@ tbody tr:hover {
   color: var(--dim);
   font: 700 18px / 1.05 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
   opacity: 0.5;
 }
 .fingerprint {
@@ -3464,7 +3586,7 @@ tbody tr:hover {
   padding: 3px 12px 3px 3px;
   font: 700 14px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
   color: var(--dim);
 }
 .picker button[aria-pressed="true"] {
@@ -3536,7 +3658,7 @@ tbody tr:hover {
 }
 .board-card h3 {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: 18px;
 }
 .board-rows {
   list-style: none;
@@ -3553,7 +3675,7 @@ tbody tr:hover {
 .badge-chip {
   font: 700 12px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
   padding: 1px 6px;
   background: var(--text);
   color: var(--ground);
@@ -3578,7 +3700,7 @@ tbody tr:hover {
 .tile-label {
   font: 700 13px / 1.1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 .tile-hero {
@@ -3603,7 +3725,7 @@ tbody tr:hover {
   padding: 4px 8px;
   font: 700 13px / 1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   background: var(--raise);
   color: var(--dim);
 }
@@ -3644,7 +3766,7 @@ tbody tr:hover {
   color: var(--ground);
   font: 700 28px / 0.92 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--track-display);
 }
 .plate-title b {
   text-wrap: balance;
@@ -3671,7 +3793,7 @@ tbody tr:hover {
   gap: 6px 12px;
   font: 700 13px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 .plate-runs .run {
   padding: 3px 7px;
@@ -3686,7 +3808,7 @@ tbody tr:hover {
   gap: 4px 8px;
   font: 700 13px / 1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 .rarity-tier {
   justify-self: start;
@@ -3695,7 +3817,7 @@ tbody tr:hover {
   color: var(--dim);
   font: 700 13px / 1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 .rarity-tier.rare {
   background: var(--line);
@@ -3740,13 +3862,13 @@ tbody tr:hover {
 .to-earn-badge {
   font: 700 15px / 1.5 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-name);
   color: var(--dim);
 }
 .to-earn-share {
   font-size: 13px;
   font-weight: 400;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
 }
 /* One game's goal and badges: plates at 22px beside the goal's verdict tile, rows aligned. */
 .game-highlights {
@@ -3847,7 +3969,7 @@ tbody tr:hover {
   background: var(--bar);
   font: 700 17px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
   text-align: left;
 }
 .earlier-patch.open .earlier-head {
@@ -3919,7 +4041,7 @@ tbody tr:hover {
   flex: none;
   font: 700 12px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--track-micro);
   color: var(--dim);
 }
 /* The lane opponent's name labels their finished item, in Rose; the longest names give way. */
@@ -3948,7 +4070,7 @@ tbody tr:hover {
 .overlay p > .dim {
   font: 700 12px var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-label);
 }
 .overlay .gap {
   display: inline-flex;
@@ -4109,18 +4231,8 @@ tbody tr:hover {
   .stage-body {
     padding: 24px;
   }
-  .pool ul {
-    grid-template-columns: repeat(5, minmax(120px, 1fr));
-    overflow-x: auto;
-  }
-  .home-columns {
-    grid-template-columns: 1fr;
-  }
   .draft-now {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  }
-  .features {
-    grid-template-columns: 1fr 1fr;
   }
   .player-search input {
     width: 124px;
@@ -4136,6 +4248,21 @@ tbody tr:hover {
   }
   .rundown {
     display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  /* The goal runs the full width, the two rows share the line under it. */
+  .rundown > :first-child {
+    grid-column: 1 / -1;
+  }
+  .pool ul {
+    grid-template-columns: repeat(5, minmax(150px, 1fr));
+    overflow-x: auto;
+  }
+  .peek ol {
+    grid-template-columns: repeat(5, minmax(176px, 1fr));
+    overflow-x: auto;
+  }
+  .features {
     grid-template-columns: 1fr 1fr;
   }
 }

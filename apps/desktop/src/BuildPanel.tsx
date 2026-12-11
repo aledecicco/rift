@@ -12,6 +12,8 @@ interface Props {
   roles: Role[];
   /** Hears the role picked from the tabs, for what follows the build's role. */
   onRole?: (role: Role) => void;
+  /** The role to show when the page around the build picks it; the build then has no role tabs of its own. */
+  role?: Role;
   /** True during champion select, the only time the player imports. */
   canImport: boolean;
 }
@@ -30,7 +32,7 @@ export function maxOrder(order: Ability[]): Ability[] {
 
 export function BuildPanel(props: Props) {
   const [chosen, setChosen] = createSignal<Role | null>(null);
-  const role = () => chosen() ?? (props.roles[0] as Role);
+  const role = () => props.role ?? chosen() ?? (props.roles[0] as Role);
   const build = createMemo(() => fetchBuild(props.slug, role(), props.rank));
   const builds = () => [build(), ...build().alternatives];
   // A pick holds for the builds it was made among; other builds open on their main one. Imports act on the pick.
@@ -55,7 +57,7 @@ export function BuildPanel(props: Props) {
     <section class="build">
       <div class="build-head">
         <h3>Build</h3>
-        <Show when={props.roles.length > 1}>
+        <Show when={props.roles.length > 1 && props.role === undefined}>
           <div class="tabs">
             <For each={props.roles}>
               {(r) => (
@@ -181,106 +183,113 @@ function Choices(props: { builds: BuildChoice[]; choice: number; version: string
 }
 
 /**
- * The picked build as a rundown, one labelled row each: the rune tree, the summoner spells, the
- * starting items, the core items in buying order and the skill order.
+ * The picked build as a rundown, one labelled row each, in two parts: what is set before the game
+ * (the rune tree and the summoner spells), then what is bought and levelled in it (the starting items,
+ * the core items in buying order and the skill order). Wide enough, the parts sit side by side.
  */
 function BuildBody(props: { build: BuildChoice; version: string }) {
   return (
-    <dl class="build-body">
-      <div>
-        <dt>Runes</dt>
-        <dd class="rune-tree">
-          <RuneTree style={props.build.primary} primary />
-          <RuneTree style={props.build.secondary} />
-          <div class="tree shards">
-            <p class="tree-head">Shards</p>
-            <ul aria-label="Shards">
-              <For each={props.build.shards}>
-                {(shard) => (
-                  <li title={shard.summary}>
-                    <img src={runeIcon(shard.icon)} alt="" width="20" height="20" />
-                    {shard.name}
-                  </li>
-                )}
-              </For>
-            </ul>
+    <div class="build-body">
+      <div class="build-parts">
+        <dl>
+          <div>
+            <dt>Runes</dt>
+            <dd class="rune-tree">
+              <RuneTree style={props.build.primary} primary />
+              <RuneTree style={props.build.secondary} />
+              <div class="tree shards">
+                <p class="tree-head">Shards</p>
+                <ul aria-label="Shards">
+                  <For each={props.build.shards}>
+                    {(shard) => (
+                      <li title={shard.summary}>
+                        <img src={runeIcon(shard.icon)} alt="" width="20" height="20" />
+                        {shard.name}
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </div>
+            </dd>
           </div>
-        </dd>
+          <div>
+            <dt>Spells</dt>
+            <dd>
+              <ul class="tiles" aria-label="Summoner spells">
+                <For each={props.build.summoner_spells}>
+                  {(spell) => (
+                    <li>
+                      <img src={spellIcon(props.version, spell.image)} alt="" width="32" height="32" />
+                      {spell.name}
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </dd>
+          </div>
+        </dl>
+        <dl>
+          <div>
+            <dt>Start</dt>
+            <dd>
+              <ul class="tiles" aria-label="Starting items">
+                <For each={props.build.starting_items}>
+                  {(item) => (
+                    <li title={`${item.gold} gold`}>
+                      <img src={itemIcon(props.version, item.id)} alt="" width="32" height="32" />
+                      {item.name}
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </dd>
+          </div>
+          <div>
+            <dt>Core</dt>
+            <dd>
+              <ol class="core-path" aria-label="Core items">
+                <For each={props.build.core_items}>
+                  {(item, i) => (
+                    <li title={`${item.gold} gold`}>
+                      <Show when={i() > 0}>
+                        <Icon name="right" size={14} />
+                      </Show>
+                      <img src={itemIcon(props.version, item.id)} alt="" width="40" height="40" />
+                      {item.name}
+                    </li>
+                  )}
+                </For>
+              </ol>
+            </dd>
+          </div>
+          <div>
+            <dt>Skills</dt>
+            <dd>
+              <p class="max-line">
+                <span class="label">Max</span>
+                <span class="max-order">{maxOrder(props.build.skill_order).join(" › ")}</span>
+              </p>
+              <table class="skills">
+                <tbody>
+                  <For each={ABILITIES}>
+                    {(ability) => (
+                      <tr>
+                        <th scope="row">{ability}</th>
+                        <For each={props.build.skill_order}>
+                          {(taken, level) => (
+                            <td class={{ taken: taken === ability }}>{taken === ability ? level() + 1 : ""}</td>
+                          )}
+                        </For>
+                      </tr>
+                    )}
+                  </For>
+                </tbody>
+              </table>
+            </dd>
+          </div>
+        </dl>
       </div>
-      <div>
-        <dt>Spells</dt>
-        <dd>
-          <ul class="tiles" aria-label="Summoner spells">
-            <For each={props.build.summoner_spells}>
-              {(spell) => (
-                <li>
-                  <img src={spellIcon(props.version, spell.image)} alt="" width="32" height="32" />
-                  {spell.name}
-                </li>
-              )}
-            </For>
-          </ul>
-        </dd>
-      </div>
-      <div>
-        <dt>Start</dt>
-        <dd>
-          <ul class="tiles" aria-label="Starting items">
-            <For each={props.build.starting_items}>
-              {(item) => (
-                <li title={`${item.gold} gold`}>
-                  <img src={itemIcon(props.version, item.id)} alt="" width="32" height="32" />
-                  {item.name}
-                </li>
-              )}
-            </For>
-          </ul>
-        </dd>
-      </div>
-      <div>
-        <dt>Core</dt>
-        <dd>
-          <ol class="core-path" aria-label="Core items">
-            <For each={props.build.core_items}>
-              {(item, i) => (
-                <li title={`${item.gold} gold`}>
-                  <Show when={i() > 0}>
-                    <Icon name="right" size={14} />
-                  </Show>
-                  <img src={itemIcon(props.version, item.id)} alt="" width="40" height="40" />
-                  {item.name}
-                </li>
-              )}
-            </For>
-          </ol>
-        </dd>
-      </div>
-      <div>
-        <dt>Skills</dt>
-        <dd>
-          <p class="max-line">
-            <span class="label">Max</span>
-            <span class="max-order">{maxOrder(props.build.skill_order).join(" › ")}</span>
-          </p>
-          <table class="skills">
-            <tbody>
-              <For each={ABILITIES}>
-                {(ability) => (
-                  <tr>
-                    <th scope="row">{ability}</th>
-                    <For each={props.build.skill_order}>
-                      {(taken, level) => (
-                        <td class={{ taken: taken === ability }}>{taken === ability ? level() + 1 : ""}</td>
-                      )}
-                    </For>
-                  </tr>
-                )}
-              </For>
-            </tbody>
-          </table>
-        </dd>
-      </div>
-    </dl>
+    </div>
   );
 }
 

@@ -21,7 +21,7 @@ OWN-WORLD: Broadcast graphics. Ground #0c0d12, bars #16171f/#1d1f2a, an on-air r
 
 STORY: The player opens Rift and sees their next game: Play, their rank and LP, their form, goal, champions, recent games, and the patch for them. In champ select it cuts to the draft and imports; in game, to the lobby and the lane; after, to the one thing.
 
-FIRST VIEWPORT: Score-bug top bar: a red RIFT block, then the Now tab (its label is the live phase, with a red tally dot), then Champions, Games, Insights, Boards, Patch; player search and account on the right. Idle home: a huge QUEUE UP stage on the left two-thirds, with rank and form as lower thirds; a rundown column on the right (goal, last game, patch for you, top champion). Below: your champions, recent games, tier peek, features.
+FIRST VIEWPORT: Score-bug top bar: a red RIFT block, then the Now tab (its label is the live phase, with a red tally dot), then Champions, Games, Insights, Boards, Patch; player search and account on the right. Idle home: a huge QUEUE UP stage on the left two-thirds, with rank and form as lower thirds; a rundown column on the right (goal, last game, patch for you). Below: your champions, recent games, tier peek, features.
 
 FORM: Broadcast (impeccable's pick, my grounded candidate 1 of 7; the roll assigned candidate 7, Stat Back, and the user chose the pick). seed:e738be9ffb825c8f
 

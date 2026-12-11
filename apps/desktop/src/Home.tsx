@@ -98,24 +98,6 @@ function Rank(props: { me: Me | null; now: number; onOpenPlayer: (riotId: string
   );
 }
 
-/** The player's most played champion, one click from its page. */
-function TopChampion(props: { entry: PoolEntry; catalog: Catalog; onOpen: (slug: string) => void }) {
-  const name = () => props.catalog.champions.find((c) => c.slug === props.entry.slug)?.name ?? props.entry.slug;
-  return (
-    <button type="button" class="rundown-row" onClick={() => props.onOpen(props.entry.slug)}>
-      <span class="label">Main</span>
-      <img src={championIcon(props.catalog.version, props.entry.slug)} alt="" width="36" height="36" />
-      <span class="body">
-        <strong>{name()}</strong>
-        <span class="dim">
-          {props.entry.games} games · {percent(props.entry.wins / props.entry.games)}
-        </span>
-      </span>
-      <Icon name="right" />
-    </button>
-  );
-}
-
 function LastGame(props: { game: GameRecord; catalog: Catalog; now: number; onOpenGame: (endedAt: number) => void }) {
   const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
   const cs = () => (props.game.cs.at(-1) ?? 0) / Math.max(1, props.game.seconds / 60);
@@ -213,9 +195,6 @@ export function Home(props: Props) {
             {(g) => <LastGame game={g()} catalog={props.catalog} now={now()} onOpenGame={props.onOpenGame} />}
           </Show>
           <PatchForYou catalog={props.catalog} mine={mine().map((m) => m.slug)} onGo={props.onGo} />
-          <Show when={mine()[0]}>
-            {(top) => <TopChampion entry={top()} catalog={props.catalog} onOpen={props.onOpen} />}
-          </Show>
         </aside>
       </div>
 
@@ -229,9 +208,9 @@ export function Home(props: Props) {
                   <button type="button" class="pool-card" onClick={() => props.onOpen(c.slug)}>
                     <img src={championArt("loading", c.slug, ownSkin(favourites(), c.slug))} alt="" />
                     <span class="pool-name">{name(c.slug)}</span>
-                    <span class="pool-stats">
-                      <span>{c.games} games</span>
-                      <span class={c.wins / c.games >= 0.5 ? "good" : "bad"}>{percent(c.wins / c.games)}</span>
+                    <span class="pool-games">{c.games} games</span>
+                    <span class={["pool-rate", c.wins / c.games >= 0.5 ? "good" : "bad"]}>
+                      {percent(c.wins / c.games)}
                     </span>
                   </button>
                 </li>
@@ -241,51 +220,46 @@ export function Home(props: Props) {
         </section>
       </Show>
 
-      <div class="home-columns">
-        <section class="recent" aria-label="Recent games">
-          <header>
-            <h2>Recent games</h2>
-            <button type="button" class="link" onClick={() => props.onGo("games")}>
-              All games
-            </button>
-          </header>
-          <Show
-            when={props.recent.length > 0}
-            fallback={<p class="empty">Play a game with Rift open to see it here.</p>}
-          >
-            <ol class="game-rows">
-              <For each={props.recent.slice(0, RECENT)}>
-                {(g) => (
-                  <GameRow line={g} catalog={props.catalog} now={now()} onOpen={() => props.onOpenGame(g.endedAt)} />
-                )}
-              </For>
-            </ol>
-          </Show>
-        </section>
-
-        <section class="peek" aria-label="Top champions">
-          <header>
-            <h2>Best {role() ? ROLE_LABEL[role() as Role] : ""} picks</h2>
-            <button type="button" class="link" onClick={() => props.onGo("champions")}>
-              Tier list
-            </button>
-          </header>
-          <ol>
-            <For each={peek()}>
-              {(r) => (
-                <li>
-                  <button type="button" class="peek-row" onClick={() => props.onOpen(r.champion.slug)}>
-                    <span class={["tier", `tier-${r.tier}`]}>{r.tier}</span>
-                    <img src={championIcon(props.catalog.version, r.champion.slug)} alt="" width="28" height="28" />
-                    <span class="name">{r.champion.name}</span>
-                    <span class={["num", verdictOf(r)]}>{percent(r.winRate)}</span>
-                  </button>
-                </li>
+      <section class="recent" aria-label="Recent games">
+        <header>
+          <h2>Recent games</h2>
+          <button type="button" class="link" onClick={() => props.onGo("games")}>
+            All games
+          </button>
+        </header>
+        <Show when={props.recent.length > 0} fallback={<p class="empty">Play a game with Rift open to see it here.</p>}>
+          <ol class="game-rows">
+            <For each={props.recent.slice(0, RECENT)}>
+              {(g) => (
+                <GameRow line={g} catalog={props.catalog} now={now()} onOpen={() => props.onOpenGame(g.endedAt)} />
               )}
             </For>
           </ol>
-        </section>
-      </div>
+        </Show>
+      </section>
+
+      <section class="peek" aria-label="Top champions">
+        <header>
+          <h2>Best {role() ? ROLE_LABEL[role() as Role] : ""} picks</h2>
+          <button type="button" class="link" onClick={() => props.onGo("champions")}>
+            Tier list
+          </button>
+        </header>
+        <ol>
+          <For each={peek()}>
+            {(r) => (
+              <li>
+                <button type="button" class="peek-row" onClick={() => props.onOpen(r.champion.slug)}>
+                  <span class={["tier", `tier-${r.tier}`]}>{r.tier}</span>
+                  <img src={championIcon(props.catalog.version, r.champion.slug)} alt="" width="36" height="36" />
+                  <span class="name">{r.champion.name}</span>
+                  <span class={["rate", verdictOf(r)]}>{percent(r.winRate)}</span>
+                </button>
+              </li>
+            )}
+          </For>
+        </ol>
+      </section>
 
       <nav class="features" aria-label="More">
         <button type="button" onClick={() => props.onGo("insights")}>
