@@ -8,8 +8,9 @@ use serde::Serialize;
 
 use crate::patch_notes::{Change, PatchNotes, Verdict};
 
-/// Kinds of numeric change a call is made from: base stats, cooldowns, costs and ranges.
-pub const KINDS: usize = 4;
+/// Kinds of numeric change a call is made from: base stats, cooldowns, costs, ranges and ability
+/// damage.
+pub const KINDS: usize = 5;
 /// How much each kind changed for one champion: the mean relative change, positive when it helps.
 pub type Features = [f64; KINDS];
 /// Points of win rate a full (100%) change of each kind moved, as earlier patches showed.
@@ -117,6 +118,8 @@ pub fn features(changes: &[Change]) -> Features {
             found[2] -= by;
         } else if change.what.ends_with(" range") {
             found[3] += by;
+        } else if change.what.contains(" damage") {
+            found[4] += by;
         } else {
             found[0] += by;
         }
@@ -341,8 +344,11 @@ mod tests {
             change("E range", "600", "570", Verdict::Nerf),
             Change { what: "R text".into(), before: None, after: None, verdict: Verdict::Changed },
             change("Base mana", "0", "100", Verdict::Buff),
+            change("Q damage", "40/80", "44/88", Verdict::Buff),
+            change("Q damage per 100 ability power", "50", "45", Verdict::Nerf),
         ]);
         assert!(close(found[0], 0.1) && close(found[1], 0.1) && close(found[2], -0.2) && close(found[3], -0.05));
+        assert!(close(found[4], 0.0), "10% more of its own damage, 10% less from ability power");
     }
 
     #[test]
@@ -351,13 +357,13 @@ mod tests {
         let samples: Vec<(Features, f64)> = (0..24)
             .map(|i| {
                 let (base, cooldown) = (f64::from(i % 5 - 2) * 0.05, f64::from(i % 3 - 1) * 0.1);
-                ([base, cooldown, 0.0, 0.0], 20.0 * base + 10.0 * cooldown)
+                ([base, cooldown, 0.0, 0.0, 0.0], 20.0 * base + 10.0 * cooldown)
             })
             .collect();
         let weights = fit(&samples).unwrap();
         assert!((weights[0] - 20.0).abs() < 0.1 && (weights[1] - 10.0).abs() < 0.1, "{weights:?}");
         assert!(weights[2].abs() < 1e-6 && weights[3].abs() < 1e-6, "kinds never seen stay at nothing");
-        assert!((predict(&weights, &[0.1, -0.1, 0.0, 0.0]) - 1.0).abs() < 0.05);
+        assert!((predict(&weights, &[0.1, -0.1, 0.0, 0.0, 0.0]) - 1.0).abs() < 0.05);
         assert_eq!(fit(&samples[..MIN_SAMPLES - 1]), None);
     }
 
@@ -393,7 +399,7 @@ mod tests {
         );
         assert_eq!(plain[1].now, None, "too few games on the patch yet");
 
-        let sized = calls(&notes, &before, &now, Some(&[20.0, 10.0, 5.0, 0.0]));
+        let sized = calls(&notes, &before, &now, Some(&[20.0, 10.0, 5.0, 0.0, 0.0]));
         assert_eq!(sized.iter().map(|c| c.id.0).collect::<Vec<_>>(), [1, 2, 5], "the largest call first");
         assert!(close(sized[0].predicted.unwrap(), 2.0) && close(sized[1].predicted.unwrap(), -2.0));
         assert!(close(sized[2].predicted.unwrap(), 0.75));

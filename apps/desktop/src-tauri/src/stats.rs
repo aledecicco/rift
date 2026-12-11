@@ -2,9 +2,9 @@
 //! deterministic mock with the same shape.
 
 use rift_types::{
-    BadgeBoard, BadgeRarity, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, DayStats, GameClaim,
-    LENGTHS, LengthStats, MatchDetail, Matchup, Matchups, Patch, PlayerTimeline, Profile, RankFilter, Region, RiotId,
-    Role, Session, SignInFinish, SignInStart, Spread, StatsSnapshot, routes,
+    AbilityChange, BadgeBoard, BadgeRarity, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, DayStats,
+    GameClaim, LENGTHS, LengthStats, MatchDetail, Matchup, Matchups, Patch, PatchPair, PlayerTimeline, Profile,
+    RankFilter, Region, RiotId, Role, Session, SignInFinish, SignInStart, Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -63,6 +63,27 @@ impl StatsSource {
 }
 
 impl StatsSource {
+    /// The ability damage `to` changed since `from`, which the server reads from the game's own
+    /// files. The mock knows of none.
+    pub async fn ability_changes(
+        &self,
+        http: &reqwest::Client,
+        from: &Patch,
+        to: &Patch,
+    ) -> Result<Vec<AbilityChange>, Error> {
+        match self {
+            Self::Mock => Ok(vec![]),
+            Self::Remote { base_url } => Ok(http
+                .get(format!("{base_url}{}", routes::ABILITY_CHANGES))
+                .query(&PatchPair { from: from.clone(), to: to.clone() })
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?),
+        }
+    }
+
     /// Each champion's games and wins on each day of `patch`, oldest first. The mock has no days.
     pub async fn days(&self, http: &reqwest::Client, patch: &Patch) -> Result<Vec<DayStats>, Error> {
         match self {

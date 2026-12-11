@@ -385,7 +385,21 @@ impl AppState {
             None => self.catalog().await?.patch.clone(),
         };
         let notes = Arc::clone(self.patch_notes.lock().await.entry(patch.clone()).or_default());
-        notes.get_or_try_init(|| patch_notes::fetch(&self.http, &self.ddragon_url, &patch)).await.cloned()
+        notes
+            .get_or_try_init(|| async {
+                let mut notes = patch_notes::fetch(&self.http, &self.ddragon_url, &patch).await?;
+                // Ability damage is not in Data Dragon: the stats server reads it from the game's files.
+                if let Ok(changes) = self.stats.ability_changes(&self.http, &notes.from, &notes.to).await
+                    && let Ok(catalog) = self.catalog().await
+                {
+                    patch_notes::add_abilities(&mut notes, &changes, |id| {
+                        catalog.champions.iter().find(|c| c.id == id).map(|c| (c.slug.clone(), c.name.clone()))
+                    });
+                }
+                Ok::<_, Error>(notes)
+            })
+            .await
+            .cloned()
     }
 
     /// Records against lane opponents for each of `champions` in `role`, for draft help.

@@ -1057,7 +1057,8 @@ function notes(catalog: Catalog, patch: string): PatchNotes {
       entry("LeeSin", [{ what: "Q cooldown", before: "11/10/9/8/7", after: "10/9/8/7/6", verdict: "buff" }]),
       entry("Ahri", [
         { what: "Base attack damage", before: "53", after: "51", verdict: "nerf" },
-        { what: "W text", before: null, after: null, verdict: "changed" },
+        // Ability damage comes from the stats server, which reads the game's own files.
+        { what: "W damage per 100 ability power", before: "30", after: "25", verdict: "nerf" },
       ]),
       entry("Zed", [{ what: "E cost", before: "50", after: "40", verdict: "buff" }]),
       entry("Jinx", [{ what: "Base armor", before: "26", after: "28", verdict: "buff" }]),
