@@ -257,8 +257,37 @@ pub async fn glow(
     if settings.mode == Some(WindowMode::Fullscreen) {
         return None;
     }
-    let area = client().or_else(|| settings.area(monitor()))?;
-    Some(around(button(ability, area, settings.hud_scale?)))
+    let window = client();
+    let area = window.or_else(|| settings.area(monitor()))?;
+    let at = around(button(ability, area, settings.hud_scale?));
+    note(&reading(&settings, area, window.is_some()));
+    Some(at)
+}
+
+/// What placed the glow, for the log: the HUD scale and window mode read from League's settings,
+/// and the area the game draws in with where it came from. No name and nothing from the game.
+fn reading(settings: &Settings, area: Rect, from_window: bool) -> String {
+    format!(
+        "skill glow placed from HUD scale {:?}, {:?}, game area {}x{} at {},{} ({})",
+        settings.hud_scale,
+        settings.mode,
+        area.width,
+        area.height,
+        area.x,
+        area.y,
+        if from_window { "the game's window" } else { "League's settings" }
+    )
+}
+
+/// Logs `reading` when it differs from the last one logged: once a game, and again when the
+/// player changes the HUD scale, the resolution or the window.
+fn note(reading: &str) {
+    static LAST: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+    let mut last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if *last != reading {
+        tracing::info!("{reading}");
+        reading.clone_into(&mut last);
+    }
 }
 
 /// The game window's drawing area on screen, while it is open and not minimised.
@@ -327,6 +356,16 @@ mod tests {
                 hud_scale: Some(0.3)
             }
         );
+    }
+
+    #[test]
+    fn the_log_says_what_placed_the_glow() {
+        let settings = Settings { hud_scale: Some(0.45), mode: Some(WindowMode::Borderless), ..Settings::default() };
+        assert_eq!(
+            reading(&settings, rect(0, 0, 2560, 1440), true),
+            "skill glow placed from HUD scale Some(0.45), Some(Borderless), game area 2560x1440 at 0,0 (the game's window)"
+        );
+        assert!(reading(&settings, rect(0, 0, 2560, 1440), false).ends_with("(League's settings)"));
     }
 
     #[tokio::test]
