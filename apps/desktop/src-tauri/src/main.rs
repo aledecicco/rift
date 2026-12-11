@@ -22,6 +22,7 @@ mod patch_notes;
 mod profiles;
 mod replays;
 mod stats;
+mod stories;
 mod tab;
 mod timelines;
 mod updater;
@@ -1022,13 +1023,7 @@ async fn make_clips(
     game_id: u64,
     on_step: tauri::ipc::Channel<replays::Step>,
 ) -> Result<lcu::replay::Opened, Error> {
-    let kills = log.history().games.iter().rev().find(|g| g.game_id == Some(game_id)).and_then(|g| g.kills.clone());
-    let found = match (store.get(game_id), kills) {
-        (Some(timeline), _) => clips::highlights(&timeline),
-        (None, Some(kills)) => clips::announced_highlights(&kills),
-        (None, None) if state.profiles.is_mock() => return Err(Error::NoKills),
-        (None, None) => return Err(Error::NoTimeline),
-    };
+    let found = highlights_of(&state, &log, &store, game_id)?;
     let shots: Vec<_> = found.into_iter().map(|h| h.shot).collect();
     if shots.is_empty() {
         return Err(Error::NothingToClip);
@@ -1037,6 +1032,64 @@ async fn make_clips(
     std::fs::create_dir_all(&folder)?;
     let rest = client_rest().await?;
     replays::Replays::of_the_game()?.film(&rest, game_id, &shots, &folder, sender(&on_step)).await
+}
+
+/// The moments of game `game_id` worth a clip, in the order they are filmed.
+fn highlights_of(
+    state: &AppState,
+    log: &GameLog,
+    store: &timelines::Store,
+    game_id: u64,
+) -> Result<Vec<clips::Highlight>, Error> {
+    let kills = log.history().games.iter().rev().find(|g| g.game_id == Some(game_id)).and_then(|g| g.kills.clone());
+    match (store.get(game_id), kills) {
+        (Some(timeline), _) => Ok(clips::highlights(&timeline)),
+        (None, Some(kills)) => Ok(clips::announced_highlights(&kills)),
+        (None, None) if state.profiles.is_mock() => Err(Error::NoKills),
+        (None, None) => Err(Error::NoTimeline),
+    }
+}
+
+/// The player's kills in each clip of game `game_id`, in the order the clips are filmed; empty
+/// when Rift does not know the game's kills.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn clip_kills(
+    state: tauri::State<'_, AppState>,
+    log: tauri::State<'_, GameLog>,
+    store: tauri::State<'_, timelines::Store>,
+    game_id: u64,
+) -> Vec<usize> {
+    highlights_of(&state, &log, &store, game_id)
+        .map_or_else(|_| Vec::new(), |found| found.iter().map(|h| h.kills).collect())
+}
+
+/// `path` when it is a file in the folder Rift films its clips to, and nowhere else.
+fn own_clip(handle: &tauri::AppHandle, path: &str) -> Result<std::path::PathBuf, Error> {
+    let folder = handle.path().video_dir().map_err(|_| Error::Malformed("no Videos folder"))?.join("Rift");
+    stories::inside(&folder, std::path::Path::new(path)).ok_or(Error::Malformed("not one of Rift's clips"))
+}
+
+/// The bytes of one of the clips Rift filmed, for the window to recut.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command arguments by value")]
+fn read_clip(handle: tauri::AppHandle, path: String) -> Result<tauri::ipc::Response, Error> {
+    Ok(tauri::ipc::Response::new(std::fs::read(own_clip(&handle, &path)?)?))
+}
+
+/// Saves the upright cut of the clip at `clip` beside it, as a file of kind `extension`, and
+/// answers where. The video is the request's body.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command arguments by value")]
+fn save_story(handle: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, Error> {
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or_default().to_owned();
+    let tauri::ipc::InvokeBody::Raw(video) = request.body() else {
+        return Err(Error::Malformed("a story is sent as bytes"));
+    };
+    let clip = own_clip(&handle, &stories::unescape(&header("clip")))?;
+    let story = stories::beside(&clip, &header("extension")).ok_or(Error::Malformed("not a video file"))?;
+    std::fs::write(&story, video)?;
+    Ok(story.to_string_lossy().into_owned())
 }
 
 /// Sends each step to the window, while it still listens.
@@ -1565,6 +1618,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .invoke_handler(tauri::generate_handler![
             games,
             make_clips,
+            clip_kills,
+            read_clip,
+            save_story,
             play,
             queue_phase,
             accept_match,

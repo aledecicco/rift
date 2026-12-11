@@ -85,6 +85,10 @@ function groups(catalog: Catalog, now: number, names: Map<string, string>): Grou
         ...others.map((i) => member(cast[i]?.[0] ?? "", cast[i]?.[1] ?? "TOP", 11 + i * 7, games)),
       ],
       record: { games, wins },
+      lineups: [
+        { picks: [pick(3), ...others.map((i) => pick(11 + i * 7))], games: 4, wins: 3 },
+        { picks: [pick(4), ...others.map((i) => pick(12 + i * 7))], games: 2, wins: 1 },
+      ],
       last_played: now - daysAgo * 86_400_000,
       streak,
     };

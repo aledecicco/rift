@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { makeClips, setNote, submitGame } from "./api";
+import { fetchClipKills, makeClips, readClip, saveStory, setNote, submitGame } from "./api";
 import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
@@ -11,6 +11,7 @@ import { clock } from "./PacePanel";
 import { LEAD, stepText, UNAVAILABLE, watchFrom } from "./replay";
 import { causes, PATTERN_TEXT, pattern } from "./review";
 import type { Badge, Death, GameRecord } from "./types";
+import { cutStory, streakName } from "./upright";
 
 function Result(props: { won: boolean | null }) {
   return (
@@ -95,7 +96,9 @@ export function GameReview(props: {
       </Show>
       <GameStory game={props.game} name={props.name} online={props.online} />
       <OneThing game={props.game} name={props.name(props.game.champion)} online={props.online} />
-      <Show when={props.game.game_id}>{(id) => <Clips gameId={id()} />}</Show>
+      <Show when={props.game.game_id}>
+        {(id) => <Clips gameId={id()} champion={props.name(props.game.champion)} />}
+      </Show>
       <Show when={props.game.opponent}>
         {(opponent) => <NoteBox game={props.game} opponent={props.name(opponent())} onSaved={props.onChange} />}
       </Show>
@@ -155,7 +158,7 @@ function GameBoards(props: { endedAt: number; online?: boolean }) {
 }
 
 /** Films the game's best moments from its replay, slowed and closed in on, into video files. */
-function Clips(props: { gameId: number }) {
+function Clips(props: { gameId: number; champion: string }) {
   const [text, setText] = createSignal("");
   const [made, setMade] = createSignal<string[]>([]);
   const [making, setMaking] = createSignal(false);
@@ -192,10 +195,54 @@ function Clips(props: { gameId: number }) {
       </Show>
       <Show when={made().length > 0}>
         <ul class="dim">
-          <For each={made()}>{(path) => <li>{path}</li>}</For>
+          <For each={made()}>
+            {(path, i) => (
+              <li>
+                {path} <StoryButton clip={path} gameId={props.gameId} index={i()} champion={props.champion} />
+              </li>
+            )}
+          </For>
         </ul>
       </Show>
     </div>
+  );
+}
+
+/**
+ * Recuts one clip upright for a phone, captioned with the champion and the play, and saves it
+ * beside the clip: the file Instagram stories and reels take.
+ */
+function StoryButton(props: { clip: string; gameId: number; index: number; champion: string }) {
+  const [text, setText] = createSignal("");
+  const [cutting, setCutting] = createSignal(false);
+  const cut = async () => {
+    setCutting(true);
+    setText("Cutting…");
+    try {
+      const kills = await fetchClipKills(props.gameId).catch((): number[] => []);
+      const caption = { title: props.champion, line: streakName(kills[props.index] ?? 0) };
+      const story = await cutStory(await readClip(props.clip), caption, (share) =>
+        setText(`Cutting… ${Math.round(share * 100)}%`),
+      );
+      const saved = await saveStory(props.clip, story.extension, story.video);
+      setText(`Saved for your phone: ${saved}`);
+    } catch (e) {
+      setText(`Could not cut it: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    setCutting(false);
+  };
+  return (
+    <>
+      <button type="button" disabled={cutting()} onClick={() => void cut()}>
+        Cut for stories
+      </button>
+      <Show when={text()}>
+        <span class="meta" role="status">
+          {" "}
+          {text()}
+        </span>
+      </Show>
+    </>
   );
 }
 

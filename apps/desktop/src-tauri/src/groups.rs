@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 const COMPANION_GAMES: usize = 3;
 /// Games together before a group is shown.
 const GROUP_GAMES: usize = 2;
+/// Lineups listed for a group.
+const LINEUPS: usize = 3;
 /// Champions listed for each member.
 const CHAMPIONS: usize = 5;
 
@@ -61,6 +63,14 @@ pub struct Member {
     pub champions: Vec<Played>,
 }
 
+/// Champions the whole group played together more than once, one a member in the members' order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Lineup {
+    pub picks: Vec<ChampionId>,
+    pub games: u32,
+    pub wins: u32,
+}
+
 /// A set of players the signed-in player keeps queuing with, and the games all of them were in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Group {
@@ -71,6 +81,8 @@ pub struct Group {
     /// The player first.
     pub members: Vec<Member>,
     pub record: Record,
+    /// The lineups played more than once, most won first.
+    pub lineups: Vec<Lineup>,
     /// When they last played, in Unix milliseconds.
     pub last_played: i64,
     /// The run the group is on: wins in a row when positive, losses when negative.
@@ -160,7 +172,24 @@ impl Book {
         members.extend(set.iter().map(|puuid| {
             member(false, together.iter().filter_map(|g| Some((g.with.iter().find(|m| m.puuid == *puuid)?, g.won))))
         }));
+        let mut played: BTreeMap<Vec<ChampionId>, Record> = BTreeMap::new();
+        for game in together {
+            let picks = std::iter::once(Some(game.me.champion))
+                .chain(set.iter().map(|puuid| game.with.iter().find(|m| m.puuid == *puuid).map(|m| m.champion)))
+                .collect::<Option<Vec<_>>>();
+            if let Some(picks) = picks {
+                played.entry(picks).or_default().add(game.won);
+            }
+        }
+        let mut lineups: Vec<Lineup> = played
+            .into_iter()
+            .filter(|(_, r)| r.games > 1)
+            .map(|(picks, r)| Lineup { picks, games: r.games, wins: r.wins })
+            .collect();
+        lineups.sort_by_key(|l| (std::cmp::Reverse(l.wins), l.games));
+        lineups.truncate(LINEUPS);
         Group {
+            lineups,
             name: self.names.get(&key).cloned(),
             key,
             members,
@@ -309,6 +338,15 @@ mod tests {
         );
         assert_eq!(found.alone, Record { games: 1, wins: 0 });
 
+        // Ahri, Jinx and Thresh twice; the game Ana played another champion is a lineup of its own.
+        assert_eq!(
+            found.groups[1].lineups,
+            [Lineup { picks: vec![ChampionId(103), ChampionId(222), ChampionId(412)], games: 2, wins: 2 }]
+        );
+        assert_eq!(
+            found.groups[0].lineups[0],
+            Lineup { picks: vec![ChampionId(103), ChampionId(222)], games: 3, wins: 3 }
+        );
         let trio = &found.groups[1];
         assert_eq!(trio.last_played, 3_000);
         let names: Vec<_> = trio.members.iter().map(|m| (m.name.as_str(), m.me, m.role)).collect();

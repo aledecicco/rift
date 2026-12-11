@@ -56,10 +56,22 @@ impl Replays {
         if lcu::lobby::phase(rest).await? == lcu::lobby::Phase::InGame {
             return Err(Error::InGame);
         }
-        crate::game_cfg::enable_replay_api(&self.config).await.map_err(Error::ReplayApi)?;
+        // Through the client's settings, which it writes over the file with, and in the file itself.
+        let through_client = lcu::replay::enable_api(rest).await;
+        let in_file = crate::game_cfg::enable_replay_api(&self.config).await;
+        tracing::info!(
+            "replay of a game: replay API turned on through the client: {through_client}, in game.cfg: {}",
+            in_file.as_ref().map_or_else(ToString::to_string, |()| "yes".to_owned())
+        );
+        if !through_client {
+            in_file.map_err(Error::ReplayApi)?;
+        }
         let opened = lcu::replay::open(rest, game_id, self.download, || send(Step::Downloading)).await?;
         if opened == Opened::Watching {
             send(Step::Opening);
+        } else {
+            let state = lcu::replay::state(rest, game_id).await.ok().flatten();
+            tracing::warn!("replay unavailable: the client's state for it is {state:?}");
         }
         Ok(opened)
     }
@@ -68,7 +80,9 @@ impl Replays {
     pub async fn watch(&self, rest: &Rest, game_id: u64, seconds: u32, send: impl Fn(Step)) -> Result<Opened, Error> {
         let opened = self.open(rest, game_id, &send).await?;
         if opened == Opened::Watching {
-            lcu::replay::seek(&self.http, &self.api, seconds, self.load).await?;
+            let moved = lcu::replay::seek(&self.http, &self.api, seconds, self.load).await;
+            tracing::info!("replay asked to play from {seconds} s: {moved:?}");
+            moved?;
         }
         Ok(opened)
     }
@@ -86,12 +100,16 @@ impl Replays {
         let Some(first) = shots.first().filter(|_| opened == Opened::Watching) else { return Ok(opened) };
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a shot starts within the game")]
         let start = first.window().0 as u32;
-        lcu::replay::seek(&self.http, &self.api, start, self.load).await?;
+        let moved = lcu::replay::seek(&self.http, &self.api, start, self.load).await;
+        tracing::info!("replay asked to play from {start} s before filming: {moved:?}");
+        moved?;
         let mut made = Vec::new();
         send(Step::Filming { made: made.clone(), total: shots.len() });
         for (i, shot) in shots.iter().enumerate() {
             let path = folder.join(format!("{game_id}-{}.webm", i + 1)).to_string_lossy().into_owned();
-            lcu::director::film(&self.http, &self.api, shot, &path).await?;
+            let filmed = lcu::director::film(&self.http, &self.api, shot, &path).await;
+            tracing::info!("clip {} of {}: {filmed:?}", i + 1, shots.len());
+            filmed?;
             made.push(path);
             send(Step::Filming { made: made.clone(), total: shots.len() });
         }
@@ -222,7 +240,7 @@ mod tests {
         let off = MockServer::start().await;
         let replays = replays(&off, "off");
         let failed = replays.watch(&rest, 42, 390, |_| {}).await.unwrap_err();
-        assert_eq!(failed.to_string(), "the replay's API did not answer");
+        assert_eq!(failed.to_string(), "the game started with its replay API off; close the replay and try again");
 
         let unwritable = Replays { config: replays.config.join("missing"), ..replays };
         let failed = unwritable.watch(&rest, 42, 390, |_| {}).await.unwrap_err();
