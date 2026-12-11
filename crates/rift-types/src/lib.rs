@@ -396,6 +396,15 @@ pub struct Account {
     pub riot_id: RiotId,
 }
 
+/// The name of a group of players who queue together, the same for every member. To name a
+/// group, any member sends its members and the name; an empty name takes the name away.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupName {
+    /// The members' PUUIDs, the one who asks among them.
+    pub members: Vec<String>,
+    pub name: String,
+}
+
 /// A sign-in under way: the page to open in the player's browser, and the handle the app
 /// finishes it with.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -902,6 +911,9 @@ pub mod routes {
     pub const DUEL_LADDER: &str = "/v1/duels/ladder";
     /// A player's [`DuelPresence`](super::DuelPresence) by PUUID, e.g. `/v1/duels/players/<puuid>`.
     pub const DUEL_PLAYERS: &str = "/v1/duels/players";
+    /// With `Authorization: Bearer`: GET the [`GroupName`](super::GroupName) of every group the
+    /// player is a member of; PUT one to name a group they are a member of.
+    pub const GROUP_NAMES: &str = "/v1/groups/names";
     pub const STATS: &str = "/v1/stats";
     /// Each champion's games and wins by day, oldest first. Takes `patch` and `rank` in the query.
     pub const DAYS: &str = "/v1/days";

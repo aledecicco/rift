@@ -7,6 +7,7 @@ mod boards;
 mod crawl;
 mod ddragon;
 mod duels;
+mod groups;
 mod ingest;
 mod kits;
 mod limit;
@@ -66,6 +67,7 @@ fn router(app: Arc<App>) -> Router {
         .route(routes::SIGN_IN_CALLBACK, get(get_sign_in_callback))
         .route(routes::SIGN_IN_FINISH, post(post_sign_in_finish))
         .route(routes::SESSION, get(get_session).delete(delete_session))
+        .route(routes::GROUP_NAMES, get(get_group_names).put(put_group_name))
         .route(routes::DUELS, get(get_duels).post(post_duel))
         .route(routes::DUEL_QUEUE, post(post_duel_queue).delete(delete_duel_queue))
         .route(routes::DUEL_LADDER, get(get_duel_ladder))
@@ -282,6 +284,34 @@ fn duel_answer<T: serde::Serialize>(done: Option<Result<T, duels::Refused>>) -> 
                 }
             };
             (status, refused.to_string()).into_response()
+        }
+        None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The names of the groups the signed-in player is a member of.
+async fn get_group_names(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    match app.store.with(|conn| groups::names(conn, &account.puuid).map(Some)) {
+        Some(names) => Json(names).into_response(),
+        None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Names a group for all its members, when the signed-in player is one of them.
+async fn put_group_name(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(group): Json<rift_types::GroupName>,
+) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    match app.store.with(|conn| groups::name(conn, &account.puuid, &group, now()).map(Some)) {
+        Some(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+        Some(Err(refused @ groups::Refused::NotAMember)) => {
+            (StatusCode::FORBIDDEN, refused.to_string()).into_response()
+        }
+        Some(Err(refused @ groups::Refused::NotAGroup)) => {
+            (StatusCode::UNPROCESSABLE_ENTITY, refused.to_string()).into_response()
         }
         None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
@@ -630,6 +660,50 @@ mod tests {
         let (_, _, body) = send_to(app, get("/v1/boards/JUNGLE")).await;
         let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
         assert_eq!(boards.iter().find(|b| b.id == "jungle-cs-10").unwrap().top[0].name, None, "signed out");
+    }
+
+    #[tokio::test]
+    async fn a_groups_name_is_its_members_alone_over_http() {
+        let server = MockServer::start().await;
+        let store = Arc::new(store::Store::in_memory());
+        for name in ["Ana", "Ben", "Dee"] {
+            let account = rift_types::Account {
+                puuid: name.to_lowercase(),
+                riot_id: RiotId { game_name: name.into(), tag_line: "EUW".into() },
+            };
+            store.add_session(&auth::hash(name), &account, 0);
+        }
+        let ask = |method: &str, who: Option<&str>, body: Option<serde_json::Value>| {
+            let mut request = Request::builder().method(method).uri(routes::GROUP_NAMES);
+            if let Some(who) = who {
+                request = request.header(header::AUTHORIZATION, format!("Bearer {who}"));
+            }
+            let request = match body {
+                Some(json) => {
+                    request.header(header::CONTENT_TYPE, "application/json").body(Body::from(json.to_string()))
+                }
+                None => request.body(Body::empty()),
+            };
+            send(&server, Arc::clone(&store), request.unwrap())
+        };
+        let thursdays = serde_json::json!({ "members": ["ben", "ana"], "name": "Thursdays" });
+
+        assert_eq!(ask("GET", None, None).await.0, StatusCode::UNAUTHORIZED);
+        assert_eq!(ask("PUT", None, Some(thursdays.clone())).await.0, StatusCode::UNAUTHORIZED);
+        assert_eq!(ask("PUT", Some("Dee"), Some(thursdays.clone())).await.0, StatusCode::FORBIDDEN);
+        assert_eq!(ask("PUT", Some("Ana"), Some(thursdays)).await.0, StatusCode::NO_CONTENT);
+
+        let (status, _, body) = ask("GET", Some("Ben"), None).await;
+        assert_eq!(status, StatusCode::OK);
+        let names: Vec<rift_types::GroupName> = serde_json::from_str(&body).unwrap();
+        assert_eq!(
+            names,
+            [rift_types::GroupName { members: vec!["ana".into(), "ben".into()], name: "Thursdays".into() }]
+        );
+        assert_eq!(ask("GET", Some("Dee"), None).await.2, "[]");
+
+        let alone = serde_json::json!({ "members": ["ana"], "name": "Solo" });
+        assert_eq!(ask("PUT", Some("Ana"), Some(alone)).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     }
 
     #[tokio::test]

@@ -9,7 +9,8 @@ const NONE: Groups = { groups: [], alone: { games: 0, wins: 0 } };
 
 /**
  * The groups the player keeps queuing with, found in their match history: each one's record
- * together, the run it is on, and what each member plays in its games. A group can be named.
+ * together, the run it is on, and what each member plays in its games. A group can be named, for all its members once the player is
+ * signed in to Rift.
  */
 export function GroupsPage(props: { catalog: Catalog }) {
   const [named, setNamed] = createSignal(0);
@@ -18,7 +19,8 @@ export function GroupsPage(props: { catalog: Catalog }) {
     return fetchGroups().catch(() => NONE);
   });
   const rename = async (key: string, name: string) => {
-    await nameGroup(key, name);
+    // A name the group's other members could not be sent stays this computer's; read what stands.
+    await nameGroup(key, name).catch(() => {});
     setNamed((n) => n + 1);
   };
   return (

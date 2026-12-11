@@ -402,6 +402,34 @@ async fn get_found<T: serde::de::DeserializeOwned>(
     Ok(Some(response.error_for_status()?.json().await?))
 }
 
+impl StatsSource {
+    /// The names the server holds for the groups the signed-in player is a member of. `None`
+    /// without a server.
+    pub async fn group_names(
+        &self,
+        http: &reqwest::Client,
+        token: &str,
+    ) -> Result<Option<Vec<rift_types::GroupName>>, Error> {
+        let Self::Remote { base_url } = self else { return Ok(None) };
+        let url = format!("{base_url}{}", routes::GROUP_NAMES);
+        Ok(Some(http.get(url).bearer_auth(token).send().await?.error_for_status()?.json().await?))
+    }
+
+    /// Names a group for all its members; an empty name takes the name away. `false` without a
+    /// server.
+    pub async fn name_group(
+        &self,
+        http: &reqwest::Client,
+        token: &str,
+        group: &rift_types::GroupName,
+    ) -> Result<bool, Error> {
+        let Self::Remote { base_url } = self else { return Ok(false) };
+        let url = format!("{base_url}{}", routes::GROUP_NAMES);
+        http.put(url).bearer_auth(token).json(group).send().await?.error_for_status()?;
+        Ok(true)
+    }
+}
+
 fn signed(request: reqwest::RequestBuilder, token: Option<&str>) -> reqwest::RequestBuilder {
     match token {
         Some(token) => request.bearer_auth(token),
@@ -751,6 +779,37 @@ mod tests {
         assert_eq!(StatsSource::Mock.start_sign_in(&http).await.unwrap(), None);
         assert_eq!(StatsSource::Mock.finish_sign_in(&http, "h").await.unwrap(), None);
         StatsSource::Mock.sign_out(&http, "tok").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn reads_and_sends_group_names_as_the_signed_in_player() {
+        use wiremock::matchers::{body_json, header, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let group = rift_types::GroupName { members: vec!["ana".into(), "me".into()], name: "Thursdays".into() };
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/groups/names"))
+            .and(header("authorization", "Bearer tok"))
+            .respond_with(ResponseTemplate::new(200).set_body_json([&group]))
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/v1/groups/names"))
+            .and(header("authorization", "Bearer tok"))
+            .and(body_json(&group))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let http = reqwest::Client::new();
+        let source = StatsSource::Remote { base_url: server.uri() };
+
+        assert_eq!(source.group_names(&http, "tok").await.unwrap(), Some(vec![group.clone()]));
+        assert!(source.name_group(&http, "tok", &group).await.unwrap());
+        assert!(source.group_names(&http, "other").await.is_err(), "not signed in as far as the server knows");
+        assert_eq!(StatsSource::Mock.group_names(&http, "tok").await.unwrap(), None);
+        assert!(!StatsSource::Mock.name_group(&http, "tok", &group).await.unwrap());
     }
 
     #[tokio::test]

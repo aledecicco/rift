@@ -102,6 +102,7 @@ impl Store {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.execute_batch(SCHEMA)?;
         conn.execute_batch(crate::duels::SCHEMA)?;
+        conn.execute_batch(crate::groups::SCHEMA)?;
         // Databases from before game lengths were kept gain the column; their games have none.
         let has_seconds = conn.prepare("SELECT seconds FROM matches LIMIT 0").is_ok();
         if !has_seconds {
