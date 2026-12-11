@@ -15,7 +15,12 @@ SITE = Path(__file__).parent
 ROOT = SITE.parent
 PAGES = {"privacy.html": "PRIVACY.md", "terms.html": "TERMS.md"}
 # Links between the repository's files, as the site serves them.
-LINKS = {"PRIVACY.md": "privacy.html", "TERMS.md": "terms.html", "LICENSE": "https://github.com/aledecicco/rift/blob/main/LICENSE"}
+LINKS = {
+    "PRIVACY.md": "privacy.html",
+    "TERMS.md": "terms.html",
+    "SECURITY.md": "https://github.com/aledecicco/rift/blob/main/SECURITY.md",
+    "LICENSE": "https://github.com/aledecicco/rift/blob/main/LICENSE",
+}
 NOTICE = (
     "Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially "
     "involved in producing or managing Riot Games properties. Riot Games, and all associated properties are "
@@ -27,6 +32,7 @@ def inline(text: str) -> str:
     text = html.escape(text, quote=False)
     text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+    text = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", text)
     return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{LINKS.get(m[2], m[2])}">{m[1]}</a>', text)
 
 

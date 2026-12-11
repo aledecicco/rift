@@ -1,16 +1,24 @@
-# Security
+# Security Policy
 
-## Reporting a problem
+## Supported Versions
 
-Report a vulnerability privately through GitHub: on the repository's **Security** tab, choose **Report a vulnerability**. Please do not open a public issue for it. You will get an answer within a week.
+| Version | Supported |
+| ------- | --------- |
+| The latest release | Yes |
+| Older releases | No |
 
-Worth reporting: anything that lets Rift act in the League client without a click, read or send data this repository's [privacy policy](PRIVACY.md) says it does not, run code from an update that was not signed, or expose the server's Riot API key.
+## Reporting a Vulnerability
 
-## How Rift is built to be safe
+If you have found a potential security threat, vulnerability or exploit in Rift or one of its upstream dependencies, please DON'T create a pull-request and DON'T file an issue on GitHub.
 
-- **No game memory, no injection.** The workspace forbids `unsafe` Rust, and the overlay is separate windows.
-- **The Riot API key is never in the app.** `scripts/check-policy.sh` runs in CI and fails any desktop build that holds a key or calls Riot's web API.
-- **Signed updates.** The app installs only updates signed with Rift's updater key.
-- **Every change goes through a pull request** with tests, lints and an end-to-end run on Windows.
+**Please submit your report via the [GitHub Private Vulnerability Disclosure functionality](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability#privately-reporting-a-security-vulnerability).**
 
-Only the latest release is supported.
+We will triage your report and keep you informed about the progress. We may ask questions or request further guidance on reproduction of the vulnerability in the comments of the advisory, which will be publicized.
+
+Additionally, we may ask you to independently verify our patch, which will be available in the private advisory branch. Please do not publish your vulnerability during the process or before coordinated public disclosure from our side. We try to adhere to common standards of publication within 90 days of disclosure.
+
+Depending on your decision to accept or deny credit for the vulnerability, you will be publicly attributed to the vulnerability and may be mentioned in our announcements.
+
+At the current time we do not have the financial ability to reward bounties.
+
+Adapted from the [Tauri security policy](https://github.com/tauri-apps/tauri/blob/dev/SECURITY.md).
