@@ -7,6 +7,7 @@ mod boards;
 mod crawl;
 mod ddragon;
 mod ingest;
+mod kits;
 mod limit;
 mod profile;
 mod riot;
@@ -21,7 +22,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use rift_types::{ChampionId, GameClaim, Patch, RankFilter, Region, RiotId, Role, routes};
+use rift_types::{ChampionId, GameClaim, Patch, PatchPair, RankFilter, Region, RiotId, Role, routes};
 use serde::Deserialize;
 
 #[derive(Debug)]
@@ -400,6 +401,7 @@ mod tests {
             cache: profile::Cache::default(),
             store,
             timelines: timeline::Cache::default(),
+            kits: kits::Kits::new(reqwest::Client::new(), server.uri(), server.uri()),
         })
     }
 

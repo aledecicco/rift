@@ -147,6 +147,12 @@ impl Ability {
         (caster.rank > 0).then(|| (*kind, part.value(caster).max(0.0)))
     }
 
+    /// The ability's damage before resists at each of its `ranks`, rank 1 first.
+    #[must_use]
+    pub fn by_rank(&self, ranks: u8, level: u8, base: &Stats, total: &Stats) -> Option<Vec<f64>> {
+        (1..=ranks).map(|rank| self.damage(&Caster { rank, level, base, total }).map(|(_, damage)| damage)).collect()
+    }
+
     #[must_use]
     pub fn cooldown(&self, rank: u8) -> f64 {
         at_rank(&self.cooldown, rank)

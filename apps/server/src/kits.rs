@@ -19,6 +19,7 @@ const ABILITIES: [Ability; 4] = [Ability::Q, Ability::W, Ability::E, Ability::R]
 const LEVEL: u8 = 18;
 
 /// Where the files are read, and what was already compared.
+#[derive(Debug)]
 pub struct Kits {
     pub http: reqwest::Client,
     pub ddragon_url: String,
@@ -98,6 +99,21 @@ impl Kits {
         Kit::read(&file, tooltips)
     }
 
+    /// One champion's changes; `None` when its files cannot be read on both patches, as for a
+    /// new champion.
+    async fn champion(
+        &self,
+        pair: PatchPair,
+        slug: String,
+        id: ChampionId,
+        tooltips: Vec<String>,
+        ranks: Vec<u8>,
+    ) -> Option<Vec<AbilityChange>> {
+        let (before, after) =
+            tokio::join!(self.kit(&pair.from, &slug, &tooltips), self.kit(&pair.to, &slug, &tooltips));
+        Some(compare(id, &ranks, &before?, &after?))
+    }
+
     async fn compare(&self, pair: &PatchPair) -> Result<Vec<AbilityChange>, reqwest::Error> {
         let versions: Vec<String> =
             self.http.get(format!("{}/api/versions.json", self.ddragon_url)).send().await?.json().await?;
@@ -111,21 +127,18 @@ impl Kits {
             .error_for_status()?
             .json()
             .await?;
-        // A champion whose files cannot be read on both patches, a new one among them, has no changes here.
-        let read = |(slug, champion): (&String, &RawChampion)| async move {
-            let id = ChampionId(champion.key.parse().ok()?);
-            let tooltips: Vec<String> = champion.spells.iter().map(|s| s.tooltip.clone()).collect();
-            let ranks: Vec<u8> = champion.spells.iter().map(|s| s.maxrank).collect();
-            let (before, after) =
-                tokio::join!(self.kit(&pair.from, slug, &tooltips), self.kit(&pair.to, slug, &tooltips));
-            Some(compare(id, &ranks, &before?, &after?))
-        };
-        let mut changes: Vec<AbilityChange> = stream::iter(file.data.iter())
-            .map(read)
-            .buffer_unordered(AT_ONCE)
-            .filter_map(|found| async move { found })
-            .concat()
-            .await;
+        let jobs: Vec<_> = file
+            .data
+            .into_iter()
+            .filter_map(|(slug, champion)| {
+                let id = ChampionId(champion.key.parse().ok()?);
+                let tooltips = champion.spells.iter().map(|s| s.tooltip.clone()).collect();
+                let ranks = champion.spells.iter().map(|s| s.maxrank).collect();
+                Some(self.champion(pair.clone(), slug, id, tooltips, ranks))
+            })
+            .collect();
+        let mut changes: Vec<AbilityChange> =
+            stream::iter(jobs).buffer_unordered(AT_ONCE).filter_map(|found| async move { found }).concat().await;
         changes.sort_by_key(|c| (c.champion, c.ability as u8));
         Ok(changes)
     }
@@ -150,7 +163,13 @@ mod tests {
         let tooltips = fixture("tooltips.json");
         let spells = |champion: &str| -> Vec<Value> {
             let ranks = [5, 5, 5, 3];
-            tooltips[champion].as_array().unwrap().iter().zip(ranks).map(|(t, r)| json!({ "tooltip": t, "maxrank": r })).collect()
+            tooltips[champion]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(ranks)
+                .map(|(t, r)| json!({ "tooltip": t, "maxrank": r }))
+                .collect()
         };
         Mock::given(path("/api/versions.json"))
             .respond_with(ResponseTemplate::new(200).set_body_json(["16.24.1", "16.23.1"]))
@@ -207,7 +226,7 @@ mod tests {
                     ability: Ability::Q,
                     what: "damage per 100 ability power".into(),
                     before: vec![50.0; 5],
-                    after: changes.get(1).map(|c| c.after.clone()).unwrap_or_default(),
+                    after: changes.get(1).map_or_default(|c| c.after.clone()),
                 },
             ]
         );

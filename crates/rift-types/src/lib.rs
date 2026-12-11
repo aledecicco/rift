@@ -129,7 +129,7 @@ pub struct AbilityChange {
 }
 
 /// The patches an ability-changes request compares.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PatchPair {
     pub from: Patch,
     pub to: Patch,
