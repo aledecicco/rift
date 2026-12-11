@@ -2396,6 +2396,11 @@ tbody tr:hover {
 .champion-stage .back {
   align-self: flex-start;
   margin-bottom: auto;
+  /* Above the title, whose tall letters reach up past its tight line and would take the click. */
+  position: relative;
+  z-index: 1;
+  /* Scrolled or tabbed to, it stops clear of the score bug that sticks above it. */
+  scroll-margin-top: 72px;
 }
 .champion-stage .stage-title {
   font-size: 64px;
