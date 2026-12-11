@@ -12,6 +12,7 @@ mod diag;
 mod game;
 mod game_cfg;
 mod goals;
+mod groups;
 mod history;
 mod hud;
 mod live_view;
@@ -1079,6 +1080,25 @@ async fn history_teams(
     state.own_history_teams(&rest, &match_id).await
 }
 
+/// The groups the player keeps queuing with, from every game the client's match history has
+/// shown the app; the games it lists now are read first when the client is there.
+#[tauri::command]
+async fn groups(store: tauri::State<'_, groups::Store>) -> Result<groups::Groups, Error> {
+    if let Ok(rest) = client_rest().await
+        && let Ok(Some(me)) = lcu::identity::me(&rest).await
+    {
+        store.refresh(&rest, &me.puuid).await;
+    }
+    Ok(store.groups())
+}
+
+/// Names one of the player's groups; an empty name takes it away.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn name_group(store: tauri::State<'_, groups::Store>, key: String, name: String) -> Result<(), Error> {
+    Ok(store.name(&key, &name)?)
+}
+
 /// The player's recorded games, newest first.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
@@ -1483,6 +1503,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
 
     let data_dir = app.path().app_data_dir()?;
     app.manage(Goals::open(goals::book_path(&data_dir)));
+    app.manage(groups::Store::open(groups::book_path(&data_dir)));
     app.manage(GameLog::open(history::history_path(&data_dir)));
     app.manage(timelines::Store::new(&data_dir));
     app.manage(account::Accounts::open(account::account_path(&data_dir)));
@@ -1577,6 +1598,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match_history,
             history_teams,
             goals,
+            groups,
+            name_group,
             set_goal,
             lane_levels,
             level_six,

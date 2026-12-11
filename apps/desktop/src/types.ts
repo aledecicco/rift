@@ -602,6 +602,40 @@ export interface LevelSix {
   combo: Moved;
 }
 
+/** Games and wins. */
+export interface GroupRecord {
+  games: number;
+  wins: number;
+}
+
+export interface GroupMember {
+  name: string;
+  me: boolean;
+  /** The role they played most in the group's games. */
+  role: Role | null;
+  /** Most played first. */
+  champions: { champion: ChampionId; games: number; wins: number }[];
+}
+
+/** A set of players the signed-in player keeps queuing with, and the games all of them were in. */
+export interface Group {
+  key: string;
+  /** The player's name for it. */
+  name: string | null;
+  /** The player first. */
+  members: GroupMember[];
+  record: GroupRecord;
+  last_played: number;
+  /** Wins in a row when positive, losses when negative. */
+  streak: number;
+}
+
+export interface Groups {
+  groups: Group[];
+  /** The player's games with no one they queue with. */
+  alone: GroupRecord;
+}
+
 /** One of each ability and an attack from both laners at one level, before items and resists. */
 export interface LaneLevel {
   level: number;

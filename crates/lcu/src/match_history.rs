@@ -9,7 +9,7 @@
 use std::cmp::Reverse;
 
 use rift_types::{ChampionId, MatchSummary, Region, RiotId, Role};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::import::{Error, Rest};
@@ -143,6 +143,84 @@ struct RawPlayer {
     game_name: String,
     #[serde(default)]
     tag_line: String,
+}
+
+/// One player on the signed-in player's side of a past game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sided {
+    pub puuid: String,
+    /// The game name of their Riot ID, as the history had it.
+    pub name: String,
+    pub champion: ChampionId,
+    pub role: Option<Role>,
+}
+
+/// The signed-in player's side of a past game: who they played it with, and how it went.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Side {
+    pub game_id: u64,
+    /// Unix time in milliseconds; 0 when the history does not say.
+    pub started_at: i64,
+    pub won: bool,
+    /// Ended by an early surrender before the game counted.
+    pub remake: bool,
+    pub me: Sided,
+    /// The teammates the history names. A bot, or a player it does not name, is left out.
+    pub with: Vec<Sided>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawSided {
+    game_id: u64,
+    #[serde(default)]
+    game_creation: i64,
+    #[serde(default)]
+    game_type: String,
+    participants: Vec<RawParticipant>,
+    #[serde(default)]
+    participant_identities: Vec<RawIdentity>,
+}
+
+/// The side of `game`, as the client's match history answers one, that the player `puuid` was
+/// on. `None` for a custom game, a game of another shape, or one the player is not named in.
+#[must_use]
+pub fn side(game: &Value, puuid: &str) -> Option<Side> {
+    let raw = RawSided::deserialize(game).ok()?;
+    if raw.game_type == "CUSTOM_GAME" || puuid.is_empty() {
+        return None;
+    }
+    let sided = |p: &RawParticipant| {
+        let player = &raw.participant_identities.iter().find(|i| i.participant_id == p.participant_id)?.player;
+        (!player.puuid.is_empty()).then(|| Sided {
+            puuid: player.puuid.clone(),
+            name: player.game_name.clone(),
+            champion: ChampionId(p.champion_id),
+            role: role(&p.timeline),
+        })
+    };
+    let mine = raw.participants.iter().find(|p| sided(p).is_some_and(|s| s.puuid == puuid))?;
+    let with = raw
+        .participants
+        .iter()
+        .filter(|p| p.team_id == mine.team_id && p.participant_id != mine.participant_id)
+        .filter_map(sided)
+        .collect();
+    Some(Side {
+        game_id: raw.game_id,
+        started_at: raw.game_creation,
+        won: mine.stats.win,
+        remake: mine.stats.game_ended_in_early_surrender,
+        me: sided(mine)?,
+        with,
+    })
+}
+
+/// The ids of the games in a list the client answered.
+#[must_use]
+pub fn listed_ids(list: &Value) -> Vec<u64> {
+    let Ok(list) = RawList::deserialize(list) else { return Vec::new() };
+    list.games.games.iter().filter_map(|g| g.get("gameId")?.as_u64()).collect()
 }
 
 /// Game `game_id` from the client's match history. `None` when the history does not have it,
@@ -527,6 +605,21 @@ mod tests {
         assert_eq!(placed("bottom", "carry"), Some(Role::Bottom));
         assert_eq!(placed("JUNGLE", "NONE"), Some(Role::Jungle));
         assert_eq!(placed("NONE", "DUO"), None);
+    }
+
+    #[test]
+    fn reads_the_side_the_player_was_on_and_who_was_with_them() {
+        let read = side(&history(), "puuid-caps").unwrap();
+        assert_eq!((read.game_id, read.won, read.remake), (7_200_000_014, true, false));
+        assert_eq!((read.me.champion, read.me.role), (ChampionId(103), Some(Role::Middle)));
+        let with: Vec<_> = read.with.iter().map(|s| (s.puuid.as_str(), s.name.as_str(), s.champion, s.role)).collect();
+        assert_eq!(with, [("puuid-rekkles", "Rekkles", ChampionId(222), Some(Role::Bottom))]);
+        // The other side's player has one teammate the history does not name, who is left out.
+        assert_eq!(side(&history(), "puuid-someone").unwrap().with, []);
+        assert_eq!(side(&history(), "puuid-nobody"), None);
+        let mut custom = history();
+        custom["gameType"] = "CUSTOM_GAME".into();
+        assert_eq!(side(&custom, "puuid-caps"), None);
     }
 
     #[tokio::test]

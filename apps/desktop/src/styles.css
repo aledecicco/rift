@@ -4157,3 +4157,65 @@ tbody tr:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Groups: one Bar panel a group, its record in Paper, members in a table as the clock's. */
+.groups .group {
+  max-width: 760px;
+  margin: 16px 0;
+  padding: 16px;
+  background: var(--bar);
+}
+.group header,
+.group header form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.group header h3 {
+  margin: 0;
+  flex: 1;
+}
+.group .record {
+  margin: 8px 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+.group .run {
+  color: var(--dim);
+}
+.group table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.group th,
+.group td {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  vertical-align: middle;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+}
+.group thead th {
+  border-top: 0;
+  color: var(--dim);
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.group td {
+  color: var(--dim);
+}
+.group .plays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.group .plays li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

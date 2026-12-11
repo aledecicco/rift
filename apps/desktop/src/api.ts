@@ -14,6 +14,7 @@ import type {
   GameRecord,
   Goal,
   GoalSummary,
+  Groups,
   LaneLevel,
   LevelSix,
   LivePlayer,
@@ -66,6 +67,10 @@ export const fetchMatchDetail = (region: Region, riotId: string, matchId: string
 export const fetchPatchNotes = (patch?: string) => invoke<PatchNotes>("patch_notes", { patch: patch ?? null });
 /** What each champion gains the level its ultimate comes; champions that cannot be worked out are left out. */
 export const fetchLevelSix = (champions: ChampionId[]) => invoke<LevelSix[]>("level_six", { champions });
+/** The groups the player keeps queuing with, from their match history. */
+export const fetchGroups = () => invoke<Groups>("groups");
+/** Names a group; an empty name takes it away. */
+export const nameGroup = (key: string, name: string) => invoke<void>("name_group", { key, name });
 /** The player's champion against the lane opponent, level by level; null when it cannot be worked out. */
 export const fetchLaneLevels = (mine: ChampionId, theirs: ChampionId) =>
   invoke<LaneLevel[] | null>("lane_levels", { mine, theirs });

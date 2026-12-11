@@ -38,4 +38,5 @@ winsafe = { version = "0.0.29", features = ["user"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 tauri = { version = "2.13.0", features = ["test"] }
 wiremock.workspace = true
+tempfile = "3.27.0"
 tokio = { workspace = true, features = ["sync", "macros", "rt-multi-thread"] }
