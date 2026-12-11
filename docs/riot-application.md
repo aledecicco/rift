@@ -12,7 +12,7 @@ Riot asks two things of an application: is the use case approved, and does the d
 | What it is | A free, open-source League of Legends companion app for Windows |
 | Key requested | Production, Standard APIs. No Tournaments API. Riot Sign On later (section 4) |
 | Price | Free. No ads, no paid tier, no in-app purchases |
-| Website | [the site's URL] |
+| Website | https://aledecicco.github.io/rift/ |
 | Source | [github.com/aledecicco/rift](https://github.com/aledecicco/rift), AGPL-3.0 |
 | Download | [github.com/aledecicco/rift/releases](https://github.com/aledecicco/rift/releases) |
 | Region at launch | [one region, such as EUW1] |
@@ -139,7 +139,7 @@ Duels, which are not in this application, would add `/lol-lobby/v2/lobby/invitat
 - **Never:** MMR or Elo estimates, lookups of players the game hides, custom-game data, or data sold or passed to a third party.
 - The Riot API key stays on the server. `scripts/check-policy.sh` runs in CI and fails any desktop build that contains a Riot API host or key.
 - Until a production key is granted, the server runs only on the developer's own PC, on a development key that is typed in at each start and never saved. Public releases do not include the server, and show clearly labelled mock stats in its place.
-- Privacy policy: [link].
+- Privacy policy: https://aledecicco.github.io/rift/privacy.html.
 
 ## 8. Policy points
 
