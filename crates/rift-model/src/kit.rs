@@ -144,8 +144,17 @@ pub struct Ability {
     pub hit: Option<(Kind, Part)>,
     /// The further hits the tooltip states for one cast: the orb's way back, the second strike.
     pub more: Vec<(Kind, Part)>,
+    /// The shield the tooltip states first, and the healing; `None` without one to work out.
+    pub shield: Option<Part>,
+    pub heal: Option<Part>,
     /// Seconds by rank, rank 1 first.
     pub cooldown: Vec<f64>,
+}
+
+/// `part` at each of an ability's `ranks`, rank 1 first.
+#[must_use]
+pub fn by_rank(part: &Part, ranks: u8, level: u8, base: &Stats, total: &Stats) -> Vec<f64> {
+    (1..=ranks).map(|rank| part.value(&Caster { rank, level, base, total })).collect()
 }
 
 impl Ability {
@@ -154,12 +163,6 @@ impl Ability {
     pub fn damage(&self, caster: &Caster) -> Option<(Kind, f64)> {
         let (kind, part) = self.hit.as_ref()?;
         (caster.rank > 0).then(|| (*kind, part.value(caster).max(0.0)))
-    }
-
-    /// The ability's damage before resists at each of its `ranks`, rank 1 first.
-    #[must_use]
-    pub fn by_rank(&self, ranks: u8, level: u8, base: &Stats, total: &Stats) -> Option<Vec<f64>> {
-        (1..=ranks).map(|rank| self.damage(&Caster { rank, level, base, total }).map(|(_, damage)| damage)).collect()
     }
 
     /// Every hit of one cast before resists, the first the tooltip states and those after it;
@@ -201,6 +204,10 @@ impl Kit {
             let mut hits = tooltips.get(slot).map_or_default(|tooltip| spell.hits(tooltip)).into_iter();
             ability.hit = hits.next();
             ability.more = hits.collect();
+            if let Some(tooltip) = tooltips.get(slot) {
+                ability.shield = spell.first_in(tooltip, "<shield>");
+                ability.heal = spell.first_in(tooltip, "<healing>");
+            }
         }
         Some(Self { abilities })
     }
@@ -304,6 +311,19 @@ impl<'a> Spell<'a> {
             }
         }
         hits.into_iter().map(|(kind, _, part)| (kind, part)).collect()
+    }
+
+    /// The first amount the tooltip states inside `tag` that the model can work out; a share of
+    /// something else, stated with a percent, is not one.
+    fn first_in(&self, tooltip: &str, tag: &str) -> Option<Part> {
+        tooltip.match_indices(tag).find_map(|(at, _)| {
+            let inside = tooltip[at + tag.len()..].split('<').next()?;
+            let (name, after) = inside.split_once("{{")?.1.split_once("}}")?;
+            if after.starts_with('%') {
+                return None;
+            }
+            self.named(&name.trim().to_lowercase(), 0)
+        })
     }
 
     /// The formula or per-rank value called `name`.
@@ -447,6 +467,12 @@ pub(crate) mod tests {
         // Zed's W deals no damage; Garen's W is a shield.
         assert_eq!(kit("Zed").abilities[1].hit, None);
         assert_eq!(kit("Garen").abilities[1].hit, None);
+        // Courage's shield: an amount of its own, and a share of the health items add.
+        let shield = kit("Garen").abilities[1].shield.clone().unwrap();
+        let (bare, armored) = (Stats::default(), Stats { health: 1_000.0, ..Stats::default() });
+        let (plain, grown) = (by_rank(&shield, 5, 18, &bare, &bare), by_rank(&shield, 5, 18, &bare, &armored));
+        assert!(plain[0] > 0.0 && plain[4] > plain[0] && grown[0] > plain[0], "{plain:?} {grown:?}");
+        assert_eq!(kit("Zed").abilities[0].shield, None);
         // Garen's R states a per-rank value outside any formula: 125/200/275 true damage.
         let garen = kit("Garen");
         let none = Stats::default();

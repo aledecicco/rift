@@ -602,6 +602,13 @@ export interface LevelSix {
   combo: Moved;
 }
 
+/** One of each ability and an attack from both laners at one level, before items and resists. */
+export interface LaneLevel {
+  level: number;
+  yours: number;
+  theirs: number;
+}
+
 /** A champion's win rate in its most played role on one patch, in points, with the games behind it. */
 export interface PatchRate {
   games: number;

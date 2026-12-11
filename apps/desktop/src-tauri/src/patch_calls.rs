@@ -8,8 +8,8 @@ use serde::Serialize;
 
 use crate::patch_notes::{Change, PatchNotes, Verdict};
 
-/// Kinds of numeric change a call is made from: base stats, cooldowns, costs, ranges and ability
-/// damage.
+/// Kinds of numeric change a call is made from: base stats, cooldowns, costs, ranges, and ability
+/// damage, shields and healing.
 pub const KINDS: usize = 5;
 /// How much each kind changed for one champion: the mean relative change, positive when it helps.
 pub type Features = [f64; KINDS];
@@ -118,7 +118,7 @@ pub fn features(changes: &[Change]) -> Features {
             found[2] -= by;
         } else if change.what.ends_with(" range") {
             found[3] += by;
-        } else if change.what.contains(" damage") {
+        } else if [" damage", " shield", " heal"].iter().any(|amount| change.what.contains(amount)) {
             found[4] += by;
         } else {
             found[0] += by;

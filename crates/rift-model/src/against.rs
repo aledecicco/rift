@@ -150,14 +150,20 @@ pub fn ranks_at(kit: &Kit, own: &Base, level: u8) -> [u8; 4] {
     ranks
 }
 
+/// One of each ability and an attack from a champion at `level`, before items and resists, at
+/// the ranks `ranks_at` gives.
+#[must_use]
+pub fn combo_at(kit: &Kit, own: &Base, level: u8) -> f64 {
+    bare_combo(kit, own, level, ranks_at(kit, own, level))
+}
+
 /// What a champion's ultimate adds the level it comes: one of each ability and an attack at
 /// level 5 and at level 6, before items and resists, at the ranks `ranks_at` gives. `None` when
 /// the ultimate deals no damage the model can work out.
 #[must_use]
 pub fn level_six(kit: &Kit, own: &Base) -> Option<Change> {
     kit.abilities[3].hit.as_ref()?;
-    let combo = |level: u8| bare_combo(kit, own, level, ranks_at(kit, own, level));
-    Some(Change { before: combo(5), after: combo(6) })
+    Some(Change { before: combo_at(kit, own, 5), after: combo_at(kit, own, 6) })
 }
 
 /// An enemy as a caster: their stats with items, and their abilities at the ranks taken for them.

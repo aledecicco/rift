@@ -472,6 +472,9 @@ A Bar panel among the draft help panels, above Team shapes, and in the live scre
 ### Level 6
 A Bar panel among the draft help panels, under the clock. An h3, one meta line saying what is counted, then one Dim line a champion with the name and its side in Paper bold, tabular figures: "Their Zed deals 410 at level 5, 697 at level 6 (+70%)." The largest gain leads; no colour marks a side. The panel is absent until a drafted champion's ultimate can be worked out.
 
+### Your Lane, Level by Level
+A Bar panel among the draft help panels, above Level 6. An h3, one meta line saying what is counted, then a three-column table as the clock draws its own: the level, the player's champion and the lane opponent, each a whole number in Dim with tabular figures; the larger of a row turns Paper bold when it stands a twentieth above the other. No colour marks a side. The panel is absent unless both champions can be worked out.
+
 ### Against Their Five
 A Bar panel in the live screen under Items. An h3, one Dim line naming the enemy five's armor and magic resist, then one Raise row an item, 2px apart: the 40px icon, the name in 16px bold display caps, the price in Dim at the right, and under the name one line a change, the label in Dim at the left and its numbers in Paper bold with tabular figures at the right ("135 to 154 (+14%)", "−14%"). No colour marks a change as good; the sign and the words carry it. The rows keep the build's order and none is marked as the one to buy; a row that adds the most damage for its gold says so under its name in 12px bold display caps in Dim ("Most a second for its gold"), a fact among the choices. The panel is absent until the scoreboard shows the enemy team.
 

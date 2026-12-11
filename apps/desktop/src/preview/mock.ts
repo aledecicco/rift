@@ -1174,6 +1174,16 @@ export async function installPreview() {
           return matchDetail(String(a.riotId), String(a.matchId), catalog, now);
         case "patch_notes":
           return notes(catalog, typeof a.patch === "string" ? a.patch : catalog.patch);
+        case "lane_levels": {
+          const [mine, theirs] = [Number(a.mine), Number(a.theirs)];
+          const at = (champion: number, level: number) =>
+            (70 + noise(champion * 37) * 40) * level ** 0.9 + (level >= 6 ? 90 + noise(champion * 31) * 200 : 0);
+          return [1, 2, 3, 4, 5, 6, 9, 13].map((level) => ({
+            level,
+            yours: at(mine, level),
+            theirs: at(theirs, level),
+          }));
+        }
         case "level_six":
           // Every sixth champion has an ultimate that deals no damage to work out.
           return (a.champions as number[])

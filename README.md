@@ -72,7 +72,22 @@ Every change lands through a pull request, and `frontend`, `rust`, `build` and `
 | `apps/server` | The Rift server: holds the Riot API key, serves profiles, crawls ranked games for stats, builds, pace and matchups |
 | `crates/rift-types` | Wire types shared by the app and the server |
 | `crates/lcu` | Reading the League client and the live game API |
+| `tools/kit-survey` | Reads every champion's abilities for a patch and reports what Rift could work out |
 | `scripts` | The policy check, the release bot's token helper, and `rift-dev`, which runs Rift on your development key |
+
+## When a patch lands
+
+Nothing needs doing by hand. The app and the server read Riot's data for the patch that is current: champions, items and tooltips from Data Dragon, and each champion's ability formulas from the game's own files as CommunityDragon unpacks them (the patch's folder, or `latest` until it exists). The math in `crates/rift-model` holds no number of any champion or item, only the game's own rules (how resists reduce damage, how stats grow with level).
+
+What can change without notice is the shape of Riot's files. `tools/kit-survey` reads every champion's abilities the way Rift does and reports how many it could work out, which ones it could not, and any damage number worth a look:
+
+```bash
+cargo run -p kit-survey
+```
+
+It takes a patch, such as `16.24`, to survey an older one. The `kits` workflow runs it every day and fails when fewer than 80% of the abilities that state damage are worked out, so a patch that breaks the reading shows up as a failed run, not as wrong numbers in the app. When a file cannot be read, the app shows what it showed before abilities were counted.
+
+The fixtures the tests use are recorded once and do not need refreshing each patch: `scripts/ddragon-fixture.sh` records Data Dragon's, and `crates/rift-model/fixtures` holds three champions' files cut down to what the model reads.
 
 ## Run Rift with your development key
 

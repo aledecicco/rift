@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rift-types", "crates/rift-model", "crates/lcu", "tools/lcu-recorder", "apps/desktop/src-tauri", "apps/server"]
+members = ["crates/rift-types", "crates/rift-model", "crates/lcu", "tools/lcu-recorder", "tools/kit-survey", "apps/desktop/src-tauri", "apps/server"]
 
 [workspace.package]
 edition = "2024"

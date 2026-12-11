@@ -1,0 +1,23 @@
+name: kits
+
+# Reads every champion's abilities from Riot's current files the way Rift does. Riot changes the
+# shape of those files without notice; a failed run here is the first sign of it.
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+    inputs:
+      patch:
+        description: A patch to survey, such as 16.24. The newest when empty.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+      - run: cargo run --locked -p kit-survey -- ${{ inputs.patch }}

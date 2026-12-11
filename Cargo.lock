@@ -2194,6 +2194,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kit-survey"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "reqwest",
+ "rift-model",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3249,7 +3261,7 @@ dependencies = [
 
 [[package]]
 name = "rift-desktop"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "futures-util",
  "lcu",
