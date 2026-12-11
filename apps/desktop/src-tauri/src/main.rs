@@ -115,6 +115,13 @@ struct AppState {
     badge_rarity: OnceCell<Vec<rift_types::BadgeRarity>>,
 }
 
+/// One of each ability and an attack, at level 5 and at level 6, before items and resists.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct LevelSix {
+    champion: ChampionId,
+    combo: rift_model::Change,
+}
+
 /// What the overlay follows for one champion and role: its build, and pace when known.
 type OverlayPlan = (String, Role, BuildView, Option<rift_types::Benchmark>);
 
@@ -270,6 +277,22 @@ impl AppState {
         let kit = self.fetch_kit(slug).await.map(Arc::new);
         self.kits.lock().await.insert(slug.to_owned(), kit.clone());
         kit
+    }
+
+    /// What each of `champions` gains the level its ultimate comes, worked out from its
+    /// abilities; a champion whose abilities cannot be read, or whose ultimate deals no damage
+    /// the model can work out, is left out.
+    async fn level_six(&self, champions: &[ChampionId]) -> Result<Vec<LevelSix>, Error> {
+        let catalog = self.catalog().await?;
+        let mut found = Vec::new();
+        for &id in champions {
+            let Some(champion) = catalog.champions.iter().find(|c| c.id == id) else { continue };
+            let Some(kit) = self.kit(&champion.slug).await else { continue };
+            if let Some(combo) = rift_model::level_six(&kit, &champion.base) {
+                found.push(LevelSix { champion: id, combo });
+            }
+        }
+        Ok(found)
     }
 
     async fn fetch_kit(&self, slug: &str) -> Option<rift_model::Kit> {
@@ -1038,6 +1061,12 @@ fn set_goal(goals: tauri::State<'_, Goals>, goal: Option<goals::Goal>) -> Result
     Ok(goals.set(goal)?)
 }
 
+/// What each champion gains at level 6, for the draft and the running game.
+#[tauri::command]
+async fn level_six(state: tauri::State<'_, AppState>, champions: Vec<ChampionId>) -> Result<Vec<LevelSix>, Error> {
+    state.level_six(&champions).await
+}
+
 /// Rift's calls for `patch`, the current one when absent; null without the stats server.
 #[tauri::command]
 async fn patch_calls(
@@ -1502,6 +1531,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             history_teams,
             goals,
             set_goal,
+            level_six,
             patch_calls,
             patch_notes,
             my_champions,
@@ -1836,6 +1866,8 @@ mod tests {
 
         let kit = state.kit("Ahri").await.unwrap();
         assert!(kit.abilities[0].hit.is_some() && kit.abilities[1].hit.is_none(), "{kit:?}");
+        // Only the Q's tooltip names its damage here, so the ultimate claims nothing at level 6.
+        assert_eq!(state.level_six(&[ChampionId(103), ChampionId(999)]).await.unwrap(), []);
         assert_eq!(kit.abilities[0].cooldown(1), 7.0);
         state.kit("Ahri").await.unwrap();
         assert_eq!(state.kit("Nobody").await, None);

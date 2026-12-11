@@ -594,6 +594,12 @@ export interface PatchNotes {
   items: ItemNotes[];
 }
 
+/** One of each ability and an attack, at level 5 and at level 6, before items and resists. */
+export interface LevelSix {
+  champion: ChampionId;
+  combo: Moved;
+}
+
 /** A champion's win rate in its most played role on one patch, in points, with the games behind it. */
 export interface PatchRate {
   games: number;

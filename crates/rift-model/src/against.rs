@@ -108,6 +108,26 @@ pub fn output(me: &Stats, casting: &Casting, enemies: &[Stats]) -> Output {
     out
 }
 
+/// What a champion's ultimate adds the level it comes: one of each ability and an attack at
+/// level 5 and at level 6, before items and resists. The five points before it go three into
+/// the basic ability that makes the most of them and one into each other. `None` when the
+/// ultimate deals no damage the model can work out.
+#[must_use]
+pub fn level_six(kit: &Kit, own: &crate::stats::Base) -> Option<Change> {
+    kit.abilities[3].hit.as_ref()?;
+    let combo = |level: u8, ranks: [u8; 4]| {
+        let stats = own.at(level);
+        let casting = Casting { kit, base: stats, level, ranks, attack_speed: own.attack_speed };
+        output(&stats, &casting, &[]).combo
+    };
+    let ranks = [[3, 1, 1], [1, 3, 1], [1, 1, 3]]
+        .map(|[q, w, e]| [q, w, e, 0])
+        .into_iter()
+        .max_by(|a, b| combo(5, *a).total_cmp(&combo(5, *b)))?;
+    let [q, w, e, _] = ranks;
+    Some(Change { before: combo(5, ranks), after: combo(6, [q, w, e, 1]) })
+}
+
 /// A number before and after one more item.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct Change {
@@ -256,5 +276,22 @@ mod tests {
         let edge = Stats { crit_damage: 0.3, attack_speed: 9.0, ..Stats::default() };
         let capped = output(&(me + edge), &casting, &[]);
         assert!(close(capped.per_second, 100.0 * (1.0 + 0.5 * 1.05) * 2.5), "{capped:?}");
+    }
+
+    #[test]
+    fn an_ultimate_adds_its_damage_at_level_six() {
+        use crate::stats::Base;
+        let own = Base { attack_damage: 60.0, attack_damage_per_level: 3.0, attack_speed: 0.65, ..Base::default() };
+        let zed = crate::kit::tests::kit("Zed");
+        let spike = level_six(&zed, &own).unwrap();
+        let at_six = own.at(6);
+        let ult = zed.abilities[3].damage(&Caster { rank: 1, level: 6, base: &at_six, total: &at_six }).unwrap().1;
+        // The same ranks a level later: a little more attack damage, and the ultimate.
+        assert!(ult > 0.0 && spike.after - spike.before > ult, "{spike:?} {ult}");
+        assert!(spike.after - spike.before < ult + 20.0, "{spike:?} {ult}");
+        // A kit whose ultimate has no damage worked out claims nothing.
+        let mut blunt = zed.clone();
+        blunt.abilities[3].hit = None;
+        assert_eq!(level_six(&blunt, &own), None);
     }
 }
