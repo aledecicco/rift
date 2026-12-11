@@ -31,6 +31,7 @@ import type {
   Overlay,
   PatchCalls,
   PatchNotes,
+  Prefs,
   ProfileView,
   QueuePhase,
   RankFilter,
@@ -119,6 +120,16 @@ export const onChampSelect = (callback: (select: ChampSelect | null) => void) =>
 /** Calls back with each overlay update, and `null` once the game ends. */
 export const onOverlay = (callback: (overlay: Overlay | null) => void) =>
   listen<Overlay | null>("overlay", (event) => callback(event.payload));
+/** What the player chose on the settings page: the defaults before they chose anything. */
+export const fetchSettings = () => invoke<Prefs>("settings");
+/** Keeps what the player chose, for their account. */
+export const saveSettings = (prefs: Prefs) => invoke<Prefs>("set_settings", { prefs });
+/** Calls back when the settings change, in this window or another, or with the account. */
+export const onSettings = (callback: (prefs: Prefs) => void) =>
+  listen<Prefs>("settings", (event) => callback(event.payload));
+/** Puts the overlay's widgets back where they stand before the player moves any. */
+export const resetOverlay = () => invoke<void>("reset_overlay");
+
 /** Calls back with `true` while Tab holds the overlay forward in game, and `false` when let go. */
 export const onOverlayHeld = (callback: (held: boolean) => void) =>
   listen<boolean>("overlay-held", (event) => callback(event.payload));

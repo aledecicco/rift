@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use rift_types::RankFilter;
 use serde::{Deserialize, Serialize};
 
 use crate::tab::Placement;
@@ -15,6 +16,67 @@ pub struct Settings {
     /// Where the player left each overlay widget, by its window's label.
     #[serde(default)]
     pub overlay: BTreeMap<String, Placement>,
+    /// What the player chose on the settings page.
+    #[serde(default)]
+    pub prefs: Prefs,
+}
+
+/// How much the overlay shows of itself over the game until Tab holds it forward.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Rest {
+    Faint,
+    #[default]
+    Normal,
+    Solid,
+}
+
+/// What the player chose on the settings page. The defaults are Rift as it is with nothing set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+#[expect(clippy::struct_excessive_bools, reason = "each is a switch on the settings page")]
+pub struct Prefs {
+    /// Whether each overlay widget shows in game: the player's numbers, the lane and jungle, the build.
+    pub overlay_pace: bool,
+    pub overlay_lane: bool,
+    pub overlay_build: bool,
+    /// Whether the death recap takes the place of the player's numbers while they are dead.
+    pub death_recap: bool,
+    pub overlay_rest: Rest,
+    /// Whether the ring shows on the skill to level.
+    pub skill_glow: bool,
+    /// Whether the app cuts to the Now tab when a champion select or a game starts.
+    pub follow_game: bool,
+    /// The rank the champion stats open on.
+    pub stats_rank: RankFilter,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            overlay_pace: true,
+            overlay_lane: true,
+            overlay_build: true,
+            death_recap: true,
+            overlay_rest: Rest::Normal,
+            skill_glow: true,
+            follow_game: true,
+            stats_rank: RankFilter::All,
+        }
+    }
+}
+
+impl Prefs {
+    /// Whether the overlay widget whose window is `label` shows in game.
+    #[must_use]
+    pub fn shows(&self, label: &str) -> bool {
+        match label {
+            "overlay-pace" => self.overlay_pace,
+            "overlay-lane" => self.overlay_lane,
+            "overlay-build" => self.overlay_build,
+            _ => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,5 +203,26 @@ mod tests {
 
         std::fs::write(&path, "not json").unwrap();
         assert_eq!(Store::open(path, before).of(None), Settings::default(), "a broken file starts afresh");
+    }
+
+    #[test]
+    fn what_the_player_chose_is_kept_and_settings_saved_before_a_choice_existed_read_its_default() {
+        // A file from before the settings page: only where the overlay sits.
+        let before: Settings = serde_json::from_str(r#"{"overlay":{"overlay-pace":{"x":1,"y":2}}}"#).unwrap();
+        assert_eq!(before.prefs, Prefs::default());
+        assert!(before.prefs.shows("overlay-lane") && before.prefs.skill_glow && before.prefs.follow_game);
+
+        // A choice the file does not hold yet reads its default beside the ones it holds.
+        let some: Prefs = serde_json::from_str(r#"{"overlay_lane":false,"overlay_rest":"faint"}"#).unwrap();
+        assert!(!some.shows("overlay-lane") && some.shows("overlay-pace") && some.shows("overlay-build"));
+        assert_eq!((some.overlay_rest, some.stats_rank), (Rest::Faint, RankFilter::All));
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = settings_path(dir.path());
+        let store = Store::open(path.clone(), Settings::default);
+        store.change(Some("me"), |s| s.prefs.stats_rank = RankFilter::Emerald).unwrap();
+        let reopened = Store::open(path, Settings::default);
+        assert_eq!(reopened.of(Some("me")).prefs.stats_rank, RankFilter::Emerald);
+        assert_eq!(reopened.of(Some("someone")).prefs, Prefs::default(), "another account's are its own");
     }
 }

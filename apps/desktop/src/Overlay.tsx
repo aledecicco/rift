@@ -1,13 +1,14 @@
 import type { JSX } from "@solidjs/web";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { itemIcon, onOverlay, onOverlayHeld } from "./api";
+import { fetchSettings, itemIcon, onOverlay, onOverlayHeld, onSettings } from "./api";
 import { maxOrder } from "./BuildPanel";
 import { FULL_CLEAR, preciseClock } from "./clear";
 import { progressParts, STATE_LABEL } from "./goals";
 import { Icon } from "./icons";
 import { clock } from "./PacePanel";
 import { causes } from "./review";
+import { DEFAULT_PREFS, REST_OPACITY } from "./settings";
 import type { GoalProgress, Overlay as OverlayData } from "./types";
 
 /**
@@ -26,22 +27,37 @@ export type Widget = keyof typeof WIDGETS;
  * the player's own numbers and what the Tab scoreboard shows of the lane opponent. Each stays faint
  * and lets the mouse through, until Tab holds it forward and it can be dragged. A widget with
  * nothing to say shows nothing, and only its name while Tab is held, so it can still be placed.
+ * How faint it stays, and whether the death recap shows, are the player's settings.
  */
 export function Overlay(props: { widget: Widget }) {
   const [overlay, setOverlay] = createSignal<OverlayData | null>(null);
   const [held, setHeld] = createSignal(false);
-  const stops = [onOverlay(setOverlay), onOverlayHeld(setHeld)];
+  const [prefs, setPrefs] = createSignal(DEFAULT_PREFS);
+  const stops = [onOverlay(setOverlay), onOverlayHeld(setHeld), onSettings(setPrefs)];
+  fetchSettings().then(
+    (p) => p && setPrefs(p),
+    () => {},
+  );
   onCleanup(() => stops.forEach((stop) => void stop.then((unlisten) => unlisten())));
 
   const drag = (event: MouseEvent) => {
     if (held() && event.button === 0) void getCurrentWindow().startDragging();
   };
-  const Lines = { pace: Pace, lane: Lane, build: Build }[props.widget];
+  const Lines = {
+    pace: (p: { o: OverlayData }) => <Pace o={p.o} recap={prefs().death_recap} />,
+    lane: Lane,
+    build: Build,
+  }[props.widget];
 
   return (
     <Show when={overlay()}>
       {(o) => (
-        <section class={{ overlay: true, held: held() }} aria-label={WIDGETS[props.widget]} onMouseDown={drag}>
+        <section
+          class={{ overlay: true, held: held() }}
+          style={{ "--rest": String(REST_OPACITY[prefs().overlay_rest]) }}
+          aria-label={WIDGETS[props.widget]}
+          onMouseDown={drag}
+        >
           <Lines o={o()} />
         </section>
       )}
@@ -51,12 +67,12 @@ export function Overlay(props: { widget: Widget }) {
 
 /**
  * The player's own numbers. While the player is dead, the death recap takes their place until the
- * respawn.
+ * respawn, unless the player turned the recap off.
  */
-function Pace(props: { o: OverlayData }) {
+function Pace(props: { o: OverlayData; recap: boolean }) {
   return (
     <Show
-      when={props.o.dead}
+      when={props.recap && props.o.dead}
       fallback={
         <>
           <Line class="cs" label="CS/min">

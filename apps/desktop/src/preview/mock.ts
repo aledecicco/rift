@@ -14,6 +14,7 @@ import type { Channel } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { AFTER_MS } from "../phase";
+import { DEFAULT_PREFS } from "../settings";
 import { SESSION_BREAK_MS } from "../tilt";
 import type {
   Badge,
@@ -45,6 +46,7 @@ import type {
   OwnGame,
   PatchNotes,
   PlayerView,
+  Prefs,
   ProfileView,
   ReplayStep,
   Role,
@@ -1215,6 +1217,7 @@ export async function installPreview() {
   // The Rift server answers, with stats, boards and the games put on them, unless `?online=0`.
   const online = params.get("online") !== "0";
   const closed = params.get("client") === "closed";
+  let prefs: Prefs = DEFAULT_PREFS;
   const duels = mockDuels(params.get("duel"), () => Date.now());
   const withTeams = (records: GameRecord[]) =>
     records.map((r) => {
@@ -1415,6 +1418,13 @@ export async function installPreview() {
           return groups(catalog, now, groupNames);
         case "name_group":
           groupNames.set(String(a.key), String(a.name).trim());
+          return null;
+        case "settings":
+          return prefs;
+        case "set_settings":
+          prefs = a.prefs as Prefs;
+          return prefs;
+        case "reset_overlay":
           return null;
         case "goals":
           return goals;

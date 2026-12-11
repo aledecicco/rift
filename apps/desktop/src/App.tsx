@@ -21,6 +21,7 @@ import {
   fetchMatchHistory,
   fetchMe,
   fetchProfile,
+  fetchSettings,
   fetchStats,
   fetchTimelines,
   onChampSelect,
@@ -28,8 +29,10 @@ import {
   onGames,
   onLiveGame,
   onLiveView,
+  onSettings,
   openLogFolder,
   queuePhase,
+  saveSettings,
 } from "./api";
 import { BoardsPage } from "./BoardsPage";
 import { type Rarity, rarities } from "./badges";
@@ -41,6 +44,7 @@ import { GroupsPage } from "./GroupsPage";
 import { type Own, ownLines } from "./gameline";
 import { type Destination, Home } from "./Home";
 import { InsightsPage } from "./InsightsPage";
+import { Icon } from "./icons";
 import { AfterNow, DraftNow, GameNow } from "./NowViews";
 import { setOwner } from "./own";
 import { PatchNotesPage } from "./PatchNotesPage";
@@ -50,7 +54,9 @@ import { type LivePhase, livePhase, PHASE_LABEL } from "./phase";
 import { mainRoles } from "./pool";
 import { riotIdText } from "./profile";
 import { ReadyCheck } from "./ReadyCheck";
+import { SettingsPage } from "./SettingsPage";
 import { SignIn } from "./SignIn";
+import { DEFAULT_PREFS } from "./settings";
 import { favouriteSkins } from "./skins";
 import { TierList } from "./TierList";
 import { tierRows } from "./tier";
@@ -63,6 +69,7 @@ import type {
   MatchView,
   Me,
   OwnGame,
+  Prefs,
   QueuePhase,
   RankFilter,
   Region,
@@ -72,6 +79,7 @@ import { UpdateBanner } from "./UpdateBanner";
 
 type View =
   | { kind: "now" }
+  | { kind: "settings" }
   | { kind: Exclude<Destination, "games"> }
   /** `game` is the `ended_at` of the game to show. */
   | { kind: "games"; game?: number }
@@ -94,7 +102,11 @@ const TICK_MS = 30_000;
 const QUEUE_MS = 1500;
 
 export function App(props: { now?: () => number }) {
-  const [rank, setRank] = createSignal<RankFilter>("ALL");
+  // What the player set about the app, for their account; Rift's defaults until it answers.
+  const [prefs, setPrefs] = createSignal<Prefs>(DEFAULT_PREFS);
+  /** The rank the stats show: the player's choice on the page, their setting until they make one. */
+  const [chosenRank, setRank] = createSignal<RankFilter | null>(null);
+  const rank = () => chosenRank() ?? prefs().stats_rank;
 
   // `?view=games` opens a section directly in the browser preview (src/preview).
   const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get("view") : null;
@@ -135,6 +147,11 @@ export function App(props: { now?: () => number }) {
   // The player's duels, as the app sees them every few seconds: a challenge shows wherever they are.
   const [duels, setDuels] = createSignal<DuelView | null>(null);
   const stopDuels = follow(onDuels, fetchDuelView, setDuels);
+  const stopSettings = follow(onSettings, fetchSettings, (p: Prefs | null) => p && setPrefs(p));
+  const change = (next: Prefs) => {
+    setPrefs(next);
+    void saveSettings(next).catch(() => {});
+  };
   // Read without suspending: the phase and the home screen work before (and without) the player's games.
   const [games, setGames] = createSignal<GameRecord[]>([]);
   // Their timelines come from the Rift server, for the badges, levels and takedowns of each game.
@@ -168,7 +185,8 @@ export function App(props: { now?: () => number }) {
   const tick = setInterval(() => setClock((props.now ?? Date.now)()), TICK_MS);
   onCleanup(() => {
     clearInterval(tick);
-    for (const stop of [stopSelect, stopLive, stopView, stopGames, stopDuels]) void stop.then((unlisten) => unlisten());
+    for (const stop of [stopSelect, stopLive, stopView, stopGames, stopDuels, stopSettings])
+      void stop.then((unlisten) => unlisten());
   });
 
   const catalog = createMemo(() => fetchCatalog());
@@ -264,11 +282,12 @@ export function App(props: { now?: () => number }) {
 
   let previous: LivePhase = "home";
   createEffect(
-    () => ({ next: phase(), browsing: paused() }),
-    ({ next, browsing }) => {
+    () => ({ next: phase(), browsing: paused(), follows: prefs().follow_game }),
+    ({ next, browsing, follows }) => {
       const changed = next !== previous;
       previous = next;
-      if (!changed) return;
+      // The player who turned following off goes to the Now tab themself.
+      if (!changed || !follows) return;
       // A new champion select starts a new game: follow it again even if the player browsed away last time.
       if (next === "draft") setPaused(false);
       else if (browsing) return;
@@ -358,6 +377,16 @@ export function App(props: { now?: () => number }) {
           </Errored>
           <PlayerSearch region={ownRegion()} onFind={(region, riotId) => go({ kind: "player", region, riotId })} />
           <SignIn online={online()} />
+          <button
+            type="button"
+            class="tab icon-tab"
+            aria-label="Settings"
+            title="Settings"
+            aria-current={view().kind === "settings" ? "page" : undefined}
+            onClick={() => go({ kind: "settings" })}
+          >
+            <Icon name="settings" size={18} />
+          </button>
         </div>
       </header>
 
@@ -470,6 +499,9 @@ export function App(props: { now?: () => number }) {
               </Match>
               <Match when={view().kind === "duels"}>
                 <DuelsPage view={duels()} now={props.now} />
+              </Match>
+              <Match when={view().kind === "settings"}>
+                <SettingsPage prefs={prefs()} me={me()} onChange={change} />
               </Match>
               <Match when={view().kind === "groups"}>
                 <GroupsPage catalog={catalog()} />

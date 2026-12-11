@@ -1480,11 +1480,12 @@ async fn me(
     if another {
         let _ = handle.emit_to("main", "games", ());
         let _ = handle.emit_to("main", "goals", handle.state::<Goals>().summary(Some(&shown.card.puuid)));
-        // The overlay stands where this player left it.
-        let left = handle.state::<settings::Store>().of(Some(&shown.card.puuid)).overlay;
-        if let Err(e) = place_overlay(&handle, &left) {
+        // The overlay stands where this player left it, and the app is as they set it.
+        let theirs = handle.state::<settings::Store>().of(Some(&shown.card.puuid));
+        if let Err(e) = place_overlay(&handle, &theirs.overlay) {
             eprintln!("could not place the overlay: {e}");
         }
+        let _ = handle.emit("settings", &theirs.prefs);
     }
     Ok(Some(shown))
 }
@@ -1789,6 +1790,38 @@ async fn place_glow(window: &tauri::WebviewWindow, champion: &str, skill: Option
     };
 }
 
+/// What the player the client last showed chose on the settings page.
+fn prefs_now(handle: &tauri::AppHandle) -> settings::Prefs {
+    let owner = handle.state::<player::Players>().puuid();
+    handle.state::<settings::Store>().of(owner.as_deref()).prefs
+}
+
+/// What the player chose on the settings page: the defaults before they chose anything.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes the handle by value")]
+fn settings(handle: tauri::AppHandle) -> settings::Prefs {
+    prefs_now(&handle)
+}
+
+/// Keeps what the player chose on the settings page, and tells every window.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes the handle by value")]
+fn set_settings(handle: tauri::AppHandle, prefs: settings::Prefs) -> Result<settings::Prefs, Error> {
+    let owner = handle.state::<player::Players>().puuid();
+    handle.state::<settings::Store>().change(owner.as_deref(), |settings| settings.prefs = prefs.clone())?;
+    let _ = handle.emit("settings", &prefs);
+    Ok(prefs)
+}
+
+/// Puts the overlay's widgets back where they stand before the player moves any.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes the handle by value")]
+fn reset_overlay(handle: tauri::AppHandle) -> Result<(), Error> {
+    let owner = handle.state::<player::Players>().puuid();
+    handle.state::<settings::Store>().change(owner.as_deref(), |settings| settings.overlay.clear())?;
+    Ok(place_overlay(&handle, &std::collections::BTreeMap::new()).map_err(std::io::Error::other)?)
+}
+
 /// Follows each snapshot of the running game: its players for the main window, the overlay's
 /// widgets, the skill glow, and the game's record once it ends.
 async fn follow_game(
@@ -1814,11 +1847,14 @@ async fn follow_game(
         }
         let champion = game.as_ref().map_or_default(|g| g.champion.clone());
         let shown = overlay_for(&handle, game).await;
-        place_glow(&glow, &champion, shown.as_ref().and_then(|o| o.next_skill)).await;
+        // Read each time, so a change on the settings page shows within the second.
+        let prefs = prefs_now(&handle);
+        let next_skill = shown.as_ref().and_then(|o| o.next_skill).filter(|_| prefs.skill_glow);
+        place_glow(&glow, &champion, next_skill).await;
         let showing = shown.is_some();
         game_shown.send_if_modified(|was| std::mem::replace(was, showing) != showing);
         for window in &widgets {
-            let _ = if showing { window.show() } else { window.hide() };
+            let _ = if showing && prefs.shows(window.label()) { window.show() } else { window.hide() };
             let _ = handle.emit_to(window.label(), "overlay", &shown);
         }
     }
@@ -1841,14 +1877,16 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     app.manage(timelines::Store::new(&data_dir));
     app.manage(account::Accounts::open(account::account_path(&data_dir)));
     app.manage(live_view::Latest::default());
-    let players = player::Players::open(player::player_path(&data_dir));
-    let settings = settings::Store::open(settings::settings_path(&data_dir), || settings::Settings {
+    // Every store is there before a window over the game is made: making one lets the windows
+    // already open run their commands, which read the stores.
+    app.manage(player::Players::open(player::player_path(&data_dir)));
+    app.manage(settings::Store::open(settings::settings_path(&data_dir), || settings::Settings {
         overlay: tab::placements_before_settings(&data_dir),
-    });
+        ..settings::Settings::default()
+    }));
     let widgets = overlay_windows(app, browser_args)?;
-    place_overlay(app.handle(), &settings.of(players.puuid().as_deref()).overlay)?;
-    app.manage(players);
-    app.manage(settings);
+    let owner = app.state::<player::Players>().puuid();
+    place_overlay(app.handle(), &app.state::<settings::Store>().of(owner.as_deref()).overlay)?;
     let windows = widgets.clone();
     let glow = over_game(app, "glow", "Rift skill glow", (66.0, 66.0), browser_args)?;
     let (game_shown, shown_rx) = tokio::sync::watch::channel(false);
@@ -1903,6 +1941,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .manage(LiveGamePlayers::default())
         .setup(move |app| setup(app, &args))
         .invoke_handler(tauri::generate_handler![
+            settings,
+            set_settings,
+            reset_overlay,
             games,
             make_clips,
             clip_kills,
