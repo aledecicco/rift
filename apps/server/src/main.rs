@@ -6,6 +6,7 @@ mod badges;
 mod boards;
 mod crawl;
 mod ddragon;
+mod duels;
 mod ingest;
 mod kits;
 mod limit;
@@ -65,6 +66,12 @@ fn router(app: Arc<App>) -> Router {
         .route(routes::SIGN_IN_CALLBACK, get(get_sign_in_callback))
         .route(routes::SIGN_IN_FINISH, post(post_sign_in_finish))
         .route(routes::SESSION, get(get_session).delete(delete_session))
+        .route(routes::DUELS, get(get_duels).post(post_duel))
+        .route(routes::DUEL_QUEUE, post(post_duel_queue).delete(delete_duel_queue))
+        .route(routes::DUEL_LADDER, get(get_duel_ladder))
+        .route(&format!("{}/{{puuid}}", routes::DUEL_PLAYERS), get(get_duel_player))
+        .route(&format!("{}/{{id}}/report", routes::DUELS), post(post_duel_report))
+        .route(&format!("{}/{{id}}/{{answer}}", routes::DUELS), post(post_duel_answer))
         .with_state(app)
 }
 
@@ -241,6 +248,122 @@ async fn delete_session(State(app): State<Arc<App>>, headers: HeaderMap) -> Stat
         app.store.end_session(&auth::hash(token));
     }
     StatusCode::NO_CONTENT
+}
+
+/// Unix time in seconds.
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
+
+/// Where the asking player plays, sent with what concerns the ladder.
+#[derive(Deserialize)]
+struct DuelQuery {
+    region: Region,
+}
+
+#[derive(Deserialize)]
+struct LadderQuery {
+    region: Option<Region>,
+}
+
+/// A duel answer: what was asked for, why it was refused, or 500 when the database failed.
+fn duel_answer<T: serde::Serialize>(done: Option<Result<T, duels::Refused>>) -> Response {
+    use duels::Refused;
+    match done {
+        Some(Ok(value)) => Json(value).into_response(),
+        Some(Err(refused)) => {
+            let status = match refused {
+                Refused::NotOnRift | Refused::NoSuchDuel => StatusCode::NOT_FOUND,
+                Refused::BadTerms | Refused::Yourself => StatusCode::UNPROCESSABLE_ENTITY,
+                Refused::AlreadyChallenged | Refused::TooMany | Refused::Busy | Refused::WrongState => {
+                    StatusCode::CONFLICT
+                }
+            };
+            (status, refused.to_string()).into_response()
+        }
+        None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The signed-in player's duels. Asking is how the server knows they are there, so the app asks
+/// every few seconds while it is open.
+async fn get_duels(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<DuelQuery>) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    match app.store.with(|conn| duels::home(conn, &account, q.region.as_str(), now())) {
+        Some(home) => Json(home).into_response(),
+        None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn post_duel(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Query(q): Query<DuelQuery>,
+    Json(challenge): Json<rift_types::DuelChallenge>,
+) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    duel_answer(app.store.with(|conn| {
+        duels::seen(conn, &account, q.region.as_str(), now())?;
+        duels::challenge(conn, &account.puuid, &challenge, now()).map(Some)
+    }))
+}
+
+async fn post_duel_answer(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path((id, answer)): Path<(String, String)>,
+) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    let answer = match answer.as_str() {
+        "accept" => duels::Answer::Accept,
+        "decline" => duels::Answer::Decline,
+        "cancel" => duels::Answer::Cancel,
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    duel_answer(app.store.with(|conn| duels::answer(conn, &account.puuid, &id, answer, now()).map(Some)))
+}
+
+async fn post_duel_report(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(report): Json<rift_types::DuelReport>,
+) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    duel_answer(app.store.with(|conn| duels::report(conn, &account.puuid, &id, &report, now()).map(Some)))
+}
+
+async fn post_duel_queue(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<DuelQuery>) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    duel_answer(app.store.with(|conn| {
+        duels::seen(conn, &account, q.region.as_str(), now())?;
+        duels::queue(conn, &account.puuid, true, now()).map(Some)
+    }))
+}
+
+async fn delete_duel_queue(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    duel_answer(app.store.with(|conn| duels::queue(conn, &account.puuid, false, now()).map(Some)))
+}
+
+/// The duel ladder of a region, the world's without one; with a session, the player's place too.
+async fn get_duel_ladder(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<LadderQuery>) -> Response {
+    let me = signed_in(&app, &headers).map(|a| a.puuid);
+    let region = q.region.map(Region::as_str);
+    match app.store.with(|conn| duels::ladder(conn, region, me.as_deref()).map(Some)) {
+        Some(ladder) => Json(ladder).into_response(),
+        None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn get_duel_player(State(app): State<Arc<App>>, headers: HeaderMap, Path(puuid): Path<String>) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    match app.store.with(|conn| duels::presence(conn, &account.puuid, &puuid, now()).map(Some)) {
+        Some(presence) => Json(presence).into_response(),
+        None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
 }
 
 /// Reads the player's numbers in a game from Riot's record of it, keeps them, and answers with
@@ -507,6 +630,75 @@ mod tests {
         let (_, _, body) = send_to(app, get("/v1/boards/JUNGLE")).await;
         let boards: Vec<rift_types::Board> = serde_json::from_str(&body).unwrap();
         assert_eq!(boards.iter().find(|b| b.id == "jungle-cs-10").unwrap().top[0].name, None, "signed out");
+    }
+
+    #[tokio::test]
+    async fn two_signed_in_players_duel_over_http() {
+        let server = MockServer::start().await;
+        let store = Arc::new(store::Store::in_memory());
+        for name in ["Ana", "Ben"] {
+            let account = rift_types::Account {
+                puuid: name.to_lowercase(),
+                riot_id: RiotId { game_name: name.into(), tag_line: "EUW".into() },
+            };
+            store.add_session(&auth::hash(name), &account, 0);
+        }
+        let ask = |method: &str, uri: &str, who: &str, body: Option<serde_json::Value>| {
+            let request =
+                Request::builder().method(method).uri(uri).header(header::AUTHORIZATION, format!("Bearer {who}"));
+            let request = match body {
+                Some(json) => {
+                    request.header(header::CONTENT_TYPE, "application/json").body(Body::from(json.to_string()))
+                }
+                None => request.body(Body::empty()),
+            };
+            send(&server, Arc::clone(&store), request.unwrap())
+        };
+        let json = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+
+        let (status, ..) =
+            send(&server, Arc::clone(&store), Request::get("/v1/duels?region=EUW1").body(Body::empty()).unwrap()).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let challenge = serde_json::json!({ "opponent": "ben", "terms": { "rule": "FIRST_BLOOD", "champions": { "kind": "free" } } });
+        let (status, _, body) = ask("POST", "/v1/duels?region=EUW1", "Ana", Some(challenge.clone())).await;
+        assert_eq!((status, body.as_str()), (StatusCode::NOT_FOUND, "this player is not on Rift"));
+
+        let (status, _, body) = ask("GET", "/v1/duels?region=EUW1", "Ben", None).await;
+        assert_eq!((status, &json(&body)["standing"]["rating"]), (StatusCode::OK, &serde_json::json!(1200)));
+        let (_, _, body) = ask("GET", "/v1/duels/players/ben", "Ana", None).await;
+        assert_eq!(
+            json(&body),
+            serde_json::json!({ "on_rift": true, "online": true, "record": { "wins": 0, "losses": 0 } })
+        );
+
+        let (status, _, body) = ask("POST", "/v1/duels?region=EUW1", "Ana", Some(challenge.clone())).await;
+        assert_eq!(status, StatusCode::OK);
+        let id = json(&body)["id"].as_str().unwrap().to_owned();
+        let (status, _, body) = ask("POST", "/v1/duels?region=EUW1", "Ana", Some(challenge)).await;
+        assert_eq!((status, body.as_str()), (StatusCode::CONFLICT, "there is already a duel between you two"));
+        let (_, _, body) = ask("GET", "/v1/duels?region=EUW1", "Ben", None).await;
+        assert_eq!(json(&body)["incoming"][0]["challenger"]["name"], "Ana");
+
+        let (status, ..) = ask("POST", &format!("/v1/duels/{id}/shrug"), "Ben", None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let (status, _, body) = ask("POST", &format!("/v1/duels/{id}/accept"), "Ben", None).await;
+        assert_eq!((status, &json(&body)["state"]), (StatusCode::OK, &serde_json::json!("accepted")));
+        for who in ["Ana", "Ben"] {
+            let report = serde_json::json!({ "game_id": 9, "winner": "ben" });
+            let (status, ..) = ask("POST", &format!("/v1/duels/{id}/report"), who, Some(report)).await;
+            assert_eq!(status, StatusCode::OK);
+        }
+        let (_, _, body) = ask("GET", "/v1/duels?region=EUW1", "Ben", None).await;
+        assert_eq!(json(&body)["record"], serde_json::json!({ "wins": 1, "losses": 0 }));
+
+        let (status, ..) = ask("POST", "/v1/duels/queue?region=EUW1", "Ana", None).await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, _, body) = ask("GET", "/v1/duels?region=EUW1", "Ana", None).await;
+        assert_eq!(json(&body)["queued"], true);
+        let (status, ..) = ask("DELETE", "/v1/duels/queue", "Ana", None).await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, _, body) = call_with(&server, Arc::clone(&store), "/v1/duels/ladder").await;
+        assert_eq!((status, json(&body)), (StatusCode::OK, serde_json::json!({ "top": [], "me": null })));
     }
 
     #[tokio::test]
