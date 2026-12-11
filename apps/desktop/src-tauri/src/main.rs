@@ -577,22 +577,22 @@ async fn build(
     state.build(&slug, role, rank).await
 }
 
-/// The focus goal, its past results, and the game being tracked.
+/// Each account's focus goal and its past results, and the game being tracked.
 #[derive(Debug)]
 struct Goals {
     path: std::path::PathBuf,
-    book: std::sync::Mutex<goals::GoalBook>,
+    book: std::sync::Mutex<goals::GoalShelf>,
     tracker: std::sync::Mutex<goals::Tracker>,
 }
 
 impl Goals {
     fn open(path: std::path::PathBuf) -> Self {
-        let book = goals::GoalBook::load(&path);
+        let book = goals::GoalShelf::load(&path);
         Self { path, book: std::sync::Mutex::new(book), tracker: std::sync::Mutex::default() }
     }
 
     /// A panic elsewhere never loses the player's goal.
-    fn book(&self) -> std::sync::MutexGuard<'_, goals::GoalBook> {
+    fn book(&self) -> std::sync::MutexGuard<'_, goals::GoalShelf> {
         self.book.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
@@ -600,36 +600,37 @@ impl Goals {
         self.tracker.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn summary(&self) -> goals::GoalSummary {
-        goals::GoalSummary::from(&*self.book())
+    /// The goal and results of the account `owner`.
+    fn summary(&self, owner: Option<&str>) -> goals::GoalSummary {
+        goals::GoalSummary::from(self.book().of(owner))
     }
 
-    /// Follows one snapshot of the running game, and says where the goal stands.
-    fn follow(&self, game: &LiveGame) -> Option<goals::Progress> {
-        let goal = self.book().goal?;
+    /// Follows one snapshot of the running game, and says where `owner`'s goal stands.
+    fn follow(&self, game: &LiveGame, owner: Option<&str>) -> Option<goals::Progress> {
+        let goal = self.book().of(owner).goal?;
         let mut tracker = self.tracker();
         tracker.update(game);
         tracker.progress(goal)
     }
 
-    /// Records the goal's result for the game that just ended, and starts afresh. The result, when
-    /// the game counted for the goal.
-    fn finish_game(&self) -> Option<goals::GoalResult> {
+    /// Records the result of `owner`'s goal for the game that just ended, and starts afresh. The
+    /// result, when the game counted for the goal.
+    fn finish_game(&self, owner: Option<&str>) -> Option<goals::GoalResult> {
         let tracker = std::mem::take(&mut *self.tracker());
-        let mut book = self.book();
-        let result = book.goal.and_then(|goal| tracker.finish(goal))?;
-        book.record(result);
-        if let Err(e) = book.save(&self.path) {
+        let mut books = self.book();
+        let result = books.of(owner).goal.and_then(|goal| tracker.finish(goal))?;
+        books.of_mut(owner).record(result);
+        if let Err(e) = books.save(&self.path) {
             eprintln!("could not save the goal's result: {e}");
         }
         Some(result)
     }
 
-    fn set(&self, goal: Option<goals::Goal>) -> std::io::Result<goals::GoalSummary> {
-        let mut book = self.book();
-        book.goal = goal;
-        book.save(&self.path)?;
-        Ok(goals::GoalSummary::from(&*book))
+    fn set(&self, goal: Option<goals::Goal>, owner: Option<&str>) -> std::io::Result<goals::GoalSummary> {
+        let mut books = self.book();
+        books.of_mut(owner).goal = goal;
+        books.save(&self.path)?;
+        Ok(goals::GoalSummary::from(books.of(owner)))
     }
 }
 
@@ -808,14 +809,16 @@ fn now_millis() -> i64 {
 async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Option<Overlay> {
     let goals = handle.state::<Goals>();
     let log = handle.state::<GameLog>();
+    let owner = handle.state::<player::Players>().puuid();
+    let owner = owner.as_deref();
     if let Some(game) = game {
-        let seen = log.follow(&game, handle.state::<player::Players>().puuid().as_deref());
+        let seen = log.follow(&game, owner);
         handle.state::<AppState>().overlay(&game, seen).await.ok().flatten().map(|mut o| {
-            o.goal = goals.follow(&game);
+            o.goal = goals.follow(&game, owner);
             o
         })
     } else {
-        let goal = goals.finish_game();
+        let goal = goals.finish_game(owner);
         let (game_id, player) = match client_rest().await {
             Ok(rest) => (
                 lcu::replay::current_game_id(&rest).await.ok().flatten(),
@@ -830,7 +833,7 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
         if let Some(game_id) = game_id {
             tauri::async_runtime::spawn(keep_end_of_game(handle.clone(), game_id));
         }
-        let _ = handle.emit_to("main", "goals", goals.summary());
+        let _ = handle.emit_to("main", "goals", goals.summary(owner));
         let _ = handle.emit_to("main", "games", ());
         None
     }
@@ -1333,20 +1336,30 @@ async fn duel_runes() -> Vec<u32> {
 /// The groups the player keeps queuing with, from every game the client's match history has
 /// shown the app; the games it lists now are read first when the client is there.
 #[tauri::command]
-async fn groups(store: tauri::State<'_, groups::Store>) -> Result<groups::Groups, Error> {
+async fn groups(
+    store: tauri::State<'_, groups::Store>,
+    players: tauri::State<'_, player::Players>,
+) -> Result<groups::Groups, Error> {
     if let Ok(rest) = client_rest().await
         && let Ok(Some(me)) = lcu::identity::me(&rest).await
     {
         store.refresh(&rest, &me.puuid).await;
+        return Ok(store.groups(&me.puuid));
     }
-    Ok(store.groups())
+    Ok(players.puuid().map_or_default(|puuid| store.groups(&puuid)))
 }
 
 /// Names one of the player's groups; an empty name takes it away.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
-fn name_group(store: tauri::State<'_, groups::Store>, key: String, name: String) -> Result<(), Error> {
-    Ok(store.name(&key, &name)?)
+fn name_group(
+    store: tauri::State<'_, groups::Store>,
+    players: tauri::State<'_, player::Players>,
+    key: String,
+    name: String,
+) -> Result<(), Error> {
+    let puuid = players.puuid().ok_or(Error::Malformed("no player to name a group for"))?;
+    Ok(store.name(&puuid, &key, &name)?)
 }
 
 /// The recorded games of the player the client last showed, newest first.
@@ -1358,14 +1371,18 @@ fn games(log: tauri::State<'_, GameLog>, players: tauri::State<'_, player::Playe
 
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
-fn goals(goals: tauri::State<'_, Goals>) -> goals::GoalSummary {
-    goals.summary()
+fn goals(goals: tauri::State<'_, Goals>, players: tauri::State<'_, player::Players>) -> goals::GoalSummary {
+    goals.summary(players.puuid().as_deref())
 }
 
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
-fn set_goal(goals: tauri::State<'_, Goals>, goal: Option<goals::Goal>) -> Result<goals::GoalSummary, Error> {
-    Ok(goals.set(goal)?)
+fn set_goal(
+    goals: tauri::State<'_, Goals>,
+    players: tauri::State<'_, player::Players>,
+    goal: Option<goals::Goal>,
+) -> Result<goals::GoalSummary, Error> {
+    Ok(goals.set(goal, players.puuid().as_deref())?)
 }
 
 /// What each champion gains at level 6, for the draft and the running game.
@@ -1427,6 +1444,7 @@ async fn me(
     }
     if another {
         let _ = handle.emit_to("main", "games", ());
+        let _ = handle.emit_to("main", "goals", handle.state::<Goals>().summary(Some(&shown.card.puuid)));
     }
     Ok(Some(shown))
 }
@@ -2157,17 +2175,17 @@ mod tests {
         late.game_time = 1_800.0;
 
         let app = Goals::open(path.clone());
-        assert_eq!(app.follow(&ten_minutes), None, "no goal set");
-        assert_eq!(app.set(Some(goal)).unwrap().goal, Some(goal));
-        let progress = app.follow(&ten_minutes).unwrap();
+        assert_eq!(app.follow(&ten_minutes, None), None, "no goal set");
+        assert_eq!(app.set(Some(goal), None).unwrap().goal, Some(goal));
+        let progress = app.follow(&ten_minutes, None).unwrap();
         assert_eq!((progress.value, progress.state), (60.0, goals::State::Met));
-        app.follow(&late);
-        let met = app.finish_game().unwrap();
+        app.follow(&late, None);
+        let met = app.finish_game(None).unwrap();
         assert_eq!((met.goal, met.value, met.met), (goal, 60.0, true));
-        assert_eq!(app.finish_game(), None, "no game since");
+        assert_eq!(app.finish_game(None), None, "no game since");
 
         let reopened = Goals::open(path);
-        let summary = reopened.summary();
+        let summary = reopened.summary(None);
         assert_eq!((summary.results.len(), summary.streak), (1, 1), "one game, recorded once");
         std::fs::remove_dir_all(&dir).unwrap();
     }

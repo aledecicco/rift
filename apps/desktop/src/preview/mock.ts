@@ -1238,6 +1238,7 @@ export async function installPreview() {
     streak: 3,
   };
   const me: Me = {
+    puuid: DUEL_ME.puuid,
     riot_id: { game_name: "Fennec", tag_line: "EUW" },
     level: 287,
     profile_icon: 5367,

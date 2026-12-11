@@ -42,6 +42,7 @@ import { type Own, ownLines } from "./gameline";
 import { type Destination, Home } from "./Home";
 import { InsightsPage } from "./InsightsPage";
 import { AfterNow, DraftNow, GameNow } from "./NowViews";
+import { setOwner } from "./own";
 import { PatchNotesPage } from "./PatchNotesPage";
 import { PlayerSearch } from "./PlayerSearch";
 import { ProfilePage } from "./ProfilePage";
@@ -200,6 +201,11 @@ export function App(props: { now?: () => number }) {
     );
   readMe();
   readHistory();
+  // What the window keeps for the player is kept per account.
+  createEffect(
+    () => me()?.puuid || null,
+    (puuid) => void setOwner(puuid),
+  );
   const meId = () => {
     const m = me();
     return m ? riotIdText(m.riot_id) : null;
