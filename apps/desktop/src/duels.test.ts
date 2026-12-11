@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { composeTerms, recordText, resultText, rival, secondsLeft, stageText, termsLines, wonShare } from "./duels";
+import {
+  composeTerms,
+  recordText,
+  resultText,
+  rival,
+  seasonName,
+  seasonText,
+  secondsLeft,
+  stageText,
+  termsLines,
+  wonShare,
+} from "./duels";
 import type { Duel, DuelView } from "./types";
 
 const duel = (over: Partial<Duel> = {}): Duel => ({
@@ -12,7 +23,7 @@ const duel = (over: Partial<Duel> = {}): Duel => ({
   created_at: 1000,
   winner: null,
   void_reason: null,
-  rating_change: null,
+  points_change: null,
   ...over,
 });
 const name = (id: number) => ({ 103: "Ahri", 238: "Zed" })[id] ?? `#${id}`;
@@ -40,6 +51,21 @@ describe("duels", () => {
     expect(secondsLeft(duel(), 1_100_000)).toBe(0);
   });
 
+  it("names a season and says where it is", () => {
+    const season = {
+      id: "2026-12",
+      starts_at: 1_796_083_200,
+      ends_at: 1_798_502_400,
+      players: 12,
+      needed: 20,
+      joined: false,
+    };
+    expect(seasonName("2026-12")).toBe("December");
+    expect(seasonText({ ...season, state: "sign_up" })).toBe("Starts 1 Dec · 12 joined");
+    expect(seasonText({ ...season, state: "waiting" })).toBe("12 of 20 players to start");
+    expect(seasonText({ ...season, state: "running", players: 326 })).toBe("326 players · ends 29 Dec");
+  });
+
   it("tells where the duel that is on stands", () => {
     const view = (stage: DuelView["stage"]): DuelView => ({
       me: "me",
@@ -50,7 +76,17 @@ describe("duels", () => {
         active: duel(),
         last: null,
         queued: false,
-        standing: { player: { puuid: "me", name: "Me" }, rating: 1200, record: { wins: 0, losses: 0 }, rank: null },
+        season: {
+          id: "2026-12",
+          starts_at: 1_796_083_200,
+          ends_at: 1_798_502_400,
+          state: "running",
+          players: 326,
+          needed: 20,
+          joined: true,
+        },
+        standing: null,
+        placements: [],
         record: { wins: 0, losses: 0 },
         versus: [],
       },
@@ -60,15 +96,18 @@ describe("duels", () => {
     expect(stageText(view(null))).toBe("Open the League client to play Mako.");
   });
 
-  it("tells a result with what it did to the rating", () => {
-    expect(resultText(duel({ state: "finished", winner: "me", rating_change: [20, -20] }), "me")).toEqual({
+  it("tells a result with what it did to the season points", () => {
+    expect(resultText(duel({ state: "finished", winner: "me", points_change: [3, -1] }), "me")).toEqual({
       title: "Duel won",
-      line: "You beat Mako. +20 rating.",
+      line: "You beat Mako. +3 points.",
     });
-    expect(resultText(duel({ state: "finished", winner: "me", rating_change: [20, -20] }), "them")).toEqual({
+    expect(resultText(duel({ state: "finished", winner: "me", points_change: [3, -1] }), "them")).toEqual({
       title: "Duel lost",
-      line: "You lost to Me. −20 rating.",
+      line: "You lost to Me. −1 point.",
     });
+    expect(resultText(duel({ state: "finished", winner: "them", points_change: [0, 3] }), "me").line).toBe(
+      "You lost to Mako.",
+    );
     expect(resultText(duel({ state: "finished", winner: "them" }), "me").line).toBe("You lost to Mako.");
     expect(
       resultText(duel({ state: "void", void_reason: "Mako did not wear the runes the duel was set to" }), "me"),

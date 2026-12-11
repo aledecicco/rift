@@ -1,25 +1,27 @@
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
-import { duelAnswer, duelQueue, fetchDuelLadder } from "./api";
-import { recordText, resultText, rival, ruleLabel, secondsLeft, stageText, wonShare } from "./duels";
-import type { DuelLadder, DuelStanding, DuelView } from "./types";
+import { duelAnswer, duelJoin, duelQueue, fetchDuelSeason } from "./api";
+import {
+  recordText,
+  resultText,
+  rival,
+  ruleLabel,
+  seasonName,
+  seasonText,
+  secondsLeft,
+  stageText,
+  wonShare,
+} from "./duels";
+import type { DuelStanding, DuelStandings, DuelView } from "./types";
 
 /**
- * Duels: the player's rating and record, the queue for a ranked duel, the duel that is on, who
- * they have duelled, and the ladder.
+ * Duels: the month's season with the player's place in it, the queue for a season duel, the duel
+ * that is on, who they have duelled, the season's standings and where past seasons ended.
  */
 export function DuelsPage(props: { view: DuelView | null; now?: () => number }) {
   return (
     <article class="duels">
       <h2>Duels</h2>
-      <Show
-        when={props.view}
-        fallback={
-          <p class="meta">
-            Duels are 1v1s Rift sets up and referees, with a record against every opponent and a ladder of their own.
-            They need the Rift server and your Riot sign-in: sign in with Riot, top right, once it is open.
-          </p>
-        }
-      >
+      <Show when={props.view} fallback={<p class="meta">Sign in with Riot to play duels.</p>}>
         {(view) => <Arena view={view()} now={props.now ?? Date.now} />}
       </Show>
     </article>
@@ -40,22 +42,27 @@ function Arena(props: { view: DuelView; now: () => number }) {
     }
     setBusy(false);
   };
+  const season = () => home().season;
   const share = () => wonShare(home().record);
   return (
     <>
-      <section class="duel-standing" aria-label="Your standing">
+      <section class="duel-standing" aria-label="Season">
         <div class="duel-rating">
-          <strong class="num">{home().standing.rating}</strong>
-          <span class="dim">
-            {home().standing.rank
-              ? `Rating · #${home().standing.rank} in your region`
-              : "Rating · unranked until your first queue duel"}
-          </span>
+          <Show when={home().standing} fallback={<strong>{seasonName(season().id)} season</strong>}>
+            {(mine) => (
+              <>
+                <strong class="num">{mine().points}</strong>
+                <span class="dim">
+                  {seasonName(season().id)} points{mine().rank ? ` · #${mine().rank}` : ""}
+                </span>
+              </>
+            )}
+          </Show>
         </div>
         <dl>
           <div>
-            <dt>Ranked</dt>
-            <dd class="num">{recordText(home().standing.record)}</dd>
+            <dt>Season</dt>
+            <dd class="num">{home().standing ? recordText(home().standing?.record ?? home().record) : "–"}</dd>
           </div>
           <div>
             <dt>All duels</dt>
@@ -74,18 +81,25 @@ function Arena(props: { view: DuelView; now: () => number }) {
           when={home().active}
           fallback={
             <>
-              <button
-                type="button"
-                class={["duel-queue", home().queued ? "waiting" : ""]}
-                disabled={busy()}
-                onClick={() => void act(() => duelQueue(!home().queued))}
+              <Show
+                when={season().joined}
+                fallback={
+                  <button type="button" class="duel-queue" disabled={busy()} onClick={() => void act(duelJoin)}>
+                    Join {seasonName(season().id)}
+                  </button>
+                }
               >
-                {home().queued ? "Leave the queue" : "Find a duel"}
-              </button>
+                <button
+                  type="button"
+                  class={["duel-queue", home().queued ? "waiting" : ""]}
+                  disabled={busy() || season().state !== "running"}
+                  onClick={() => void act(() => duelQueue(!home().queued))}
+                >
+                  {home().queued ? "Leave the queue" : "Find a duel"}
+                </button>
+              </Show>
               <span class="meta" role="status">
-                {home().queued
-                  ? "Looking for someone near your rating. Keep Rift and the League client open."
-                  : "Classic rule, any champion, against someone near your rating. Only queue duels move the ladder."}
+                {home().queued ? "Looking for an opponent" : seasonText(season())}
               </span>
             </>
           }
@@ -93,7 +107,7 @@ function Arena(props: { view: DuelView; now: () => number }) {
           {(duel) => (
             <div class="duel-active">
               <strong>
-                {duel().ranked ? "Ranked duel" : "Duel"} against {rival(duel(), props.view.me).name} ·{" "}
+                {duel().ranked ? "Season duel" : "Duel"} against {rival(duel(), props.view.me).name} ·{" "}
                 {ruleLabel(duel().terms.rule)}
               </strong>
               <span class="meta" role="status">
@@ -168,61 +182,77 @@ function Arena(props: { view: DuelView; now: () => number }) {
         </section>
       </Show>
 
-      <Ladder me={props.view.me} />
+      <Standings me={props.view.me} season={season().id} />
+
+      <Show when={home().placements.length > 0}>
+        <section aria-label="Past seasons">
+          <h3>Past seasons</h3>
+          <table class="duel-table">
+            <thead>
+              <tr>
+                <th scope="col">Season</th>
+                <th scope="col">Place</th>
+                <th scope="col">Points</th>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={home().placements}>
+                {(p) => (
+                  <tr>
+                    <th scope="row">
+                      {seasonName(p.season)} {p.season.slice(0, 4)}
+                    </th>
+                    <td>
+                      #{p.rank} of {p.players}
+                    </td>
+                    <td>{p.points}</td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </section>
+      </Show>
     </>
   );
 }
-
-const NO_LADDER: DuelLadder = { top: [], me: null };
 
 function Row(props: { standing: DuelStanding; me: string }) {
   return (
     <tr class={{ mine: props.standing.player.puuid === props.me }}>
       <td>{props.standing.rank ?? ""}</td>
       <th scope="row">{props.standing.player.name}</th>
-      <td>{props.standing.rating}</td>
+      <td>{props.standing.points}</td>
       <td>{recordText(props.standing.record)}</td>
     </tr>
   );
 }
 
-function Ladder(props: { me: string }) {
-  const [world, setWorld] = createSignal(false);
-  const ladder = createMemo(() => fetchDuelLadder(world()).catch(() => NO_LADDER));
+function Standings(props: { me: string; season: string }) {
+  const standings = createMemo((): Promise<DuelStandings | null> => fetchDuelSeason().catch(() => null));
   return (
-    <section aria-label="Ladder">
-      <div class="duel-ladder-head">
-        <h3>Ladder</h3>
-        <fieldset class="segmented" aria-label="Ladder of">
-          <button type="button" aria-pressed={world() ? "false" : "true"} onClick={() => setWorld(false)}>
-            Your region
-          </button>
-          <button type="button" aria-pressed={world() ? "true" : "false"} onClick={() => setWorld(true)}>
-            World
-          </button>
-        </fieldset>
-      </div>
-      <Loading fallback={<p class="meta">Reading the ladder…</p>}>
-        <Show
-          when={ladder().top.length > 0}
-          fallback={<p class="meta">Nobody has played a queue duel here yet. The first one tops the ladder.</p>}
-        >
-          <table class="duel-table ladder">
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">Player</th>
-                <th scope="col">Rating</th>
-                <th scope="col">Won–lost</th>
-              </tr>
-            </thead>
-            <tbody>
-              <For each={ladder().top}>{(s) => <Row standing={s} me={props.me} />}</For>
-              <Show when={ladder().me && !ladder().top.some((s) => s.player.puuid === props.me) && ladder().me}>
-                {(mine) => <Row standing={mine()} me={props.me} />}
-              </Show>
-            </tbody>
-          </table>
+    <section aria-label="Standings">
+      <h3>{seasonName(props.season)} standings</h3>
+      <Loading fallback={<p class="meta">Loading…</p>}>
+        <Show when={(standings()?.top.length ?? 0) > 0 && standings()} fallback={<p class="meta">No duels yet</p>}>
+          {(table) => (
+            <table class="duel-table ladder">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Player</th>
+                  <th scope="col">Points</th>
+                  <th scope="col">Won–lost</th>
+                </tr>
+              </thead>
+              <tbody>
+                <For each={table().top}>{(s) => <Row standing={s} me={props.me} />}</For>
+                <Show when={!table().top.some((s) => s.player.puuid === props.me) && table().me}>
+                  {(mine) => <Row standing={mine()} me={props.me} />}
+                </Show>
+              </tbody>
+            </table>
+          )}
         </Show>
       </Loading>
     </section>

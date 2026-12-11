@@ -18,7 +18,7 @@ const duel = (over: Partial<Duel> = {}): Duel => ({
   created_at: 1000,
   winner: null,
   void_reason: null,
-  rating_change: null,
+  points_change: null,
   ...over,
 });
 
@@ -31,7 +31,17 @@ const view = (home: Partial<DuelView["home"]> = {}): DuelView => ({
     active: null,
     last: null,
     queued: false,
-    standing: { player: { puuid: "me", name: "Fennec" }, rating: 1284, record: { wins: 9, losses: 5 }, rank: 12 },
+    season: {
+      id: "2026-12",
+      starts_at: 1_796_083_200,
+      ends_at: 1_798_502_400,
+      state: "running",
+      players: 326,
+      needed: 20,
+      joined: true,
+    },
+    standing: { player: { puuid: "me", name: "Fennec" }, points: 22, record: { wins: 9, losses: 5 }, rank: 12 },
+    placements: [{ season: "2026-11", rank: 58, players: 310, points: 31 }],
     record: { wins: 14, losses: 8 },
     versus: [{ opponent: { puuid: "them", name: "Mako" }, record: { wins: 2, losses: 1 }, last_at: 0 }],
     ...home,
@@ -65,22 +75,15 @@ describe("duels", () => {
     expect(queryByRole("alertdialog")).toBeTruthy();
   });
 
-  it("shows the standing, queues for a ranked duel and reads the ladder", async () => {
+  it("shows the season with the player's place, queues for a season duel and reads the standings", async () => {
     const user = userEvent.setup();
     const queued: unknown[] = [];
     mockIPC((cmd, args) => {
-      if (cmd === "duel_ladder") {
-        const world = (args as { world: boolean }).world;
+      if (cmd === "duel_season") {
         return {
-          top: [
-            {
-              player: { puuid: "p", name: world ? "Pidge" : "Sol" },
-              rating: 1700,
-              record: { wins: 30, losses: 9 },
-              rank: 1,
-            },
-          ],
-          me: { player: { puuid: "me", name: "Fennec" }, rating: 1284, record: { wins: 9, losses: 5 }, rank: 12 },
+          season: view().home.season,
+          top: [{ player: { puuid: "p", name: "Sol" }, points: 118, record: { wins: 44, losses: 14 }, rank: 1 }],
+          me: view().home.standing,
         };
       }
       if (cmd === "duel_queue") {
@@ -89,28 +92,54 @@ describe("duels", () => {
       }
       throw new Error(`unexpected ${cmd}`);
     });
-    const last = duel({ state: "finished", ranked: true, winner: "me", rating_change: [-18, 18] });
+    const last = duel({ state: "finished", ranked: true, winner: "me", points_change: [-1, 3] });
     const { getByRole, getByText, findByText } = render(() => <DuelsPage view={view({ last })} />);
-    expect(getByText("1284")).toBeTruthy();
-    expect(getByText("Rating · #12 in your region")).toBeTruthy();
-    expect(getByText("You beat Mako. +18 rating.")).toBeTruthy();
+    expect(getByText("22")).toBeTruthy();
+    expect(getByText("December points · #12")).toBeTruthy();
+    expect(getByText("326 players · ends 29 Dec")).toBeTruthy();
+    expect(getByText("You beat Mako. +3 points.")).toBeTruthy();
+    expect(getByRole("heading", { name: "December standings" })).toBeTruthy();
     expect(await findByText("Sol")).toBeTruthy();
     expect(getByText("Fennec")).toBeTruthy();
-    await user.click(getByRole("button", { name: "World" }));
-    expect(await findByText("Pidge")).toBeTruthy();
+    expect(getByText("#58 of 310")).toBeTruthy();
     await user.click(getByRole("button", { name: "Find a duel" }));
     expect(queued).toEqual([{ wait: true }]);
   });
 
-  it("tells what duels need when the player has none to show", () => {
+  it("joins a season before or after it starts, and queues only once it is on", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    mockIPC((cmd) => {
+      calls.push(cmd);
+      if (cmd === "duel_season") return { season: view().home.season, top: [], me: null };
+      if (cmd === "duel_join") return view().home.season;
+      throw new Error(`unexpected ${cmd}`);
+    });
+    const season = { ...view().home.season, state: "sign_up" as const, players: 12, joined: false };
+    const open = render(() => <DuelsPage view={view({ season, standing: null })} />);
+    expect(open.getByText("December season")).toBeTruthy();
+    expect(open.getByText("Starts 1 Dec · 12 joined")).toBeTruthy();
+    expect(await open.findByText("No duels yet")).toBeTruthy();
+    await user.click(open.getByRole("button", { name: "Join December" }));
+    expect(calls).toContain("duel_join");
+    open.unmount();
+
+    const waiting = render(() => (
+      <DuelsPage view={view({ season: { ...season, state: "waiting", joined: true }, standing: null })} />
+    ));
+    expect(waiting.getByText("12 of 20 players to start")).toBeTruthy();
+    expect((waiting.getByRole("button", { name: "Find a duel" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("asks for a sign-in when the player has none", () => {
     const { getByText } = render(() => <DuelsPage view={null} />);
-    expect(getByText(/They need the Rift server and your Riot sign-in/)).toBeTruthy();
+    expect(getByText("Sign in with Riot to play duels.")).toBeTruthy();
   });
 
   it("tells where the duel that is on stands", () => {
     const active = duel({ state: "accepted", ranked: true });
     const { getByText } = render(() => <DuelsPage view={{ ...view({ active }), stage: "playing" }} />);
-    expect(getByText("Ranked duel against Mako · First blood")).toBeTruthy();
+    expect(getByText("Season duel against Mako · First blood")).toBeTruthy();
     expect(getByText("Playing. Rift is refereeing.")).toBeTruthy();
   });
 

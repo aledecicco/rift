@@ -1282,16 +1282,26 @@ async fn duel_queue(
     duel_server(&state, &arena, &token)?.queue(wait).await
 }
 
-/// The duel ladder of the player's region, or the world's.
+/// The duel season of the player's region and its standings.
 #[tauri::command]
-async fn duel_ladder(
+async fn duel_season(
     state: tauri::State<'_, AppState>,
     arena: tauri::State<'_, duel::Arena>,
     accounts: tauri::State<'_, account::Accounts>,
-    world: bool,
-) -> Result<rift_types::DuelLadder, Error> {
+) -> Result<rift_types::DuelStandings, Error> {
     let token = accounts.token().ok_or(Error::NotSignedIn)?;
-    duel_server(&state, &arena, &token)?.ladder(world).await
+    duel_server(&state, &arena, &token)?.season().await
+}
+
+/// Joins the duel season of the player's region.
+#[tauri::command]
+async fn duel_join(
+    state: tauri::State<'_, AppState>,
+    arena: tauri::State<'_, duel::Arena>,
+    accounts: tauri::State<'_, account::Accounts>,
+) -> Result<rift_types::DuelSeason, Error> {
+    let token = accounts.token().ok_or(Error::NotSignedIn)?;
+    duel_server(&state, &arena, &token)?.join().await
 }
 
 /// The enemy who played the player's role in a game, to challenge after it.
@@ -1989,7 +1999,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             duel_challenge,
             duel_answer,
             duel_queue,
-            duel_ladder,
+            duel_season,
+            duel_join,
             duel_target,
             duel_runes,
             set_goal,

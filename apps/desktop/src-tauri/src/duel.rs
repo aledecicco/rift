@@ -8,8 +8,8 @@ use std::sync::Mutex;
 
 use lcu::import::Rest;
 use rift_types::{
-    ChampionId, ChampionLock, Duel, DuelChallenge, DuelHome, DuelLadder, DuelPresence, DuelReport, DuelTerms, Region,
-    routes,
+    ChampionId, ChampionLock, Duel, DuelChallenge, DuelHome, DuelPresence, DuelReport, DuelSeason, DuelStandings,
+    DuelTerms, Region, routes,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -88,11 +88,14 @@ impl Server<'_> {
         self.ask(if wait { self.http.post(url) } else { self.http.delete(url) }).await
     }
 
-    /// The ladder of the player's region, or the world's.
-    pub async fn ladder(&self, world: bool) -> Result<DuelLadder, Error> {
-        let request = self.http.get(self.url(routes::DUEL_LADDER)).bearer_auth(self.token);
-        let request = if world { request } else { request.query(&[("region", self.region.as_str())]) };
-        Ok(request.send().await?.error_for_status()?.json().await?)
+    /// The season of the player's region and its standings.
+    pub async fn season(&self) -> Result<DuelStandings, Error> {
+        self.ask(self.http.get(self.url(routes::DUEL_SEASON))).await
+    }
+
+    /// Joins the season of the player's region.
+    pub async fn join(&self) -> Result<DuelSeason, Error> {
+        self.ask(self.http.post(self.url(routes::DUEL_SEASON))).await
     }
 
     pub async fn presence(&self, puuid: &str) -> Result<DuelPresence, Error> {
@@ -274,14 +277,15 @@ mod tests {
         json!({
             "id": "0123456789abcdefXYZ", "challenger": { "puuid": "me", "name": "Me" },
             "opponent": { "puuid": "them", "name": "Them" }, "terms": terms, "state": "accepted", "ranked": false,
-            "created_at": 1, "winner": null, "void_reason": null, "rating_change": null
+            "created_at": 1, "winner": null, "void_reason": null, "points_change": null
         })
     }
 
     fn home(active: Option<Value>) -> Value {
         json!({
             "incoming": [], "outgoing": [], "active": active, "last": null, "queued": false,
-            "standing": { "player": { "puuid": "me", "name": "Me" }, "rating": 1200, "record": { "wins": 0, "losses": 0 }, "rank": null },
+            "season": { "id": "2026-12", "starts_at": 0, "ends_at": 9, "state": "waiting", "players": 1, "needed": 20, "joined": false },
+            "standing": null, "placements": [],
             "record": { "wins": 0, "losses": 0 }, "versus": []
         })
     }

@@ -804,7 +804,7 @@ pub struct Duel {
     pub opponent: DuelPlayer,
     pub terms: DuelTerms,
     pub state: DuelState,
-    /// Made by the duel queue, so it moves the ladder.
+    /// Made by the season's queue, so it counts in the season's standings.
     pub ranked: bool,
     /// Unix time in seconds.
     pub created_at: i64,
@@ -812,8 +812,8 @@ pub struct Duel {
     pub winner: Option<String>,
     /// Why it does not count, once void.
     pub void_reason: Option<String>,
-    /// What the result did to each rating, challenger first; ranked duels only.
-    pub rating_change: Option<[i32; 2]>,
+    /// What the result did to each player's season points, challenger first; ranked duels only.
+    pub points_change: Option<[i32; 2]>,
 }
 
 /// A challenge to send.
@@ -842,15 +842,55 @@ pub struct DuelRecord {
     pub losses: u32,
 }
 
-/// A player's place on the duel ladder.
+/// Where a duel season is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DuelSeasonState {
+    /// Open to join; play starts at `starts_at`.
+    SignUp,
+    /// Past its start, with fewer players than it takes to play.
+    Waiting,
+    /// The queue is open. Joining stays open until the end.
+    Running,
+}
+
+/// One month's duel tournament in one region: players join, queue against each other, and are
+/// placed by the points they made in it. Nothing carries over to the next.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelSeason {
+    /// The month it is played in, as `2026-12`.
+    pub id: String,
+    /// When play starts and ends, in Unix seconds.
+    pub starts_at: i64,
+    pub ends_at: i64,
+    pub state: DuelSeasonState,
+    /// Players who joined, and how many it takes for the queue to open.
+    pub players: u32,
+    pub needed: u32,
+    /// Whether the asking player joined.
+    pub joined: bool,
+}
+
+/// A player's place in a duel season.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DuelStanding {
     pub player: DuelPlayer,
-    pub rating: i32,
-    /// Ranked duels.
+    /// Three for a win, one off for a loss, never under zero.
+    pub points: u32,
+    /// The season's duels.
     pub record: DuelRecord,
-    /// 1 for the top of the ladder; `None` before a first ranked duel.
+    /// 1 for the top; `None` before a first duel of the season.
     pub rank: Option<u32>,
+}
+
+/// Where the player finished a past season.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelPlacement {
+    pub season: String,
+    pub rank: u32,
+    /// Players who played a duel in it.
+    pub players: u32,
+    pub points: u32,
 }
 
 /// The player's record against one opponent, every duel counted.
@@ -876,7 +916,11 @@ pub struct DuelHome {
     pub last: Option<Duel>,
     /// Whether the player waits in the duel queue.
     pub queued: bool,
-    pub standing: DuelStanding,
+    /// The season of the player's region, their place in it once they joined, and where they
+    /// finished earlier ones, latest first.
+    pub season: DuelSeason,
+    pub standing: Option<DuelStanding>,
+    pub placements: Vec<DuelPlacement>,
     /// Every duel, ranked or not.
     pub record: DuelRecord,
     pub versus: Vec<DuelVersus>,
@@ -892,9 +936,10 @@ pub struct DuelPresence {
     pub record: DuelRecord,
 }
 
-/// The top of the duel ladder, and the asking player's place on it.
+/// A region's duel season: its first places, and the asking player's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DuelLadder {
+pub struct DuelStandings {
+    pub season: DuelSeason,
     pub top: Vec<DuelStanding>,
     pub me: Option<DuelStanding>,
 }
@@ -907,8 +952,9 @@ pub mod routes {
     pub const DUELS: &str = "/v1/duels";
     /// POST to wait in the duel queue, DELETE to leave it.
     pub const DUEL_QUEUE: &str = "/v1/duels/queue";
-    /// The [`DuelLadder`](super::DuelLadder) of a `region`, the whole world's without one.
-    pub const DUEL_LADDER: &str = "/v1/duels/ladder";
+    /// With `region` in the query: GET its [`DuelStandings`](super::DuelStandings); POST, signed
+    /// in, to join its season, answered with the [`DuelSeason`](super::DuelSeason).
+    pub const DUEL_SEASON: &str = "/v1/duels/season";
     /// A player's [`DuelPresence`](super::DuelPresence) by PUUID, e.g. `/v1/duels/players/<puuid>`.
     pub const DUEL_PLAYERS: &str = "/v1/duels/players";
     /// With `Authorization: Bearer`: GET the [`GroupName`](super::GroupName) of every group the
