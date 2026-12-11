@@ -33,6 +33,7 @@ struct App {
     cache: profile::Cache,
     store: Arc<store::Store>,
     timelines: timeline::Cache,
+    kits: kits::Kits,
 }
 
 /// What the desktop app sends with stats and build requests.
@@ -50,6 +51,7 @@ fn router(app: Arc<App>) -> Router {
         .route(&format!("{}/{{region}}/{{match_id}}", routes::MATCHES), get(get_match))
         .route(routes::STATS, get(get_stats))
         .route(routes::DAYS, get(get_days))
+        .route(routes::ABILITY_CHANGES, get(get_ability_changes))
         .route(&format!("{}/{{champion}}/{{role}}", routes::BUILDS), get(get_build))
         .route(&format!("{}/{{champion}}/{{role}}", routes::MATCHUPS), get(get_matchups))
         .route(&format!("{}/{{champion}}/{{role}}", routes::BENCHMARKS), get(get_benchmark))
@@ -71,6 +73,16 @@ async fn get_stats(State(app): State<Arc<App>>, Query(q): Query<StatsQuery>) -> 
 
 async fn get_days(State(app): State<Arc<App>>, Query(q): Query<StatsQuery>) -> Response {
     Json(app.store.days(&q.patch, q.rank)).into_response()
+}
+
+async fn get_ability_changes(State(app): State<Arc<App>>, Query(pair): Query<PatchPair>) -> Response {
+    match app.kits.changes(&pair).await {
+        Ok(changes) => Json(changes).into_response(),
+        Err(err) => {
+            tracing::warn!(%err, "could not compare ability damage");
+            (StatusCode::BAD_GATEWAY, "could not read the game's files").into_response()
+        }
+    }
 }
 
 async fn get_build(
@@ -323,6 +335,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         cache: profile::Cache::default(),
         store,
         timelines: timeline::Cache::default(),
+        kits: kits::Kits::new(reqwest::Client::new(), ddragon::BASE_URL.to_owned(), kits::CDRAGON_URL.to_owned()),
     });
 
     let listener = tokio::net::TcpListener::bind(bind).await?;
