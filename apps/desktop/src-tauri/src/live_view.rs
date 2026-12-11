@@ -348,8 +348,16 @@ pub async fn follow(
             let held: Vec<u32> = screen.held.iter().map(|&(id, _)| id).collect();
             let against = match (plan.as_ref().and_then(|p| p.build.as_ref()), state.catalog().await) {
                 (Some(build), Ok(catalog)) => {
-                    let kit = state.kit(&game.champion).await;
-                    against::read(&game, &held, &data.items, catalog, kit.as_deref(), build.items())
+                    // The player's abilities and the enemy team's, each champion's read once.
+                    let mut kits = std::collections::HashMap::new();
+                    let theirs = game.teams.iter().filter(|team| team.players.iter().all(|p| !p.me));
+                    let theirs = theirs.flat_map(|team| &team.players);
+                    for champion in theirs.map(|p| p.champion.as_str()).chain([game.champion.as_str()]) {
+                        if let Some(kit) = state.kit(champion).await {
+                            kits.insert(champion.to_owned(), kit);
+                        }
+                    }
+                    against::read(&game, &held, &data.items, catalog, &kits, build.items())
                 }
                 _ => None,
             };

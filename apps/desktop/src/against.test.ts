@@ -5,6 +5,7 @@ import type { ItemEffect } from "./types";
 const none: ItemEffect = {
   combo: null,
   per_second: null,
+  combo_taken: null,
   physical_dealt: null,
   magic_dealt: null,
   physical_taken: null,
@@ -53,6 +54,22 @@ describe("effectLines", () => {
     ).toEqual([
       { kind: "dealt", label: "Each ability once and an attack", text: "812 to 934 (+15%)" },
       { kind: "dealt", label: "Your damage a second", text: "240 to 281 (+17%)" },
+    ]);
+  });
+});
+
+describe("effectLines with their abilities", () => {
+  it("tells what their abilities and attacks deal in place of their attack damage and ability power", () => {
+    expect(
+      effectLines({
+        ...none,
+        combo_taken: { before: 2_340, after: 2_010 },
+        physical_taken: { before: 500, after: 440 },
+        health: { before: 2_000, after: 2_350 },
+      }),
+    ).toEqual([
+      { kind: "taken", label: "Each of their abilities once and an attack", text: "2,340 to 2,010 (−14%)" },
+      { kind: "health", label: "Your health", text: "2,000 to 2,350 (+18%)" },
     ]);
   });
 });

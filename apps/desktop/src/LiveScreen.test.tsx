@@ -94,6 +94,7 @@ describe("LiveAgainst", () => {
     const none: ItemEffect = {
       combo: null,
       per_second: null,
+      combo_taken: null,
       physical_dealt: null,
       magic_dealt: null,
       physical_taken: null,

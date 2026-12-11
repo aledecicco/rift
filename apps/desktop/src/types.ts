@@ -534,6 +534,8 @@ export interface ItemEffect {
   combo: Moved | null;
   /** Damage a second, with abilities cast as they come up and attacks in between, as it lands. */
   per_second: Moved | null;
+  /** One of each ability and an attack from each of the enemy team, as it lands on the player. */
+  combo_taken: Moved | null;
   /** The player's attack damage as it lands after each enemy's armor, averaged over their team. */
   physical_dealt: Moved | null;
   /** The player's ability power as it lands after each enemy's magic resist, averaged. */

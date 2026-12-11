@@ -25,6 +25,13 @@ pub enum Kind {
 const KINDS: [(&str, Kind); 3] =
     [("<physicalDamage>", Kind::Physical), ("<magicDamage>", Kind::Magic), ("<trueDamage>", Kind::True)];
 
+/// Words before a number that give it as another case of a hit the tooltip already stated.
+const ANOTHER_BEFORE: [&str; 10] =
+    ["reduced to", "increas", "instead", "up to", "max", "minimum", "capped", "empowered", " or ", "total"];
+/// The same, after the number.
+const ANOTHER_BEHIND: [&str; 6] =
+    ["additional enem", "instead", "to minions", "to monsters", "against monsters", "maximum"];
+
 /// A stat of the caster a formula scales with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scaling {
@@ -135,6 +142,8 @@ fn at_rank(values: &[f64], rank: u8) -> f64 {
 pub struct Ability {
     /// `None` when the ability deals no damage the model can work out.
     pub hit: Option<(Kind, Part)>,
+    /// The further hits the tooltip states for one cast: the orb's way back, the second strike.
+    pub more: Vec<(Kind, Part)>,
     /// Seconds by rank, rank 1 first.
     pub cooldown: Vec<f64>,
 }
@@ -151,6 +160,16 @@ impl Ability {
     #[must_use]
     pub fn by_rank(&self, ranks: u8, level: u8, base: &Stats, total: &Stats) -> Option<Vec<f64>> {
         (1..=ranks).map(|rank| self.damage(&Caster { rank, level, base, total }).map(|(_, damage)| damage)).collect()
+    }
+
+    /// Every hit of one cast before resists, the first the tooltip states and those after it;
+    /// empty with no rank in the ability.
+    #[must_use]
+    pub fn hits(&self, caster: &Caster) -> Vec<(Kind, f64)> {
+        if caster.rank == 0 {
+            return Vec::new();
+        }
+        self.hit.iter().chain(&self.more).map(|(kind, part)| (*kind, part.value(caster).max(0.0))).collect()
     }
 
     #[must_use]
@@ -179,9 +198,25 @@ impl Kit {
             let Some(spell) = entries.iter().find(|(path, _)| path.to_lowercase().ends_with(&name)) else { continue };
             let spell = Spell::new(&spell.1["mSpell"]);
             ability.cooldown.clone_from(&spell.cooldown);
-            ability.hit = tooltips.get(slot).and_then(|tooltip| spell.first_hit(tooltip));
+            let mut hits = tooltips.get(slot).map_or_default(|tooltip| spell.hits(tooltip)).into_iter();
+            ability.hit = hits.next();
+            ability.more = hits.collect();
         }
         Some(Self { abilities })
+    }
+}
+
+impl Kit {
+    /// Takes each ability's cooldown by rank from `cooldowns`, Data Dragon's, which has them for
+    /// every ability; the character file leaves many at nothing. An empty list changes nothing.
+    #[must_use]
+    pub fn with_cooldowns(mut self, cooldowns: &[Vec<f64>]) -> Self {
+        for (ability, cooldown) in self.abilities.iter_mut().zip(cooldowns) {
+            if !cooldown.is_empty() {
+                ability.cooldown.clone_from(cooldown);
+            }
+        }
+        self
     }
 }
 
@@ -216,27 +251,59 @@ impl<'a> Spell<'a> {
         Self { cooldown: ranked(&spell["cooldownTime"]), values, formulas }
     }
 
-    /// The first damage the tooltip states that the model can work out: a `{{ name }}` inside a
-    /// damage tag, naming a formula or a per-rank value.
-    fn first_hit(&self, tooltip: &str) -> Option<(Kind, Part)> {
-        let mut found: Vec<(usize, Kind, &str)> = Vec::new();
+    /// The damage the tooltip states for one cast, in its order: each `{{ name }}` inside a damage
+    /// tag that names a formula or a per-rank value the model can work out, the first one and
+    /// those the same sentence goes on to state. A number stated twice
+    /// as the same kind of damage counts once, and one the words around it give as another case
+    /// of a hit already counted (its reduced, capped or empowered form, or its damage to targets
+    /// that are not champions) is left out.
+    fn hits(&self, tooltip: &str) -> Vec<(Kind, Part)> {
+        let mut found: Vec<(usize, usize, Kind, &str)> = Vec::new();
         for (tag, kind) in KINDS {
             let close = tag.replacen('<', "</", 1);
             for (at, _) in tooltip.match_indices(tag) {
                 let inside = &tooltip[at + tag.len()..];
-                found.push((at, kind, inside.split_once(&close).map_or(inside, |(inside, _)| inside)));
+                let inside = inside.split_once(&close).map_or(inside, |(inside, _)| inside);
+                found.push((at, at + tag.len() + inside.len() + close.len(), kind, inside));
             }
         }
         found.sort_by_key(|&(at, ..)| at);
-        found.into_iter().find_map(|(_, kind, inside)| {
-            let (name, after) = inside.split_once("{{")?.1.split_once("}}")?;
+        let mut hits: Vec<(Kind, String, Part)> = Vec::new();
+        let mut first_end: Option<usize> = None;
+        for (at, end, kind, inside) in found {
+            let Some((name, after)) = inside.split_once("{{").and_then(|(_, rest)| rest.split_once("}}")) else {
+                continue;
+            };
             // The tags also colour stats the ability grants ("65 Attack Damage") and shares of
             // the target's health ("12% max Health magic damage"): neither is a hit's damage.
             if after.starts_with('%') || !inside.contains("damage") {
-                return None;
+                continue;
             }
-            Some((kind, self.named(&name.trim().to_lowercase(), 0)?))
-        })
+            let name = name.trim().to_lowercase();
+            if hits.iter().any(|(k, n, _)| *k == kind && *n == name) {
+                continue;
+            }
+            // The words of the same sentence on both sides of the number.
+            let before = tooltip[..at].rsplit(['.', '>']).next().unwrap_or("").to_lowercase();
+            let behind = tooltip[end.min(tooltip.len())..].split(['.', '<']).next().unwrap_or("").to_lowercase();
+            if let Some(first_end) = first_end {
+                // Past the first hit's sentence the tooltip is on to recasts, passives and other forms.
+                let same_sentence = !tooltip[first_end..at].contains('.');
+                // "254 to 1,272" is one hit's range.
+                let range = before.trim() == "to" || before.trim_end().ends_with(" to");
+                let another_case = range
+                    || ANOTHER_BEFORE.iter().any(|cue| before.contains(cue))
+                    || ANOTHER_BEHIND.iter().any(|cue| behind.contains(cue));
+                if !same_sentence || another_case {
+                    continue;
+                }
+            }
+            if let Some(part) = self.named(&name, 0) {
+                hits.push((kind, name, part));
+                first_end.get_or_insert(end.min(tooltip.len()));
+            }
+        }
+        hits.into_iter().map(|(kind, _, part)| (kind, part)).collect()
     }
 
     /// The formula or per-rank value called `name`.
@@ -339,6 +406,8 @@ pub(crate) mod tests {
         assert_eq!(damage(&ahri, 0, 0, &base, &total), None, "no rank, no damage");
         assert_eq!(ahri.abilities[3].cooldown(1), 140.0);
         assert_eq!(ahri.abilities[1].cooldown(5), 5.0);
+        let told = ahri.with_cooldowns(&[vec![6.0, 5.0], vec![]]);
+        assert_eq!((told.abilities[0].cooldown(2), told.abilities[1].cooldown(5)), (5.0, 5.0));
     }
 
     #[test]
@@ -358,6 +427,19 @@ pub(crate) mod tests {
         let (_, strike) = damage(&garen, 0, 1, &base, &total).unwrap();
         let (_, unarmed) = damage(&garen, 0, 1, &base, &base).unwrap();
         assert!(strike > unarmed && unarmed > 0.0);
+    }
+
+    #[test]
+    fn a_cast_counts_each_hit_its_tooltip_states() {
+        let (base, total) = (Stats::default(), Stats { ability_power: 200.0, ..Stats::default() });
+        let caster = Caster { rank: 5, level: 11, base: &base, total: &total };
+        // The orb hits on the way out for magic damage and on the way back for true damage.
+        assert_eq!(kit("Ahri").abilities[0].hits(&caster), [(Kind::Magic, 235.0), (Kind::True, 235.0)]);
+        // Fox-fires past the first deal a reduced share of the first: another case, not another hit.
+        assert_eq!(kit("Ahri").abilities[1].hits(&caster).len(), 1);
+        // Zed's shuriken deals less to enemies behind the first.
+        assert_eq!(kit("Zed").abilities[0].hits(&caster).len(), 1);
+        assert_eq!(kit("Ahri").abilities[0].hits(&Caster { rank: 0, ..caster }), []);
     }
 
     #[test]
