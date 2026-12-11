@@ -602,6 +602,98 @@ export interface LevelSix {
   combo: Moved;
 }
 
+/** What ends a duel; CLASSIC is whichever of the three comes first. */
+export type DuelRule = "FIRST_BLOOD" | "HUNDRED_CS" | "FIRST_TOWER" | "CLASSIC";
+
+/** The champions a duel is played on, when the challenger sets them. */
+export type ChampionLock =
+  | { kind: "free" }
+  | { kind: "mirror"; champion: ChampionId }
+  | { kind: "each"; challenger: ChampionId; opponent: ChampionId };
+
+export interface DuelTerms {
+  rule: DuelRule;
+  champions: ChampionLock;
+  /** The runes both must wear, by id; null leaves them free. */
+  runes: number[] | null;
+}
+
+export interface DuelPlayer {
+  puuid: string;
+  name: string;
+}
+
+export type DuelState = "pending" | "accepted" | "declined" | "cancelled" | "expired" | "finished" | "void";
+
+export interface Duel {
+  id: string;
+  challenger: DuelPlayer;
+  opponent: DuelPlayer;
+  terms: DuelTerms;
+  state: DuelState;
+  /** Made by the duel queue, so it moves the ladder. */
+  ranked: boolean;
+  /** Unix seconds. */
+  created_at: number;
+  /** The winner's PUUID once finished. */
+  winner: string | null;
+  void_reason: string | null;
+  /** What the result did to each rating, challenger first; ranked duels only. */
+  rating_change: [number, number] | null;
+}
+
+export interface DuelRecord {
+  wins: number;
+  losses: number;
+}
+
+export interface DuelStanding {
+  player: DuelPlayer;
+  rating: number;
+  record: DuelRecord;
+  rank: number | null;
+}
+
+export interface DuelVersus {
+  opponent: DuelPlayer;
+  record: DuelRecord;
+  last_at: number;
+}
+
+export interface DuelHome {
+  incoming: Duel[];
+  outgoing: Duel[];
+  active: Duel | null;
+  last: Duel | null;
+  queued: boolean;
+  standing: DuelStanding;
+  record: DuelRecord;
+  versus: DuelVersus[];
+}
+
+/** Where the player stands in the duel that is on. */
+export type DuelStage = "inviting" | "invited" | "picking" | "playing" | "reported";
+
+export interface DuelView {
+  /** The signed-in player's PUUID. */
+  me: string;
+  home: DuelHome;
+  stage: DuelStage | null;
+}
+
+export interface DuelLadder {
+  top: DuelStanding[];
+  me: DuelStanding | null;
+}
+
+/** The enemy who played the player's role in a game, to challenge after it. */
+export interface DuelTarget {
+  player: DuelPlayer;
+  champion: ChampionId;
+  mine: ChampionId;
+  presence: { on_rift: boolean; online: boolean; record: DuelRecord };
+}
+
 /** Games and wins. */
 export interface GroupRecord {
   games: number;

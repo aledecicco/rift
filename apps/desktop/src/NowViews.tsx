@@ -4,6 +4,7 @@ import { BuildPanel } from "./BuildPanel";
 import type { Rarity } from "./badges";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { DraftHelp } from "./DraftHelp";
+import { DuelButton } from "./DuelButton";
 import { followSelection, type Selection } from "./draft";
 import { GameClock } from "./Forecast";
 import { GameBuild } from "./GameBuild";
@@ -298,6 +299,7 @@ export function AfterNow(props: {
           </button>
         </div>
       </section>
+      <Show when={props.game.game_id}>{(id) => <DuelButton gameId={id()} catalog={props.catalog} />}</Show>
       <GameHighlights game={props.game} badges={props.badges} rarity={props.rarity} streak={streak()} />
       <Show when={props.game.teams}>
         <Teams

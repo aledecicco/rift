@@ -487,6 +487,9 @@ On the patch page above the changes. An h3, one meta line, then a six-column tab
 ### Earlier Patches
 A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a chevron; an open head steps to Raise and its notes sit under it on the ground, lined up with the current patch's notes, 16px above the next head.
 
+### Duels
+A challenge is the one thing in Rift that takes the whole window: a scrim over the app and a card cut on the diagonal, live red for the challenger's half and blue for the player's, each name in display type at 44px, an italic VS between them with a red and a blue offset shadow. The halves slide in from their sides and the VS stamps down, once; with reduced motion nothing moves. Under them the terms as plain chips, a 4px red bar running out over the minute, a red Accept, a quiet Decline and the seconds left. Champion portraits show only when the duel is set to champions. The after-game composer is a bar with a red left rule: the red "Duel <name>" button, then segmented choices for the rule and the champions and a checkbox for the runes. The Duels page leads with the rating at 72px display on a red-topped panel, then the red Find a duel button (outlined and pulsing slowly while waiting), then tables. The player's own ladder row is tinted red. Red here means a duel and nothing else on these screens.
+
 ### Cards / Containers
 - **Corner Style:** square.
 - **Background:** Bar on Ground; Raise for nested slots.
