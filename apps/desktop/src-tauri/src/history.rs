@@ -339,10 +339,19 @@ impl History {
         true
     }
 
-    /// The player's usual vision score `at` seconds into a game in `role`, from their latest games
+    /// The games of the player `owner`, oldest first: the ones recorded on their account, and the
+    /// ones recorded without an account while no other account has games here. Every game before
+    /// the client has shown a player.
+    pub fn of<'a>(&'a self, owner: Option<&'a str>) -> impl DoubleEndedIterator<Item = &'a GameRecord> {
+        let account = |g: &'a GameRecord| g.player.as_ref().map(|p| p.puuid.as_str());
+        let shared = self.games.iter().any(|g| account(g).is_some() && account(g) != owner);
+        self.games.iter().filter(move |g| owner.is_none() || account(g) == owner || (account(g).is_none() && !shared))
+    }
+
+    /// `owner`'s usual vision score `at` seconds into a game in `role`, from their latest games
     /// there that lasted that long. `None` until enough of them have.
     #[must_use]
-    pub fn usual_vision(&self, role: Role, at: f64) -> Option<Spread> {
+    pub fn usual_vision(&self, owner: Option<&str>, role: Role, at: f64) -> Option<Spread> {
         let minute = at.max(0.0) / 60.0;
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a game's minute count")]
         let whole = minute.floor() as usize;
@@ -350,8 +359,7 @@ impl History {
         let mark =
             |g: &GameRecord, m: usize| if m == 0 { Some(0.0) } else { g.vision.get(m - 1).map(|&v| f64::from(v)) };
         let mut values: Vec<f64> = self
-            .games
-            .iter()
+            .of(owner)
             .rev()
             .filter(|g| g.role == Some(role))
             .filter_map(|g| {
@@ -366,18 +374,18 @@ impl History {
         Spread::of(&mut values)
     }
 
-    /// The player's fastest full clear on the champion.
+    /// `owner`'s fastest full clear on the champion.
     #[must_use]
-    pub fn fastest_clear(&self, champion: &str) -> Option<&GameRecord> {
-        self.games.iter().filter(|g| g.champion == champion && full_clear(&g.first_clear).is_some()).min_by(|a, b| {
+    pub fn fastest_clear<'a>(&'a self, owner: Option<&'a str>, champion: &str) -> Option<&'a GameRecord> {
+        self.of(owner).filter(|g| g.champion == champion && full_clear(&g.first_clear).is_some()).min_by(|a, b| {
             full_clear(&a.first_clear).partial_cmp(&full_clear(&b.first_clear)).unwrap_or(std::cmp::Ordering::Equal)
         })
     }
 
-    /// Where the overlay's `camps` stand against the fastest full clear on `champion`.
+    /// Where the overlay's `camps` stand against `owner`'s fastest full clear on `champion`.
     #[must_use]
-    pub fn split(&self, champion: &str, camps: &[f64]) -> Option<Split> {
-        Split::of(camps, self.fastest_clear(champion).map(|g| g.first_clear.as_slice()))
+    pub fn split(&self, owner: Option<&str>, champion: &str, camps: &[f64]) -> Option<Split> {
+        Split::of(camps, self.fastest_clear(owner, champion).map(|g| g.first_clear.as_slice()))
     }
 }
 
@@ -531,18 +539,18 @@ pub mod tests {
         }
         history.record(game(Role::Utility, 9));
         history.record(GameRecord { vision: vec![], ..game(Role::Middle, 9) });
-        assert_eq!(history.usual_vision(Role::Middle, 600.0), None, "four games that say are not enough");
+        assert_eq!(history.usual_vision(None, Role::Middle, 600.0), None, "four games that say are not enough");
 
         history.record(game(Role::Middle, 5));
-        assert_eq!(history.usual_vision(Role::Middle, 600.0), Some(Spread { low: 20.0, mid: 30.0, high: 40.0 }));
-        let between = history.usual_vision(Role::Middle, 570.0).unwrap();
+        assert_eq!(history.usual_vision(None, Role::Middle, 600.0), Some(Spread { low: 20.0, mid: 30.0, high: 40.0 }));
+        let between = history.usual_vision(None, Role::Middle, 570.0).unwrap();
         assert!((between.mid - 28.5).abs() < 1e-9, "half way to minute 10: {}", between.mid);
-        assert_eq!(history.usual_vision(Role::Middle, 1200.0), None, "no game reached 21:00");
+        assert_eq!(history.usual_vision(None, Role::Middle, 1200.0), None, "no game reached 21:00");
 
         for _ in 0..10 {
             history.record(game(Role::Middle, 6));
         }
-        assert_eq!(history.usual_vision(Role::Middle, 600.0).map(|s| s.mid), Some(60.0), "the latest ten");
+        assert_eq!(history.usual_vision(None, Role::Middle, 600.0).map(|s| s.mid), Some(60.0), "the latest ten");
 
         let mut older = serde_json::to_value(game(Role::Middle, 1)).unwrap();
         older.as_object_mut().unwrap().remove("vision");
@@ -676,6 +684,24 @@ pub mod tests {
     }
 
     #[test]
+    fn a_players_games_are_their_accounts_and_the_unowned_ones_while_no_other_account_played_here() {
+        let on = |puuid: &str, ended_at| GameRecord {
+            ended_at,
+            player: Some(Identity { puuid: puuid.into(), region: rift_types::Region::Euw1 }),
+            ..played(20, 7)
+        };
+        let of = |history: &History, owner| history.of(owner).map(|g| g.ended_at).collect::<Vec<_>>();
+        let mut history = History { games: vec![GameRecord { ended_at: 1, ..played(20, 7) }, on("me", 2)] };
+        assert_eq!(of(&history, Some("me")), [1, 2], "a game without an account is theirs while they play alone");
+        assert_eq!(of(&history, Some("someone")), [0i64; 0], "a new account has none of the games before it");
+
+        history.games.push(on("someone", 3));
+        assert_eq!(of(&history, Some("me")), [2], "with two accounts here, only the games that name theirs");
+        assert_eq!(of(&history, Some("someone")), [3]);
+        assert_eq!(of(&history, None), [1, 2, 3], "every game before the client has shown a player");
+    }
+
+    #[test]
     fn remakes_and_empty_tapes_are_not_kept() {
         let mut tape = Tape::default();
         tape.update(&snapshot(200.0, 10, vec![]));
@@ -725,10 +751,13 @@ pub mod tests {
         history.record(cleared(2, "LeeSin", -3.0));
         history.record(cleared(3, "Vi", -30.0));
         history.record(GameRecord { ended_at: 4, champion: "LeeSin".into(), first_clear: vec![50.0], ..played(20, 6) });
-        assert_eq!(history.fastest_clear("LeeSin").map(|g| g.ended_at), Some(2));
+        assert_eq!(history.fastest_clear(None, "LeeSin").map(|g| g.ended_at), Some(2));
 
-        assert_eq!(history.split("LeeSin", &[108.0, 128.5]), Some(Split { camp: 2, at: 128.5, best: Some(127.0) }));
-        assert_eq!(history.split("LeeSin", &[]), None, "nothing on the overlay");
+        assert_eq!(
+            history.split(None, "LeeSin", &[108.0, 128.5]),
+            Some(Split { camp: 2, at: 128.5, best: Some(127.0) })
+        );
+        assert_eq!(history.split(None, "LeeSin", &[]), None, "nothing on the overlay");
     }
 
     #[test]

@@ -20,7 +20,7 @@ export type Destination = "games" | "insights" | "groups" | "duels" | "boards" |
 
 interface Props {
   catalog: Catalog;
-  /** The signed-in player; null without a client, undefined until the client answers. */
+  /** The player the client shows, or last showed; null before it ever has, undefined until it answers. */
   me: Me | null | undefined;
   games: GameRecord[];
   /** The same games as every list shows them. */
@@ -55,8 +55,11 @@ export function pool(games: GameRecord[]): PoolEntry[] {
   return [...by.values()].sort((a, b) => b.games - a.games);
 }
 
-/** The player's Riot ID and rank, as lower thirds on the stage; the name opens their profile. */
-function Rank(props: { me: Me | null; onOpenPlayer: (riotId: string) => void }) {
+/**
+ * The player's Riot ID and rank, as lower thirds on the stage; the name opens their profile. While
+ * the client is closed they are the ones it last showed, and a label says since when.
+ */
+function Rank(props: { me: Me | null; now: number; onOpenPlayer: (riotId: string) => void }) {
   return (
     <Show when={props.me} fallback={<p class="meta">Open the League client to see your rank.</p>}>
       {(me) => (
@@ -79,6 +82,13 @@ function Rank(props: { me: Me | null; onOpenPlayer: (riotId: string) => void }) 
                 <span>
                   {solo().wins}W {solo().losses}L · {percent(winRate(solo().wins, solo().losses))}
                 </span>
+              </span>
+            )}
+          </Show>
+          <Show when={me().seen_at}>
+            {(at) => (
+              <span class="seen" title="Open the League client to update your rank.">
+                Last seen {ago(at(), props.now)}
               </span>
             )}
           </Show>
@@ -192,7 +202,7 @@ export function Home(props: Props) {
           <div class="stage-body">
             <h1 class="stage-title">Queue up</h1>
             <Show when={props.me !== undefined}>
-              <Rank me={props.me ?? null} onOpenPlayer={props.onOpenPlayer} />
+              <Rank me={props.me ?? null} now={now()} onOpenPlayer={props.onOpenPlayer} />
             </Show>
             <PlayButton games={props.games} now={props.now} />
           </div>

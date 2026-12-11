@@ -684,8 +684,10 @@ footer p {
 .session.tired .third .form {
   color: var(--rose);
 }
-/* Which game of the session the next one is: a fact beside the form, never its value. */
-.session-game {
+/* Which game of the session the next one is: a fact beside the form, never its value. Since when
+   the player's thirds stand while the client is closed reads the same. */
+.session-game,
+.seen {
   font: 700 13px / 1 var(--display);
   text-transform: uppercase;
   letter-spacing: 0.06em;

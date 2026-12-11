@@ -108,6 +108,7 @@ describe("Home", () => {
     ));
 
     expect(await screen.findByText("Unranked · level 31")).toBeTruthy();
+    expect(screen.queryByText(/Last seen/), "the client shows them now").toBeNull();
     expect(await screen.findByTitle("Ahri: buff")).toBeTruthy();
     expect(screen.getByTitle("Wukong: nerf")).toBeTruthy();
     expect(screen.getByText("30 min ago")).toBeTruthy();
@@ -144,6 +145,30 @@ describe("Home", () => {
       within(screen.getByRole("region", { name: "Top champions" })).getByRole("button", { name: /Ahri/ }),
     );
     expect(onOpen.mock.calls).toEqual([["MonkeyKing"], ["Ahri"]]);
+  });
+
+  test("keeps the player the client last showed while it is closed, and says since when", async () => {
+    serve();
+    const onOpenPlayer = vi.fn();
+    render(() => (
+      <Home
+        catalog={catalog}
+        me={{ ...unranked, seen_at: NOW - 2 * 3_600_000 }}
+        games={[]}
+        recent={[]}
+        rows={[]}
+        online={false}
+        onOpen={() => {}}
+        onOpenGame={() => {}}
+        onOpenPlayer={onOpenPlayer}
+        onGo={() => {}}
+        now={() => NOW}
+      />
+    ));
+    expect(await screen.findByText("Last seen 2 h ago")).toBeTruthy();
+    expect(screen.queryByText("Open the League client to see your rank.")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Fennec#EUW/ }));
+    expect(onOpenPlayer.mock.calls).toEqual([["Fennec#EUW"]]);
   });
 
   test("says when the player's champions did not change, and does without the patch", async () => {
