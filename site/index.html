@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rift: a free League of Legends companion for Windows</title>
+    <title>Rift: know what to fix next game</title>
     <meta
       name="description"
-      content="Rift imports your build in champion select, puts a small overlay over the game, and after each game names one thing to work on. Open source, no ads."
+      content="Rift follows your League of Legends games and, after each one, names the one thing to work on. Free, for Windows, no ads."
     />
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -23,17 +23,16 @@
     <main>
       <div class="hero wrap">
         <span class="third"><b><span class="tally" aria-hidden="true"></span>For Windows</b><span>Free and open source</span></span>
-        <h1>From queue<br />to review</h1>
+        <h1>Know what to fix<br />next game</h1>
         <p>
-          Rift is a League of Legends companion. After each game, it compares your numbers with your own usual and names
-          one thing to work on. It is a native app of a few megabytes, with no ads.
+          Rift follows your League of Legends games and, after each one, names the one thing to work on. Free, with no
+          ads.
         </p>
         <div class="actions">
           <a class="button" href="https://github.com/aledecicco/rift/releases/latest">Download</a>
-          <span class="note">Windows 10 and 11. Early development. Stats show sample numbers until Riot grants a production key.</span>
+          <span class="note">Early version: champion stats are sample numbers for now.</span>
         </div>
         <img class="shot" src="img/home.webp" width="1440" height="900" alt="Rift's home screen: the Play button, rank, focus goal, champions and recent games" />
-        <p class="note">The screenshots show preview data and made-up players.</p>
       </div>
 
       <section id="what">
@@ -43,12 +42,11 @@
           <div class="moment">
             <div>
               <span class="third"><b>1</b><span>Champion select</span></span>
-              <h3>The draft and your build</h3>
+              <h3>Your build in one click</h3>
               <ul>
-                <li>Picks and bans as the client shows them.</li>
-                <li>Runes, summoner spells and an item set from the main build or an alternative, imported when you click.</li>
-                <li>Picks from your own champions and bans for your lane, each with the win rate behind it.</li>
-                <li>Your notes and record against your lane opponent.</li>
+                <li>Runes, summoner spells and items, imported when you click.</li>
+                <li>Picks and bans for your lane, with their win rates.</li>
+                <li>Your record and notes against your lane opponent.</li>
               </ul>
             </div>
             <img class="shot" src="img/draft.webp" width="1440" height="900" loading="lazy" alt="Champion select in Rift: both teams, and Lee Sin's build with import buttons" />
@@ -59,9 +57,8 @@
               <span class="third"><b>2</b><span>In game</span></span>
               <h3>Read at a glance</h3>
               <ul>
-                <li>Three small overlay windows: your CS against the usual, your jungle clear and lane opponent, and the next skill and item.</li>
-                <li>A live screen for a second monitor: your numbers, a timeline of kills, deaths and objectives, and badges as you earn them.</li>
-                <li>Nothing the game hides from you: no enemy gold, positions, cooldowns or timers.</li>
+                <li>A small overlay: your CS against the usual, and the next skill and item.</li>
+                <li>A live screen for a second monitor, with your numbers and a timeline of the game.</li>
               </ul>
             </div>
             <img class="shot" src="img/game.webp" width="1440" height="900" loading="lazy" alt="Rift's live screen in game: the player's numbers, CS and gold against the usual, a timeline and the build" />
@@ -72,10 +69,9 @@
               <span class="third"><b>3</b><span>After the game</span></span>
               <h3>One thing to work on</h3>
               <ul>
-                <li>Each death explained from what the scoreboard showed.</li>
-                <li>The largest gap to your own usual, and one click to make it your focus goal.</li>
-                <li>Your focus goal tracked in every game, with how many games in a row met it.</li>
-                <li>Insights from your own games: the early numbers that go with your wins.</li>
+                <li>What went wrong in each death.</li>
+                <li>Your largest gap to your own usual, and one click to make it your goal.</li>
+                <li>Your goal tracked every game, with your streak.</li>
               </ul>
             </div>
             <img class="shot" src="img/after.webp" width="1440" height="900" loading="lazy" alt="Rift after a game: the result, the player's numbers, the focus goal, badges and both teams' scoreboard" />
@@ -87,27 +83,11 @@
         <div class="wrap">
           <h2>Inside Riot's rules</h2>
           <ul class="rules">
-            <li><strong>No memory reads, no injection</strong><span>Rift reads only the local APIs of the League client and the game. The overlay is separate windows.</span></li>
-            <li><strong>Nothing without a click</strong><span>Imports, queueing and accepting a match happen only when you click.</span></li>
-            <li><strong>No hidden players</strong><span>Rift never looks up a player the game hides, such as teammates in ranked champion select.</span></li>
-            <li><strong>Riot's ranks only</strong><span>No MMR or Elo estimates, and no Arena or Augment win rates.</span></li>
-            <li><strong>Your games stay yours</strong><span>Your recorded games, notes and settings stay on your computer. No account, no analytics.</span></li>
-            <li><strong>Free, with no ads</strong><span>No paid tier. The source is public under AGPL-3.0.</span></li>
+            <li><strong>No memory reads</strong><span>Rift reads only what the League client and the game offer to apps.</span></li>
+            <li><strong>Nothing without a click</strong><span>Rift never acts in the client on its own.</span></li>
+            <li><strong>Nothing hidden</strong><span>No enemy cooldowns or positions, no hidden players, no MMR guesses.</span></li>
+            <li><strong>Your games stay yours</strong><span>They are kept on your computer. No account.</span></li>
           </ul>
-        </div>
-      </section>
-
-      <section id="status">
-        <div class="wrap">
-          <h2>Status</h2>
-          <p class="plain">
-            Rift is in early development and is applying to Riot for a production API key. Everything Rift reads from the
-            League client and the game is real. <strong>Champion stats, builds and profiles show sample numbers, labelled
-            Mock stats,</strong> until Riot grants the key and Rift's server is hosted. Insights stays off until then.
-          </p>
-          <p class="plain">
-            Under construction and shut in the app: Boards, Duels, Sign in with Riot and highlight clips.
-          </p>
         </div>
       </section>
     </main>
