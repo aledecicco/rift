@@ -75,7 +75,7 @@ pub struct Output {
 }
 
 /// What `me` puts out against `enemies`, averaged over them. An ability counts for the damage
-/// its tooltip states first; an attack for attack damage, with critical strikes at their chance.
+/// its tooltip states for one cast; an attack for attack damage, with critical strikes at their chance.
 #[must_use]
 pub fn output(me: &Stats, casting: &Casting, enemies: &[Stats]) -> Output {
     #[expect(clippy::cast_precision_loss, reason = "a team of five")]
@@ -89,13 +89,21 @@ pub fn output(me: &Stats, casting: &Casting, enemies: &[Stats]) -> Output {
     let mut out = Output { combo: attack, per_second: attack * attacks };
     for (ability, &rank) in casting.kit.abilities.iter().zip(&casting.ranks) {
         let caster = Caster { rank, level: casting.level, base: &casting.base, total: me };
-        let Some((kind, damage)) = ability.damage(&caster) else { continue };
-        let lands = damage
-            * match kind {
-                Kind::Physical => physical,
-                Kind::Magic => magic,
-                Kind::True => 1.0,
-            };
+        let lands: f64 = ability
+            .hits(&caster)
+            .into_iter()
+            .map(|(kind, damage)| {
+                damage
+                    * match kind {
+                        Kind::Physical => physical,
+                        Kind::Magic => magic,
+                        Kind::True => 1.0,
+                    }
+            })
+            .sum();
+        if lands <= 0.0 {
+            continue;
+        }
         out.combo += lands;
         // A cooldown under a second belongs to a toggle, a charge or a wait between targets, not
         // to how often the ability is cast: such an ability counts once, and not by the second.
@@ -242,26 +250,29 @@ mod tests {
         let me = Stats { attack_damage: 80.0, ability_power: 100.0, ..Stats::default() };
         let enemies = [Stats { magic_resist: 100.0, armor: 100.0, ..Stats::default() }];
         let before = output(&me, &casting, &enemies);
-        // Each ability's first stated damage, by hand from the kit, at half through 100 resists.
+        // Each ability's stated hits, by hand from the kit: half gets through 100 of a resist,
+        // and true damage, the orb's way back, lands whole.
         let cast = |slot: usize, rank: u8| {
             let caster = Caster { rank, level: 11, base: &casting.base, total: &me };
-            kit.abilities[slot].damage(&caster).unwrap().1
+            let landed = |&(kind, damage): &(Kind, f64)| if kind == Kind::True { damage } else { damage / 2.0 };
+            kit.abilities[slot].hits(&caster).iter().map(landed).sum::<f64>()
         };
         let abilities = cast(0, 5) + cast(1, 3) + cast(2, 1) + cast(3, 1);
-        assert!(close(before.combo, f64::midpoint(abilities, 80.0)), "{before:?}");
-        let per_second = cast(0, 5) / 7.0 + cast(1, 3) / 7.0 + cast(2, 1) / 12.0 + cast(3, 1) / 140.0 + 80.0 * 0.668;
-        assert!(close(before.per_second, per_second / 2.0), "{before:?}");
+        assert!(close(before.combo, abilities + 40.0), "{before:?}");
+        let attacks = 80.0 * 0.668 / 2.0;
+        let per_second = cast(0, 5) / 7.0 + cast(1, 3) / 7.0 + cast(2, 1) / 12.0 + cast(3, 1) / 140.0 + attacks;
+        assert!(close(before.per_second, per_second), "{before:?}");
 
         // Void Staff: 95 ability power and 40% of magic resist ignored. Abilities gain, attacks do not.
         let staff = Stats { ability_power: 95.0, magic_pen: 0.4, ..Stats::default() };
         let found = effect(&me, &staff, &enemies, Some(&casting));
         let combo = found.combo.unwrap();
-        assert!(close(combo.before, before.combo) && combo.after > combo.before * 1.5, "{combo:?}");
+        assert!(close(combo.before, before.combo) && combo.after > combo.before * 1.4, "{combo:?}");
         // Haste brings the abilities back sooner and leaves one cast of each as it was.
         let haste = effect(&me, &Stats { ability_haste: 100.0, ..Stats::default() }, &enemies, Some(&casting));
         assert_eq!(haste.combo, None);
         let faster = haste.per_second.unwrap();
-        assert!(close(faster.after - faster.before, (per_second - 80.0 * 0.668) / 2.0), "{faster:?}");
+        assert!(close(faster.after - faster.before, per_second - attacks), "{faster:?}");
         assert_eq!(effect(&me, &staff, &enemies, None).combo, None, "no abilities known, nothing claimed");
     }
 

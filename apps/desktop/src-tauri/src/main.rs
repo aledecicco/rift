@@ -297,7 +297,11 @@ impl AppState {
 
     async fn fetch_kit(&self, slug: &str) -> Option<rift_model::Kit> {
         let base = self.cdragon_url.as_ref()?;
-        let tooltips: Vec<String> = self.champion(slug).await.ok()?.spells.into_iter().map(|s| s.tooltip).collect();
+        let spells = self.champion(slug).await.ok()?.spells;
+        // Data Dragon writes cooldowns by rank as `9/8/7/6/5`, or `7` when every rank has the same.
+        let cooldowns: Vec<Vec<f64>> =
+            spells.iter().map(|s| s.cooldown.split('/').filter_map(|n| n.parse().ok()).collect()).collect();
+        let tooltips: Vec<String> = spells.into_iter().map(|s| s.tooltip).collect();
         let patch = self.catalog().await.ok()?.patch.clone();
         let name = slug.to_lowercase();
         // The patch's own files; `latest` while `CommunityDragon` has not unpacked the patch yet.
@@ -307,7 +311,7 @@ impl AppState {
                 continue;
             };
             if let Ok(file) = response.json::<serde_json::Value>().await {
-                return rift_model::Kit::read(&file, &tooltips);
+                return rift_model::Kit::read(&file, &tooltips).map(|kit| kit.with_cooldowns(&cooldowns));
             }
         }
         None
