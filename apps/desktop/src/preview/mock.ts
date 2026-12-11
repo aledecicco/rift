@@ -3,7 +3,8 @@
 //
 // `?phase=home|draft|game|after` picks where the client is. `window.rift.phase(...)` moves it live.
 // It answers as the Rift server would, so every screen has its numbers; `?online=0` shows Rift
-// without its server. `?form=steady|tired` sets the session the Play button reads. In the draft,
+// without its server. `?client=closed` closes the League client two hours ago, leaving the player
+// it last showed. `?form=steady|tired` sets the session the Play button reads. In the draft,
 // `?stage=bans|pick|locked` shows the ban phase, the player still to pick, or their pick locked in;
 // `?stage=banned` has a ban take the champion they hover, three seconds in.
 // In game, the live screen plays a made-up game from `?at=` seconds (15:00 by default) at `?speed=`
@@ -1213,6 +1214,7 @@ export async function installPreview() {
   const { catalog } = await loadCatalog();
   // The Rift server answers, with stats, boards and the games put on them, unless `?online=0`.
   const online = params.get("online") !== "0";
+  const closed = params.get("client") === "closed";
   const duels = mockDuels(params.get("duel"), () => Date.now());
   const withTeams = (records: GameRecord[]) =>
     records.map((r) => {
@@ -1298,7 +1300,7 @@ export async function installPreview() {
         case "my_champions":
           return POOL.map((s) => id(s, catalog));
         case "me":
-          return me;
+          return closed ? { ...me, seen_at: Date.now() - 2 * 3_600_000 } : me;
         case "profile":
           return profile(String(a.riotId), catalog, now);
         case "match_detail":
@@ -1419,7 +1421,7 @@ export async function installPreview() {
           goals = { ...goals, goal: a.goal as GoalSummary["goal"] };
           return goals;
         case "queue_phase":
-          return params.get("queue") ?? (phase === "game" ? "in_game" : "idle");
+          return closed ? null : (params.get("queue") ?? (phase === "game" ? "in_game" : "idle"));
         case "play":
           return "searching";
         case "stop_queue":

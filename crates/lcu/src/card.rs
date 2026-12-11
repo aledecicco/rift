@@ -13,6 +13,9 @@ use crate::import::{Error, Rest};
 /// What the home screen shows about the player.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Card {
+    /// Riot's id for the account, the same on every computer. Empty when the client gives none.
+    #[serde(default)]
+    pub puuid: String,
     pub riot_id: RiotId,
     pub level: u32,
     pub profile_icon: u32,
@@ -34,6 +37,8 @@ pub struct Standing {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Summoner {
+    #[serde(default)]
+    puuid: String,
     game_name: String,
     tag_line: String,
     #[serde(rename = "summonerLevel")]
@@ -98,6 +103,7 @@ pub async fn card(rest: &Rest) -> Result<Option<Card>, Error> {
         .json()
         .await?;
     Ok(Some(Card {
+        puuid: summoner.puuid,
         riot_id: RiotId { game_name: summoner.game_name, tag_line: summoner.tag_line },
         level: summoner.level,
         profile_icon: summoner.profile_icon_id,

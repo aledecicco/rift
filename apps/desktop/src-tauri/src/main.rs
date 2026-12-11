@@ -20,6 +20,7 @@ mod live_view;
 mod overlay;
 mod patch_calls;
 mod patch_notes;
+mod player;
 mod profiles;
 mod replays;
 mod stats;
@@ -653,8 +654,8 @@ impl GameLog {
 
     /// Records the moment and answers what the overlay needs of the record: where the first clear
     /// stands against the fastest one and when its camps come back, the deaths so far, what the lane
-    /// opponent just got, and the player's usual vision score by now.
-    fn follow(&self, game: &LiveGame) -> overlay::Seen {
+    /// opponent just got, and the usual vision score by now, of the player `owner`.
+    fn follow(&self, game: &LiveGame, owner: Option<&str>) -> overlay::Seen {
         let (camps, respawns, deaths, opponent_got) = {
             let mut tape = self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             tape.update(game);
@@ -663,11 +664,11 @@ impl GameLog {
         };
         let history = self.history();
         overlay::Seen {
-            clear: history.split(&game.champion, &camps),
+            clear: history.split(owner, &game.champion, &camps),
             respawns,
             deaths,
             opponent_got,
-            usual_vision: game.position.and_then(|role| history.usual_vision(role, game.game_time)),
+            usual_vision: game.position.and_then(|role| history.usual_vision(owner, role, game.game_time)),
         }
     }
 
@@ -808,7 +809,7 @@ async fn overlay_for(handle: &tauri::AppHandle, game: Option<LiveGame>) -> Optio
     let goals = handle.state::<Goals>();
     let log = handle.state::<GameLog>();
     if let Some(game) = game {
-        let seen = log.follow(&game);
+        let seen = log.follow(&game, handle.state::<player::Players>().puuid().as_deref());
         handle.state::<AppState>().overlay(&game, seen).await.ok().flatten().map(|mut o| {
             o.goal = goals.follow(&game);
             o
@@ -841,11 +842,12 @@ async fn timelines(
     state: tauri::State<'_, AppState>,
     log: tauri::State<'_, GameLog>,
     store: tauri::State<'_, timelines::Store>,
+    players: tauri::State<'_, player::Players>,
 ) -> Result<timelines::Timelines, Error> {
     if state.profiles.is_mock() {
         return Ok(timelines::Timelines { available: false, games: Vec::new(), missing: 0 });
     }
-    let games = log.history().games.clone();
+    let games: Vec<_> = log.history().of(players.puuid().as_deref()).cloned().collect();
     let (http, source) = (&state.http, &state.profiles);
     timelines::gather(&games, &store, |player, game_id| async move {
         source.timeline(http, player.region, game_id, &player.puuid).await
@@ -873,31 +875,41 @@ async fn submit_game(
     state.profiles.submit_game(&state.http, &claim, token.as_deref()).await
 }
 
-/// The boards of one role, of every champion or one, with where the signed-in player stands, or else the player of the
-/// latest recorded game.
+/// Whose place the boards show without a Rift sign-in: the player the client last showed, or
+/// else the player of the latest recorded game.
+fn board_player(players: &player::Players, log: &GameLog) -> Option<String> {
+    players
+        .puuid()
+        .or_else(|| log.history().games.iter().rev().find_map(|g| g.player.as_ref().map(|p| p.puuid.clone())))
+}
+
+/// The boards of one role, of every champion or one, with where the signed-in player stands, or
+/// else the player the client last showed.
 #[tauri::command]
 async fn boards(
     state: tauri::State<'_, AppState>,
     log: tauri::State<'_, GameLog>,
     accounts: tauri::State<'_, account::Accounts>,
+    players: tauri::State<'_, player::Players>,
     role: Role,
     champion: Option<ChampionId>,
 ) -> Result<Vec<rift_types::Board>, Error> {
-    let puuid = log.history().games.iter().rev().find_map(|g| g.player.as_ref().map(|p| p.puuid.clone()));
+    let puuid = board_player(&players, &log);
     let token = accounts.token();
     state.profiles.boards(&state.http, role, champion, puuid.as_deref(), token.as_deref()).await
 }
 
 /// Who earned each badge most often, on every champion or one, with where the signed-in player
-/// stands, or else the player of the latest recorded game.
+/// stands, or else the player the client last showed.
 #[tauri::command]
 async fn badge_boards(
     state: tauri::State<'_, AppState>,
     log: tauri::State<'_, GameLog>,
     accounts: tauri::State<'_, account::Accounts>,
+    players: tauri::State<'_, player::Players>,
     champion: Option<ChampionId>,
 ) -> Result<Vec<rift_types::BadgeBoard>, Error> {
-    let puuid = log.history().games.iter().rev().find_map(|g| g.player.as_ref().map(|p| p.puuid.clone()));
+    let puuid = board_player(&players, &log);
     let token = accounts.token();
     state.profiles.badge_boards(&state.http, champion, puuid.as_deref(), token.as_deref()).await
 }
@@ -1337,11 +1349,11 @@ fn name_group(store: tauri::State<'_, groups::Store>, key: String, name: String)
     Ok(store.name(&key, &name)?)
 }
 
-/// The player's recorded games, newest first.
+/// The recorded games of the player the client last showed, newest first.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
-fn games(log: tauri::State<'_, GameLog>) -> Vec<history::GameRecord> {
-    log.history().games.iter().rev().cloned().collect()
+fn games(log: tauri::State<'_, GameLog>, players: tauri::State<'_, player::Players>) -> Vec<history::GameRecord> {
+    log.history().of(players.puuid().as_deref()).rev().cloned().collect()
 }
 
 #[tauri::command]
@@ -1390,22 +1402,33 @@ async fn patch_notes(
     state.patch_notes(patch).await
 }
 
-/// The signed-in player's Riot ID, level, icon and Solo/Duo rank. `None` without a client or before sign-in.
+/// The player's Riot ID, level, icon, Solo/Duo rank and platform: as the client shows them now,
+/// or, without a client or before sign-in, as it last did, with when. `None` before the client
+/// has ever shown a player. The games Rift shows are this player's, so the window reads them
+/// again when the client shows another one.
 #[tauri::command]
-async fn me() -> Result<Option<MeView>, Error> {
-    let Ok(rest) = client_rest().await else { return Ok(None) };
-    let Some(card) = lcu::card::card(&rest).await? else { return Ok(None) };
-    // The platform the client is signed in to; `None` only if the client does not say.
-    let region = lcu::identity::me(&rest).await.ok().flatten().map(|me| me.region);
-    Ok(Some(MeView { card, region }))
-}
-
-/// The signed-in player's card, with the platform they play on.
-#[derive(Debug, serde::Serialize)]
-struct MeView {
-    #[serde(flatten)]
-    card: lcu::card::Card,
-    region: Option<Region>,
+async fn me(
+    handle: tauri::AppHandle,
+    players: tauri::State<'_, player::Players>,
+) -> Result<Option<player::Shown>, Error> {
+    let now = match client_rest().await {
+        // A client still starting answers with errors: the last player stands until it knows.
+        Ok(rest) => match lcu::card::card(&rest).await.ok().flatten() {
+            // The platform the client is signed in to; `None` only if the client does not say.
+            Some(card) => Some((card, lcu::identity::platform(&rest).await)),
+            None => None,
+        },
+        Err(_) => None,
+    };
+    let Some((card, region)) = now else { return Ok(players.last()) };
+    let (shown, another, written) = players.see(card, region, now_millis());
+    if let Err(e) = written {
+        eprintln!("could not keep the player: {e}");
+    }
+    if another {
+        let _ = handle.emit_to("main", "games", ());
+    }
+    Ok(Some(shown))
 }
 
 /// The champions the signed-in player plays lately, most recent first. Empty without a client.
@@ -1747,6 +1770,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     app.manage(GameLog::open(history::history_path(&data_dir)));
     app.manage(timelines::Store::new(&data_dir));
     app.manage(account::Accounts::open(account::account_path(&data_dir)));
+    app.manage(player::Players::open(player::player_path(&data_dir)));
     app.manage(live_view::Latest::default());
     let widgets = overlay_windows(app, browser_args, &data_dir)?;
     let windows = widgets.iter().map(|(window, _)| window.clone()).collect();
@@ -1882,7 +1906,7 @@ mod tests {
 
         let log = GameLog::open(path.clone());
         for name in ["early", "mid", "late", "ended"] {
-            let seen = log.follow(&read(name));
+            let seen = log.follow(&read(name), None);
             assert_eq!((seen.clear, seen.respawns), (None, vec![]), "no first clear on the overlay");
             assert_eq!(seen.deaths.len(), read(name).deaths as usize, "{name}: each death, as the review keeps it");
             assert_eq!(seen.usual_vision, None, "no games kept yet");

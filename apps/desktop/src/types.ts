@@ -995,7 +995,7 @@ export type Submitted =
   | { kind: "rejected"; reason: string }
   | { kind: "no_server" };
 
-/** The signed-in player as the local client shows them. */
+/** The player as the local client shows them, or as it last did while it is closed. */
 export interface Me {
   riot_id: RiotId;
   level: number;
@@ -1004,4 +1004,6 @@ export interface Me {
   solo: Omit<RankedEntry, "queue"> | null;
   /** The platform the client is signed in to; null when it does not say. */
   region?: Region | null;
+  /** When the client last showed them, in milliseconds; null while it shows them now. */
+  seen_at?: number | null;
 }

@@ -102,7 +102,10 @@ export const fetchPatchCalls = (patch?: string) => invoke<PatchCalls | null>("pa
 export const fetchMatchups = (champions: ChampionId[], role: Role, rank: RankFilter) =>
   invoke<Matchups[]>("matchups", { champions, role, rank });
 
-/** The signed-in player's Riot ID, level and Solo/Duo rank; null without a client. */
+/**
+ * The player's Riot ID, level and Solo/Duo rank: as the client shows them, or as it last did
+ * (`seen_at` says when) while it is closed. Null before the client has ever shown a player.
+ */
 export const fetchMe = () => invoke<Me | null>("me");
 
 /** The champions the signed-in player plays lately, most recent first. Empty without a client. */
