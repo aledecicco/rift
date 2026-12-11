@@ -14,6 +14,7 @@ import {
   fetchBadgeRarity,
   fetchCatalog,
   fetchChampSelect,
+  fetchDuelView,
   fetchGames,
   fetchLiveGame,
   fetchLiveView,
@@ -23,6 +24,7 @@ import {
   fetchStats,
   fetchTimelines,
   onChampSelect,
+  onDuels,
   onGames,
   onLiveGame,
   onLiveView,
@@ -32,6 +34,8 @@ import {
 import { BoardsPage } from "./BoardsPage";
 import { type Rarity, rarities } from "./badges";
 import { ChampionPage } from "./ChampionPage";
+import { DuelChallenge } from "./DuelChallenge";
+import { DuelsPage } from "./DuelsPage";
 import { GamesPage } from "./GamesPage";
 import { GroupsPage } from "./GroupsPage";
 import { type Own, ownLines } from "./gameline";
@@ -51,6 +55,7 @@ import { TierList } from "./TierList";
 import { tierRows } from "./tier";
 import type {
   ChampSelect,
+  DuelView,
   GameRecord,
   LivePlayer,
   LiveView,
@@ -78,6 +83,7 @@ const SECTIONS: { kind: Destination; label: string; needsOnline: boolean }[] = [
   { kind: "games", label: "Games", needsOnline: false },
   { kind: "insights", label: "Insights", needsOnline: false },
   { kind: "groups", label: "Groups", needsOnline: false },
+  { kind: "duels", label: "Duels", needsOnline: false },
   { kind: "boards", label: "Boards", needsOnline: true },
 ];
 
@@ -125,6 +131,9 @@ export function App(props: { now?: () => number }) {
   const stopLive = follow(onLiveGame, fetchLiveGame, setLiveGame);
   const [liveView, setLiveView] = createSignal<LiveView | null>(null);
   const stopView = follow(onLiveView, fetchLiveView, setLiveView);
+  // The player's duels, as the app sees them every few seconds: a challenge shows wherever they are.
+  const [duels, setDuels] = createSignal<DuelView | null>(null);
+  const stopDuels = follow(onDuels, fetchDuelView, setDuels);
   // Read without suspending: the phase and the home screen work before (and without) the player's games.
   const [games, setGames] = createSignal<GameRecord[]>([]);
   // Their timelines come from the Rift server, for the badges, levels and takedowns of each game.
@@ -158,7 +167,7 @@ export function App(props: { now?: () => number }) {
   const tick = setInterval(() => setClock((props.now ?? Date.now)()), TICK_MS);
   onCleanup(() => {
     clearInterval(tick);
-    for (const stop of [stopSelect, stopLive, stopView, stopGames]) void stop.then((unlisten) => unlisten());
+    for (const stop of [stopSelect, stopLive, stopView, stopGames, stopDuels]) void stop.then((unlisten) => unlisten());
   });
 
   const catalog = createMemo(() => fetchCatalog());
@@ -349,6 +358,9 @@ export function App(props: { now?: () => number }) {
       <Show when={!(view().kind === "now" && phase() === "home")}>
         <ReadyCheck phase={queue()} />
       </Show>
+      <Loading fallback={null}>
+        <DuelChallenge view={duels()} catalog={catalog()} now={props.now} />
+      </Loading>
       <main>
         <Errored fallback={(err) => <p class="error">Could not load data. {String(err())}</p>}>
           <Loading fallback={<div class="loading-bar" role="status" aria-label="Loading" />}>
@@ -449,6 +461,9 @@ export function App(props: { now?: () => number }) {
               </Match>
               <Match when={view().kind === "insights"}>
                 <InsightsPage catalog={catalog()} online={online()} />
+              </Match>
+              <Match when={view().kind === "duels"}>
+                <DuelsPage view={duels()} now={props.now} />
               </Match>
               <Match when={view().kind === "groups"}>
                 <GroupsPage catalog={catalog()} />

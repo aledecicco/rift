@@ -5,6 +5,7 @@ pub mod card;
 pub mod champ_select;
 pub mod client;
 pub mod director;
+pub mod duel;
 pub mod end_of_game;
 pub mod identity;
 pub mod import;

@@ -216,6 +216,34 @@ pub fn side(game: &Value, puuid: &str) -> Option<Side> {
     })
 }
 
+/// The player `puuid` and the enemy who played their role in `game`, as the client's match
+/// history answers one. `None` for a custom game, a game without roles, or when the history does
+/// not name the enemy.
+#[must_use]
+pub fn laners(game: &Value, puuid: &str) -> Option<(Sided, Sided)> {
+    let raw = RawSided::deserialize(game).ok()?;
+    if raw.game_type == "CUSTOM_GAME" || puuid.is_empty() {
+        return None;
+    }
+    let player = |p: &RawParticipant| {
+        raw.participant_identities.iter().find(|i| i.participant_id == p.participant_id).map(|i| &i.player)
+    };
+    let sided = |p: &RawParticipant| {
+        let player = player(p)?;
+        Some(Sided {
+            puuid: player.puuid.clone(),
+            name: player.game_name.clone(),
+            champion: ChampionId(p.champion_id),
+            role: role(&p.timeline),
+        })
+    };
+    let mine = raw.participants.iter().find(|p| player(p).is_some_and(|id| id.puuid == puuid))?;
+    let lane = role(&mine.timeline)?;
+    let theirs = raw.participants.iter().find(|p| p.team_id != mine.team_id && role(&p.timeline) == Some(lane))?;
+    let theirs = sided(theirs).filter(|s| !s.puuid.is_empty())?;
+    Some((sided(mine)?, theirs))
+}
+
 /// The ids of the games in a list the client answered.
 #[must_use]
 pub fn listed_ids(list: &Value) -> Vec<u64> {
@@ -620,6 +648,21 @@ mod tests {
         let mut custom = history();
         custom["gameType"] = "CUSTOM_GAME".into();
         assert_eq!(side(&custom, "puuid-caps"), None);
+    }
+
+    #[test]
+    fn finds_the_enemy_in_the_players_role() {
+        // Jinx on red played bottom; the Thresh across is a player the history does not name.
+        assert_eq!(laners(&history(), "puuid-rekkles"), None);
+        let mut named = history();
+        named["participantIdentities"][0] = identity(1, "puuid-support", "Support");
+        named["participants"][0]["timeline"] = json!({ "lane": "BOTTOM", "role": "DUO_CARRY" });
+        let (mine, theirs) = laners(&named, "puuid-rekkles").unwrap();
+        assert_eq!(
+            (mine.champion, theirs.champion, theirs.name.as_str()),
+            (ChampionId(222), ChampionId(412), "Support")
+        );
+        assert_eq!(laners(&history(), "puuid-caps"), None, "no enemy played mid");
     }
 
     #[tokio::test]

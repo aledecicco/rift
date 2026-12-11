@@ -721,7 +721,187 @@ pub struct Profile {
 }
 
 /// Paths the stats server serves. The desktop app builds its URLs from these.
+/// What ends a duel. `Classic` is the usual 1v1 rule: whichever of the three comes first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DuelRule {
+    FirstBlood,
+    HundredCs,
+    FirstTower,
+    Classic,
+}
+
+/// The champions a duel is played on, when the challenger sets them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChampionLock {
+    Free,
+    /// Both on the same champion.
+    Mirror {
+        champion: ChampionId,
+    },
+    Each {
+        challenger: ChampionId,
+        opponent: ChampionId,
+    },
+}
+
+/// What a duel is played to and with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelTerms {
+    pub rule: DuelRule,
+    pub champions: ChampionLock,
+    /// The runes both must wear, by id in any order; `None` leaves them free.
+    #[serde(default)]
+    pub runes: Option<Vec<u32>>,
+}
+
+impl DuelTerms {
+    /// What the duel queue plays: the classic rule, anything else free.
+    #[must_use]
+    pub const fn queue() -> Self {
+        Self { rule: DuelRule::Classic, champions: ChampionLock::Free, runes: None }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelPlayer {
+    pub puuid: String,
+    /// The game name of their Riot ID.
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DuelState {
+    /// Sent, not answered yet.
+    Pending,
+    /// To be played: the challenger makes the lobby.
+    Accepted,
+    Declined,
+    Cancelled,
+    /// Not answered in time.
+    Expired,
+    Finished,
+    /// Does not count: a lock broken, reports that differ, never played.
+    Void,
+}
+
+/// One duel between two players on Rift, from the challenge to its result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Duel {
+    pub id: String,
+    pub challenger: DuelPlayer,
+    pub opponent: DuelPlayer,
+    pub terms: DuelTerms,
+    pub state: DuelState,
+    /// Made by the duel queue, so it moves the ladder.
+    pub ranked: bool,
+    /// Unix time in seconds.
+    pub created_at: i64,
+    /// The winner's PUUID once finished.
+    pub winner: Option<String>,
+    /// Why it does not count, once void.
+    pub void_reason: Option<String>,
+    /// What the result did to each rating, challenger first; ranked duels only.
+    pub rating_change: Option<[i32; 2]>,
+}
+
+/// A challenge to send.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelChallenge {
+    /// The PUUID of the player challenged.
+    pub opponent: String,
+    pub terms: DuelTerms,
+}
+
+/// What one side's app saw end a duel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelReport {
+    /// The client's id of the game the duel was played in.
+    pub game_id: u64,
+    /// The winner's PUUID; `None` when the duel must not count, with why.
+    pub winner: Option<String>,
+    #[serde(default)]
+    pub void_reason: Option<String>,
+}
+
+/// Duels won and lost.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelRecord {
+    pub wins: u32,
+    pub losses: u32,
+}
+
+/// A player's place on the duel ladder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelStanding {
+    pub player: DuelPlayer,
+    pub rating: i32,
+    /// Ranked duels.
+    pub record: DuelRecord,
+    /// 1 for the top of the ladder; `None` before a first ranked duel.
+    pub rank: Option<u32>,
+}
+
+/// The player's record against one opponent, every duel counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelVersus {
+    pub opponent: DuelPlayer,
+    pub record: DuelRecord,
+    /// When they last duelled, in Unix seconds.
+    pub last_at: i64,
+}
+
+/// Everything about the signed-in player's duels, asked every few seconds: asking is also how
+/// the server knows the player is there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelHome {
+    /// Challenges waiting for the player's answer.
+    pub incoming: Vec<Duel>,
+    /// The player's own challenges not answered yet.
+    pub outgoing: Vec<Duel>,
+    /// The duel to play now.
+    pub active: Option<Duel>,
+    /// The latest duel that ended, for its result to be shown.
+    pub last: Option<Duel>,
+    /// Whether the player waits in the duel queue.
+    pub queued: bool,
+    pub standing: DuelStanding,
+    /// Every duel, ranked or not.
+    pub record: DuelRecord,
+    pub versus: Vec<DuelVersus>,
+}
+
+/// Whether a player can be challenged, and the signed-in player's record against them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelPresence {
+    /// Signed in to Rift at some point.
+    pub on_rift: bool,
+    /// Their app asked the server moments ago.
+    pub online: bool,
+    pub record: DuelRecord,
+}
+
+/// The top of the duel ladder, and the asking player's place on it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelLadder {
+    pub top: Vec<DuelStanding>,
+    pub me: Option<DuelStanding>,
+}
+
 pub mod routes {
+    /// With `Authorization: Bearer` and `region` in the query: GET the player's
+    /// [`DuelHome`](super::DuelHome); POST a [`DuelChallenge`](super::DuelChallenge). Under it,
+    /// `/{id}/accept`, `/{id}/decline`, `/{id}/cancel` and `/{id}/report` (a
+    /// [`DuelReport`](super::DuelReport)) answer the [`Duel`](super::Duel).
+    pub const DUELS: &str = "/v1/duels";
+    /// POST to wait in the duel queue, DELETE to leave it.
+    pub const DUEL_QUEUE: &str = "/v1/duels/queue";
+    /// The [`DuelLadder`](super::DuelLadder) of a `region`, the whole world's without one.
+    pub const DUEL_LADDER: &str = "/v1/duels/ladder";
+    /// A player's [`DuelPresence`](super::DuelPresence) by PUUID, e.g. `/v1/duels/players/<puuid>`.
+    pub const DUEL_PLAYERS: &str = "/v1/duels/players";
     pub const STATS: &str = "/v1/stats";
     /// Each champion's games and wins by day, oldest first. Takes `patch` and `rank` in the query.
     pub const DAYS: &str = "/v1/days";

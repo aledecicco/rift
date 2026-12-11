@@ -11,6 +11,11 @@ import type {
   ChampionDetail,
   ChampionId,
   ChampSelect,
+  Duel,
+  DuelLadder,
+  DuelTarget,
+  DuelTerms,
+  DuelView,
   GameRecord,
   Goal,
   GoalSummary,
@@ -67,6 +72,23 @@ export const fetchMatchDetail = (region: Region, riotId: string, matchId: string
 export const fetchPatchNotes = (patch?: string) => invoke<PatchNotes>("patch_notes", { patch: patch ?? null });
 /** What each champion gains the level its ultimate comes; champions that cannot be worked out are left out. */
 export const fetchLevelSix = (champions: ChampionId[]) => invoke<LevelSix[]>("level_six", { champions });
+/** What the app last saw of the player's duels; null when signed out or without the Rift server. */
+export const fetchDuelView = () => invoke<DuelView | null>("duel_view");
+/** Each look the app takes at the player's duels, every few seconds. */
+export const onDuels = (callback: (view: DuelView | null) => void) =>
+  listen<DuelView | null>("duels", (e) => callback(e.payload));
+export const duelChallenge = (opponent: string, terms: DuelTerms) =>
+  invoke<Duel>("duel_challenge", { opponent, terms });
+export const duelAnswer = (id: string, answer: "accept" | "decline" | "cancel") =>
+  invoke<Duel>("duel_answer", { id, answer });
+/** Waits in the duel queue, or leaves it. */
+export const duelQueue = (wait: boolean) => invoke<void>("duel_queue", { wait });
+export const fetchDuelLadder = (world: boolean) => invoke<DuelLadder>("duel_ladder", { world });
+/** Who the player can challenge after a game: the enemy in their role, when they are on Rift. */
+export const fetchDuelTarget = (gameId: number) => invoke<DuelTarget | null>("duel_target", { gameId });
+/** The runes of the page selected in the client, to set a duel to. */
+export const fetchDuelRunes = () => invoke<number[]>("duel_runes");
+
 /** The groups the player keeps queuing with, from their match history. */
 export const fetchGroups = () => invoke<Groups>("groups");
 /** Names a group; an empty name takes it away. */

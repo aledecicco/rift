@@ -101,6 +101,7 @@ impl Store {
     fn setup(conn: Connection) -> rusqlite::Result<Self> {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.execute_batch(SCHEMA)?;
+        conn.execute_batch(crate::duels::SCHEMA)?;
         // Databases from before game lengths were kept gain the column; their games have none.
         let has_seconds = conn.prepare("SELECT seconds FROM matches LIMIT 0").is_ok();
         if !has_seconds {
@@ -113,7 +114,7 @@ impl Store {
         Ok(Self(Mutex::new(conn)))
     }
 
-    fn with<T: Default>(&self, f: impl FnOnce(&mut Connection) -> rusqlite::Result<T>) -> T {
+    pub(crate) fn with<T: Default>(&self, f: impl FnOnce(&mut Connection) -> rusqlite::Result<T>) -> T {
         let Ok(mut conn) = self.0.lock() else { return T::default() };
         f(&mut conn).unwrap_or_else(|err| {
             tracing::error!(%err, "database");

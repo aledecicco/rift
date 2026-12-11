@@ -24,6 +24,11 @@ import type {
   ChampionSummary,
   ChampSelect,
   Death,
+  Duel,
+  DuelLadder,
+  DuelPlayer,
+  DuelTerms,
+  DuelView,
   GameRecord,
   GoalSummary,
   Groups,
@@ -56,6 +61,85 @@ type Phase = "home" | "draft" | "game" | "after";
 /** A repeatable pseudo-random number in [0, 1) for `n`. */
 /** Names the preview's player gave their groups. */
 const groupNames = new Map<string, string>([["mako+juniper+pidge+sol", "The Thursday five"]]);
+
+const DUEL_ME: DuelPlayer = { puuid: "preview-me", name: "Fennec" };
+const RIVAL: DuelPlayer = { puuid: "preview-mako", name: "Mako" };
+
+/**
+ * The player's duels in the preview, moved by what they click: `?duel=challenge` has one waiting
+ * for an answer, `?duel=active` one being played, `?duel=won` one just finished.
+ */
+function mockDuels(start: string | null, now: () => number) {
+  const duel = (over: Partial<Duel>): Duel => ({
+    id: "preview-duel",
+    challenger: RIVAL,
+    opponent: DUEL_ME,
+    terms: { rule: "FIRST_BLOOD", champions: { kind: "each", challenger: 238, opponent: 103 }, runes: null },
+    state: "pending",
+    ranked: false,
+    created_at: Math.floor(now() / 1000),
+    winner: null,
+    void_reason: null,
+    rating_change: null,
+    ...over,
+  });
+  let incoming: Duel[] = start === "challenge" ? [duel({})] : [];
+  let outgoing: Duel[] = [];
+  let active: Duel | null = start === "active" ? duel({ state: "accepted" }) : null;
+  const last: Duel | null =
+    start === "won" ? duel({ state: "finished", ranked: true, winner: DUEL_ME.puuid, rating_change: [-18, 18] }) : null;
+  let queued = false;
+  const view = (): DuelView => ({
+    me: DUEL_ME.puuid,
+    stage: active ? "picking" : null,
+    home: {
+      incoming,
+      outgoing,
+      active,
+      last,
+      queued,
+      standing: { player: DUEL_ME, rating: 1284, record: { wins: 9, losses: 5 }, rank: 212 },
+      record: { wins: 14, losses: 8 },
+      versus: [
+        { opponent: RIVAL, record: { wins: 2, losses: 1 }, last_at: 0 },
+        { opponent: { puuid: "preview-juniper", name: "Juniper" }, record: { wins: 3, losses: 3 }, last_at: 0 },
+        { opponent: { puuid: "preview-sol", name: "Sol" }, record: { wins: 0, losses: 2 }, last_at: 0 },
+      ],
+    },
+  });
+  const tell = () => void emit("duels", view());
+  return {
+    view,
+    answer(_id: string, answer: string) {
+      if (answer === "accept" && incoming[0]) active = { ...incoming[0], state: "accepted" };
+      incoming = [];
+      if (answer === "cancel") outgoing = [];
+      tell();
+    },
+    challenge(terms: DuelTerms) {
+      outgoing = [duel({ id: "preview-sent", challenger: DUEL_ME, opponent: RIVAL, terms })];
+      tell();
+    },
+    queue(wait: boolean) {
+      queued = wait;
+      tell();
+    },
+  };
+}
+
+function duelLadder(world: boolean): DuelLadder {
+  const names = ["Pidge", "Sol", "Juniper", "Mako", "Wren", "Tamsin", "Okapi", "Linnet"];
+  const top = names.map((name, i) => ({
+    player: { puuid: `preview-${name.toLowerCase()}`, name },
+    rating: (world ? 1912 : 1740) - i * 37,
+    record: { wins: 60 - i * 4, losses: 21 + i * 2 },
+    rank: i + 1,
+  }));
+  return {
+    top,
+    me: { player: DUEL_ME, rating: 1284, record: { wins: 9, losses: 5 }, rank: world ? 3120 : 212 },
+  };
+}
 
 /** Three groups of made-up friends: a five, the trio inside it, and a duo. */
 function groups(catalog: Catalog, now: number, names: Map<string, string>): Groups {
@@ -1129,6 +1213,7 @@ export async function installPreview() {
   const { catalog } = await loadCatalog();
   // The Rift server answers, with stats, boards and the games put on them, unless `?online=0`.
   const online = params.get("online") !== "0";
+  const duels = mockDuels(params.get("duel"), () => Date.now());
   const withTeams = (records: GameRecord[]) =>
     records.map((r) => {
       const teams = recordedTeams(r, catalog, now);
@@ -1301,6 +1386,28 @@ export async function installPreview() {
           return online
             ? { available: true, games: timelines(catalog, records), missing: 1 }
             : { available: false, games: [], missing: 0 };
+        case "duel_view":
+          return duels.view();
+        case "duel_answer":
+          duels.answer(String(a.id), String(a.answer));
+          return null;
+        case "duel_challenge":
+          duels.challenge(a.terms as DuelTerms);
+          return null;
+        case "duel_queue":
+          duels.queue(Boolean(a.wait));
+          return null;
+        case "duel_ladder":
+          return duelLadder(Boolean(a.world));
+        case "duel_target":
+          return {
+            player: RIVAL,
+            champion: 238,
+            mine: 64,
+            presence: { on_rift: true, online: true, record: { wins: 2, losses: 1 } },
+          };
+        case "duel_runes":
+          return [8112, 8139, 8138, 8135, 8226, 8210, 5008, 5008, 5011];
         case "groups":
           return groups(catalog, now, groupNames);
         case "name_group":
