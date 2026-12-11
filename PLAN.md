@@ -1,5 +1,7 @@
 # Rift: data sources, compliance, and build plan
 
+> **History.** This is the plan Rift started from on 2026-12-04, kept for its notes on data sources and Riot's policies. Parts of it are out of date. [PRODUCT.md](PRODUCT.md) says what Rift does today, and [docs/riot-application.md](docs/riot-application.md) what Riot is asked to approve.
+
 Goal: a League of Legends companion app (builds, winrates, champ select, loading screen, auto-import, overlays, profiles) that stays within Riot's developer policies.
 
 Policy pages read on 2026-12-04: [General policies](https://developer.riotgames.com/policies/general) (updated 2025-05-29) and the [LoL docs and game policy](https://developer.riotgames.com/docs/lol#game-policy). Lines marked *inferred* are my reading of industry practice, not policy text. Confirm them with Riot before you ship.
