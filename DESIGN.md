@@ -508,6 +508,9 @@ A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a che
 ### Groups
 A page of Bar panels, one a group, at most 760px wide. Each has an h3 with the group's name (or "With" and its members) beside a default button to name it, which turns the heading into a text field and Save; a record line in Paper with tabular figures, its run after it in Dim; then a table as the clock's: player, role, and what they play as 24px portraits with the name and won–lost in Dim. Below, an h4 in the table head's caps over the lineups played more than once (24px portraits, names and won–lost in Dim), then one Paper line of each member's best pick, the composition reading after it in Dim. No colour marks a win or a loss.
 
+### Story Cut
+The one place Rift draws outside its window: a 1080 by 1920 video frame. The game fills it; a Ground shade rises over the bottom third; on it, the play in Live red Saira 64px caps, the champion in Paper Saira 132px caps, and the score bug's red block with RIFT in Paper below. 72px side margins. Nothing else is drawn: no stats, no border.
+
 ### Navigation
 The score bug is the only navigation. Tabs scroll horizontally when they overflow, with no scrollbar, and narrow their padding to 10px below 1180px.
 

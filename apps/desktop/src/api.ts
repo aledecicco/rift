@@ -184,6 +184,16 @@ export type ArtKind = "splash" | "loading" | "tiles";
 export const championArt = (kind: ArtKind, slug: string, skin: number | null = null) =>
   `${DDRAGON}/img/champion/${kind}/${slug}_${skin ?? 0}.jpg`;
 
+/** The player's kills in each clip of a game, in the order the clips are filmed. */
+export const fetchClipKills = (gameId: number) => invoke<number[]>("clip_kills", { gameId });
+/** One of the clips Rift filmed, as a video. */
+export const readClip = async (path: string) => new Blob([await invoke<ArrayBuffer>("read_clip", { path })]);
+/** Saves the upright cut of the clip at `clip` beside it and answers where. */
+export const saveStory = async (clip: string, extension: string, video: Blob) =>
+  invoke<string>("save_story", new Uint8Array(await video.arrayBuffer()), {
+    headers: { clip: encodeURIComponent(clip), extension },
+  });
+
 const ABILITY_CLIPS = "https://lol.dyn.riotcdn.net/x/videos/champion-abilities";
 /**
  * Riot's clip of one ability (P, Q, W, E or R), as Riot's own champion pages play it: the video, or its still.
