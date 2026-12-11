@@ -45,6 +45,8 @@ pub enum Error {
     Download,
     #[error("the replay's API did not answer")]
     NoApi,
+    #[error("the game started with its replay API off; close the replay and try again")]
+    ApiOff,
     #[error("the replay did not move to the moment")]
     Seek,
 }
@@ -94,9 +96,42 @@ pub async fn current_game_id(rest: &Rest) -> Result<Option<u64>, crate::import::
     Ok(Some(session.game_data.game_id).filter(|&id| id > 0))
 }
 
+/// Turns the game's Replay API on through the client's own game settings, which the client
+/// writes to `game.cfg` as a game or replay starts: a line added to the file alone can be
+/// written over by the client. Best effort: the file is edited as well.
+pub async fn enable_api(rest: &Rest) -> bool {
+    rest.request(reqwest::Method::PATCH, "/lol-game-settings/v1/game-settings")
+        .json(&json!({ "General": { "EnableReplayApi": true } }))
+        .send()
+        .await
+        .is_ok_and(|r| r.status().is_success())
+}
+
+/// Has the client file the replay of a game its replays have not heard of, as its match history
+/// does when it shows the game, from what the history says about it. Best effort.
+async fn file(rest: &Rest, game_id: u64) {
+    let Ok(Some(game)) = crate::match_history::game(rest, game_id).await else { return };
+    let number = |key: &str| game.get(key).and_then(serde_json::Value::as_u64).unwrap_or(0);
+    let text = |key: &str| game.get(key).and_then(serde_json::Value::as_str).unwrap_or_default().to_owned();
+    let body = json!({
+        "gameVersion": text("gameVersion"),
+        "gameType": text("gameType"),
+        "queueId": number("queueId"),
+        "gameEnd": number("gameCreation") + number("gameDuration") * 1000,
+    });
+    let _ = rest
+        .request(reqwest::Method::POST, &format!("/lol-replays/v1/metadata/{game_id}/create"))
+        .json(&body)
+        .send()
+        .await;
+}
+
 /// The client's state for the replay of `game_id`, such as `watch` or `download`. `None` for a
 /// game it has never heard of.
-async fn state(rest: &Rest, game_id: u64) -> Result<Option<String>, Error> {
+///
+/// # Errors
+/// When the client cannot be reached.
+pub async fn state(rest: &Rest, game_id: u64) -> Result<Option<String>, Error> {
     let response = rest.request(reqwest::Method::GET, &format!("/lol-replays/v1/metadata/{game_id}")).send().await?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
@@ -121,8 +156,15 @@ async fn act(rest: &Rest, game_id: u64, action: &str) -> Result<(), Error> {
 pub async fn open(rest: &Rest, game_id: u64, wait: Wait, downloading: impl FnOnce()) -> Result<Opened, Error> {
     let deadline = tokio::time::Instant::now() + wait.up_to;
     let mut downloading = Some(downloading);
+    let mut filed = false;
     loop {
         match state(rest, game_id).await?.as_deref() {
+            // The client's replays know only the games its match history has shown.
+            None if !filed => {
+                filed = true;
+                file(rest, game_id).await;
+                continue;
+            }
             Some("watch") => {
                 act(rest, game_id, "watch").await?;
                 return Ok(Opened::Watching);
@@ -156,24 +198,34 @@ async fn playback(http: &reqwest::Client, base_url: &str) -> Result<Playback, re
 pub async fn seek(http: &reqwest::Client, base_url: &str, seconds: u32, wait: Wait) -> Result<(), Error> {
     let target = f64::from(seconds);
     let deadline = tokio::time::Instant::now() + wait.up_to;
-    let mut answered = false;
+    let (mut answered, mut off) = (false, false);
     loop {
-        if let Ok(now) = playback(http, base_url).await {
-            answered = true;
-            if (target - 2.0..target + ARRIVED).contains(&now.time) {
-                return Ok(());
-            }
-            if !now.seeking {
-                // A move the replay refuses is asked again next time round.
-                let _ = http
-                    .post(format!("{base_url}/playback"))
-                    .json(&json!({ "time": seconds, "paused": false }))
-                    .send()
-                    .await;
+        match playback(http, base_url).await {
+            // The game answers on the port but has no replay API: it was off when the game started.
+            Err(e) if e.status() == Some(reqwest::StatusCode::NOT_FOUND) => off = true,
+            Err(_) => {}
+            Ok(now) => {
+                answered = true;
+                if (target - 2.0..target + ARRIVED).contains(&now.time) {
+                    return Ok(());
+                }
+                if !now.seeking {
+                    // A move the replay refuses is asked again next time round.
+                    let _ = http
+                        .post(format!("{base_url}/playback"))
+                        .json(&json!({ "time": seconds, "paused": false }))
+                        .send()
+                        .await;
+                }
             }
         }
         if tokio::time::Instant::now() >= deadline {
-            return Err(if answered { Error::Seek } else { Error::NoApi });
+            return Err(match (answered, off) {
+                (true, _) => Error::Seek,
+                // The game answered on its port all along, but never as a replay with an API.
+                (false, true) => Error::ApiOff,
+                (false, false) => Error::NoApi,
+            });
         }
         tokio::time::sleep(wait.every).await;
     }
@@ -251,6 +303,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn files_a_replay_the_client_has_not_heard_of_then_opens_it() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/lol-replays/v1/metadata/42"))
+            .respond_with(ResponseTemplate::new(404))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/lol-replays/v1/metadata/42"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "gameId": 42, "state": "watch" })))
+            .mount(&server)
+            .await;
+        Mock::given(path("/lol-match-history/v1/games/42"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "gameId": 42, "gameVersion": "16.24.1", "gameType": "MATCHED_GAME", "queueId": 420,
+                "gameCreation": 1_000_000, "gameDuration": 1_800
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST")).respond_with(ResponseTemplate::new(204)).mount(&server).await;
+        let rest = Rest::new(server.uri(), "Basic x".into()).unwrap();
+
+        assert_eq!(open(&rest, 42, QUICK, || {}).await.unwrap(), Opened::Watching);
+        assert_eq!(posted(&server).await, ["/lol-replays/v1/metadata/42/create", "/lol-replays/v1/rofls/42/watch"]);
+        let requests = server.received_requests().await.unwrap();
+        let filed = requests.iter().find(|r| r.url.path().ends_with("/create")).unwrap();
+        assert_eq!(
+            filed.body_json::<serde_json::Value>().unwrap(),
+            json!({ "gameVersion": "16.24.1", "gameType": "MATCHED_GAME", "queueId": 420, "gameEnd": 2_800_000 })
+        );
+    }
+
+    #[tokio::test]
+    async fn turns_the_replay_api_on_in_the_clients_game_settings() {
+        let server = MockServer::start().await;
+        Mock::given(method("PATCH"))
+            .and(path("/lol-game-settings/v1/game-settings"))
+            .and(body_json(json!({ "General": { "EnableReplayApi": true } })))
+            .respond_with(ResponseTemplate::new(200))
+            .mount(&server)
+            .await;
+        assert!(enable_api(&Rest::new(server.uri(), "Basic x".into()).unwrap()).await);
+        assert!(!enable_api(&Rest::new("http://127.0.0.1:9".into(), "Basic x".into()).unwrap()).await);
+    }
+
+    #[tokio::test]
     async fn gives_up_on_a_download_that_never_ends() {
         let (_server, rest) = client(&["downloading"]).await;
         assert!(matches!(open(&rest, 42, QUICK, || {}).await, Err(Error::Download)));
@@ -312,7 +411,9 @@ mod tests {
     async fn says_whether_the_api_or_the_move_failed() {
         let off = replay(&[None]).await;
         let failed = seek(&reqwest::Client::new(), &format!("{}/replay", off.uri()), 405, QUICK).await;
-        assert!(matches!(failed, Err(Error::NoApi)), "{failed:?}");
+        assert!(matches!(failed, Err(Error::ApiOff)), "{failed:?}");
+        let closed = seek(&reqwest::Client::new(), "http://127.0.0.1:9/replay", 405, QUICK).await;
+        assert!(matches!(closed, Err(Error::NoApi)), "{closed:?}");
 
         let stuck = replay(&[Some(12.0)]).await;
         let failed = seek(&reqwest::Client::new(), &format!("{}/replay", stuck.uri()), 405, QUICK).await;
