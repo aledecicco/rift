@@ -21,10 +21,11 @@ const LINEUPS: usize = 3;
 /// Champions listed for each member.
 const CHAMPIONS: usize = 5;
 
-/// Every game the app has read a side of, and the names the player gave their groups.
+/// Every game the app has read a side of for one account, and the names the player gave their
+/// groups there.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Book {
-    /// Whose games these are. Another account signing in starts a fresh book.
+    /// Whose games these are, by PUUID.
     owner: String,
     games: BTreeMap<u64, Side>,
     /// By a group's key.
@@ -98,11 +99,26 @@ pub struct Groups {
     pub alone: Record,
 }
 
-impl Book {
-    /// A missing or unreadable file starts a fresh book.
+/// Each account's book, by PUUID. No account reads another's, and each keeps its own while
+/// another plays.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+struct Shelf {
+    books: BTreeMap<String, Book>,
+}
+
+impl Shelf {
+    /// A missing or unreadable file starts a fresh books. A file from before each account had its
+    /// own book holds one book, which stays its owner's.
     #[must_use]
     pub fn load(path: &Path) -> Self {
-        std::fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+        let Ok(bytes) = std::fs::read(path) else { return Self::default() };
+        if let Ok(books) = serde_json::from_slice(&bytes) {
+            return books;
+        }
+        match serde_json::from_slice::<Book>(&bytes) {
+            Ok(book) if !book.owner.is_empty() => Self { books: BTreeMap::from([(book.owner.clone(), book)]) },
+            _ => Self::default(),
+        }
     }
 
     /// # Errors
@@ -118,6 +134,13 @@ impl Book {
         std::fs::rename(partial, path)
     }
 
+    /// The book of the account `puuid`, started when it has none.
+    fn of(&mut self, puuid: &str) -> &mut Book {
+        self.books.entry(puuid.to_owned()).or_insert_with(|| Book { owner: puuid.to_owned(), ..Book::default() })
+    }
+}
+
+impl Book {
     /// Games that counted, oldest first.
     fn counted(&self) -> Vec<&Side> {
         let mut games: Vec<&Side> = self.games.values().filter(|g| !g.remake).collect();
@@ -220,39 +243,41 @@ fn member<'a>(me: bool, lines: impl Iterator<Item = (&'a Sided, bool)>) -> Membe
     Member { name, me, role: roles.into_iter().max_by_key(|(_, games)| *games).map(|(role, _)| role), champions }
 }
 
-/// The book on disk.
+/// The books on disk.
 #[derive(Debug)]
 pub struct Store {
     path: PathBuf,
-    book: Mutex<Book>,
+    book: Mutex<Shelf>,
 }
 
 impl Store {
     #[must_use]
     pub fn open(path: PathBuf) -> Self {
-        Self { book: Mutex::new(Book::load(&path)), path }
+        Self { book: Mutex::new(Shelf::load(&path)), path }
     }
 
-    fn book(&self) -> std::sync::MutexGuard<'_, Book> {
+    fn book(&self) -> std::sync::MutexGuard<'_, Shelf> {
         self.book.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// The groups of the account `puuid`.
     #[must_use]
-    pub fn groups(&self) -> Groups {
-        self.book().groups()
+    pub fn groups(&self, puuid: &str) -> Groups {
+        self.book().books.get(puuid).map_or_default(Book::groups)
     }
 
-    /// Names the group `key`; an empty name takes its name away.
+    /// Names the group `key` of the account `puuid`; an empty name takes its name away.
     ///
     /// # Errors
-    /// When the book cannot be saved.
-    pub fn name(&self, key: &str, name: &str) -> std::io::Result<()> {
-        let mut book = self.book();
+    /// When the books cannot be saved.
+    pub fn name(&self, puuid: &str, key: &str, name: &str) -> std::io::Result<()> {
+        let mut books = self.book();
+        let book = books.of(puuid);
         match name.trim() {
             "" => book.names.remove(key),
             name => book.names.insert(key.to_owned(), name.to_owned()),
         };
-        book.save(&self.path)
+        books.save(&self.path)
     }
 
     /// Reads the games the client lists for `puuid` that the book does not hold yet. A game the
@@ -260,10 +285,8 @@ impl Store {
     pub async fn refresh(&self, rest: &Rest, puuid: &str) {
         let Ok(list) = match_history::latest(rest).await else { return };
         let missing: Vec<u64> = {
-            let mut book = self.book();
-            if book.owner != puuid {
-                *book = Book { owner: puuid.to_owned(), ..Book::default() };
-            }
+            let mut books = self.book();
+            let book = books.of(puuid);
             match_history::listed_ids(&list).into_iter().filter(|id| !book.games.contains_key(id)).collect()
         };
         let mut read = Vec::new();
@@ -277,9 +300,9 @@ impl Store {
         if read.is_empty() {
             return;
         }
-        let mut book = self.book();
-        book.games.extend(read.into_iter().map(|side| (side.game_id, side)));
-        if let Err(e) = book.save(&self.path) {
+        let mut books = self.book();
+        books.of(puuid).games.extend(read.into_iter().map(|side| (side.game_id, side)));
+        if let Err(e) = books.save(&self.path) {
             eprintln!("could not save the groups: {e}");
         }
     }
@@ -405,23 +428,29 @@ mod tests {
         store.refresh(&rest, "me").await;
         // A second look asks only for the game the client did not answer.
         store.refresh(&rest, "me").await;
-        let found = store.groups();
+        let found = store.groups("me");
         assert_eq!((found.groups.len(), found.groups[0].record), (1, Record { games: 3, wins: 3 }));
         assert_eq!(found.groups[0].members[1].name, "Ana");
 
-        store.name("ana", " Thursdays ").unwrap();
+        store.name("me", "ana", " Thursdays ").unwrap();
         let reopened = Store::open(book_path(dir.path()));
-        assert_eq!(reopened.groups().groups[0].name.as_deref(), Some("Thursdays"));
-        reopened.name("ana", "").unwrap();
-        assert_eq!(reopened.groups().groups[0].name, None);
+        assert_eq!(reopened.groups("me").groups[0].name.as_deref(), Some("Thursdays"));
 
-        // Another account's games are not this one's.
+        // Another account's games are not this one's, and the first keeps its own meanwhile.
         let other = MockServer::start().await;
         Mock::given(path("/lol-match-history/v1/products/lol/current-summoner/matches"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "games": { "games": [] } })))
             .mount(&other)
             .await;
         reopened.refresh(&Rest::new(other.uri(), "Basic x".into()).unwrap(), "someone-else").await;
-        assert_eq!(reopened.groups(), Groups::default());
+        assert_eq!(reopened.groups("someone-else"), Groups::default());
+        assert_eq!(reopened.groups("me").groups[0].name.as_deref(), Some("Thursdays"));
+        reopened.name("me", "ana", "").unwrap();
+        assert_eq!(reopened.groups("me").groups[0].name, None);
+
+        // A file from before each account had its own book stays its owner's.
+        let before = book_path(dir.path()).with_file_name("before.json");
+        std::fs::write(&before, r#"{"owner":"me","games":{},"names":{"ana":"Thursdays"}}"#).unwrap();
+        assert_eq!(Shelf::load(&before).books["me"].names["ana"], "Thursdays");
     }
 }

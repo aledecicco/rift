@@ -1,6 +1,7 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { acceptMatch, declineMatch, play, queuePhase, stopQueue } from "./api";
 import { Icon, LaneIcon } from "./icons";
+import { readOwn, writeOwn } from "./own";
 import { mainRoles } from "./pool";
 import { ROLE_LABEL } from "./tier";
 import { type Form, line, sessionForm } from "./tilt";
@@ -14,7 +15,7 @@ const FORM_TEXT: Record<Form, string> = { fresh: "Fresh", steady: "Steady", tire
 /** The two roles the player last queued for from Rift, if any. */
 function savedRoles(): [Role, Role] | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(ROLES_KEY) ?? "null");
+    const saved = JSON.parse(readOwn(ROLES_KEY) ?? "null");
     if (Array.isArray(saved) && saved.length === 2 && saved.every((r) => ROLES.includes(r)))
       return saved as [Role, Role];
   } catch {
@@ -45,7 +46,9 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
   const timer = setInterval(() => void refresh(), props.pollMs ?? 2000);
   onCleanup(() => clearInterval(timer));
 
-  const [saved, setSaved] = createSignal(savedRoles());
+  // Read again after each pick, and when the client shows another account.
+  const [picks, setPicks] = createSignal(0);
+  const saved = () => (picks(), savedRoles());
   /** The player's own choice once they made one; their main roles until then. */
   const roles = () => saved() ?? detected(props.games);
   /** Puts `role` in slot `i`; a role already in the other slot trades places with it. */
@@ -54,8 +57,8 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
     const other = i === 0 ? 1 : 0;
     if (next[other] === role) next[other] = next[i];
     next[i] = role;
-    setSaved(next);
-    localStorage.setItem(ROLES_KEY, JSON.stringify(next));
+    writeOwn(ROLES_KEY, JSON.stringify(next));
+    setPicks((n) => n + 1);
   };
 
   const act = async () => {

@@ -1,6 +1,7 @@
 //! Focus goals: one goal the player picks before the game, tracked live from their own stats and
 //! kept across games. Only the local player's own visible numbers are read.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lcu::live::LiveGame;
@@ -114,18 +115,53 @@ const fn met(yes: bool) -> State {
     if yes { State::Met } else { State::Missed }
 }
 
-/// The goal and its past results, saved as JSON in the app's data folder.
+/// One account's goal and its past results.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct GoalBook {
     pub goal: Option<Goal>,
     pub results: Vec<GoalResult>,
 }
 
-impl GoalBook {
-    /// A missing or unreadable file starts a fresh book.
+/// Each account's book, saved as JSON in the app's data folder. No account reads another's.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct GoalShelf {
+    /// The book kept before Rift knew whose it was, as the file held it then. The first account
+    /// the client shows takes it.
+    #[serde(flatten)]
+    unowned: GoalBook,
+    /// By PUUID.
+    #[serde(default)]
+    accounts: BTreeMap<String, GoalBook>,
+}
+
+impl GoalShelf {
+    /// A missing or unreadable file starts a fresh shelf.
     #[must_use]
     pub fn load(path: &Path) -> Self {
         std::fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+    }
+
+    /// The book of the account `owner`: empty for an account that has set no goal. Before the
+    /// client has shown a player, and for the first one it shows, the book without an account.
+    #[must_use]
+    pub fn of(&self, owner: Option<&str>) -> &GoalBook {
+        static EMPTY: GoalBook = GoalBook { goal: None, results: Vec::new() };
+        match owner.map(|owner| self.accounts.get(owner)) {
+            None => &self.unowned,
+            Some(Some(book)) => book,
+            Some(None) if self.accounts.is_empty() => &self.unowned,
+            Some(None) => &EMPTY,
+        }
+    }
+
+    /// The book of the account `owner` to write in. The first account takes the book kept
+    /// without one.
+    pub fn of_mut(&mut self, owner: Option<&str>) -> &mut GoalBook {
+        let Some(owner) = owner else { return &mut self.unowned };
+        if self.accounts.is_empty() {
+            self.accounts.insert(owner.to_owned(), std::mem::take(&mut self.unowned));
+        }
+        self.accounts.entry(owner.to_owned()).or_default()
     }
 
     /// # Errors
@@ -140,7 +176,9 @@ impl GoalBook {
         std::fs::write(&partial, json)?;
         std::fs::rename(partial, path)
     }
+}
 
+impl GoalBook {
     pub fn record(&mut self, result: GoalResult) {
         self.results.push(result);
         let excess = self.results.len().saturating_sub(HISTORY);
@@ -250,24 +288,47 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rift-goals-{}", std::process::id()));
         let path = book_path(&dir);
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(GoalBook::load(&path), GoalBook::default(), "no file yet");
+        assert_eq!(GoalShelf::load(&path), GoalShelf::default(), "no file yet");
 
         let goal = Goal::CsAtTen { target: 70 };
-        let mut book = GoalBook { goal: Some(goal), results: Vec::new() };
+        let mut shelf = GoalShelf::default();
+        let book = shelf.of_mut(None);
+        book.goal = Some(goal);
         for met in [true, false, true, true] {
             book.record(GoalResult { goal, value: 70.0, met });
         }
         assert_eq!(book.streak(), 2);
-        book.save(&path).unwrap();
-        assert_eq!(GoalBook::load(&path), book);
+        shelf.save(&path).unwrap();
+        assert_eq!(GoalShelf::load(&path), shelf);
 
+        let book = shelf.of_mut(None);
         for _ in 0..60 {
             book.record(GoalResult { goal, value: 70.0, met: true });
         }
         assert_eq!(book.results.len(), HISTORY);
 
         std::fs::write(&path, "not json").unwrap();
-        assert_eq!(GoalBook::load(&path), GoalBook::default(), "a broken file starts over");
+        assert_eq!(GoalShelf::load(&path), GoalShelf::default(), "a broken file starts over");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn each_account_keeps_its_own_goal_and_the_first_takes_the_one_kept_before_accounts() {
+        let goal = Goal::CsAtTen { target: 70 };
+        // The file as Rift wrote it before goals had an account.
+        let before = serde_json::json!({ "goal": goal, "results": [{ "goal": goal, "value": 72.0, "met": true }] });
+        let mut shelf: GoalShelf = serde_json::from_value(before).unwrap();
+        assert_eq!(shelf.of(None).streak(), 1);
+        assert_eq!(shelf.of(Some("me")).goal, Some(goal), "the only player here so far");
+
+        shelf.of_mut(Some("me")).record(GoalResult { goal, value: 75.0, met: true });
+        assert_eq!(shelf.of(Some("me")).streak(), 2);
+        assert_eq!(shelf.of(Some("someone")), &GoalBook::default(), "another account starts with no goal");
+
+        shelf.of_mut(Some("someone")).goal = Some(Goal::Deaths { max: 3 });
+        assert_eq!(shelf.of(Some("me")).goal, Some(goal));
+        assert_eq!(shelf.of(Some("someone")).goal, Some(Goal::Deaths { max: 3 }));
+        let kept: GoalShelf = serde_json::from_value(serde_json::to_value(&shelf).unwrap()).unwrap();
+        assert_eq!(kept, shelf);
     }
 }

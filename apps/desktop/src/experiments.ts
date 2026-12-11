@@ -1,3 +1,4 @@
+import { readOwn, writeOwn } from "./own";
 import type { Ability, BuildView, ChampionId, OwnGame, PlayerTimeline, Role } from "./types";
 
 const STORE_KEY = "rift.experiments";
@@ -127,11 +128,11 @@ export function fromBuild(champion: ChampionId, build: BuildView, now: number): 
 
 export function loadExperiments(): Experiment[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "[]");
+    const saved = JSON.parse(readOwn(STORE_KEY) ?? "[]");
     return Array.isArray(saved) ? saved : [];
   } catch {
     return [];
   }
 }
 
-export const saveExperiments = (all: Experiment[]) => localStorage.setItem(STORE_KEY, JSON.stringify(all));
+export const saveExperiments = (all: Experiment[]) => writeOwn(STORE_KEY, JSON.stringify(all));

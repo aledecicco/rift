@@ -997,6 +997,8 @@ export type Submitted =
 
 /** The player as the local client shows them, or as it last did while it is closed. */
 export interface Me {
+  /** Riot's id for the account; what Rift keeps for the player is kept under it. */
+  puuid?: string;
   riot_id: RiotId;
   level: number;
   profile_icon: number;

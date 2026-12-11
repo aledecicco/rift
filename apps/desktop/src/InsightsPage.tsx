@@ -264,11 +264,13 @@ function Experiments(props: {
   icon: (id: ChampionId) => string;
   now: () => number;
 }) {
-  const [all, setAll] = createSignal(loadExperiments());
+  // Read again after each change, and when the client shows another account.
+  const [changes, setChanges] = createSignal(0);
+  const all = () => (changes(), loadExperiments());
   const [error, setError] = createSignal("");
   const update = (next: Experiment[]) => {
     saveExperiments(next);
-    setAll(next);
+    setChanges((n) => n + 1);
   };
   const played = () => {
     const seen = new Map<string, { champion: ChampionId; role: Role }>();
