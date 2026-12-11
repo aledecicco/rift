@@ -1,85 +1,194 @@
 # Riot production key application
 
-A draft for the Developer Portal's product registration. Copy the sections into the form. Anything in brackets is yours to fill in before you submit.
+A draft for the Developer Portal's product registration ("Register Product", large-scale product, League of Legends). Copy each section into the form's matching field, or attach this page. Anything in [brackets] is yours to fill in before you submit. [riot-readiness.md](riot-readiness.md) lists what to finish first.
 
-## Product name
+Riot asks two things of an application: is the use case approved, and does the developer show they will deliver it. Sections 1 to 4 answer the first, sections 5 to 9 the second.
 
-Rift
+## 1. At a glance
 
-## Product description
+| | |
+|---|---|
+| Product name | Rift |
+| What it is | A free, open-source League of Legends companion app for Windows |
+| Key requested | Production, Standard APIs. No Tournaments API. Riot Sign On later (section 4) |
+| Price | Free. No ads, no paid tier, no in-app purchases |
+| Website | [the site's URL] |
+| Source | [github.com/aledecicco/rift](https://github.com/aledecicco/rift), AGPL-3.0 |
+| Download | [github.com/aledecicco/rift/releases](https://github.com/aledecicco/rift/releases) |
+| Region at launch | [one region, such as EUW1] |
+| Contact | [your email] |
 
-Rift is a free, open-source League of Legends companion app for Windows (AGPL-3.0, [github.com/aledecicco/rift](https://github.com/aledecicco/rift)). It has:
+## 2. Product description
 
-- **Champion pages:** abilities and descriptions from Data Dragon, plus the most common runes, spells, skill order and items, with win, pick and ban rates per role and rank.
-- **Champ select:** shows the picks and bans the client already shows. The player can import a build's runes, spells and item set with one click. Nothing is imported without a click.
-- **Loading screen:** rank and recent results for players whose names the loading screen shows. Hidden players are never looked up.
-- **In-game overlay:** a separate always-on-top window that does not inject into the game. It shows the pre-game build path with finished items checked off, the next item's recipe parts with their price and which of them the player's gold covers, the skill order chart with the current level highlighted, the player's own CS per minute, CS against the usual for the champion and role, and vision score against their own usual from their recorded games. It repeats two things the Tab scoreboard shows of the lane opponent: their level while it is above the player's, and a legendary item they just finished, for 20 seconds. While the player is dead, it shows the respawn countdown and what surrounded the death, from the kill feed and the scoreboard: the killer's champion, how many enemies took part, the killer's level against the player's, and the gold the player carried unspent.
-- **Live screen:** while a game runs, the app's own window (which players keep on a second monitor) shows the game as the player sees it, once a second, from the same Live Client Data API reading as the overlay: the player's K / D / A, CS, vision score, level and gold earned (their gold in hand and the shop price of the items they hold, plus each rise of the two); their CS and gold against the usual for the champion and role this patch; a timeline of the kill feed's lines that involve the player (their kills, assists and deaths) and the objectives either team took (dragons, the Herald, Baron, voidgrubs, towers, inhibitors), with the items the player finished; their deaths with the killer, the enemies on the kill, the levels and their unspent gold; the badges the game has proven; and the build path with when each item came. Nothing on it is computed about anything the game hides: no enemy gold, positions, timers or cooldowns.
-- **Profiles:** rank and recent match history, looked up by Riot ID.
-- **Play button:** joins the queue through the client's own lobby endpoints, the same as the client's button. Around it, the player's own record in their current situation (a losing streak, a long session, late at night) is read as session form: fresh, steady or tired. It reports only what the player's past games show. It never predicts the next game.
-- **Your games and Insights:** the player's own games, read minute by minute from match-v5 timelines. They show what early numbers go with the player's wins, recurring mistakes, where leads slipped, and build experiments the player runs on themselves. Each links to the moment in the client's replay.
-- **Jungle clear timer:** times the player's own first clear camp by camp from their gold in the Live Client Data API, and compares it with their fastest. Once that clear is over, it shows when those camps come back, from Riot's respawn times. The clear stays on the player's computer.
-- **Boards:** global boards per role, such as jungle CS by 10 minutes or vision score per minute for supports. A player sends only which of their ranked games to add. The server reads every number from match-v5's own challenges for that game, so the boards hold nothing Rift estimated and nothing a player typed. The jungle boards include the fastest level 4 reached on monsters alone, read from the timeline's level-up event, exact to the millisecond, and only when the timeline shows no kill, assist or death before it and no minion CS in its frames up to it. Boards can be narrowed to one champion.
-- **Badges:** rare things a player did in a game, such as a pentakill or living through a fight on single-digit health, read from match-v5's challenges and participant stats. A few that the game's own scoreboard and kill feed already show the player (a pentakill, no deaths, a stolen epic monster, a solo Baron, a comeback) are also read on the player's computer from the Live Client Data API, so a game shows them before Riot has it. Each of the player's games shows its badges, with how often they earned each one and their runs of games in a row. A badge board ranks who earned each one most often, in games put on the boards.
-- **Sign in with Riot:** optional, through Riot Sign On. Signed-in players' Riot IDs show next to their places on the boards, and leave them when they sign out. Rift's server uses Riot's tokens once to read the account, then discards them. It keeps the PUUID, the Riot ID, and a hash of its own session token.
-- **Highlight clips:** films the player's kill streaks from a replay through the game's Replay API. The kill moments are the player's own, from the kill, multikill and ace events the Live Client Data API announces during the game, or from the game's match-v5 timeline when the server has it. The camera follows the player, or closes in on where the timeline places the kill, and the slow motion is scripted. The recording is saved to the player's Videos folder.
-- **Replays:** "Watch from" on a death or a lost lead, and "Make highlight clips", each take one click. The client's own replay endpoints download the replay when needed and open it, and the Replay API jumps to the moment or films it. League ships the Replay API off, and Riot's docs turn it on with `EnableReplayApi=1` under `[General]` in the game's `Config/game.cfg` ([Replay API](https://developer.riotgames.com/docs/lol#game-client-api_replay-api)), as Riot's League Director does. Rift writes that one line on the player's click, never while a game runs, and leaves the rest of the file as it was.
+Rift helps a player get better from their own games. It shows champion builds and win rates by role and rank, follows the player through champion select and the game, and after each game turns what happened into one thing to work on.
 
-Rift is free, with no ads and no paid tier.
+It is a native desktop app of a few megabytes. It never reads game memory and never injects into the game. It reads the League client and the game's Live Client Data API on the player's own computer, and Riot's web APIs only through Rift's server, which holds the API key. The key never ships in the app.
 
-## How it uses the Riot API
+**How it helps players, measurably.** A player picks one focus goal (such as 70 CS by 10 minutes); Rift tracks it in every game and keeps the run of games that met it. After each game it explains each death from what the scoreboard showed, names the largest gap to the player's own usual, and offers it as the next goal. Insights show which early numbers go with the player's wins. All of it comes from the player's own games, recorded on their computer.
 
-The API key stays on our server (`apps/server`) and never reaches the desktop app. CI fails any desktop build that contains a Riot API host or key. Until a production key is granted, the development key runs only on the developer's own PC. There, `scripts/rift-dev.ps1` asks for the key at each start, keeps it in memory, and runs the server on 127.0.0.1 for the developer's own Rift. Public releases do not include the server.
+## 3. User flow
+
+No account and no setup. The player installs Rift and opens it beside the League client.
+
+1. **Home.** Rift reads who is signed in to the League client and shows their Riot ID and rank, their focus goal, their last game, the patch's changes to the champions they play, and their recent games. A Play button joins the queue through the client, as the client's own button does. [screenshot]
+2. **Champion select.** Rift follows the picks and bans the client shows. It opens the build for the player's champion and lane, with alternatives, and imports runes, summoner spells and an item set when the player clicks. It suggests picks from the player's own champions and bans for their lane, each with the win rate behind it. [screenshot]
+3. **Loading.** The player's champion and both teams as champion select left them. Once the game names the players, the rank of each visible player. [screenshot]
+4. **In game.** Three small overlay windows over the game, read in a glance: the player's CS per minute against the usual for their champion, the build path with finished items checked off, the next skill. The app's own window, on a second monitor, is a live screen of the player's numbers, a timeline of the kill feed's lines that involve them, and their build. [screenshot]
+5. **After the game.** The result, both teams' scoreboard, how the focus goal went, the badges the game earned, and the review: each death explained, the one thing to work on, a note for the next time against that lane opponent. [screenshot]
+6. **Between games.** Champions (the tier list by role and rank, and each champion's page), Games (every game with its review), Insights, Groups (the people the player keeps queueing with), patch notes, and any player's profile by Riot ID.
+
+[A link to a two-minute video of one game, from Home to the review.]
+
+## 4. Not in this application
+
+Four features are built but shut in the app behind an Under construction screen. None of them can be reached in the release this application points to. Each will be submitted for audit on the product's page before it opens.
+
+| Feature | What it would do | What it waits on |
+|---|---|---|
+| Sign in with Riot | Riot Sign On, `openid` scope, so a player can put their Riot ID beside their places on the boards. The server uses Riot's tokens once to read `accounts/me`, then discards them; it keeps the PUUID, the Riot ID and a hash of its own session token | The production key, then an RSO client |
+| Boards | Global boards per role of match-v5 challenge values (such as jungle CS by 10 minutes). A player sends only which ranked game to add; the server reads every number from match-v5. Names show only for signed-in players | RSO, a hosted server, and Riot's answer to question 9 |
+| Duels | 1v1 custom games between two Rift players who both signed in, with a record against each opponent | RSO, a hosted server, and a redesign: the rating and ladder it was built with will not ship, since Riot's policy bans alternatives to the ranked ladder |
+| Highlight clips | Films the player's kill streaks from a replay through the game's Replay API and saves them to their Videos folder | A check on a Windows client |
+
+## 5. Features in this application
+
+**Champions.** A tier list by role and rank with win, pick and ban rates, from ranked solo games (queue 420) of the current patch. Champion pages: abilities from Data Dragon; the most played build and its alternatives with runes, spells and skill order, each with its own win rate; the usual CS at 10, 15 and 20 minutes.
+
+**Champion select.** The picks and bans the client already shows. Rune, spell and item-set import, each on a click, never without one, from the main build or an alternative the player picks. Up to three picks from the player's own champions and up to three bans for their lane, each with its win rate. Three panels of aggregate and static data about the draft: the win rate of each team's champions in games of each length this patch; the champions whose damage grows most at level 6; and the player's champion beside the likely lane opponent's at levels 1 to 6, 9 and 13, before items. They state what past games and the champions' own numbers show, never a chance of winning this game. Allies' names, which ranked hides, are never read or looked up.
+
+**Loading screen.** Rank and recent results for players whose names the loading screen shows. Hidden players are never looked up.
+
+**Overlay.** Three separate always-on-top windows. They do not inject into the game.
+
+- *Your numbers:* CS per minute; the focus goal; CS against the usual for the champion and role at this second; from 3:00, vision score against the player's own usual.
+- *Build:* the pre-game build path with finished items checked off; the next item with its recipe parts, their shop price, and which the player's gold covers; the pre-game skill order with the next skill.
+- *Lane and jungle:* for junglers, the first clear timed camp by camp from the player's own gold against their fastest, then a countdown to when those camps come back, from Riot's respawn times (the game shows the same timers once a camp is seen cleared). For laners, two things the Tab scoreboard shows of the lane opponent: their level while it is above the player's, and a legendary item they just finished, for 20 seconds.
+- *While dead:* the respawn countdown, the killer's champion, how many enemies took part, the killer's level against the player's and the gold the player carried unspent, from the kill feed and the scoreboard.
+- *Skill glow:* while a skill point waits, a faint ring on League's own Q, W, E or R button for the skill the pre-game build levels next. It is a separate window placed from the game's window size and HUD scale. It shows nothing in exclusive fullscreen, and can be turned off.
+
+**Live screen.** The app's own window while a game runs, read from the Live Client Data API once a second: the player's K / D / A, CS, vision score, level and gold earned; CS and gold against the usual; a timeline of the kill feed's lines that involve the player and the objectives either team took; the items the player finished; their deaths; the badges the game has proven; the build path. One panel, "against their five", takes the items of the build the player does not hold yet and states for each what it changes against the enemy team as the Tab scoreboard shows it: the player's damage after each enemy's armor and magic resist, the enemy five's damage to the player, and the player's health, from champion base stats, levels and visible items. Nothing on the live screen states enemy gold, positions, timers or cooldowns.
+
+**After the game and Games.** The scoreboard as the client's end-of-game screen showed it. The review: each death with what the scoreboard showed of it; the one thing; a note per lane opponent, which names champions and never players. With the server: how the game went, minute by minute, from the match-v5 timeline of the player's own game. "Watch from" opens the replay at a death or a lost lead through the client's replay endpoints and the game's Replay API.
+
+**Insights.** From the player's own games: which early numbers go with their wins, recurring mistakes, where leads slipped, and build experiments the player runs on themselves.
+
+**Play button.** Joins and leaves the queue and accepts or declines a ready check through the client's lobby endpoints, each on a click. Beside it, session form: the player's own win rate in their current situation (after losses, deep in a session, late at night), worded fresh, steady or tired. It reports the past and never predicts or blocks a game.
+
+**Badges.** Rare things a player did in a game, such as a pentakill, read from match-v5's challenges and participant stats. Seven that the game's own scoreboard and kill feed already show are read from the Live Client Data API, so a game shows them before Riot has it.
+
+**Groups.** The players who were on the player's side in three or more games in the client's match history, with the group's record together. Computed and kept on the player's computer.
+
+**Profiles.** Rank and match history by Riot ID. Custom games are never served.
+
+**Patch notes.** Data Dragon compared between patches, with the player's champions first, and for each changed champion its win rate before and after.
+
+**Replays.** League ships the Replay API off, and Riot's docs turn it on with `EnableReplayApi=1` under `[General]` in `Config/game.cfg` ([Replay API](https://developer.riotgames.com/docs/lol#game-client-api_replay-api)), as League Director does. Rift writes that one line when the player clicks to watch a replay, never while a game runs, and leaves the rest of the file as it was.
+
+## 6. Data sources
+
+### Riot web APIs, called only by Rift's server
 
 | API | Use |
 |---|---|
 | `account-v1` by Riot ID | Profiles and loading-screen lookups |
 | `summoner-v4` by PUUID | Profile icon and level |
 | `league-v4` entries by PUUID | Ranks on profiles and the loading screen |
-| `league-v4` entries by tier and division, apex leagues | Seeding the stats crawler |
-| `match-v5` ids, match, timeline | Match history, and ranked solo games (queue 420) of the current patch for aggregate stats |
-| `match-v5` match, timeline, for the player's own games | Insights and highlight clips |
-| Riot Sign On, `account-v1` `accounts/me` | Signing in, for names on the boards |
-| `match-v5` match, and timeline for junglers, for a ranked game a player puts on the boards | The boards: every number on them is a match-v5 challenge or a timeline event's time |
+| `league-v4` entries by tier and division, and the apex leagues | Seeding the stats crawler |
+| `match-v5` ids, match and timeline | Match history; ranked solo games of the current patch for aggregate stats, builds, pace and matchups |
+| `match-v5` match and timeline of the player's own games | "How the game went", Insights and badges. The app sends the PUUID the client gives it |
 
-Responses are cached: matches for good, profiles for 2 minutes. The server keeps its own count of every rate-limit window. Background crawling uses at most 70% of each window, so player lookups always fit.
+Responses are cached: matches for good, profiles for 2 minutes. The server counts every rate-limit window itself and backs off on a 429. Background crawling uses at most 70% of each window, so player lookups always fit.
 
-## Policy points we have designed for
+### League client API (LCU), on the player's computer
 
-- No MMR or Elo estimates. Only league-v4's official ranks.
-- No Arena or Augment stats.
-- No lookups of players hidden in champ select.
-- Custom games are never served.
-- The overlay shows only static, pre-game data, the player's own visible stats, and the lane opponent's level and finished items as the Tab scoreboard shows them. The live screen in the app's window adds only the kill feed's lines that involve the player and the objectives the feed announces to both teams. No live "buy this now" prompts, and no enemy gold estimate until Riot says it is allowed.
-- Imports happen only on a click, and every build shows alternatives.
-- Replays open only on the player's click, through the client's own replay endpoints. Rift turns on the Replay API in `game.cfg` at that click, only while no game runs, and changes nothing else in the file.
-- The Riot legal notice is shown in the app.
-- The Play button shows no win prediction, for the next game or for the match. It describes only the player's own past games in the same situation.
-- In game, the overlay says nothing about the enemy that the Tab scoreboard does not show, and attaches no advice to it: the lane opponent's level while it is above the player's, and the name and icon of a legendary item they finished, for 20 seconds. No other enemy, no timers, cooldowns, gold or positions.
-- The Live Client Data API is read once a second, and four times a second only while the player jungles before 6:00, for the clear timer, which uses only the player's own gold, deaths, kills and assists.
-- The boards show a player's name only while that player is signed in with Riot Sign On. Everyone else shows as their champion and number.
-- Only ranked games go on the boards, and remakes never do.
+Rift knows this API is unsupported and may change without notice. A failed call disables the feature that needed it and nothing else. Every write follows a click.
 
-## Questions for Riot
+| Endpoint | Method | Use |
+|---|---|---|
+| `/lol-summoner/v1/current-summoner`, `/lol-ranked/v1/current-ranked-stats`, `/lol-chat/v1/me`, `/riotclient/region-locale`, `/lol-platform-config/v1/namespaces/LoginDataPacket/platformId` | GET | Who is signed in, their rank and their region |
+| `/lol-gameflow/v1/gameflow-phase`, `/lol-gameflow/v1/session` | GET | Which screen the player is on |
+| `/lol-champ-select/v1/session` | GET, WebSocket | Picks and bans as the client shows them |
+| `/lol-champ-select/v1/session/my-selection` | PATCH | Summoner spell import, on a click |
+| `/lol-perks/v1/pages`, `/lol-perks/v1/pages/{id}`, `/lol-perks/v1/inventory`, `/lol-perks/v1/currentpage` | GET, POST, PUT, DELETE | Rune page import, on a click. When every slot is taken it overwrites the selected page |
+| `/lol-item-sets/v1/item-sets/{summonerId}/sets` | GET, PUT | Item set import, on a click |
+| `/lol-lobby/v2/lobby`, `/lol-lobby/v2/lobby/members/localMember/position-preferences`, `/lol-lobby/v2/lobby/matchmaking/search` | GET, POST, PUT, DELETE | The Play button: make a ranked lobby with the player's two roles, start and stop the search, each on a click |
+| `/lol-matchmaking/v1/ready-check`, `.../accept`, `.../decline` | GET, POST | Accept and Decline, each on a click. Rift never accepts on its own |
+| `/lol-end-of-game/v1/eog-stats-block` | GET | The scoreboard after a game |
+| `/lol-match-history/v1/products/lol/current-summoner/matches`, `/lol-match-history/v1/games/{id}` | GET | The player's own match history, and Groups |
+| `/lol-champion-mastery/v1/local-player/champion-mastery` | GET | The player's champions |
+| `/lol-replays/v1/metadata/{id}`, `.../create`, `/lol-replays/v1/rofls/{id}/download`, `.../watch` | GET, POST | Download and open a replay, on a click |
+| `/lol-game-settings/v1/game-settings` | PATCH | Turn on the Replay API, on the same click |
 
-1. Is an estimated enemy gold diff, computed from items visible on the scoreboard, allowed?
-2. Is a build overlay with checked-off progress and 2 or 3 options acceptable, compared with a single "next item" pick?
-3. Do loading-screen stats on visible players meet the hidden-player rule?
-4. Is LCU auto-import of runes, spells and item sets acceptable for this product?
-5. Is the Play button's session form acceptable? It is the player's own win rate in the same situation, worded as fresh, steady or tired. It is never a prediction for the next game.
-6. May Rift's server fetch match-v5 timelines of a player's own games when their app asks? The app sends the PUUID it reads from the client.
-7. May highlight clips be filmed through the Replay API's sequence and recording endpoints and saved to the player's disk? And may Rift set `EnableReplayApi=1` in `game.cfg` when the player clicks to watch or film a replay, as Riot's docs describe?
-8. We would like a Riot Sign On client, with the `openid` scope and a redirect to our server's `/v1/auth/callback`, so that players can put their names on the boards. Sign-in is built and waits on the client. What does the RSO application need?
-9. Are global boards per role of match-v5 challenge values and timeline event times acceptable? They show names only for players who signed in with Riot Sign On and put their own games on.
-10. May the overlay repeat what the Tab scoreboard shows of the lane opponent: their level while it is above the player's, and a legendary item they just finished, named with its icon for 20 seconds? It adds no advice, timer or prediction.
+Duels, which are not in this application, would add `/lol-lobby/v2/lobby/invitations`, `/lol-lobby/v2/received-invitations`, `/lol-lobby/v1/lobby/custom/start-champ-select` and `/lol-summoner/v2/summoners/puuid/{puuid}`. The code is in the repo and cannot run while the feature is shut.
 
-## Rate limits requested
+### Game client APIs, on the player's computer
 
-[One region at first, such as EUW1.] The current crawl rate is modest. Covering a patch on one region at around 100,000 ranked games over two weeks takes roughly 2 calls per game (match and timeline) plus the id lists, which comes to about 0.2 requests per second on average. Profile lookups take about 25 calls cold and are cached after that. The standard production limits are enough.
+- **Live Client Data API** (port 2999): read once a second while a game runs, and four times a second only while the player jungles before 6:00, for the clear timer.
+- **Replay API** (same port, while a replay runs): `/replay/playback`, `/replay/render`, `/replay/recording`.
 
-## Working prototype
+### Static data
 
-- Source: [github.com/aledecicco/rift](https://github.com/aledecicco/rift)
-- Releases: [github.com/aledecicco/rift/releases](https://github.com/aledecicco/rift/releases)
-- [Screenshots or a short video of champ select, the overlay and a profile, recorded on your Windows machine.]
-- [Where the server is hosted, once it is.]
+- **Data Dragon**: champions, items, runes, summoner spells, images.
+- **CommunityDragon**: each champion's ability formulas from the game's files, for damage numbers Data Dragon gives only as text, and the lane position icons. See question 13.
+- **Riot's CDN** (`lol.dyn.riotcdn.net`): ability preview clips, played from Riot's own address and never rehosted.
+
+## 7. Data handling
+
+- **On the player's computer:** their recorded games (their own numbers each minute, each death, the end-of-game scoreboard as the game showed it), notes, goals, settings, and a diagnostic log that holds no player names and no game snapshots. Kept per League account. None of it is sent anywhere.
+- **On Rift's server:** Riot's responses for matches and profiles, and aggregates built from ranked matches. No account is needed and nothing is stored about a player beyond what Riot's API returns for a lookup.
+- **Never:** MMR or Elo estimates, lookups of players the game hides, custom-game data, or data sold or passed to a third party.
+- The Riot API key stays on the server. `scripts/check-policy.sh` runs in CI and fails any desktop build that contains a Riot API host or key.
+- Until a production key is granted, the server runs only on the developer's own PC, on a development key that is typed in at each start and never saved. Public releases do not include the server, and show clearly labelled mock stats in its place.
+- Privacy policy: [link].
+
+## 8. Policy points
+
+| Rule | How Rift meets it |
+|---|---|
+| No unfair advantage; nothing a player could not learn in regular play | The overlay and live screen show the player's own numbers, pre-game static data, and what the Tab scoreboard and kill feed show. No enemy gold, positions, cooldowns or ultimate timers. Questions 10 to 12 ask about the three places Rift repeats or combines visible data |
+| Do not dictate decisions | Builds show alternatives; picks and bans come in threes with their numbers; nothing is imported, queued or accepted without a click |
+| No alternative to the ranked ladder; no MMR or Elo | Only league-v4's official ranks. The one feature that broke this, a duel ladder, is shut and will not ship as built |
+| Do not de-anonymize or analyze hidden players | Ranked allies in champion select are never read. Loading-screen lookups use only names the game shows |
+| No Arena or Augment win rates | None |
+| Custom games | Never served or shown |
+| Riot IDs, not summoner names | Riot IDs everywhere |
+| No ads in Riot properties; a free tier | No ads anywhere; free |
+| Legal notice | In the app's footer on every screen, in the README and on the site |
+| API key not in a distributed binary | Server only, checked in CI |
+| One product per key | Rift only |
+
+## 9. Working prototype
+
+- **Install:** the latest installer from [Releases](https://github.com/aledecicco/rift/releases). [It is not code-signed yet, so Windows SmartScreen asks before it runs; signing through SignPath Foundation is in progress.]
+- **What a reviewer sees:** every feature of section 5 that reads the League client or the game works as described. Stats, builds and profiles show made-up numbers under a "Mock stats" label, because the server is not hosted until there is a key to host it with.
+- **With real numbers:** [a hosted test server's address, once there is one], or the README's "Run Rift with your development key", which runs the server on the reviewer's own PC.
+- **Tests:** unit and component tests at 90% line coverage and end-to-end tests against a Windows build run on every pull request.
+
+## 10. Questions for Riot
+
+1. Is an estimated enemy gold difference, computed from items visible on the scoreboard, allowed? Rift does not show one.
+2. Is a build overlay with checked-off progress and the next item's recipe acceptable, given that the build and its alternatives are chosen before the game?
+3. Do loading-screen ranks for visible players meet the hidden-player rule?
+4. Is import of runes, spells and item sets through the League client, on a click, acceptable for this product?
+5. Is session form acceptable? It is the player's own win rate in the same situation, worded fresh, steady or tired, and never a prediction.
+6. May Rift's server fetch match-v5 timelines of a player's own games when their app asks, with the PUUID the client gives the app?
+7. May Rift set `EnableReplayApi=1` in `game.cfg` when the player clicks to watch a replay, as Riot's docs describe? And later, may clips be recorded through the Replay API to the player's disk?
+8. What does a Riot Sign On client need, for the `openid` scope and a redirect to Rift's server?
+9. Are global boards per role of match-v5 challenge values acceptable, showing names only for players who signed in and added their own games?
+10. May the overlay repeat what the Tab scoreboard shows of the lane opponent: their level while above the player's, and a legendary item they just finished, for 20 seconds, with no advice attached?
+11. May the live screen state damage dealt to and taken from the enemy team, worked out from champion base stats, levels and the items the Tab scoreboard shows, beside each item of the player's pre-game build?
+12. May a separate window draw a ring over the game's own skill button for the skill the pre-game build levels next?
+13. May Rift read ability formulas and position icons from CommunityDragon, and play ability clips from Riot's CDN?
+
+## 11. Rate limits
+
+The standard production limits are enough. Covering a patch on one region at around 100,000 ranked games over two weeks takes about 2 calls a game (match and timeline) plus the id lists, about 0.2 requests a second on average. A cold profile lookup takes about 25 calls and is cached after that.
+
+## 12. Before you submit
+
+- [ ] The website is live and section 1 links to it
+- [ ] The privacy policy is live and section 7 links to it
+- [ ] Screenshots are in section 3, with other players' names cropped or blurred, and the video is linked
+- [ ] The release on GitHub is the one this page describes
+- [ ] Region and contact are filled in
+- [ ] Every bracket on this page is gone
