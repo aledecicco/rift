@@ -1,4 +1,4 @@
-//! What a patch changed about ability damage, which Data Dragon does not carry: each champion's
+//! What a patch changed about ability damage, shields and healing, which Data Dragon does not carry: each champion's
 //! abilities read from the game's own files (as `CommunityDragon` unpacks them) on both patches,
 //! and compared rank by rank.
 
@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use futures_util::{StreamExt, stream};
+use rift_model::kit::{Part, by_rank};
 use rift_model::{Kit, Stats};
 use rift_types::{Ability, AbilityChange, ChampionId, Patch, PatchPair};
 use serde::Deserialize;
@@ -45,16 +46,27 @@ struct RawSpell {
     maxrank: u8,
 }
 
-/// What each number is read with: nothing but the ability's own damage, then what 100 of each
-/// stat an ability can scale with adds to it.
-fn readings() -> [(&'static str, Stats); 5] {
+/// What each number is read with: nothing but the ability's own amount, then what 100 of each
+/// stat an ability can scale with adds to it, and 1,000 health.
+fn readings() -> [(&'static str, Stats); 6] {
     let none = Stats::default();
     [
-        ("damage", none),
-        ("damage per 100 ability power", Stats { ability_power: 100.0, ..none }),
-        ("damage per 100 attack damage", Stats { attack_damage: 100.0, ..none }),
-        ("damage per 100 armor", Stats { armor: 100.0, ..none }),
-        ("damage per 100 magic resist", Stats { magic_resist: 100.0, ..none }),
+        ("", none),
+        (" per 100 ability power", Stats { ability_power: 100.0, ..none }),
+        (" per 100 attack damage", Stats { attack_damage: 100.0, ..none }),
+        (" per 100 armor", Stats { armor: 100.0, ..none }),
+        (" per 100 magic resist", Stats { magic_resist: 100.0, ..none }),
+        (" per 1000 health", Stats { health: 1_000.0, ..none }),
+    ]
+}
+
+/// The amounts of an ability a patch can change: the damage its tooltip states first, its shield
+/// and its healing.
+fn amounts(ability: &rift_model::kit::Ability) -> [(&'static str, Option<&Part>); 3] {
+    [
+        ("damage", ability.hit.as_ref().map(|(_, part)| part)),
+        ("shield", ability.shield.as_ref()),
+        ("heal", ability.heal.as_ref()),
     ]
 }
 
@@ -64,17 +76,27 @@ fn compare(champion: ChampionId, ranks: &[u8], before: &Kit, after: &Kit) -> Vec
     let mut changes = Vec::new();
     for (slot, ability) in ABILITIES.into_iter().enumerate() {
         let ranks = ranks.get(slot).copied().unwrap_or(0);
-        let read = |kit: &Kit, with: &Stats| kit.abilities[slot].by_rank(ranks, LEVEL, &none, with);
-        let (Some(bare_before), Some(bare_after)) = (read(before, &none), read(after, &none)) else { continue };
-        for (what, with) in readings() {
-            let (Some(mut was), Some(mut is)) = (read(before, &with), read(after, &with)) else { continue };
-            if what != "damage" {
-                // What the stat adds on top of the ability's own damage.
-                was.iter_mut().zip(&bare_before).for_each(|(v, bare)| *v -= bare);
-                is.iter_mut().zip(&bare_after).for_each(|(v, bare)| *v -= bare);
-            }
-            if was.iter().zip(&is).any(|(a, b)| (a - b).abs() > 1e-6) {
-                changes.push(AbilityChange { champion, ability, what: what.to_owned(), before: was, after: is });
+        let both = amounts(&before.abilities[slot]).into_iter().zip(amounts(&after.abilities[slot]));
+        for ((amount, old), (_, new)) in both {
+            let (Some(old), Some(new)) = (old, new) else { continue };
+            let read = |part: &Part, with: &Stats| by_rank(part, ranks, LEVEL, &none, with);
+            let (bare_before, bare_after) = (read(old, &none), read(new, &none));
+            for (per, with) in readings() {
+                let (mut was, mut is) = (read(old, &with), read(new, &with));
+                if !per.is_empty() {
+                    // What the stat adds on top of the ability's own amount.
+                    was.iter_mut().zip(&bare_before).for_each(|(v, bare)| *v -= bare);
+                    is.iter_mut().zip(&bare_after).for_each(|(v, bare)| *v -= bare);
+                }
+                if was.iter().zip(&is).any(|(a, b)| (a - b).abs() > 1e-6) {
+                    changes.push(AbilityChange {
+                        champion,
+                        ability,
+                        what: format!("{amount}{per}"),
+                        before: was,
+                        after: is,
+                    });
+                }
             }
         }
     }
