@@ -47,7 +47,7 @@ Four features are built but shut in the app behind an Under construction screen.
 |---|---|---|
 | Sign in with Riot | Riot Sign On, `openid` scope, so a player can put their Riot ID beside their places on the boards. The server uses Riot's tokens once to read `accounts/me`, then discards them; it keeps the PUUID, the Riot ID and a hash of its own session token | The production key, then an RSO client |
 | Boards | Global boards per role of match-v5 challenge values (such as jungle CS by 10 minutes). A player sends only which ranked game to add; the server reads every number from match-v5. Names show only for signed-in players | RSO, a hosted server, and Riot's answer to question 9 |
-| Duels | 1v1 custom games between two Rift players who both signed in, with a record against each opponent | RSO, a hosted server, and a redesign: the rating and ladder it was built with will not ship, since Riot's policy bans alternatives to the ranked ladder |
+| Duels | 1v1 custom games between two Rift players who both signed in. Each player keeps a record against each opponent. Organised play would be events: a cup with a start, an end, at least 20 players, results confirmed by tournament codes, and standings for that event only. No rating, no Elo, and no standing ladder of players | RSO, a hosted server, the Tournaments API, and Riot's answer to question 14. The rating and ladder it was first built with are being removed, since Riot's policy bans alternatives to the ranked ladder |
 | Highlight clips | Films the player's kill streaks from a replay through the game's Replay API and saves them to their Videos folder | A check on a Windows client |
 
 ## 5. Features in this application
@@ -179,6 +179,7 @@ Duels, which are not in this application, would add `/lol-lobby/v2/lobby/invitat
 11. May the live screen state damage dealt to and taken from the enemy team, worked out from champion base stats, levels and the items the Tab scoreboard shows, beside each item of the player's pre-game build?
 12. May a separate window draw a ring over the game's own skill button for the skill the pre-game build levels next?
 13. May Rift read ability formulas and position icons from CommunityDragon, and play ability clips from Riot's CDN?
+14. Later, and not in this application: may Rift run 1v1 events between signed-in players as tournaments under the tournament policy (at least 20 players, free entry, no prizes or wagers, results from tournament codes), with standings for each event and a head-to-head record between two players? It would hold no rating and no ladder that outlives an event. If any ongoing standing is acceptable, what makes it different in Riot's eyes from an alternative to the ranked ladder?
 
 ## 11. Rate limits
 
