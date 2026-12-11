@@ -1,4 +1,4 @@
-import type { Group, GroupRecord } from "./types";
+import type { ChampionId, Group, GroupRecord } from "./types";
 
 const list = (names: string[]) =>
   names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -28,4 +28,22 @@ export function aloneText(r: GroupRecord): string | null {
   if (r.games === 0) return null;
   const games = r.games === 1 ? "1 game" : `${r.games} games`;
   return `On your own: ${games}, ${wonShare(r)}% won.`;
+}
+
+/** Games on a champion in the group's games before it can be a member's best. */
+export const BEST_GAMES = 3;
+
+/**
+ * Each member's best champion in the group's games: the one with the most wins over losses, from
+ * `BEST_GAMES` games on it, the more played when two are level. Null for a member without one.
+ */
+export function bestPicks(g: Group): ({ champion: ChampionId; games: number; wins: number } | null)[] {
+  return g.members.map((m) => {
+    const net = (p: { games: number; wins: number }) => 2 * p.wins - p.games;
+    const known = m.champions.filter((p) => p.games >= BEST_GAMES);
+    return known.reduce<(typeof known)[number] | null>(
+      (best, p) => (!best || net(p) > net(best) || (net(p) === net(best) && p.games > best.games) ? p : best),
+      null,
+    );
+  });
 }

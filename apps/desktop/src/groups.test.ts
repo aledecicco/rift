@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { aloneText, groupTitle, recordText, streakText, wonShare } from "./groups";
+import { aloneText, bestPicks, groupTitle, recordText, streakText, wonShare } from "./groups";
 import type { Group } from "./types";
 
-const member = (name: string, me = false) => ({ name, me, role: null, champions: [] });
+const member = (name: string, me = false): Group["members"][number] => ({ name, me, role: null, champions: [] });
 const group = (name: string | null, others: string[]): Group => ({
   key: "k",
   name,
   members: [member("Me", true), ...others.map((o) => member(o))],
   record: { games: 14, wins: 9 },
+  lineups: [],
   last_played: 0,
   streak: 3,
 });
@@ -34,5 +35,23 @@ describe("groups", () => {
   it("tells the games played alone, when there are any", () => {
     expect(aloneText({ games: 31, wins: 15 })).toBe("On your own: 31 games, 48% won.");
     expect(aloneText({ games: 0, wins: 0 })).toBeNull();
+  });
+
+  it("picks each member's best champion from three games on it", () => {
+    const g: Group = {
+      ...group(null, []),
+      members: [
+        {
+          ...member("Me", true),
+          champions: [
+            { champion: 1, games: 10, wins: 5 },
+            { champion: 2, games: 4, wins: 3 },
+            { champion: 3, games: 2, wins: 2 },
+          ],
+        },
+        { ...member("Mako"), champions: [{ champion: 4, games: 2, wins: 2 }] },
+      ],
+    };
+    expect(bestPicks(g)).toEqual([{ champion: 2, games: 4, wins: 3 }, null]);
   });
 });

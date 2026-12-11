@@ -4219,3 +4219,35 @@ tbody tr:hover {
   align-items: center;
   gap: 6px;
 }
+.group h4 {
+  margin: 16px 0 8px;
+  color: var(--dim);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.group .lineups ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.group .lineups li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.group .lineups span {
+  margin-left: 8px;
+}
+.group .best {
+  margin: 16px 0 0;
+}
+.group .shape {
+  color: var(--dim);
+}

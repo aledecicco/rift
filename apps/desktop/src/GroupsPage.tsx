@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { championIcon, fetchGroups, nameGroup } from "./api";
-import { aloneText, groupTitle, recordText, streakText } from "./groups";
+import { readComp } from "./comp";
+import { aloneText, bestPicks, groupTitle, recordText, streakText } from "./groups";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog, ChampionId, Group, Groups } from "./types";
 
@@ -44,6 +45,23 @@ function GroupCard(props: { group: Group; catalog: Catalog; onName: (key: string
   const [naming, setNaming] = createSignal(false);
   const champion = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id);
   const title = () => groupTitle(props.group);
+  /** "your Ahri 3–2, Mako's Wukong 3–1": each member's best champion in the group's games. */
+  const best = () => {
+    const picks = bestPicks(props.group);
+    const told = props.group.members.flatMap((m, i) => {
+      const p = picks[i];
+      if (!p) return [];
+      const whose = m.me ? "your" : `${m.name || "A player"}'s`;
+      return [`${whose} ${champion(p.champion)?.name ?? `#${p.champion}`} ${p.wins}–${p.games - p.wins}`];
+    });
+    return told.length > 0 ? `Best here: ${told.join(", ")}.` : null;
+  };
+  /** What the shape of those picks says, once every member has one. */
+  const shape = () => {
+    const picks = bestPicks(props.group).map((p) => p && champion(p.champion));
+    const all = picks.filter((c) => c != null);
+    return all.length === picks.length ? readComp(all, []).lines : [];
+  };
   const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     const name = new FormData(e.currentTarget as HTMLFormElement).get("name");
@@ -110,6 +128,40 @@ function GroupCard(props: { group: Group; catalog: Catalog; onName: (key: string
           </For>
         </tbody>
       </table>
+      <Show when={props.group.lineups.length > 0}>
+        <div class="lineups">
+          <h4>Played more than once</h4>
+          <ul>
+            <For each={props.group.lineups}>
+              {(l) => (
+                <li>
+                  <For each={l.picks}>
+                    {(id) => (
+                      <img
+                        src={championIcon(props.catalog.version, champion(id)?.slug ?? "")}
+                        alt=""
+                        width="24"
+                        height="24"
+                      />
+                    )}
+                  </For>
+                  <span>
+                    {l.picks.map((id) => champion(id)?.name ?? `#${id}`).join(", ")} {l.wins}–{l.games - l.wins}
+                  </span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
+      </Show>
+      <Show when={best()}>
+        {(text) => (
+          <p class="best">
+            {text()}
+            <For each={shape()}>{(line) => <span class="shape"> {line}</span>}</For>
+          </p>
+        )}
+      </Show>
     </section>
   );
 }

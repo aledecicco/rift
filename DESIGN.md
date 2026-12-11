@@ -506,7 +506,7 @@ A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a che
 - **Focus:** a 2px Paper outline offset 2px on every focusable element; caret and native accents are red.
 
 ### Groups
-A page of Bar panels, one a group, at most 760px wide. Each has an h3 with the group's name (or "With" and its members) beside a default button to name it, which turns the heading into a text field and Save; a record line in Paper with tabular figures, its run after it in Dim; then a table as the clock's: player, role, and what they play as 24px portraits with the name and won–lost in Dim. No colour marks a win or a loss.
+A page of Bar panels, one a group, at most 760px wide. Each has an h3 with the group's name (or "With" and its members) beside a default button to name it, which turns the heading into a text field and Save; a record line in Paper with tabular figures, its run after it in Dim; then a table as the clock's: player, role, and what they play as 24px portraits with the name and won–lost in Dim. Below, an h4 in the table head's caps over the lineups played more than once (24px portraits, names and won–lost in Dim), then one Paper line of each member's best pick, the composition reading after it in Dim. No colour marks a win or a loss.
 
 ### Navigation
 The score bug is the only navigation. Tabs scroll horizontally when they overflow, with no scrollbar, and narrow their padding to 10px below 1180px.

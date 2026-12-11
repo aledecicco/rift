@@ -16,6 +16,7 @@ const found = (name: string | null): Groups => ({
         { name: "Mako", me: false, role: "TOP", champions: [{ champion: 62, games: 4, wins: 3 }] },
       ],
       record: { games: 5, wins: 3 },
+      lineups: [{ picks: [103, 62], games: 3, wins: 2 }],
       last_played: 0,
       streak: 2,
     },
@@ -45,6 +46,9 @@ describe("GroupsPage", () => {
       ["You", "Mid", "Ahri 3–2"],
       ["Mako", "Top", "Wukong 3–1"],
     ]);
+
+    expect(card.querySelector(".lineups")?.textContent).toBe("Played more than onceAhri, Wukong 2–1");
+    expect(card.querySelector(".best")?.textContent).toBe("Best here: your Ahri 3–2, Mako's Wukong 3–1.");
 
     await user.click(getByRole("button", { name: "Name it" }));
     await user.type(getByLabelText("Group name"), "Thursdays");

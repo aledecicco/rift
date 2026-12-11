@@ -625,6 +625,8 @@ export interface Group {
   /** The player first. */
   members: GroupMember[];
   record: GroupRecord;
+  /** Champions the whole group played together more than once, one a member in the members' order. */
+  lineups: { picks: ChampionId[]; games: number; wins: number }[];
   last_played: number;
   /** Wins in a row when positive, losses when negative. */
   streak: number;
