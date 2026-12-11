@@ -1,8 +1,9 @@
-import { createMemo, createSignal, Show } from "solid-js";
-import { championArt, fetchGoals } from "./api";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { championArt, championIcon, fetchGoals } from "./api";
 import { BuildPanel } from "./BuildPanel";
 import type { Rarity } from "./badges";
 import { ChampSelectPanel } from "./ChampSelectPanel";
+import { underConstruction } from "./construction";
 import { DraftHelp } from "./DraftHelp";
 import { DuelButton } from "./DuelButton";
 import { followSelection, type Selection } from "./draft";
@@ -23,6 +24,7 @@ import type {
   Badge,
   Catalog,
   ChampSelect,
+  ChampSelectPlayer,
   GameRecord,
   LivePlayer,
   LiveView,
@@ -31,6 +33,74 @@ import type {
   Role,
   StatsSnapshot,
 } from "./types";
+
+/**
+ * The game is loading: the stage the game will take, on the player's champion, with both teams as
+ * champion select left them. Without a champion select seen, the stage alone.
+ */
+export function LoadingNow(props: { select: ChampSelect | null; catalog: Catalog; favourites: Favourites }) {
+  const champion = (id: number | null) => props.catalog.champions.find((c) => c.id === id);
+  const me = () => props.select?.allies.find((p) => p.is_me);
+  const mine = () => champion(me()?.champion ?? null);
+  const picked = (players: ChampSelectPlayer[]) => players.flatMap((p) => champion(p.champion) ?? []);
+  const Team = (team: { label: string; players: ChampSelectPlayer[] }) => (
+    <Show when={picked(team.players).length > 0}>
+      <div>
+        <h3>{team.label}</h3>
+        <ul class="team" aria-label={team.label}>
+          <For each={picked(team.players)}>
+            {(c) => (
+              <li class={{ me: c.id === mine()?.id }}>
+                <img src={championIcon(props.catalog.version, c.slug)} alt="" width="32" height="32" />
+                <span class="name">{c.name}</span>
+              </li>
+            )}
+          </For>
+        </ul>
+      </div>
+    </Show>
+  );
+  return (
+    <article class="now loading-now">
+      <section class="stage game-stage loading-stage" aria-label="Loading in">
+        <Show when={mine()}>
+          {(c) => (
+            <img
+              class="stage-art"
+              src={championArt("splash", c().slug, ownSkin(props.favourites, c().slug, me()?.skin))}
+              alt=""
+            />
+          )}
+        </Show>
+        <div class="stage-body">
+          <Show when={mine()} fallback={<h1 class="stage-title">Loading in</h1>}>
+            {(c) => (
+              <>
+                <span class="third on-air">
+                  <b>
+                    <span class="tally" aria-hidden="true" />
+                    Loading in
+                  </b>
+                </span>
+                <h1 class="stage-title">{c().name}</h1>
+              </>
+            )}
+          </Show>
+          <FocusGoal />
+        </div>
+        <div class="loading-bar" role="status" aria-label="Loading" />
+      </section>
+      <Show when={props.select}>
+        {(select) => (
+          <div class="teams">
+            <Team label="Your team" players={select().allies} />
+            <Team label="Enemy team" players={select().enemies} />
+          </div>
+        )}
+      </Show>
+    </article>
+  );
+}
 
 /** Champion select: both teams, the player's build ready to import, and picks from their pool. */
 export function DraftNow(props: {
@@ -299,7 +369,9 @@ export function AfterNow(props: {
           </button>
         </div>
       </section>
-      <Show when={props.game.game_id}>{(id) => <DuelButton gameId={id()} catalog={props.catalog} />}</Show>
+      <Show when={!underConstruction("duels") && props.game.game_id}>
+        {(id) => <DuelButton gameId={id()} catalog={props.catalog} />}
+      </Show>
       <GameHighlights game={props.game} badges={props.badges} rarity={props.rarity} streak={streak()} />
       <Show when={props.game.teams}>
         <Teams

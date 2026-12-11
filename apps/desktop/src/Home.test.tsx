@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { openConstruction } from "./construction";
 import { ownLines } from "./gameline";
 import { Home, pool } from "./Home";
 import { catalog, snapshot } from "./testing/fixtures";
@@ -214,9 +215,34 @@ describe("Home", () => {
     expect((year as HTMLButtonElement).disabled, "no profile to open without the client").toBe(true);
     expect(screen.getByRole("heading", { name: "Best picks" })).toBeTruthy();
     const boards = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Boards/ });
-    expect((boards as HTMLButtonElement).disabled).toBe(true);
-    expect(boards.textContent).toContain("Not open yet");
+    expect(boards.textContent).toContain("Under construction");
     await userEvent.setup().click(boards);
+    expect(onGo).toHaveBeenCalledWith("boards");
+    cleanup();
+
+    // With the boards open, they wait for real numbers.
+    openConstruction();
+    onGo.mockClear();
+    render(() => (
+      <Home
+        catalog={catalog}
+        me={null}
+        games={[]}
+        recent={[]}
+        rows={[]}
+        online={false}
+        onOpen={() => {}}
+        onOpenGame={() => {}}
+        onOpenPlayer={() => {}}
+        onGo={onGo}
+      />
+    ));
+    const shut = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Boards/ });
+    expect((shut as HTMLButtonElement).disabled).toBe(true);
+    expect(shut.textContent).toContain("Not open yet");
+    expect(screen.getByText("Clips from your replays")).toBeTruthy();
+    await userEvent.setup().click(shut);
     expect(onGo).not.toHaveBeenCalled();
+    openConstruction(false);
   });
 });

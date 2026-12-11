@@ -1,6 +1,7 @@
 import { render } from "@solidjs/web";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { App } from "./App";
+import { openConstruction } from "./construction";
 import { Glow } from "./Glow";
 import { Overlay, WIDGETS, type Widget } from "./Overlay";
 import "./styles.css";
@@ -8,6 +9,8 @@ import "./styles.css";
 // `pnpm dev` in a plain browser has no Tauri shell: fill it with made-up data (src/preview).
 if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
   await (await import("./preview/mock")).installPreview();
+  // `?construction=0` opens what is under construction, on the preview's made-up data.
+  if (new URLSearchParams(location.search).get("construction") === "0") openConstruction();
 }
 
 const root = document.getElementById("root");

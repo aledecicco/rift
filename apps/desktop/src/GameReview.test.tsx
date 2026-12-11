@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import type { Channel } from "@tauri-apps/api/core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type Rarity, rarities } from "./badges";
+import { openConstruction } from "./construction";
 import { GameHighlights, GameReview } from "./GameReview";
 import { catalog } from "./testing/fixtures";
 import { death, game } from "./testing/games";
@@ -65,7 +66,20 @@ const review = (
   props: { online?: boolean; badges?: Badge[]; rarity?: Map<string, Rarity>; onChange?: () => void } = {},
 ) => render(() => <GameReview game={g} name={name} onChange={props.onChange ?? (() => {})} {...props} />);
 
+// The boards and the clips are under construction: these tests open them to check what is behind.
+beforeEach(() => openConstruction());
+afterEach(() => openConstruction(false));
+
 describe("GameReview", () => {
+  test("under construction, says so in place of the clips and leaves the boards out", async () => {
+    openConstruction(false);
+    render(() => <GameReview game={game({ game_id: 7 })} name={(slug) => slug} onChange={() => {}} online />);
+    expect(await screen.findByText("Highlight clips")).toBeTruthy();
+    expect(screen.getByText("Under construction")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Make highlight clips" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Put this game on the boards" })).toBeNull();
+  });
+
   test("explains each death and opens the replay just before it", async () => {
     const { watched } = serve();
     review(game({ deaths: [death({ at: 405, enemies: 3 }), death({ at: 900, enemies: 2, unspent_gold: 2100 })] }));

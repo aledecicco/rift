@@ -1217,6 +1217,7 @@ export async function installPreview() {
   // The Rift server answers, with stats, boards and the games put on them, unless `?online=0`.
   const online = params.get("online") !== "0";
   const closed = params.get("client") === "closed";
+  const loading = params.get("phase") === "loading";
   let prefs: Prefs = DEFAULT_PREFS;
   const duels = mockDuels(params.get("duel"), () => Date.now());
   const withTeams = (records: GameRecord[]) =>
@@ -1370,6 +1371,8 @@ export async function installPreview() {
           };
         }
         case "champ_select":
+          // `?phase=loading`: champion select as it ended, then the game loading.
+          if (loading) return draft(catalog, "locked");
           if (phase !== "draft") return null;
           return params.get("stage") === "bans" ? bans(catalog) : draft(catalog, params.get("stage"));
         case "live_view":
@@ -1432,7 +1435,7 @@ export async function installPreview() {
           goals = { ...goals, goal: a.goal as GoalSummary["goal"] };
           return goals;
         case "queue_phase":
-          return closed ? null : (params.get("queue") ?? (phase === "game" ? "in_game" : "idle"));
+          return closed ? null : (params.get("queue") ?? (phase === "game" || loading ? "in_game" : "idle"));
         case "play":
           return "searching";
         case "stop_queue":
@@ -1491,6 +1494,7 @@ export async function installPreview() {
     if (next === "after") await emit("games", null);
   };
   (window as unknown as { rift: unknown }).rift = { phase: setPhase };
+  if (loading) setTimeout(() => void emit("champ-select", null), 500);
 
   if (phase === "draft" && params.get("stage") === "banned") {
     setTimeout(() => {

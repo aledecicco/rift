@@ -4,6 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
+import { openConstruction } from "./construction";
 import { ahriBuild, caps, capsGame, liveView, loadingScreen, midDraft } from "./testing/fixtures";
 import { game } from "./testing/games";
 import type {
@@ -175,6 +176,7 @@ beforeEach(() => {
   calls = [];
 });
 afterEach(async () => {
+  openConstruction(false);
   cleanup();
   // App stops listening to the client asynchronously; let it finish before the event mock goes.
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -385,7 +387,23 @@ describe("App", () => {
     expect(calls.find((c) => c.cmd === "stats")?.args).toEqual({ rank: "ALL" });
   });
 
+  test("opens what is under construction on its screen, and leaves its parts out", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(() => <App />);
+    await screen.findByText("Mock stats");
+    expect(screen.queryByRole("button", { name: "Sign in with Riot" })).toBeNull();
+    for (const name of ["Boards", "Duels"]) {
+      await user.click(tab(name));
+      expect(tab(name).getAttribute("aria-current")).toBe("page");
+      expect(await screen.findByRole("heading", { name })).toBeTruthy();
+      expect(screen.getByText("Under construction")).toBeTruthy();
+    }
+    expect(calls.some((c) => c.cmd === "account" || c.cmd === "duel_view")).toBe(false);
+  });
+
   test("labels mock data and keeps what needs real numbers off, until they come in", async () => {
+    openConstruction();
     serve();
     const user = userEvent.setup();
     const { unmount } = render(() => <App />);

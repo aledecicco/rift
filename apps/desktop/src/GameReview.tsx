@@ -4,6 +4,7 @@ import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
 import { fullClear, preciseClock } from "./clear";
+import { underConstruction } from "./construction";
 import { GameStory } from "./GameStory";
 import { GoalVerdict } from "./GoalCard";
 import { OneThing } from "./OneThing";
@@ -11,6 +12,7 @@ import { clock } from "./PacePanel";
 import { LEAD, stepText, UNAVAILABLE, watchFrom } from "./replay";
 import { causes, PATTERN_TEXT, pattern } from "./review";
 import type { Badge, Death, GameRecord } from "./types";
+import { ConstructionNote } from "./UnderConstruction";
 import { cutStory, streakName } from "./upright";
 
 function Result(props: { won: boolean | null }) {
@@ -91,13 +93,19 @@ export function GameReview(props: {
           </Show>
         </div>
       </Show>
-      <Show when={props.game.game_id !== null && props.game.player}>
+      <Show when={!underConstruction("boards") && props.game.game_id !== null && props.game.player}>
         <GameBoards endedAt={props.game.ended_at} online={props.online} />
       </Show>
       <GameStory game={props.game} name={props.name} online={props.online} />
       <OneThing game={props.game} name={props.name(props.game.champion)} online={props.online} />
       <Show when={props.game.game_id}>
-        {(id) => <Clips gameId={id()} champion={props.name(props.game.champion)} />}
+        {(id) =>
+          underConstruction("clips") ? (
+            <ConstructionNote feature="clips" />
+          ) : (
+            <Clips gameId={id()} champion={props.name(props.game.champion)} />
+          )
+        }
       </Show>
       <Show when={props.game.opponent}>
         {(opponent) => <NoteBox game={props.game} opponent={props.name(opponent())} onSaved={props.onChange} />}

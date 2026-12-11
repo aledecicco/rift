@@ -37,6 +37,7 @@ import {
 import { BoardsPage } from "./BoardsPage";
 import { type Rarity, rarities } from "./badges";
 import { ChampionPage } from "./ChampionPage";
+import { underConstruction } from "./construction";
 import { DuelChallenge } from "./DuelChallenge";
 import { DuelsPage } from "./DuelsPage";
 import { GamesPage } from "./GamesPage";
@@ -45,7 +46,7 @@ import { type Own, ownLines } from "./gameline";
 import { type Destination, Home } from "./Home";
 import { InsightsPage } from "./InsightsPage";
 import { Icon } from "./icons";
-import { AfterNow, DraftNow, GameNow } from "./NowViews";
+import { AfterNow, DraftNow, GameNow, LoadingNow } from "./NowViews";
 import { setOwner } from "./own";
 import { PatchNotesPage } from "./PatchNotesPage";
 import { PlayerSearch } from "./PlayerSearch";
@@ -75,6 +76,7 @@ import type {
   Region,
   Role,
 } from "./types";
+import { UnderConstruction } from "./UnderConstruction";
 import { UpdateBanner } from "./UpdateBanner";
 
 type View =
@@ -95,6 +97,9 @@ const SECTIONS: { kind: Destination; label: string; needsOnline: boolean }[] = [
   { kind: "duels", label: "Duels", needsOnline: false },
   { kind: "boards", label: "Boards", needsOnline: true },
 ];
+
+/** Whether a section is under construction. */
+const building = (kind: Destination) => (kind === "duels" || kind === "boards") && underConstruction(kind);
 
 /** How often the app rechecks the clock, so a finished game leaves the Now tab on time. */
 const TICK_MS = 30_000;
@@ -141,12 +146,17 @@ export function App(props: { now?: () => number }) {
     });
   };
   const stopSelect = follow(onChampSelect, fetchChampSelect, setChampSelect);
+  /** Champion select as it last stood, for the loading screen between it and the game. */
+  const [lastSelect, setLastSelect] = createSignal<ChampSelect | null>(null);
+  createEffect(champSelect, (select) => {
+    if (select) setLastSelect(select);
+  });
   const stopLive = follow(onLiveGame, fetchLiveGame, setLiveGame);
   const [liveView, setLiveView] = createSignal<LiveView | null>(null);
   const stopView = follow(onLiveView, fetchLiveView, setLiveView);
   // The player's duels, as the app sees them every few seconds: a challenge shows wherever they are.
   const [duels, setDuels] = createSignal<DuelView | null>(null);
-  const stopDuels = follow(onDuels, fetchDuelView, setDuels);
+  const stopDuels = underConstruction("duels") ? Promise.resolve(() => {}) : follow(onDuels, fetchDuelView, setDuels);
   const stopSettings = follow(onSettings, fetchSettings, (p: Prefs | null) => p && setPrefs(p));
   const change = (next: Prefs) => {
     setPrefs(next);
@@ -319,6 +329,8 @@ export function App(props: { now?: () => number }) {
     return v.kind === "games" ? v.game : undefined;
   };
   const live = () => phase() !== "home";
+  /** A section that needs real numbers stays shut without them; one under construction opens on its screen. */
+  const closed = (s: (typeof SECTIONS)[number]) => s.needsOnline && !online() && !building(s.kind);
   const calling = () => live() && view().kind !== "now";
 
   return (
@@ -344,8 +356,8 @@ export function App(props: { now?: () => number }) {
                 type="button"
                 class="tab"
                 aria-current={view().kind === s.kind ? "page" : undefined}
-                disabled={s.needsOnline && !online()}
-                title={s.needsOnline && !online() ? "Not open yet" : undefined}
+                disabled={closed(s)}
+                title={closed(s) ? "Not open yet" : undefined}
                 onClick={() => go({ kind: s.kind })}
               >
                 {s.label}
@@ -376,7 +388,9 @@ export function App(props: { now?: () => number }) {
             </Loading>
           </Errored>
           <PlayerSearch region={ownRegion()} onFind={(region, riotId) => go({ kind: "player", region, riotId })} />
-          <SignIn online={online()} />
+          <Show when={!underConstruction("sign-in")}>
+            <SignIn online={online()} />
+          </Show>
           <button
             type="button"
             class="tab icon-tab"
@@ -393,9 +407,11 @@ export function App(props: { now?: () => number }) {
       <Show when={!(view().kind === "now" && phase() === "home")}>
         <ReadyCheck phase={queue()} />
       </Show>
-      <Loading fallback={null}>
-        <DuelChallenge view={duels()} catalog={catalog()} now={props.now} />
-      </Loading>
+      <Show when={!underConstruction("duels")}>
+        <Loading fallback={null}>
+          <DuelChallenge view={duels()} catalog={catalog()} now={props.now} />
+        </Loading>
+      </Show>
       <main>
         <Errored fallback={(err) => <p class="error">Could not load data. {String(err())}</p>}>
           <Loading fallback={<div class="loading-bar" role="status" aria-label="Loading" />}>
@@ -430,11 +446,7 @@ export function App(props: { now?: () => number }) {
                 )}
               </Match>
               <Match when={view().kind === "now" && phase() === "game"}>
-                <section class="stage loading-stage" aria-label="Loading">
-                  <div class="stage-body">
-                    <h1 class="stage-title">Loading in</h1>
-                  </div>
-                </section>
+                <LoadingNow select={lastSelect()} catalog={catalog()} favourites={favourites()} />
               </Match>
               <Match when={view().kind === "now" && phase() === "after" && games()[0]}>
                 {(g) => (
@@ -496,6 +508,12 @@ export function App(props: { now?: () => number }) {
               </Match>
               <Match when={view().kind === "insights"}>
                 <InsightsPage catalog={catalog()} online={online()} />
+              </Match>
+              <Match when={view().kind === "duels" && underConstruction("duels")}>
+                <UnderConstruction feature="duels" />
+              </Match>
+              <Match when={view().kind === "boards" && underConstruction("boards")}>
+                <UnderConstruction feature="boards" />
               </Match>
               <Match when={view().kind === "duels"}>
                 <DuelsPage view={duels()} now={props.now} />
