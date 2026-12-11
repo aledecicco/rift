@@ -511,6 +511,9 @@ A challenge is the one thing in Rift that takes the whole window: a scrim over t
 - **Style:** Raise fill (Ground inside the score bug and for notes), 1px Line, 2px corner, 34px tall.
 - **Focus:** a 2px Paper outline offset 2px on every focusable element; caret and native accents are red.
 
+### Settings
+A page at most 760px wide: the h2 beside a PLAYER lower third naming whose settings they are, then one Bar panel a group (OVERLAY, APP), each headed by a Dim 13px Saira caps label. A setting is one row at least 70px tall under a 1px Line rule: its name in Saira 16px bold caps over one Dim 13px Segoe line saying what it does, and its control at the right. Every control is a toolbar: ON / OFF for a switch, the choices themselves otherwise (FAINT / NORMAL / SOLID), the pressed one in Paper; never a checkbox, a slider or a dropdown. A long row of choices (the eleven ranks) takes the full width under its words and wraps. An action is a default button at the right (Reset positions), its answer in Dim beside it. There is no Save: a press is kept. The way in is an 18px sliders icon at the right end of the score bug, a tab without a word, named Settings and underlined like a tab while the page is open.
+
 ### Groups
 A page of Bar panels, one a group, at most 760px wide. Each has an h3 with the group's name (or "With" and its members) beside a default button to name it, which turns the heading into a text field and Save (the name is the one the group's members share, and nothing marks it as shared); a record line in Paper with tabular figures, its run after it in Dim; then a table as the clock's: player, role, and what they play as 24px portraits with the name and won–lost in Dim. Below, an h4 in the table head's caps over the lineups played more than once (24px portraits, names and won–lost in Dim), then one Paper line of each member's best pick, the composition reading after it in Dim. No colour marks a win or a loss.
 

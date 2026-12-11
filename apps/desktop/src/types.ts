@@ -995,6 +995,26 @@ export type Submitted =
   | { kind: "rejected"; reason: string }
   | { kind: "no_server" };
 
+/** How much the overlay shows of itself over the game until Tab holds it forward. */
+export type OverlayRest = "faint" | "normal" | "solid";
+
+/** What the player chose on the settings page, kept for their League account. */
+export interface Prefs {
+  /** Whether each overlay widget shows in game. */
+  overlay_pace: boolean;
+  overlay_lane: boolean;
+  overlay_build: boolean;
+  /** Whether the death recap takes the place of the player's numbers while they are dead. */
+  death_recap: boolean;
+  overlay_rest: OverlayRest;
+  /** Whether the ring shows on the skill to level. */
+  skill_glow: boolean;
+  /** Whether the app opens the Now tab when a champion select or a game starts. */
+  follow_game: boolean;
+  /** The rank the champion stats open on. */
+  stats_rank: RankFilter;
+}
+
 /** The player as the local client shows them, or as it last did while it is closed. */
 export interface Me {
   /** Riot's id for the account; what Rift keeps for the player is kept under it. */

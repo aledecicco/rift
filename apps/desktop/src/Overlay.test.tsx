@@ -3,6 +3,7 @@ import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Overlay, WIDGETS, type Widget } from "./Overlay";
+import { DEFAULT_PREFS } from "./settings";
 import type { Death, Overlay as OverlayData } from "./types";
 
 beforeEach(() => mockIPC(() => null, { shouldMockEvents: true }));
@@ -367,6 +368,19 @@ describe("Overlay", () => {
       "Gold 338 to go",
     ]);
     expect(document.querySelector(".levels .gap")?.className).toBe("gap behind");
+  });
+
+  test("the player's settings turn the recap off and set how faint the overlay stays", async () => {
+    show();
+    await update({ ...midGame(), dead: killed({}) });
+    expect(lines()[0]).toBe("Respawn 0:24");
+    const pace = () => screen.getByRole("region", { name: WIDGETS.pace });
+    expect(pace().style.getPropertyValue("--rest"), "normal until the player sets it").toBe("0.55");
+
+    await emit("settings", { ...DEFAULT_PREFS, death_recap: false, overlay_rest: "faint" });
+    await update({ ...midGame(), dead: killed({}) });
+    expect(lines()[0], "their numbers stay while they are dead").toBe("CS/min 7.5");
+    expect(pace().style.getPropertyValue("--rest")).toBe("0.35");
   });
 
   test("the recap says only what the death shows, and keeps a focus goal only about deaths", async () => {

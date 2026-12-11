@@ -4004,8 +4004,8 @@ tbody tr:hover {
   background: rgb(12 13 18 / 0.86);
   border-top: 3px solid var(--live);
   font-size: 13px;
-  /* Faint over the game until Tab holds it forward. */
-  opacity: 0.55;
+  /* Faint over the game until Tab holds it forward: how faint is the player's setting. */
+  opacity: var(--rest, 0.55);
 }
 .overlay.held {
   opacity: 1;
@@ -4739,4 +4739,87 @@ tbody tr:hover {
 }
 .duel-ladder-head .segmented > button {
   padding: 0 12px;
+}
+
+/* Settings: one Bar panel a group, one row a setting, its control at the right. */
+.settings {
+  max-width: 760px;
+}
+.settings > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.settings > header h2 {
+  margin: 0;
+}
+.settings section {
+  background: var(--bar);
+  padding: 4px 16px;
+  margin-bottom: 20px;
+}
+.settings h3 {
+  margin: 0;
+  padding: 12px 0 8px;
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+/* A long row of choices takes its own line under the words. */
+.setting.wide {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.setting.wide .segmented {
+  flex-wrap: wrap;
+}
+.setting.wide .segmented > * {
+  flex: 1 0 auto;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.setting-text strong {
+  font: 700 16px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.setting-text .dim {
+  font-size: 13px;
+}
+.setting .segmented {
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+.setting:not(.wide) .segmented > * {
+  min-width: 64px;
+}
+.setting-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  font-size: 13px;
+}
+/* The header's way in: an icon where a tab has a word. */
+.icon-tab {
+  padding: 0 10px;
 }

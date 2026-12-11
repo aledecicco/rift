@@ -43,6 +43,13 @@ const PATHS = {
     </>
   ),
   note: () => <path d="M5 4h14v12l-4 4H5zM15 20v-4h4" />,
+  settings: () => (
+    <>
+      <path d="M3 7h10M19 7h2M3 17h2M11 17h10" />
+      <rect x="13" y="4.5" width="5" height="5" />
+      <rect x="5" y="14.5" width="5" height="5" />
+    </>
+  ),
   alert: () => <path d="M12 3 2 20h20zM12 10v4M12 17v1" />,
   tower: () => <path d="M6 21h12M8 21V10h8v11M6 10h12V4h-3v2h-2V4h-2v2H9V4H6z" />,
   inhibitor: () => <path d="m12 3 6 9-6 9-6-9zM9 12h6" />,
