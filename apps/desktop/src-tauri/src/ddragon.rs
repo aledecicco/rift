@@ -113,6 +113,9 @@ pub struct Spell {
     pub range: Option<String>,
     /// File name under `img/spell/`.
     pub image: String,
+    /// The in-game tooltip with its markup, which names the damage the ability deals.
+    #[serde(skip)]
+    pub tooltip: String,
 }
 
 #[derive(Deserialize)]
@@ -159,6 +162,8 @@ struct RawSpell {
     cost_burn: String,
     range_burn: String,
     image: RawImage,
+    #[serde(default)]
+    tooltip: String,
 }
 
 #[derive(Deserialize)]
@@ -211,6 +216,7 @@ pub async fn fetch_champion(
                 cost: Some(s.cost_burn).filter(|c| c != "0"),
                 range: Some(s.range_burn).filter(|r| r != "self" && r != "0"),
                 image: s.image.full,
+                tooltip: s.tooltip,
             })
             .collect(),
         skins: Skins(raw.skins.iter().map(|s| (s.num, s.parent_skin.unwrap_or(s.num))).collect()),

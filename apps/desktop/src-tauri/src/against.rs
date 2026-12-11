@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use lcu::live::LiveGame;
 use lcu::scoreboard::Line;
-use rift_model::{Effect, Stats, effect};
+use rift_model::{Casting, Effect, Kit, Stats, effect};
 use serde::Serialize;
 
 use crate::ddragon::{Catalog, Item};
@@ -42,13 +42,15 @@ fn whole(value: f64) -> u32 {
 }
 
 /// What each of `candidates`, items by id in the order to tell them, changes for the player against
-/// the enemy team. `None` until the scoreboard shows that team, and when no candidate changes
-/// anything.
+/// the enemy team; with the champion's `kit`, also what it changes about the damage of their
+/// abilities and attacks. `None` until the scoreboard shows that team, and when no candidate
+/// changes anything.
 pub fn read(
     game: &LiveGame,
     held: &[u32],
     store: &BTreeMap<u32, Item>,
     catalog: &Catalog,
+    kit: Option<&Kit>,
     candidates: impl Iterator<Item = u32>,
 ) -> Option<Against> {
     let theirs = game.teams.iter().find(|team| !team.players.is_empty() && team.players.iter().all(|p| !p.me))?;
@@ -61,13 +63,21 @@ pub fn read(
         return None;
     }
     let me = fighter(&game.champion, game.level, held, catalog, store)?;
+    let own = catalog.champions.iter().find(|c| c.slug == game.champion)?.base;
+    let casting = kit.map(|kit| Casting {
+        kit,
+        base: own.at(game.level),
+        level: game.level,
+        ranks: game.ranks,
+        attack_speed: own.attack_speed,
+    });
     let mut options: Vec<Choice> = Vec::new();
     for id in candidates {
         if held.contains(&id) || options.iter().any(|o| o.item.id == id) {
             continue;
         }
         let Some(item) = store.get(&id) else { continue };
-        let effect = effect(&me, &item.stats, &enemies);
+        let effect = effect(&me, &item.stats, &enemies, casting.as_ref());
         if !effect.is_empty() {
             options.push(Choice { item: item.clone(), effect });
         }
@@ -175,7 +185,7 @@ mod tests {
         let force = store[&FORCE_OF_NATURE].stats.magic_resist;
         assert!(force > 0.0, "the fixture holds the item's stat block");
         let found =
-            read(&game, &[], &store, &catalog(), [VOID_STAFF, ZHONYAS, POTION, VOID_STAFF].into_iter()).unwrap();
+            read(&game, &[], &store, &catalog(), None, [VOID_STAFF, ZHONYAS, POTION, VOID_STAFF].into_iter()).unwrap();
         assert_eq!((found.armor, found.magic_resist), (37, whole(28.0 + force / 2.0)));
         assert_eq!(found.options.iter().map(|o| o.item.id).collect::<Vec<_>>(), [VOID_STAFF, ZHONYAS]);
 
@@ -195,12 +205,12 @@ mod tests {
     #[tokio::test]
     async fn says_nothing_without_an_enemy_team_or_an_item_that_changes_anything() {
         let store = ddragon::tests::game_data().await.items;
-        assert_eq!(read(&game(vec![]), &[], &store, &catalog(), [VOID_STAFF].into_iter()), None);
+        assert_eq!(read(&game(vec![]), &[], &store, &catalog(), None, [VOID_STAFF].into_iter()), None);
         let enemies = || vec![line("Malphite", 3, &[], false)];
-        assert_eq!(read(&game(enemies()), &[], &store, &catalog(), [POTION].into_iter()), None);
-        assert_eq!(read(&game(enemies()), &[VOID_STAFF], &store, &catalog(), [VOID_STAFF].into_iter()), None);
+        assert_eq!(read(&game(enemies()), &[], &store, &catalog(), None, [POTION].into_iter()), None);
+        assert_eq!(read(&game(enemies()), &[VOID_STAFF], &store, &catalog(), None, [VOID_STAFF].into_iter()), None);
         assert_eq!(
-            read(&game(vec![line("Nobody", 3, &[], false)]), &[], &store, &catalog(), [VOID_STAFF].into_iter()),
+            read(&game(vec![line("Nobody", 3, &[], false)]), &[], &store, &catalog(), None, [VOID_STAFF].into_iter()),
             None
         );
     }

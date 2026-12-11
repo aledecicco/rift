@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { effectLines } from "./against";
+import { effectLines, mostForGold } from "./against";
 import { championArt, itemIcon } from "./api";
 import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
@@ -283,6 +283,9 @@ export function LiveAgainst(props: { view: LiveView; version: string }) {
                   <img src={itemIcon(props.version, option().item.id)} alt="" width="40" height="40" />
                   <span class="name">{option().item.name}</span>
                   <span class="dim">{whole(option().item.gold)} gold</span>
+                  <For each={mostForGold(against().options).get(option().item.id) ?? []}>
+                    {(mark) => <span class="mark">{mark}</span>}
+                  </For>
                   <dl>
                     <For each={effectLines(option().effect)}>
                       {(line) => (

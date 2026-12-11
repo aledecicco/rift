@@ -758,6 +758,9 @@ function liveView(at: number): LiveView {
           return {
             item: s.item,
             effect: {
+              // Lee Sin's abilities and attacks, as they land on that armor.
+              combo: i % 2 === 0 ? { before: landed * 9, after: landed * 9 * (1.12 + i * 0.03) } : null,
+              per_second: i % 2 === 0 ? { before: landed * 2.4, after: landed * 2.4 * (1.16 - i * 0.02) } : null,
               physical_dealt: i % 2 === 0 ? { before: landed, after: landed * (1.14 + i * 0.03) } : null,
               magic_dealt: null,
               physical_taken: i % 2 === 1 ? { before: 420, after: 420 * 0.86 } : null,

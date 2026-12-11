@@ -347,7 +347,10 @@ pub async fn follow(
             let runes = game.runes.as_ref().and_then(|worn| builds::worn(worn, data));
             let held: Vec<u32> = screen.held.iter().map(|&(id, _)| id).collect();
             let against = match (plan.as_ref().and_then(|p| p.build.as_ref()), state.catalog().await) {
-                (Some(build), Ok(catalog)) => against::read(&game, &held, &data.items, catalog, build.items()),
+                (Some(build), Ok(catalog)) => {
+                    let kit = state.kit(&game.champion).await;
+                    against::read(&game, &held, &data.items, catalog, kit.as_deref(), build.items())
+                }
                 _ => None,
             };
             Some(LiveView { runes, against, ..screen.view(&game, &data.items, plan.as_ref()) })

@@ -18,6 +18,13 @@ pub struct Stats {
     pub armor_pen: f64,
     pub magic_pen_flat: f64,
     pub magic_pen: f64,
+    /// Attack speed on top of the champion's own, as a share of it: 0.4 for 40%.
+    pub attack_speed: f64,
+    /// The chance an attack strikes critically, 0 to 1.
+    pub crit_chance: f64,
+    /// Critical strike damage on top of the game's own, as a share: 0.3 for 30%.
+    pub crit_damage: f64,
+    pub ability_haste: f64,
 }
 
 impl Add for Stats {
@@ -37,6 +44,10 @@ impl Add for Stats {
             armor_pen: both(self.armor_pen, other.armor_pen),
             magic_pen_flat: self.magic_pen_flat + other.magic_pen_flat,
             magic_pen: both(self.magic_pen, other.magic_pen),
+            attack_speed: self.attack_speed + other.attack_speed,
+            crit_chance: (self.crit_chance + other.crit_chance).min(1.0),
+            crit_damage: self.crit_damage + other.crit_damage,
+            ability_haste: self.ability_haste + other.ability_haste,
         }
     }
 }
@@ -64,6 +75,12 @@ pub struct Base {
     pub attack_damage: f64,
     #[serde(rename = "attackdamageperlevel")]
     pub attack_damage_per_level: f64,
+    /// Attacks a second at level 1.
+    #[serde(rename = "attackspeed", default)]
+    pub attack_speed: f64,
+    /// Percent of attack speed a level adds.
+    #[serde(rename = "attackspeedperlevel", default)]
+    pub attack_speed_per_level: f64,
 }
 
 /// How many levels' worth of a per-level stat a champion has at `level`. The game gives less than
@@ -84,6 +101,7 @@ impl Base {
             armor: self.armor + self.armor_per_level * g,
             magic_resist: self.magic_resist + self.magic_resist_per_level * g,
             attack_damage: self.attack_damage + self.attack_damage_per_level * g,
+            attack_speed: self.attack_speed_per_level * g / 100.0,
             ..Stats::default()
         }
     }
@@ -113,6 +131,10 @@ pub fn item_stats(description: &str) -> Stats {
             ("Armor Penetration", true) => stats.armor_pen = value / 100.0,
             ("Magic Penetration", false) => stats.magic_pen_flat += value,
             ("Magic Penetration", true) => stats.magic_pen = value / 100.0,
+            ("Attack Speed", true) => stats.attack_speed += value / 100.0,
+            ("Critical Strike Chance", true) => stats.crit_chance += value / 100.0,
+            ("Critical Strike Damage", true) => stats.crit_damage += value / 100.0,
+            ("Ability Haste", false) => stats.ability_haste += value,
             _ => {}
         }
     }
@@ -168,7 +190,11 @@ mod tests {
         let serylda = item_stats(
             "<mainText><stats><attention>45</attention> Attack Damage<br><attention>35%</attention> Armor Penetration<br><attention>15</attention> Ability Haste</stats></mainText>",
         );
-        assert_eq!(serylda, Stats { attack_damage: 45.0, armor_pen: 0.35, ..Stats::default() });
+        assert_eq!(serylda, Stats { attack_damage: 45.0, armor_pen: 0.35, ability_haste: 15.0, ..Stats::default() });
+        let edge = item_stats(
+            "<mainText><stats><attention>75</attention> Attack Damage<br><attention>25%</attention> Critical Strike Chance<br><attention>30%</attention> Critical Strike Damage</stats></mainText>",
+        );
+        assert_eq!(edge, Stats { attack_damage: 75.0, crit_chance: 0.25, crit_damage: 0.3, ..Stats::default() });
         let shoes = item_stats(
             "<mainText><stats><attention>12</attention> Magic Penetration<br><attention>45</attention> Move Speed</stats></mainText>",
         );

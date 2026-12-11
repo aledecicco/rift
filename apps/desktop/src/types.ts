@@ -530,6 +530,10 @@ export interface Moved {
 
 /** What one more item changes for the player against the enemy team; null where it changes nothing. */
 export interface ItemEffect {
+  /** Each ranked ability once and one attack, as they land; null too without the champion's abilities. */
+  combo: Moved | null;
+  /** Damage a second, with abilities cast as they come up and attacks in between, as it lands. */
+  per_second: Moved | null;
   /** The player's attack damage as it lands after each enemy's armor, averaged over their team. */
   physical_dealt: Moved | null;
   /** The player's ability power as it lands after each enemy's magic resist, averaged. */
