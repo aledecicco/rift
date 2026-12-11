@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { game } from "./testing/games";
-import { byDayPart, current, line, patterns, records, sessionForm, warnings } from "./tilt";
+import { byDayPart, current, patterns, records, sessionForm, warnings } from "./tilt";
 import type { GameRecord } from "./types";
 import { whole } from "./verdict";
 
@@ -63,24 +63,94 @@ describe("cold starts", () => {
   });
 });
 
+/** Ten evenings with the same results, newest first. */
+const evenings = (results: boolean[]) => Array.from({ length: 10 }, (_, d) => session(10 - d, 18, results)).flat();
+const soonAfter = (games: GameRecord[]) => (games[0]?.ended_at ?? 0) + 60_000;
+
+describe("limits", () => {
+  const label = (games: GameRecord[], situation: string) => tally(games, situation)?.label;
+
+  test("a streak and a long session start where the player's own win rate drops the furthest", () => {
+    const tiltsAtOnce = evenings([true, false, false, false]);
+    expect(label(tiltsAtOnce, "losing_streak")).toBe("After a loss");
+    expect(label(tiltsAtOnce, "long_session")).toBe("Game 3 and later");
+
+    const fadesLate = evenings([true, true, true, true, true, false]);
+    expect(label(fadesLate, "long_session")).toBe("Game 6 and later");
+  });
+
+  test("stand at two losses and game four until the games say", () => {
+    const even = evenings([true, false, true, false]);
+    expect(label(even, "losing_streak")).toBe("After 2 losses in a row");
+    expect(label(even, "long_session")).toBe("Game 4 and later");
+  });
+});
+
 describe("sessionForm", () => {
-  const history = Array.from({ length: 10 }, (_, d) => session(10 - d, 18, [true, false, false, false])).flat();
-
-  test("is fresh before a session, steady inside one, and tired where the player's record is worse", () => {
-    const end = history[0]?.ended_at ?? 0;
-    expect(sessionForm(history, end + 3 * 60 * 60_000)).toMatchObject({ form: "fresh", played: 0, warnings: [] });
-
+  test("is fresh before a session and steady inside one", () => {
+    const history = Array.from({ length: 10 }, (_, d) =>
+      session(10 - d, 18, d % 2 ? [true, false] : [false, true]),
+    ).flat();
+    expect(sessionForm(history, soonAfter(history) + 3 * 60 * 60_000)).toEqual({
+      form: "fresh",
+      played: 0,
+      losses: 0,
+      lines: [],
+    });
     const tonight = [...session(20, 18, [true]), ...history];
-    const afterOne = (tonight[0]?.ended_at ?? 0) + 60_000;
-    expect(sessionForm(tonight, afterOne)).toMatchObject({ form: "steady", played: 1, losses: 0 });
+    expect(sessionForm(tonight, soonAfter(tonight))).toEqual({ form: "steady", played: 1, losses: 0, lines: [] });
+  });
 
-    const rough = [...session(20, 18, [true, false, false]), ...history];
-    const form = sessionForm(rough, (rough[0]?.ended_at ?? 0) + 60_000);
-    expect(form).toMatchObject({ form: "tired", played: 3, losses: 2 });
-    expect(form.warnings.map(line)).toEqual([
-      "After 2 or more losses in a row, you win 0.0%, against 33.3% otherwise.",
-      "From game 4 of a session, you win 0.0%, against 33.3% otherwise.",
-    ]);
+  test("says so when the player's first games go better", () => {
+    const history = evenings([true, false, false, false]);
+    expect(sessionForm(history, soonAfter(history) + 3 * 60 * 60_000)).toMatchObject({
+      form: "fresh",
+      lines: ["You win more in your first game: 100% against 0%."],
+    });
+  });
+
+  test("is cold before the first game and warm after it when the player's first games go worse", () => {
+    const history = evenings([false, true, true]);
+    expect(sessionForm(history, soonAfter(history) + 3 * 60 * 60_000)).toMatchObject({
+      form: "cold",
+      lines: ["You win less in your first game: 0% against 100%."],
+    });
+    const tonight = [...session(20, 18, [false]), ...history];
+    expect(sessionForm(tonight, soonAfter(tonight))).toMatchObject({
+      form: "warm",
+      played: 1,
+      lines: ["You win more after your first game: 100% against 0%."],
+    });
+  });
+
+  test("is tilted on a losing streak that costs the player, with every reason that holds", () => {
+    const rough = [...session(20, 18, [true, false, false]), ...evenings([true, false, false, false])];
+    expect(sessionForm(rough, soonAfter(rough))).toEqual({
+      form: "tilted",
+      played: 3,
+      losses: 2,
+      lines: ["You win less after a loss: 0% against 50%.", "You win less from game 3 on: 0% against 50%."],
+    });
+  });
+
+  test("is tired from the game where a long session costs the player", () => {
+    const history = evenings([true, true, true, true, false, false]);
+    const three = [...session(20, 18, [true, true, true]), ...history];
+    expect(sessionForm(three, soonAfter(three))).toMatchObject({ form: "steady", lines: [] });
+    const four = [...session(20, 18, [true, true, true, true]), ...history];
+    expect(sessionForm(four, soonAfter(four))).toMatchObject({
+      form: "tired",
+      lines: ["You win less from game 5 on: 0% against 100%."],
+    });
+  });
+
+  test("is tired late at night when those games go worse", () => {
+    const late = Array.from({ length: 10 }, (_, d) => session(10 - d, 1, [false])).flat();
+    const history = [...late, ...evenings([true])];
+    expect(sessionForm(history, new Date(2026, 0, 21, 1).getTime())).toMatchObject({
+      form: "tired",
+      lines: ["You win less between midnight and 5 a.m.: 0% against 100%."],
+    });
   });
 });
 
@@ -104,8 +174,8 @@ describe("patterns", () => {
       patterns(games.flat()).map((p) => [p.label, whole(p.rate), p.verdict, `${whole(p.other)} ${p.against}`]),
     ).toEqual([
       ["First game of a session", "100%", "better", "0% otherwise"],
-      ["After 2 losses in a row", "0%", "worse", "33% otherwise"],
-      ["Game 4 and later", "0%", "worse", "33% otherwise"],
+      ["After a loss", "0%", "worse", "50% otherwise"],
+      ["Game 3 and later", "0%", "worse", "50% otherwise"],
       ["Mornings (5–12)", "25%", "same", "25% other times"],
       ["Evenings (18–24)", "25%", "same", "25% other times"],
     ]);
@@ -121,8 +191,8 @@ describe("patterns", () => {
       patterns(games.flat()).map((p) => [p.label, whole(p.rate), p.verdict, `${whole(p.other)} ${p.against}`]),
     ).toEqual([
       ["First game of a session", "100%", "better", "17% otherwise"],
-      ["Game 4 and later", "0%", "worse", "50% otherwise"],
-      ["After 2 losses in a row", "0%", "worse", "43% otherwise"],
+      ["Game 3 and later", "0%", "worse", "75% otherwise"],
+      ["After a loss", "0%", "worse", "60% otherwise"],
       ["Mornings (5–12)", "50%", "better", "25% other times"],
       ["Evenings (18–24)", "25%", "worse", "50% other times"],
     ]);

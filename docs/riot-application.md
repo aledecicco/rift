@@ -72,7 +72,7 @@ Four features are built but shut in the app behind an Under construction screen.
 
 **Insights.** From the player's own games: which early numbers go with their wins, recurring mistakes, where leads slipped, and build experiments the player runs on themselves.
 
-**Play button.** Joins and leaves the queue and accepts or declines a ready check through the client's lobby endpoints, each on a click. Beside it, session form: the player's own win rate in their current situation (after losses, deep in a session, late at night), worded fresh, steady or tired. It reports the past and never predicts or blocks a game.
+**Play button.** Joins and leaves the queue and accepts or declines a ready check through the client's lobby endpoints, each on a click. Beside it, session form: the player's own win rate in their current situation (their first game, after losses, deep in a session, late at night), worded fresh, cold, warmed up, steady, tilted or tired, with both win rates in a sentence under it. It reports the past and never predicts or blocks a game.
 
 **Badges.** Rare things a player did in a game, such as a pentakill, read from match-v5's challenges and participant stats. Seven that the game's own scoreboard and kill feed already show are read from the Live Client Data API, so a game shows them before Riot has it.
 
@@ -170,7 +170,7 @@ Duels, which are not in this application, would add `/lol-lobby/v2/lobby/invitat
 2. Is a build overlay with checked-off progress and the next item's recipe acceptable, given that the build and its alternatives are chosen before the game?
 3. Do loading-screen ranks for visible players meet the hidden-player rule?
 4. Is import of runes, spells and item sets through the League client, on a click, acceptable for this product?
-5. Is session form acceptable? It is the player's own win rate in the same situation, worded fresh, steady or tired, and never a prediction.
+5. Is session form acceptable? It is the player's own win rate in the same situation, worded fresh, cold, warmed up, steady, tilted or tired, and never a prediction.
 6. May Rift's server fetch match-v5 timelines of a player's own games when their app asks, with the PUUID the client gives the app?
 7. May Rift set `EnableReplayApi=1` in `game.cfg` when the player clicks to watch a replay, as Riot's docs describe? And later, may clips be recorded through the Replay API to the player's disk?
 8. What does a Riot Sign On client need, for the `openid` scope and a redirect to Rift's server?

@@ -125,7 +125,7 @@ describe("PlayButton", () => {
     expect(document.querySelector(".session")?.className).toBe("session steady");
   });
 
-  test("turns tired, with the player's own record, in a situation where they do worse", async () => {
+  test("turns tilted, with the reason from the player's own record, on a streak that costs them", async () => {
     const games = [
       ...Array.from({ length: 10 }, (_, d) => evening(d + 1, [true, false, false, false])).flat(),
       ...evening(20, [true, false, false]),
@@ -134,11 +134,11 @@ describe("PlayButton", () => {
     render(() => (
       <PlayButton games={[...games].reverse()} now={() => (games.at(-1)?.ended_at ?? 0) + 60_000} pollMs={60_000} />
     ));
-    expect((await screen.findByText("Tired")).className, "a form word, not a game count").toBe("form");
+    expect((await screen.findByText("Tilted")).className, "a form word, not a game count").toBe("form");
     expect(screen.getByText("Game 4 this session").className).toBe("session-game");
-    expect(screen.getByText(/After 2 or more losses in a row, you win 0.0%/)).toBeTruthy();
-    expect(document.querySelector(".session")?.className).toBe("session tired");
-    await waitFor(async () => expect((await button()).className).toBe("play-button idle tired"));
+    expect(screen.getByText("You win less after a loss: 0% against 50%.")).toBeTruthy();
+    expect(document.querySelector(".session")?.className).toBe("session tilted");
+    await waitFor(async () => expect((await button()).className).toBe("play-button idle tilted"));
     expect(((await button()) as HTMLButtonElement).disabled, "a warning, never a block").toBe(false);
   });
 

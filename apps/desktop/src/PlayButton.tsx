@@ -4,13 +4,20 @@ import { Icon, LaneIcon } from "./icons";
 import { readOwn, writeOwn } from "./own";
 import { mainRoles } from "./pool";
 import { ROLE_LABEL } from "./tier";
-import { type Form, line, sessionForm } from "./tilt";
+import { type Form, sessionForm, WORSE_FORMS } from "./tilt";
 import { type GameRecord, type QueuePhase, ROLES, type Role } from "./types";
 
 const ROLES_KEY = "rift.roles";
 
-/** The form as a word: fresh before a session's first game, steady after, tired where the player's record says they do worse. */
-const FORM_TEXT: Record<Form, string> = { fresh: "Fresh", steady: "Steady", tired: "Tired" };
+/** The form as a word, named for its cause. */
+const FORM_TEXT: Record<Form, string> = {
+  fresh: "Fresh",
+  cold: "Cold",
+  warm: "Warmed up",
+  steady: "Steady",
+  tilted: "Tilted",
+  tired: "Tired",
+};
 
 /** The two roles the player last queued for from Rift, if any. */
 function savedRoles(): [Role, Role] | null {
@@ -31,8 +38,8 @@ function detected(games: GameRecord[]): [Role, Role] {
 }
 
 /**
- * Queues the player from Rift, dressed by how their session stands: inviting when it is fresh,
- * hazard-framed when their own record says they do worse in their situation now. It describes the
+ * Queues the player from Rift, dressed by how their session stands, with the reason from their own
+ * record in a sentence under it. It describes the
  * player, never the match, and never stops the click.
  */
 export function PlayButton(props: { games: GameRecord[]; now?: () => number; pollMs?: number }) {
@@ -150,7 +157,7 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
       <div class={["session", form().form]}>
         <span class="third">
           <b>
-            <Show when={form().form === "tired"}>
+            <Show when={WORSE_FORMS.includes(form().form)}>
               <Icon name="alert" size={16} />
             </Show>
             Form
@@ -159,9 +166,9 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
         </span>
         <span class="session-game">Game {form().played + 1} this session</span>
       </div>
-      <Show when={form().warnings.length > 0}>
-        <ul class="warnings">
-          <For each={form().warnings}>{(t) => <li>{line(t)}</li>}</For>
+      <Show when={form().lines.length > 0}>
+        <ul class={["form-lines", form().form]}>
+          <For each={form().lines}>{(text) => <li>{text}</li>}</For>
         </ul>
       </Show>
       <Show when={phase() === null}>
