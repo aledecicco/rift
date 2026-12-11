@@ -1,7 +1,7 @@
-import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchGames, fetchMatchups, fetchMyChampions } from "./api";
+import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import { championIcon, fetchGames, fetchMatchups, fetchMyBans, fetchMyChampions, hoverChampion } from "./api";
 import { champions, type Damage, damageOf, readComp } from "./comp";
-import { banSuggestions, likelyOpponent, MIN_ROLE_GAMES, myRole, type Suggestion, suggest } from "./draft";
+import { type Ban, banSuggestions, likelyOpponent, MIN_ROLE_GAMES, myRole, type Suggestion, suggest } from "./draft";
 import { Forecast } from "./Forecast";
 import { LaneLevels } from "./LaneLevels";
 import { LevelSixPanel } from "./LevelSixPanel";
@@ -32,10 +32,21 @@ interface Props {
 }
 
 /**
- * Help through the draft, each part its own panel: bans for the player's lane while they ban, up to
- * three picks from the champions they play until they lock one in, their notes against the likely
- * lane opponent, and the shape of both teams. Choices to make, never a pick made for them, and only
- * from what champion select already shows.
+ * Shows the champion in the client's champion select as the player's ban or pick, hovered for them
+ * to lock in themself. Without a client, or a ban or pick left to show it on, opens its page.
+ */
+const hover = (kind: "ban" | "pick", id: ChampionId, open: () => void) =>
+  void hoverChampion(kind, id).then(
+    (shown) => shown || open(),
+    () => open(),
+  );
+
+/**
+ * Help through the draft, each part its own panel: bans while they ban (their usual ones, the lane
+ * opponents they lose to, then the lane's strongest), up to three picks from the champions they play
+ * until they lock one in, their notes against the likely lane opponent, and the shape of both teams.
+ * A click hovers the ban or pick in the client; locking it in stays the player's, and everything
+ * comes from what champion select already shows and their own games.
  */
 export function DraftHelp(props: Props) {
   const role = () => myRole(props.select);
@@ -57,9 +68,23 @@ export function DraftHelp(props: Props) {
       ),
     );
   const banning = () => props.select.phase === "PLANNING" || props.select.allies.find((p) => p.is_me)?.acting === "ban";
-  const bans = () => (banning() ? banSuggestions(props.select, props.snapshot) : []);
-  const rate = (id: ChampionId) => {
-    const row = props.snapshot.rows.find((r) => r.champion === id && r.role === role());
+  // The player's own bans and games: read once, the bans standing on the lane's numbers until they answer.
+  const [banned, setBanned] = createSignal<ChampionId[]>([]);
+  const [games, setGames] = createSignal<GameRecord[]>([]);
+  fetchMyBans().then(setBanned, () => {});
+  fetchGames().then(setGames, () => {});
+  /** Their finished games in this lane, by the lane opponent. */
+  const against = () =>
+    games().flatMap((g) => {
+      const theirs = props.catalog.champions.find((c) => c.slug === g.opponent);
+      return g.role === role() && g.won !== null && theirs ? [{ champion: theirs.id, won: g.won }] : [];
+    });
+  const bans = () =>
+    banning() ? banSuggestions(props.select, props.snapshot, { banned: banned(), against: against() }) : [];
+  const why = (ban: Ban) => {
+    if (ban.reason.kind === "usual") return "Your usual ban";
+    if (ban.reason.kind === "record") return `You are ${ban.reason.wins}–${ban.reason.losses} against`;
+    const row = props.snapshot.rows.find((r) => r.champion === ban.champion && r.role === role());
     // A ban that is there for how often the lane bans it has no win rate worth showing.
     return row && row.games >= MIN_ROLE_GAMES ? percent(row.wins / row.games) : "";
   };
@@ -76,14 +101,18 @@ export function DraftHelp(props: Props) {
               </span>
               <ol aria-label="Bans to consider">
                 <For each={bans()}>
-                  {(id) => (
-                    <Show when={champion(id)}>
+                  {(ban) => (
+                    <Show when={champion(ban.champion)}>
                       {(c) => (
                         <li>
-                          <button type="button" onClick={() => props.onOpen(c().slug)}>
+                          <button
+                            type="button"
+                            title={`Hover ${c().name} as your ban`}
+                            onClick={() => hover("ban", c().id, () => props.onOpen(c().slug))}
+                          >
                             <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
                             <span class="name">{c().name}</span>
-                            <span class="dim">{rate(id)}</span>
+                            <span class="dim">{why(ban)}</span>
                           </button>
                         </li>
                       )}
@@ -185,7 +214,12 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
                       {(c) => (
                         <li>
                           <img src={championIcon(props.catalog.version, c().slug)} alt="" width="40" height="40" />
-                          <button type="button" class="name" onClick={() => props.onOpen(c().slug)}>
+                          <button
+                            type="button"
+                            class="name"
+                            title={`Hover ${c().name} as your pick`}
+                            onClick={() => hover("pick", c().id, () => props.onOpen(c().slug))}
+                          >
                             {c().name}
                           </button>
                           <span class="why">

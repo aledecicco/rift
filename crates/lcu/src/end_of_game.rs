@@ -131,13 +131,16 @@ fn line(player: &RawPlayer, slug: impl Fn(ChampionId) -> Option<String>) -> Opti
         champion: slug(ChampionId(player.champion_id))?,
         role: role(&player.detected_team_position).or_else(|| role(&player.selected_position)),
         level: u8::try_from(stat("LEVEL")?).ok()?,
-        kills: count("CHAMPIONS_KILLED")?,
-        deaths: count("NUM_DEATHS")?,
-        assists: count("ASSISTS")?,
-        cs: stat("MINIONS_KILLED")? + stat("NEUTRAL_MINIONS_KILLED")?,
+        // The block leaves out a count nobody scored: a player without a death has no `NUM_DEATHS`.
+        kills: count("CHAMPIONS_KILLED").unwrap_or(0),
+        deaths: count("NUM_DEATHS").unwrap_or(0),
+        assists: count("ASSISTS").unwrap_or(0),
+        cs: stat("MINIONS_KILLED").unwrap_or(0) + stat("NEUTRAL_MINIONS_KILLED").unwrap_or(0),
         gold: stat("GOLD_EARNED"),
         damage: stat("TOTAL_DAMAGE_DEALT_TO_CHAMPIONS"),
         damage_taken: stat("TOTAL_DAMAGE_TAKEN"),
+        damage_turrets: stat("TOTAL_DAMAGE_DEALT_TO_TURRETS"),
+        damage_objectives: stat("TOTAL_DAMAGE_DEALT_TO_OBJECTIVES"),
         vision: stat("VISION_SCORE"),
         wards_placed: stat("WARD_PLACED"),
         wards_killed: stat("WARD_KILLED"),
@@ -195,7 +198,8 @@ mod tests {
         json!({
             "CHAMPIONS_KILLED": kills, "NUM_DEATHS": deaths, "ASSISTS": 9, "LEVEL": 16,
             "MINIONS_KILLED": 180, "NEUTRAL_MINIONS_KILLED": 24, "GOLD_EARNED": 12_345,
-            "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS": 23_874, "TOTAL_DAMAGE_TAKEN": 18_220, "VISION_SCORE": 21,
+            "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS": 23_874, "TOTAL_DAMAGE_TAKEN": 18_220,
+            "TOTAL_DAMAGE_DEALT_TO_TURRETS": 4_210, "TOTAL_DAMAGE_DEALT_TO_OBJECTIVES": 9_650, "VISION_SCORE": 21,
             "WARD_PLACED": 11, "WARD_KILLED": 3,
         })
     }
@@ -241,6 +245,8 @@ mod tests {
                 gold: Some(12_345),
                 damage: Some(23_874),
                 damage_taken: Some(18_220),
+                damage_turrets: Some(4_210),
+                damage_objectives: Some(9_650),
                 vision: Some(21),
                 wards_placed: Some(11),
                 wards_killed: Some(3),
@@ -278,10 +284,23 @@ mod tests {
     }
 
     #[test]
-    fn a_block_without_every_players_score_or_both_teams_is_none() {
+    fn a_count_the_block_leaves_out_is_a_zero() {
         let mut data = block();
-        data["teams"][1]["players"][1]["stats"].as_object_mut().unwrap().remove("NUM_DEATHS");
-        assert_eq!(teams(&data, slug), None, "a line without deaths");
+        let stats = data["teams"][0]["players"][1]["stats"].as_object_mut().unwrap();
+        for key in ["NUM_DEATHS", "ASSISTS", "NEUTRAL_MINIONS_KILLED"] {
+            stats.remove(key);
+        }
+        let minions = stats["MINIONS_KILLED"].as_u64();
+        let teams = teams(&data, slug).expect("the scoreboard still reads");
+        let line = teams.iter().flat_map(|t| &t.players).find(|p| p.deaths == 0 && p.assists == 0).unwrap();
+        assert_eq!(Some(u64::from(line.cs)), minions);
+    }
+
+    #[test]
+    fn a_block_without_every_players_level_or_champion_or_both_teams_is_none() {
+        let mut data = block();
+        data["teams"][1]["players"][1]["stats"].as_object_mut().unwrap().remove("LEVEL");
+        assert_eq!(teams(&data, slug), None, "a line without a level");
         let mut data = block();
         data["teams"][0]["players"][0]["championId"] = 950.into();
         assert_eq!(teams(&data, slug), None, "a champion the catalog lacks");

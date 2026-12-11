@@ -113,6 +113,14 @@ export const fetchMe = () => invoke<Me | null>("me");
 
 /** The champions the signed-in player plays lately, most recent first. Empty without a client. */
 export const fetchMyChampions = () => invoke<ChampionId[]>("my_champions");
+/** The champions the player banned lately, oldest first. */
+export const fetchMyBans = () => invoke<ChampionId[]>("my_bans");
+/**
+ * Shows a champion as the player's ban or pick in the client's champion select: hovered, never
+ * locked in. False when they have no ban or pick left to show it on.
+ */
+export const hoverChampion = (kind: "ban" | "pick", champion: ChampionId) =>
+  invoke<boolean>("hover_champion", { kind, champion });
 
 export const fetchChampSelect = () => invoke<ChampSelect | null>("champ_select");
 /** Calls back on every change of champion select. Resolves to the function that stops listening. */

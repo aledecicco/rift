@@ -1435,6 +1435,20 @@ tbody tr:hover {
 }
 .live-timeline {
   grid-area: timeline;
+  /* As tall as the column beside it and no taller: a long game scrolls inside, newest first, so
+     the build, lane and teams under the board keep their place. */
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  height: 0;
+  min-height: max(100%, 320px);
+}
+.live-timeline .feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  scrollbar-width: thin;
 }
 .live-side {
   grid-area: side;
@@ -1757,6 +1771,11 @@ tbody tr:hover {
   .live-timeline {
     grid-area: auto;
   }
+  .live-timeline {
+    height: auto;
+    min-height: 0;
+    max-height: 420px;
+  }
   /* One column: the badges and items before the timeline, the deaths after it. */
   .live-side {
     display: contents;
@@ -1851,13 +1870,6 @@ tbody tr:hover {
   padding: 2px 8px;
   background: var(--text);
   color: var(--ground);
-}
-.team li:has(> .slot) {
-  min-height: 34px;
-}
-.team li:has(> .slot) .slot {
-  width: 22px;
-  height: 22px;
 }
 .bans img {
   width: 26px;
@@ -2207,7 +2219,7 @@ tbody tr:hover {
   text-transform: inherit;
   text-underline-offset: 3px;
 }
-/* The whole row opens the champion; the button alone names it. */
+/* The whole row hovers the champion in the client; the button alone names it. */
 .suggestions .name::after {
   content: "";
   position: absolute;

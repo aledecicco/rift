@@ -1,5 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { banSuggestions, followSelection, likelyOpponent, mainRole, myRole, suggest, unavailable } from "./draft";
+import {
+  followSelection,
+  likelyOpponent,
+  mainRole,
+  myRole,
+  suggest,
+  banSuggestions as suggestBans,
+  unavailable,
+} from "./draft";
 import type { ChampSelect, ChampSelectPlayer, Matchups, StatsSnapshot } from "./types";
 
 const player = (cell_id: number, overrides: Partial<ChampSelectPlayer> = {}): ChampSelectPlayer => ({
@@ -153,6 +161,7 @@ describe("draft help", () => {
 
   test("suggests the lane's proven bans, then its most banned champions when too few are proven", () => {
     const banning = select({ enemies: [] });
+    const banSuggestions = (...args: Parameters<typeof suggestBans>) => suggestBans(...args).map((b) => b.champion);
     expect(banSuggestions(banning, snapshot), "best proven win rate first").toEqual([134, 103, 238]);
     expect(banSuggestions(banning, thin), "Yasuo is a top laner here, Syndra is never banned").toEqual([238, 61]);
     const hovered = select({
@@ -162,6 +171,40 @@ describe("draft help", () => {
     expect(banSuggestions(hovered, thin), "a teammate already hovers Zed").toEqual([61]);
     const one = { ...thin, rows: [...thin.rows, { champion: 1, role: "MIDDLE" as const, games: 300, wins: 170 }] };
     expect(banSuggestions(banning, one), "the proven one leads").toEqual([1, 238, 61]);
+  });
+
+  test("puts the player's own bans first: the ones they ban most, then the lane opponents they lose to", () => {
+    const banning = select({ enemies: [] });
+    const own = {
+      // Yasuo twice and last, Zed twice, Lux once.
+      banned: [238, 99, 157, 238, 157],
+      against: [
+        { champion: 61, won: false },
+        { champion: 61, won: false },
+        { champion: 61, won: true },
+        { champion: 134, won: false },
+        { champion: 103, won: true },
+        { champion: 103, won: false },
+        { champion: 103, won: false },
+        { champion: 103, won: false },
+      ],
+    };
+    expect(suggestBans(banning, snapshot, own)).toEqual([
+      { champion: 157, reason: { kind: "usual", times: 2 } },
+      { champion: 238, reason: { kind: "usual", times: 2 } },
+      { champion: 103, reason: { kind: "record", wins: 1, losses: 3 } },
+    ]);
+    expect(
+      suggestBans(select({ enemies: [], ally_bans: [157, 238] }), snapshot, own).map((b) => [
+        b.champion,
+        b.reason.kind,
+      ]),
+      "what is banned gives way: Orianna lost to twice, then the lane's best",
+    ).toEqual([
+      [103, "record"],
+      [61, "record"],
+      [134, "lane"],
+    ]);
   });
 
   test("notices a ban landing on the champion the player had selected, until they select another", () => {

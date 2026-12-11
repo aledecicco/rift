@@ -99,13 +99,43 @@ export function suggest(
 /** A champion seen in fewer than this share of games is rarely worth a ban, however strong. */
 export const BAN_MIN_PICK_RATE = 0.01;
 
+/** A champion is the player's usual ban once they banned it this many times lately. */
+export const USUAL_BAN_TIMES = 2;
+/** A lane opponent is worth a ban once the player lost to it this many times, and more often than they beat it. */
+export const LOSING_GAMES = 2;
+
+/** Why a ban is suggested: the player's own habit, their own record against it, or the lane's numbers. */
+export type BanReason =
+  | { kind: "usual"; times: number }
+  | { kind: "record"; wins: number; losses: number }
+  | { kind: "lane" };
+
+export interface Ban {
+  champion: ChampionId;
+  reason: BanReason;
+}
+
+/** What the player's own games say about bans. */
+export interface OwnBans {
+  /** The champions they banned lately, oldest first. */
+  banned: ChampionId[];
+  /** Their finished games in this lane, by the lane opponent's champion. */
+  against: { champion: ChampionId; won: boolean }[];
+}
+
 /**
- * Up to three bans for the player's lane: the champions with the best proven win rate there this
- * patch (the low end of the interval, so a small sample does not win), among those played often
- * enough to meet. When the patch has too few games to prove three, the lane's most banned champions
- * fill the rest. Leaves out what is banned, picked or hovered, and what teammates plan to play.
+ * Up to three bans, the player's own first: the champions they ban most lately, then the lane
+ * opponents they lose to more than they beat, most lost to first. The lane's numbers fill the rest:
+ * the champions with the best proven win rate there this patch (the low end of the interval, so a
+ * small sample does not win), among those played often enough to meet, then the lane's most banned
+ * champions while the patch has too few games to prove three. Leaves out what is banned, picked or
+ * hovered, and what teammates plan to play.
  */
-export function banSuggestions(select: ChampSelect, snapshot: StatsSnapshot): ChampionId[] {
+export function banSuggestions(
+  select: ChampSelect,
+  snapshot: StatsSnapshot,
+  own: OwnBans = { banned: [], against: [] },
+): Ban[] {
   const role = myRole(select);
   if (role === null) return [];
   const taken = new Set([
@@ -113,6 +143,25 @@ export function banSuggestions(select: ChampSelect, snapshot: StatsSnapshot): Ch
     ...select.allies.flatMap((p) => [p.champion, p.banning]),
     ...select.enemies.map((p) => p.banning),
   ]);
+  const times = new Map<ChampionId, number>();
+  for (const champion of own.banned) times.set(champion, (times.get(champion) ?? 0) + 1);
+  const usual: Ban[] = [...times]
+    .filter(([, n]) => n >= USUAL_BAN_TIMES)
+    // The most banned first, and of two banned as often, the one banned last.
+    .sort(([a, n], [b, m]) => m - n || own.banned.lastIndexOf(b) - own.banned.lastIndexOf(a))
+    .map(([champion, n]): Ban => ({ champion, reason: { kind: "usual", times: n } }));
+  const records = new Map<ChampionId, { wins: number; losses: number }>();
+  for (const game of own.against) {
+    const record = records.get(game.champion) ?? { wins: 0, losses: 0 };
+    records.set(game.champion, {
+      wins: record.wins + Number(game.won),
+      losses: record.losses + Number(!game.won),
+    });
+  }
+  const losing: Ban[] = [...records]
+    .filter(([, r]) => r.losses >= LOSING_GAMES && r.losses > r.wins)
+    .sort(([, a], [, b]) => b.losses - b.wins - (a.losses - a.wins) || b.losses - a.losses)
+    .map(([champion, r]): Ban => ({ champion, reason: { kind: "record", ...r } }));
   const lane = snapshot.rows.filter((r) => r.role === role && !taken.has(r.champion));
   const proven = lane
     .filter((r) => r.games >= MIN_ROLE_GAMES && r.games / snapshot.total_matches >= BAN_MIN_PICK_RATE)
@@ -120,12 +169,16 @@ export function banSuggestions(select: ChampSelect, snapshot: StatsSnapshot): Ch
     .sort((a, b) => b.low - a.low)
     .map((r) => r.champion);
   const banned = new Map(snapshot.bans);
-  const times = (champion: ChampionId) => banned.get(champion) ?? 0;
+  const bans = (champion: ChampionId) => banned.get(champion) ?? 0;
   const popular = lane
     .map((r) => r.champion)
-    .filter((c) => !proven.includes(c) && times(c) > 0 && mainRole(snapshot, c) === role)
-    .sort((a, b) => times(b) - times(a));
-  return [...proven, ...popular].slice(0, SUGGESTIONS);
+    .filter((c) => !proven.includes(c) && bans(c) > 0 && mainRole(snapshot, c) === role)
+    .sort((a, b) => bans(b) - bans(a));
+  const fill: Ban[] = [...proven, ...popular].map((champion): Ban => ({ champion, reason: { kind: "lane" } }));
+  const seen = new Set<ChampionId>();
+  return [...usual, ...losing, ...fill]
+    .filter((b) => !taken.has(b.champion) && !seen.has(b.champion) && seen.add(b.champion).size > 0)
+    .slice(0, SUGGESTIONS);
 }
 
 /** The champion the player has selected but not locked, and the one a ban last took from them. */

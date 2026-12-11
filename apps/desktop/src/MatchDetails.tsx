@@ -49,7 +49,7 @@ const thousands = (n: number) => `${(n / 1000).toFixed(1)}K`;
 const sum = (players: PlayerView[], of: (p: PlayerView) => number) => players.reduce((total, p) => total + of(p), 0);
 const RESULT = { true: "Victory", false: "Defeat", null: "Score" } as const;
 const count = (n: number | null) => (n === null ? null : String(n));
-const big = (n: number | null) => (n === null ? null : thousands(n));
+export const big = (n: number | null) => (n === null ? null : thousands(n));
 
 /**
  * The numbers a scoreboard may carry after the score and farm, in order. A column shows when the
@@ -59,6 +59,12 @@ const COLUMNS: { label: string; title: string; value: (p: PlayerView) => string 
   { label: "Gold", title: "Gold earned", value: (p) => big(p.gold) },
   { label: "Damage", title: "Damage to champions", value: (p) => big(p.damage) },
   { label: "Taken", title: "Damage taken", value: (p) => big(p.damage_taken) },
+  { label: "Towers", title: "Damage to towers", value: (p) => big(p.damage_turrets ?? null) },
+  {
+    label: "Objectives",
+    title: "Damage to towers, inhibitors and epic monsters",
+    value: (p) => big(p.damage_objectives ?? null),
+  },
   { label: "Vision", title: "Vision score", value: (p) => count(p.vision) },
   {
     label: "Wards",

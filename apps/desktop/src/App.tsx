@@ -9,6 +9,7 @@ import {
   onCleanup,
   Show,
   Switch,
+  untrack,
 } from "solid-js";
 import {
   fetchBadgeRarity,
@@ -278,14 +279,25 @@ export function App(props: { now?: () => number }) {
       () => setQueue(null),
     );
   readQueue();
-  const queueTimer = setInterval(readQueue, QUEUE_MS);
+  // A client still starting, or not yet signed in, cannot say who plays: ask again until it does.
+  const shownNow = () => {
+    const m = untrack(me);
+    return m != null && m.seen_at == null;
+  };
+  const queueTimer = setInterval(() => {
+    readQueue();
+    if (untrack(queue) !== null && !shownNow()) {
+      readMe();
+      readHistory();
+    }
+  }, QUEUE_MS);
   onCleanup(() => clearInterval(queueTimer));
   createEffect(
     () => queue() !== null,
     (open) => {
-      if (!open) return;
+      // Closed, the player stands as the client last showed them, with since when.
       readMe();
-      readHistory();
+      if (open) readHistory();
     },
   );
   const phase = createMemo(() => livePhase(champSelect(), liveGame(), queue(), games()[0], clock(), movedOnFrom()));

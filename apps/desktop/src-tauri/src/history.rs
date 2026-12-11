@@ -178,6 +178,12 @@ impl Tape {
         self.clear.on_overlay(self.seconds)
     }
 
+    /// Whether a jungler's first clear is still to start, as `ClearTimer::waiting` says.
+    #[must_use]
+    pub fn clear_waiting(&self) -> bool {
+        self.clear.waiting()
+    }
+
     /// When the first clear's camps come back after the latest snapshot, as `ClearTimer::respawns` says.
     #[must_use]
     pub fn respawns(&self) -> Vec<Respawn> {
@@ -384,8 +390,8 @@ impl History {
 
     /// Where the overlay's `camps` stand against `owner`'s fastest full clear on `champion`.
     #[must_use]
-    pub fn split(&self, owner: Option<&str>, champion: &str, camps: &[f64]) -> Option<Split> {
-        Split::of(camps, self.fastest_clear(owner, champion).map(|g| g.first_clear.as_slice()))
+    pub fn split(&self, owner: Option<&str>, champion: &str, camps: &[f64], waiting: bool) -> Option<Split> {
+        Split::of(camps, self.fastest_clear(owner, champion).map(|g| g.first_clear.as_slice()), waiting)
     }
 }
 
@@ -414,6 +420,8 @@ pub mod tests {
             gold: None,
             damage: None,
             damage_taken: None,
+            damage_turrets: None,
+            damage_objectives: None,
             vision: None,
             wards_placed: None,
             wards_killed: None,
@@ -754,10 +762,10 @@ pub mod tests {
         assert_eq!(history.fastest_clear(None, "LeeSin").map(|g| g.ended_at), Some(2));
 
         assert_eq!(
-            history.split(None, "LeeSin", &[108.0, 128.5]),
-            Some(Split { camp: 2, at: 128.5, best: Some(127.0) })
+            history.split(None, "LeeSin", &[108.0, 128.5], false),
+            Some(Split { camp: 2, at: 128.5, best: Some(127.0), goal: Some(207.0) })
         );
-        assert_eq!(history.split(None, "LeeSin", &[]), None, "nothing on the overlay");
+        assert_eq!(history.split(None, "LeeSin", &[], false), None, "nothing on the overlay");
     }
 
     #[test]

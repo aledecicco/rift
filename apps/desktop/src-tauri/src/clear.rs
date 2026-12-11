@@ -104,6 +104,8 @@ pub struct ClearTimer {
     camps: Vec<Camp>,
     /// No more camps count: the sixth is done, or the clear ended before it.
     over: bool,
+    /// The game has shown the player in the jungle.
+    jungling: bool,
 }
 
 impl ClearTimer {
@@ -111,7 +113,10 @@ impl ClearTimer {
         if self.over || game.position != Some(Role::Jungle) {
             return;
         }
+        self.jungling = true;
         let now = Reading::of(game);
+        // A game first seen past the window has no first clear to time.
+        self.over = now.at >= CLEAR_WINDOW;
         let Some(then) = self.last.replace(now) else { return };
         let started = !self.camps.is_empty();
         let fought = now.deaths > then.deaths || now.takedowns > then.takedowns;
@@ -166,25 +171,38 @@ impl ClearTimer {
         };
         if shown { self.camps() } else { Vec::new() }
     }
+
+    /// Whether a jungler's first clear is still to start: the overlay names it from the first
+    /// second, before any camp is done.
+    #[must_use]
+    pub fn waiting(&self) -> bool {
+        self.jungling && !self.over && self.camps.is_empty()
+    }
 }
 
 /// Where the clear stands against the player's fastest full clear on the champion.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Split {
-    /// Camps cleared so far.
+    /// Camps cleared so far: none while the clear is still to start.
     pub camp: usize,
     /// When the latest one was cleared.
     pub at: f64,
     /// When the same camp was cleared in the player's fastest full clear.
     pub best: Option<f64>,
+    /// The player's fastest full clear, the time to beat.
+    #[serde(default)]
+    pub goal: Option<f64>,
 }
 
 impl Split {
     #[must_use]
-    pub fn of(camps: &[f64], fastest: Option<&[f64]>) -> Option<Self> {
-        let at = *camps.last()?;
+    pub fn of(camps: &[f64], fastest: Option<&[f64]>, waiting: bool) -> Option<Self> {
+        let goal = fastest.and_then(full_clear);
+        let Some(&at) = camps.last() else {
+            return waiting.then_some(Self { camp: 0, at: 0.0, best: None, goal });
+        };
         let camp = camps.len();
-        Some(Self { camp, at, best: fastest.and_then(|f| f.get(camp - 1)).copied() })
+        Some(Self { camp, at, best: fastest.and_then(|f| f.get(camp - 1)).copied(), goal })
     }
 }
 
@@ -391,11 +409,20 @@ mod tests {
 
     #[test]
     fn splits_against_the_fastest_clear() {
-        let fastest = [100.0, 120.0, 140.0];
-        assert_eq!(Split::of(&[101.5, 119.0], Some(&fastest)), Some(Split { camp: 2, at: 119.0, best: Some(120.0) }));
-        assert_eq!(Split::of(&[101.5], None), Some(Split { camp: 1, at: 101.5, best: None }));
-        assert_eq!(Split::of(&[], Some(&fastest)), None);
-        assert_eq!(full_clear(&fastest), None);
+        let fastest = [100.0, 120.0, 140.0, 160.0, 180.0, 200.0];
+        let goal = Some(200.0);
+        assert_eq!(
+            Split::of(&[101.5, 119.0], Some(&fastest), false),
+            Some(Split { camp: 2, at: 119.0, best: Some(120.0), goal })
+        );
+        assert_eq!(Split::of(&[101.5], None, false), Some(Split { camp: 1, at: 101.5, best: None, goal: None }));
+        assert_eq!(Split::of(&[], Some(&fastest), false), None, "no clear to race");
+        assert_eq!(
+            Split::of(&[], Some(&fastest), true),
+            Some(Split { camp: 0, at: 0.0, best: None, goal }),
+            "a jungler's clear still to start"
+        );
+        assert_eq!(full_clear(&fastest[..3]), None);
         assert_eq!(full_clear(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]), Some(6.0));
     }
 }

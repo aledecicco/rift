@@ -32,11 +32,11 @@ Rift is for every League player who wants builds and imports without ads, for ra
 ### In game
 
 - From the loading screen on, the rank and recent record of each player whose name the game shows.
-- An overlay of three small windows over the game, each where you drag it while holding Tab:
+- An overlay of four small windows over the game, each where you drag it while holding Tab:
   - Your numbers: CS per minute, your focus goal, CS against the usual for your champion and role, and vision.
-  - Lane and jungle: your first clear camp by camp and when its camps come back, and, as the Tab scoreboard shows them, your lane opponent's level while it is above yours and a legendary item they just finished.
+  - Lane and jungle: your first clear timed camp by camp and when its camps come back, and, as the Tab scoreboard shows them, your level and CS against your lane opponent's and a legendary item they just finished.
   - Build: the next skill, the next item with its parts, and the build path.
-- While you are dead, a death recap: the respawn countdown, your killer, and what the scoreboard showed of the death.
+  - Death recap, while you are dead: the respawn countdown, your killer, and what the scoreboard showed of the death.
 - A faint ring on League's own Q, W, E or R button for the skill to level, while a skill point waits.
 - A live screen for a second monitor: your numbers, CS and gold against the usual, a timeline of your kills, deaths, objectives and items, badges as the game proves them, and what each item of your build changes against the enemy team.
 

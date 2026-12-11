@@ -84,6 +84,9 @@ pub struct PlayerView {
     /// Damage dealt to champions; `None` when the game did not show it, as for the ones below.
     pub damage: Option<u32>,
     pub damage_taken: Option<u32>,
+    /// Damage dealt to turrets, and to objectives (turrets, inhibitors and epic monsters).
+    pub damage_turrets: Option<u32>,
+    pub damage_objectives: Option<u32>,
     pub vision: Option<u32>,
     pub wards_placed: Option<u32>,
     pub wards_killed: Option<u32>,
@@ -164,6 +167,8 @@ pub fn resolve_detail(detail: MatchDetail, owner: &RiotId, data: &GameData) -> M
             gold: Some(p.gold),
             damage: Some(p.damage),
             damage_taken: p.damage_taken,
+            damage_turrets: None,
+            damage_objectives: None,
             vision: p.vision,
             wards_placed: p.wards_placed,
             wards_killed: p.wards_killed,
@@ -200,6 +205,8 @@ pub fn resolve_teams(teams: Teams, catalog: &Catalog, data: &GameData) -> [TeamV
             gold: l.gold,
             damage: l.damage,
             damage_taken: l.damage_taken,
+            damage_turrets: l.damage_turrets,
+            damage_objectives: l.damage_objectives,
             vision: l.vision,
             wards_placed: l.wards_placed,
             wards_killed: l.wards_killed,

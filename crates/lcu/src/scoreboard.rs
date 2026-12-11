@@ -37,6 +37,12 @@ pub struct Line {
     /// Damage taken. `None` from the live game, which shows no one's.
     #[serde(default)]
     pub damage_taken: Option<u32>,
+    /// Damage dealt to turrets. `None` from the live game, and in games recorded before Rift kept it.
+    #[serde(default)]
+    pub damage_turrets: Option<u32>,
+    /// Damage dealt to objectives: turrets, inhibitors and epic monsters. `None` like the turrets'.
+    #[serde(default)]
+    pub damage_objectives: Option<u32>,
     /// Vision score. `None` in games recorded before Rift kept it.
     #[serde(default)]
     pub vision: Option<u32>,
