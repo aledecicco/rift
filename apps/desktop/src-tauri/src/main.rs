@@ -1877,15 +1877,16 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     app.manage(timelines::Store::new(&data_dir));
     app.manage(account::Accounts::open(account::account_path(&data_dir)));
     app.manage(live_view::Latest::default());
-    let players = player::Players::open(player::player_path(&data_dir));
-    let settings = settings::Store::open(settings::settings_path(&data_dir), || settings::Settings {
+    // Every store is there before a window over the game is made: making one lets the windows
+    // already open run their commands, which read the stores.
+    app.manage(player::Players::open(player::player_path(&data_dir)));
+    app.manage(settings::Store::open(settings::settings_path(&data_dir), || settings::Settings {
         overlay: tab::placements_before_settings(&data_dir),
         ..settings::Settings::default()
-    });
+    }));
     let widgets = overlay_windows(app, browser_args)?;
-    place_overlay(app.handle(), &settings.of(players.puuid().as_deref()).overlay)?;
-    app.manage(players);
-    app.manage(settings);
+    let owner = app.state::<player::Players>().puuid();
+    place_overlay(app.handle(), &app.state::<settings::Store>().of(owner.as_deref()).overlay)?;
     let windows = widgets.clone();
     let glow = over_game(app, "glow", "Rift skill glow", (66.0, 66.0), browser_args)?;
     let (game_shown, shown_rx) = tokio::sync::watch::channel(false);
