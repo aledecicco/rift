@@ -18,6 +18,10 @@ const calls: Calls = {
       direction: "up",
       predicted: 1.2,
       now: { games: 1_240, rate: 51.0 },
+      track: [
+        { day: 2, games: 220, rate: 52.2 },
+        { day: 6, games: 1_240, rate: 51.0 },
+      ],
     },
     {
       id: 62,
@@ -28,6 +32,7 @@ const calls: Calls = {
       direction: "down",
       predicted: null,
       now: null,
+      track: [],
     },
   ],
   record: [{ patch: "16.22", calls: 14, right: 11 }],
@@ -45,10 +50,11 @@ describe("PatchCalls", () => {
     const section = await waitFor(() => getByRole("region", { name: "Rift's calls" }));
     const rows = getAllByRole("row").map((r) => [...r.children].map((cell) => cell.textContent?.trim()));
     expect(rows).toEqual([
-      ["Champion", "On 16.22", "Called", "On 16.23", "Off by"],
-      ["AhriMid", "50.2%", "51.4% (+1.2)", "51.0% 1,240 games", "−0.4"],
-      ["WukongTop", "51.0%", "Down", "–", "–"],
+      ["Champion", "On 16.22", "Called", "On 16.23", "Day by day", "Off by"],
+      ["AhriMid", "50.2%", "51.4% (+1.2)", "51.0% 1,240 games", "", "−0.4"],
+      ["WukongTop", "51.0%", "Down", "–", "–", "–"],
     ]);
+    expect(section.querySelector("svg")?.getAttribute("aria-label")).toBe("Day 2: 52.2%. Day 6: 51.0%. Called 51.4%.");
     expect(section.querySelector(".calls-record")?.textContent).toBe(
       "Patch 16.22: 11 of 14 calls went the way called.",
     );

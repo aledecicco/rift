@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use rift_types::{ChampionId, Patch};
+use rift_types::{AbilityChange, ChampionId, Patch};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -193,6 +193,39 @@ pub async fn fetch(http: &reqwest::Client, base_url: &str, patch: &Patch) -> Res
         &serde_json::from_slice(&items_after)?,
     )?;
     Ok(PatchNotes { from: from.clone(), to: patch.clone(), earlier, champions, items })
+}
+
+/// Adds what the patch changed about ability damage, which Data Dragon does not carry, to the
+/// champions' notes: after an ability's other changes, and in place of its text-only change.
+/// A champion Data Dragon showed no change for joins the list, named by `named`.
+pub fn add_abilities(
+    notes: &mut PatchNotes,
+    changes: &[AbilityChange],
+    named: impl Fn(ChampionId) -> Option<(String, String)>,
+) {
+    for found in changes {
+        let key = format!("{:?}", found.ability);
+        let Some(change) = compare(&format!("{key} {}", found.what), &found.before, &found.after, Better::Higher)
+        else {
+            continue;
+        };
+        let at = if let Some(at) = notes.champions.iter().position(|c| c.id == found.champion) {
+            at
+        } else {
+            let Some((slug, name)) = named(found.champion) else { continue };
+            notes.champions.push(ChampionNotes { id: found.champion, slug, name, new: false, changes: vec![] });
+            notes.champions.len() - 1
+        };
+        let listed = &mut notes.champions[at].changes;
+        listed.retain(|c| c.what != format!("{key} text"));
+        // After the ability's last change; abilities keep the order Q, W, E, R, behind base stats.
+        let rank = |what: &str| ["Q", "W", "E", "R"].iter().position(|k| what.starts_with(&format!("{k} ")));
+        let slot = rank(&change.what);
+        let after = listed.iter().rposition(|c| rank(&c.what).is_some_and(|r| Some(r) <= slot));
+        let at = after.map_or_else(|| listed.iter().take_while(|c| rank(&c.what).is_none()).count(), |i| i + 1);
+        listed.insert(at, change);
+    }
+    notes.champions.sort_by(|a, b| a.name.cmp(&b.name));
 }
 
 fn diff(
@@ -392,6 +425,66 @@ pub mod tests {
 
     fn change(what: &str, before: &str, after: &str, verdict: Verdict) -> Change {
         Change { what: what.into(), before: Some(before.into()), after: Some(after.into()), verdict }
+    }
+
+    #[test]
+    fn ability_damage_joins_the_notes_where_the_ability_is() {
+        use rift_types::Ability;
+        let text =
+            |what: &str| Change { what: format!("{what} text"), before: None, after: None, verdict: Verdict::Changed };
+        let mut notes = PatchNotes {
+            from: Patch::from_ddragon_version("16.22.1").unwrap(),
+            to: Patch::from_ddragon_version("16.23.1").unwrap(),
+            earlier: vec![],
+            champions: vec![ChampionNotes {
+                id: ChampionId(103),
+                slug: "Ahri".into(),
+                name: "Ahri".into(),
+                new: false,
+                changes: vec![
+                    change("Base armor", "21", "23", Verdict::Buff),
+                    change("Q cooldown", "7", "6.5", Verdict::Buff),
+                    text("W"),
+                    change("R cooldown", "140/120/100", "130/115/100", Verdict::Buff),
+                ],
+            }],
+            items: vec![],
+        };
+        let found = |champion: u32, ability: Ability, what: &str, before: Vec<f64>, after: Vec<f64>| AbilityChange {
+            champion: ChampionId(champion),
+            ability,
+            what: what.into(),
+            before,
+            after,
+        };
+        add_abilities(
+            &mut notes,
+            &[
+                found(103, Ability::Q, "damage", vec![35.0, 60.0], vec![40.0, 65.0]),
+                found(103, Ability::W, "damage per 100 ability power", vec![30.0; 5], vec![25.0; 5]),
+                found(238, Ability::E, "damage", vec![65.0, 85.0], vec![60.0, 85.0]),
+                found(999, Ability::Q, "damage", vec![1.0], vec![2.0]),
+            ],
+            |id| (id == ChampionId(238)).then(|| ("Zed".to_owned(), "Zed".to_owned())),
+        );
+        let told = |c: &ChampionNotes| c.changes.iter().map(|c| (c.what.clone(), c.verdict)).collect::<Vec<_>>();
+        assert_eq!(
+            told(&notes.champions[0]),
+            [
+                ("Base armor".to_owned(), Verdict::Buff),
+                ("Q cooldown".to_owned(), Verdict::Buff),
+                ("Q damage".to_owned(), Verdict::Buff),
+                ("W damage per 100 ability power".to_owned(), Verdict::Nerf),
+                ("R cooldown".to_owned(), Verdict::Buff),
+            ],
+            "W's text change gives way to what changed in it"
+        );
+        assert_eq!(notes.champions[0].changes[2].after.as_deref(), Some("40/65"));
+        assert_eq!(
+            (notes.champions[1].name.as_str(), told(&notes.champions[1])),
+            ("Zed", vec![("E damage".to_owned(), Verdict::Nerf)])
+        );
+        assert_eq!(notes.champions.len(), 2, "a champion the catalog does not know is left out");
     }
 
     #[test]

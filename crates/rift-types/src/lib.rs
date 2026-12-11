@@ -117,6 +117,35 @@ pub fn length_of(seconds: u32) -> usize {
     LENGTH_EDGES.iter().filter(|&&edge| seconds >= edge * 60).count()
 }
 
+/// One number of an ability that a patch changed, rank by rank.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AbilityChange {
+    pub champion: ChampionId,
+    pub ability: Ability,
+    /// What the numbers are: `damage`, or `damage per 100 ability power`.
+    pub what: String,
+    pub before: Vec<f64>,
+    pub after: Vec<f64>,
+}
+
+/// The patches an ability-changes request compares.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct PatchPair {
+    pub from: Patch,
+    pub to: Patch,
+}
+
+/// A champion's games and wins in one role on one day of a patch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayStats {
+    pub champion: ChampionId,
+    pub role: Role,
+    /// Days since the Unix epoch, by UTC.
+    pub day: u32,
+    pub games: u32,
+    pub wins: u32,
+}
+
 /// A champion's games and wins in one role by game length, shortest first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LengthStats {
@@ -694,6 +723,10 @@ pub struct Profile {
 /// Paths the stats server serves. The desktop app builds its URLs from these.
 pub mod routes {
     pub const STATS: &str = "/v1/stats";
+    /// Each champion's games and wins by day, oldest first. Takes `patch` and `rank` in the query.
+    pub const DAYS: &str = "/v1/days";
+    /// The ability damage a patch changed, read from the game's own files. Takes `from` and `to`.
+    pub const ABILITY_CHANGES: &str = "/v1/ability-changes";
     /// Build for one champion in one role, e.g. `/v1/builds/103/MIDDLE`. Takes `patch` and `rank` in the query.
     pub const BUILDS: &str = "/v1/builds";
     /// A champion's results against each lane opponent, e.g. `/v1/matchups/103/MIDDLE`. Takes `patch` and `rank`.

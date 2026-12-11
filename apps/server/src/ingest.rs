@@ -14,6 +14,7 @@ const STARTING_WINDOW_MS: u64 = 60_000;
 const CORE_ITEMS: usize = 4;
 /// Fewer skill points than this say too little about which ability is maxed first.
 const MIN_SKILL_POINTS: usize = 6;
+const MILLIS_A_DAY: u64 = 86_400_000;
 
 /// A ranked game, as stored.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +23,8 @@ pub struct Game {
     pub patch: Patch,
     /// How long the game ran.
     pub seconds: u32,
+    /// The day the game was played, in days since the Unix epoch by UTC; 0 when Riot does not say.
+    pub day: u32,
     pub picks: Vec<Pick>,
     pub bans: Vec<ChampionId>,
 }
@@ -80,6 +83,9 @@ pub struct Info {
     /// Seconds.
     #[serde(default)]
     pub game_duration: u32,
+    /// When the game was made, in Unix milliseconds.
+    #[serde(default)]
+    pub game_creation: u64,
     #[serde(default)]
     teams: Vec<Team>,
     participants: Vec<Participant>,
@@ -245,7 +251,8 @@ pub fn game(m: &Match, timeline: &Timeline, kinds: &ItemKinds) -> Option<Game> {
         .collect();
     bans.sort_unstable();
     bans.dedup();
-    Some(Game { id: m.metadata.match_id.clone(), patch: m.patch()?, seconds: m.info.game_duration, picks, bans })
+    let day = u32::try_from(m.info.game_creation / MILLIS_A_DAY).unwrap_or(0);
+    Some(Game { id: m.metadata.match_id.clone(), patch: m.patch()?, seconds: m.info.game_duration, day, picks, bans })
 }
 
 fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {

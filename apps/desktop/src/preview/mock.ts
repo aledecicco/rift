@@ -1057,7 +1057,8 @@ function notes(catalog: Catalog, patch: string): PatchNotes {
       entry("LeeSin", [{ what: "Q cooldown", before: "11/10/9/8/7", after: "10/9/8/7/6", verdict: "buff" }]),
       entry("Ahri", [
         { what: "Base attack damage", before: "53", after: "51", verdict: "nerf" },
-        { what: "W text", before: null, after: null, verdict: "changed" },
+        // Ability damage comes from the stats server, which reads the game's own files.
+        { what: "W damage per 100 ability power", before: "30", after: "25", verdict: "nerf" },
       ]),
       entry("Zed", [{ what: "E cost", before: "50", after: "40", verdict: "buff" }]),
       entry("Jinx", [{ what: "Base armor", before: "26", after: "28", verdict: "buff" }]),
@@ -1185,6 +1186,7 @@ export async function installPreview() {
               const predicted = (up ? 1 : -1) * (0.4 + noise(c.id) * 1.6);
               const before = 48 + noise(c.id * 13) * 5;
               const games = Math.round(400 + noise(c.id * 17) * 3000);
+              const now = before + predicted + (noise(c.id * 19) - 0.5) * 1.4;
               return {
                 id: c.id,
                 slug: c.slug,
@@ -1193,7 +1195,16 @@ export async function installPreview() {
                 before: { games: games * 4, rate: before },
                 direction: up ? "up" : "down",
                 predicted,
-                now: i % 3 === 2 ? null : { games, rate: before + predicted + (noise(c.id * 19) - 0.5) * 1.4 },
+                now: i % 3 === 2 ? null : { games, rate: now },
+                // Early days swing wide, then settle on the patch's win rate.
+                track:
+                  i % 3 === 2
+                    ? []
+                    : [1, 2, 3, 4, 5, 6].map((day) => ({
+                        day,
+                        games: Math.round((games * day) / 6),
+                        rate: now + ((noise(c.id * 23 + day) - 0.5) * 6) / day ** 1.5,
+                      })),
               };
             }),
             record: [

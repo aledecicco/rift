@@ -3208,6 +3208,25 @@ tbody tr:hover {
   width: 28px;
   height: 28px;
 }
+/* A call's days: the real win rate in Paper, the called one dashed in Paper, the patch before in Line. */
+.call-track {
+  vertical-align: middle;
+  overflow: visible;
+}
+.call-track polyline {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.call-track .called {
+  stroke: var(--text);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+.call-track .before {
+  stroke: var(--line);
+  stroke-width: 1;
+}
 .calls-record {
   margin: 12px 0 0;
   padding: 0;
