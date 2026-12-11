@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rift: a light League of Legends companion for Windows</title>
+    <meta
+      name="description"
+      content="Rift follows you through each League of Legends game, from the queue to the review, and turns your own games into one thing to work on next. Free, open source, no ads."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="bug">
+      <a class="brand" href="./">Rift</a>
+      <nav aria-label="Site">
+        <a href="#what">What it does</a>
+        <a href="#rules">Riot's rules</a>
+        <a href="https://github.com/aledecicco/rift">Source</a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="hero wrap">
+        <span class="third"><b><span class="tally" aria-hidden="true"></span>For Windows</b><span>Free and open source</span></span>
+        <h1>Your games,<br />queue to review</h1>
+        <p>
+          Rift is a light companion for League of Legends. It follows you from the queue to the review, and turns your
+          own games into one thing to work on next. A native app of a few megabytes, with no ads.
+        </p>
+        <div class="actions">
+          <a class="button" href="https://github.com/aledecicco/rift/releases/latest">Download</a>
+          <span class="note">Windows 10 and 11. Early development: stats show sample numbers until Riot approves Rift's API key.</span>
+        </div>
+        <img class="shot" src="img/home.webp" width="1440" height="900" alt="Rift's home screen: a Play button, the player's rank, focus goal, champions and recent games" />
+        <p class="note">Screens on this page show Rift's preview data, with made-up players.</p>
+      </div>
+
+      <section id="what">
+        <div class="wrap">
+          <h2>What it does</h2>
+
+          <div class="moment">
+            <div>
+              <span class="third"><b>1</b><span>Champion select</span></span>
+              <h3>The draft, and your build ready</h3>
+              <ul>
+                <li>Picks and bans as the client shows them.</li>
+                <li>Runes, summoner spells and an item set imported when you click, from the main build or an alternative.</li>
+                <li>Picks from your own champions and bans for your lane, each with the win rate behind it.</li>
+                <li>Your notes and record against your lane opponent.</li>
+              </ul>
+            </div>
+            <img class="shot" src="img/draft.webp" width="1440" height="900" loading="lazy" alt="Champion select in Rift: both teams, and the build for Lee Sin with import buttons" />
+          </div>
+
+          <div class="moment">
+            <div>
+              <span class="third"><b>2</b><span>In game</span></span>
+              <h3>A glance, not a second screen to study</h3>
+              <ul>
+                <li>Three small overlay windows: your CS against the usual for your champion, your build path, the next skill.</li>
+                <li>A live screen for a second monitor: your numbers, a timeline of your kills, deaths and objectives, and your badges as you earn them.</li>
+                <li>Only what you could see in the game yourself. No enemy gold, positions, cooldowns or timers.</li>
+              </ul>
+            </div>
+            <img class="shot" src="img/game.webp" width="1440" height="900" loading="lazy" alt="Rift's live screen during a game: the player's score, CS and gold against the usual, a timeline and the build" />
+          </div>
+
+          <div class="moment">
+            <div>
+              <span class="third"><b>3</b><span>After the game</span></span>
+              <h3>One thing to work on</h3>
+              <ul>
+                <li>Each death explained from what the scoreboard showed.</li>
+                <li>The largest gap to your own usual, and one click to make it your focus goal.</li>
+                <li>A focus goal tracked in every game, with your run of games that met it.</li>
+                <li>Insights from your own games: the early numbers that go with your wins.</li>
+              </ul>
+            </div>
+            <img class="shot" src="img/after.webp" width="1440" height="900" loading="lazy" alt="Rift after a game: the result, the player's line, the focus goal and both teams' scoreboard" />
+          </div>
+        </div>
+      </section>
+
+      <section id="rules">
+        <div class="wrap">
+          <h2>Inside Riot's rules</h2>
+          <ul class="rules">
+            <li><strong>No memory reads, no injection</strong><span>Rift reads only the local interfaces the League client and the game provide. The overlay is separate windows.</span></li>
+            <li><strong>Nothing without a click</strong><span>Imports, queueing and accepting a match each happen when you click, never on their own.</span></li>
+            <li><strong>No hidden players</strong><span>Rift never looks up a player the game hides, such as teammates in ranked champion select.</span></li>
+            <li><strong>Riot's ranks only</strong><span>No MMR or Elo estimates, and no Arena or Augment win rates.</span></li>
+            <li><strong>Your games stay yours</strong><span>What Rift records of your games stays on your computer. No account, no analytics.</span></li>
+            <li><strong>Free, with no ads</strong><span>No paid tier. The source is public under AGPL-3.0.</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="status">
+        <div class="wrap">
+          <h2>Where Rift stands</h2>
+          <p class="plain">
+            Rift is in early development and is applying to Riot for a production API key. Everything that reads the
+            League client and the game works today. <strong>Champion stats, builds and profiles show sample numbers, labelled
+            Mock stats,</strong> until Riot grants the key and Rift's server can be hosted.
+          </p>
+          <p class="plain">
+            Under construction, and shut in the app: Boards, Duels, Sign in with Riot and highlight clips.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <nav aria-label="More">
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+          <a href="https://github.com/aledecicco/rift">GitHub</a>
+          <a href="https://github.com/aledecicco/rift/releases">Releases</a>
+        </nav>
+        <p>
+          Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
+          involved in producing or managing Riot Games properties. Riot Games, and all associated properties are
+          trademarks or registered trademarks of Riot Games, Inc.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

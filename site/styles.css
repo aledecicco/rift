@@ -1,0 +1,309 @@
+/* Rift's site: the app's broadcast look. Bars, lower thirds and the on-air red on a near-black ground. */
+@font-face {
+  font-family: "Saira Condensed";
+  font-weight: 700;
+  font-display: swap;
+  src: url("saira-condensed-700-latin.woff2") format("woff2");
+}
+:root {
+  --ground: #0c0d12;
+  --bar: #16171f;
+  --raise: #1e202b;
+  --line: #2b2d3b;
+  --text: #f4f4f6;
+  --dim: #9c9eae;
+  --live: #ff2d55;
+  --live-hot: #ff4d6d;
+  --blue-ink: #8db5ff;
+  --display: "Saira Condensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  --body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font: 400 17px/1.55 var(--body);
+}
+a {
+  color: var(--blue-ink);
+}
+a:focus-visible,
+.button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+h1,
+h2,
+h3,
+.third,
+.brand,
+.button,
+.bug a {
+  font-family: var(--display);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* The score bug: the header bar. */
+.bug {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: stretch;
+  height: 52px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  background: var(--live);
+  color: #fff;
+  font-size: 24px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+.bug nav {
+  display: flex;
+  margin-left: auto;
+}
+.bug nav a {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  color: var(--dim);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+.bug nav a:hover {
+  color: var(--text);
+}
+
+/* Lower thirds: a white label block beside its value. */
+.third {
+  display: inline-flex;
+  font-size: 16px;
+  line-height: 1;
+}
+.third b {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--text);
+  color: var(--ground);
+  letter-spacing: 0.04em;
+}
+.third > span {
+  padding: 7px 12px;
+  background: var(--bar);
+}
+.tally {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--live);
+  animation: tally 1.6s ease-in-out infinite;
+}
+@keyframes tally {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tally {
+    animation: none;
+  }
+}
+
+.hero {
+  padding-block: 72px 40px;
+}
+.hero h1 {
+  margin: 20px 0 16px;
+  font-size: clamp(56px, 9vw, 112px);
+  line-height: 0.88;
+  letter-spacing: 0.01em;
+}
+.hero p {
+  max-width: 56ch;
+  margin: 0 0 28px;
+  color: var(--dim);
+  font-size: 19px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  height: 60px;
+  padding: 0 30px;
+  background: var(--live);
+  color: #fff;
+  font-size: 28px;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+.button:hover {
+  background: var(--live-hot);
+}
+.note {
+  color: var(--dim);
+  font-size: 14px;
+}
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  background: var(--bar);
+}
+.hero .shot {
+  margin: 48px 0 12px;
+}
+
+section {
+  padding: 56px 0;
+  border-top: 1px solid var(--line);
+}
+h2 {
+  margin: 0 0 28px;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+.moment {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 32px;
+  align-items: start;
+  padding: 28px 0;
+}
+.moment + .moment {
+  border-top: 1px solid var(--line);
+}
+.moment h3 {
+  margin: 14px 0 10px;
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+}
+.moment ul,
+.rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.moment li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+}
+.moment li:first-child {
+  border-top: 0;
+}
+.rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2px;
+}
+.rules li {
+  padding: 18px 20px;
+  background: var(--bar);
+}
+.rules strong {
+  display: block;
+  margin-bottom: 4px;
+  font: 700 19px/1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.rules span,
+.plain {
+  color: var(--dim);
+}
+.plain {
+  max-width: 68ch;
+}
+.plain strong {
+  color: var(--text);
+}
+
+/* The policy pages. */
+.doc {
+  max-width: 760px;
+  padding: 48px 24px 64px;
+}
+.doc h1 {
+  margin: 0 0 24px;
+  font-size: 56px;
+  line-height: 0.9;
+}
+.doc h2 {
+  margin: 40px 0 12px;
+  font-size: 26px;
+}
+.doc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.doc th,
+.doc td {
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.doc code {
+  font-size: 0.9em;
+  color: var(--text);
+}
+.doc li {
+  margin: 6px 0;
+}
+
+footer {
+  padding: 32px 0 48px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 13px;
+}
+footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 16px;
+  font-size: 15px;
+}
+footer p {
+  max-width: 80ch;
+  margin: 0;
+}
+@media (max-width: 800px) {
+  .moment {
+    grid-template-columns: 1fr;
+  }
+  .bug nav a {
+    padding: 0 10px;
+  }
+  .hero {
+    padding-block-start: 48px;
+  }
+}
