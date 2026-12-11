@@ -1,11 +1,9 @@
 name: site
 
 # Publishes Rift's website (site/, with PRIVACY.md and TERMS.md as pages) to GitHub Pages.
-# Needs Pages turned on for the repository, with GitHub Actions as its source.
+# Needs Pages turned on for the repository, with GitHub Actions as its source. Until it is, this runs
+# only by hand; once it is, add a push trigger for site/**, PRIVACY.md and TERMS.md on main.
 on:
-  push:
-    branches: [main]
-    paths: [site/**, PRIVACY.md, TERMS.md, .github/workflows/site.yml]
   workflow_dispatch:
 
 permissions:
