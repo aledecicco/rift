@@ -12,7 +12,8 @@ import type {
   ChampionId,
   ChampSelect,
   Duel,
-  DuelLadder,
+  DuelSeason,
+  DuelStandings,
   DuelTarget,
   DuelTerms,
   DuelView,
@@ -84,7 +85,8 @@ export const duelAnswer = (id: string, answer: "accept" | "decline" | "cancel") 
   invoke<Duel>("duel_answer", { id, answer });
 /** Waits in the duel queue, or leaves it. */
 export const duelQueue = (wait: boolean) => invoke<void>("duel_queue", { wait });
-export const fetchDuelLadder = (world: boolean) => invoke<DuelLadder>("duel_ladder", { world });
+export const fetchDuelSeason = () => invoke<DuelStandings>("duel_season");
+export const duelJoin = () => invoke<DuelSeason>("duel_join");
 /** Who the player can challenge after a game: the enemy in their role, when they are on Rift. */
 export const fetchDuelTarget = (gameId: number) => invoke<DuelTarget | null>("duel_target", { gameId });
 /** The runes of the page selected in the client, to set a duel to. */

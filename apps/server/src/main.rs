@@ -70,7 +70,7 @@ fn router(app: Arc<App>) -> Router {
         .route(routes::GROUP_NAMES, get(get_group_names).put(put_group_name))
         .route(routes::DUELS, get(get_duels).post(post_duel))
         .route(routes::DUEL_QUEUE, post(post_duel_queue).delete(delete_duel_queue))
-        .route(routes::DUEL_LADDER, get(get_duel_ladder))
+        .route(routes::DUEL_SEASON, get(get_duel_season).post(post_duel_season))
         .route(&format!("{}/{{puuid}}", routes::DUEL_PLAYERS), get(get_duel_player))
         .route(&format!("{}/{{id}}/report", routes::DUELS), post(post_duel_report))
         .route(&format!("{}/{{id}}/{{answer}}", routes::DUELS), post(post_duel_answer))
@@ -259,15 +259,10 @@ fn now() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
-/// Where the asking player plays, sent with what concerns the ladder.
+/// Where the asking player plays: a duel season is one region's.
 #[derive(Deserialize)]
 struct DuelQuery {
     region: Region,
-}
-
-#[derive(Deserialize)]
-struct LadderQuery {
-    region: Option<Region>,
 }
 
 /// A duel answer: what was asked for, why it was refused, or 500 when the database failed.
@@ -278,6 +273,7 @@ fn duel_answer<T: serde::Serialize>(done: Option<Result<T, duels::Refused>>) -> 
         Some(Err(refused)) => {
             let status = match refused {
                 Refused::NotOnRift | Refused::NoSuchDuel => StatusCode::NOT_FOUND,
+                Refused::NotJoined | Refused::NotStarted => StatusCode::FORBIDDEN,
                 Refused::BadTerms | Refused::Yourself => StatusCode::UNPROCESSABLE_ENTITY,
                 Refused::AlreadyChallenged | Refused::TooMany | Refused::Busy | Refused::WrongState => {
                     StatusCode::CONFLICT
@@ -378,14 +374,22 @@ async fn delete_duel_queue(State(app): State<Arc<App>>, headers: HeaderMap) -> R
     duel_answer(app.store.with(|conn| duels::queue(conn, &account.puuid, false, now()).map(Some)))
 }
 
-/// The duel ladder of a region, the world's without one; with a session, the player's place too.
-async fn get_duel_ladder(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<LadderQuery>) -> Response {
+/// The duel season of a region and its standings; with a session, the player's place too.
+async fn get_duel_season(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<DuelQuery>) -> Response {
     let me = signed_in(&app, &headers).map(|a| a.puuid);
-    let region = q.region.map(Region::as_str);
-    match app.store.with(|conn| duels::ladder(conn, region, me.as_deref()).map(Some)) {
-        Some(ladder) => Json(ladder).into_response(),
+    match app.store.with(|conn| duels::standings(conn, q.region.as_str(), me.as_deref(), now()).map(Some)) {
+        Some(standings) => Json(standings).into_response(),
         None => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+/// Joins the signed-in player to the season of the region they play in.
+async fn post_duel_season(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<DuelQuery>) -> Response {
+    let Some(account) = signed_in(&app, &headers) else { return StatusCode::UNAUTHORIZED.into_response() };
+    duel_answer(app.store.with(|conn| {
+        duels::seen(conn, &account, q.region.as_str(), now())?;
+        duels::join(conn, &account.puuid, now()).map(Some)
+    }))
 }
 
 async fn get_duel_player(State(app): State<Arc<App>>, headers: HeaderMap, Path(puuid): Path<String>) -> Response {
@@ -738,7 +742,8 @@ mod tests {
         assert_eq!((status, body.as_str()), (StatusCode::NOT_FOUND, "this player is not on Rift"));
 
         let (status, _, body) = ask("GET", "/v1/duels?region=EUW1", "Ben", None).await;
-        assert_eq!((status, &json(&body)["standing"]["rating"]), (StatusCode::OK, &serde_json::json!(1200)));
+        assert_eq!((status, &json(&body)["standing"]), (StatusCode::OK, &serde_json::Value::Null));
+        assert_eq!(json(&body)["season"]["joined"], false);
         let (_, _, body) = ask("GET", "/v1/duels/players/ben", "Ana", None).await;
         assert_eq!(
             json(&body),
@@ -765,14 +770,31 @@ mod tests {
         let (_, _, body) = ask("GET", "/v1/duels?region=EUW1", "Ben", None).await;
         assert_eq!(json(&body)["record"], serde_json::json!({ "wins": 1, "losses": 0 }));
 
-        let (status, ..) = ask("POST", "/v1/duels/queue?region=EUW1", "Ana", None).await;
-        assert_eq!(status, StatusCode::OK);
-        let (_, _, body) = ask("GET", "/v1/duels?region=EUW1", "Ana", None).await;
-        assert_eq!(json(&body)["queued"], true);
+        // The queue is the season's: it takes joining, and enough players for the season to be on.
+        let (status, _, body) = ask("POST", "/v1/duels/queue?region=EUW1", "Ana", None).await;
+        assert_eq!((status, body.as_str()), (StatusCode::FORBIDDEN, "join the season first"));
+        let (status, ..) = send(
+            &server,
+            Arc::clone(&store),
+            Request::post("/v1/duels/season?region=EUW1").body(Body::empty()).unwrap(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let (status, _, body) = ask("POST", "/v1/duels/season?region=EUW1", "Ana", None).await;
+        assert_eq!(
+            (status, &json(&body)["joined"], &json(&body)["players"]),
+            (StatusCode::OK, &true.into(), &1.into())
+        );
+        let (status, _, body) = ask("POST", "/v1/duels/queue?region=EUW1", "Ana", None).await;
+        assert_eq!((status, body.as_str()), (StatusCode::FORBIDDEN, "the season has not started"));
         let (status, ..) = ask("DELETE", "/v1/duels/queue", "Ana", None).await;
         assert_eq!(status, StatusCode::OK);
-        let (status, _, body) = call_with(&server, Arc::clone(&store), "/v1/duels/ladder").await;
-        assert_eq!((status, json(&body)), (StatusCode::OK, serde_json::json!({ "top": [], "me": null })));
+        let (status, _, body) = call_with(&server, Arc::clone(&store), "/v1/duels/season?region=EUW1").await;
+        assert_eq!(
+            (status, &json(&body)["top"], &json(&body)["me"]),
+            (StatusCode::OK, &serde_json::json!([]), &serde_json::Value::Null)
+        );
+        assert_eq!(json(&body)["season"]["needed"], 20);
     }
 
     #[tokio::test]

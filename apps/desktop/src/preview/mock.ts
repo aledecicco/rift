@@ -27,8 +27,9 @@ import type {
   ChampSelect,
   Death,
   Duel,
-  DuelLadder,
   DuelPlayer,
+  DuelSeason,
+  DuelStandings,
   DuelTerms,
   DuelView,
   GameRecord,
@@ -83,15 +84,16 @@ function mockDuels(start: string | null, now: () => number) {
     created_at: Math.floor(now() / 1000),
     winner: null,
     void_reason: null,
-    rating_change: null,
+    points_change: null,
     ...over,
   });
   let incoming: Duel[] = start === "challenge" ? [duel({})] : [];
   let outgoing: Duel[] = [];
   let active: Duel | null = start === "active" ? duel({ state: "accepted" }) : null;
   const last: Duel | null =
-    start === "won" ? duel({ state: "finished", ranked: true, winner: DUEL_ME.puuid, rating_change: [-18, 18] }) : null;
+    start === "won" ? duel({ state: "finished", ranked: true, winner: DUEL_ME.puuid, points_change: [-1, 3] }) : null;
   let queued = false;
+  let joined = start !== "join";
   const view = (): DuelView => ({
     me: DUEL_ME.puuid,
     stage: active ? "picking" : null,
@@ -101,7 +103,12 @@ function mockDuels(start: string | null, now: () => number) {
       active,
       last,
       queued,
-      standing: { player: DUEL_ME, rating: 1284, record: { wins: 9, losses: 5 }, rank: 212 },
+      season: duelSeason(now, joined),
+      standing: joined ? { player: DUEL_ME, points: 22, record: { wins: 9, losses: 5 }, rank: 41 } : null,
+      placements: [
+        { season: "2026-11", rank: 58, players: 310, points: 31 },
+        { season: "2026-10", rank: 97, players: 244, points: 19 },
+      ],
       record: { wins: 14, losses: 8 },
       versus: [
         { opponent: RIVAL, record: { wins: 2, losses: 1 }, last_at: 0 },
@@ -127,20 +134,42 @@ function mockDuels(start: string | null, now: () => number) {
       queued = wait;
       tell();
     },
+    join() {
+      joined = true;
+      tell();
+      return duelSeason(now, joined);
+    },
+    standings: (): DuelStandings => duelStandings(duelSeason(now, joined), joined),
   };
 }
 
-function duelLadder(world: boolean): DuelLadder {
+/** This month's season, well under way. */
+function duelSeason(now: () => number, joined: boolean): DuelSeason {
+  const today = new Date(now());
+  const month = (offset: number) => Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + offset) / 1000;
+  return {
+    id: today.toISOString().slice(0, 7),
+    starts_at: month(0),
+    ends_at: month(1) - 3 * 86_400,
+    state: "running",
+    players: 326 + Number(joined),
+    needed: 20,
+    joined,
+  };
+}
+
+function duelStandings(season: DuelSeason, joined: boolean): DuelStandings {
   const names = ["Pidge", "Sol", "Juniper", "Mako", "Wren", "Tamsin", "Okapi", "Linnet"];
   const top = names.map((name, i) => ({
     player: { puuid: `preview-${name.toLowerCase()}`, name },
-    rating: (world ? 1912 : 1740) - i * 37,
-    record: { wins: 60 - i * 4, losses: 21 + i * 2 },
+    points: 118 - i * 7,
+    record: { wins: 44 - i * 3, losses: 14 + i },
     rank: i + 1,
   }));
   return {
+    season,
     top,
-    me: { player: DUEL_ME, rating: 1284, record: { wins: 9, losses: 5 }, rank: world ? 3120 : 212 },
+    me: joined ? { player: DUEL_ME, points: 22, record: { wins: 9, losses: 5 }, rank: 41 } : null,
   };
 }
 
@@ -1406,8 +1435,10 @@ export async function installPreview() {
         case "duel_queue":
           duels.queue(Boolean(a.wait));
           return null;
-        case "duel_ladder":
-          return duelLadder(Boolean(a.world));
+        case "duel_season":
+          return duels.standings();
+        case "duel_join":
+          return duels.join();
         case "duel_target":
           return {
             player: RIVAL,

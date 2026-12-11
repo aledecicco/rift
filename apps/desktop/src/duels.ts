@@ -1,4 +1,4 @@
-import type { ChampionId, Duel, DuelRecord, DuelRule, DuelStage, DuelTerms, DuelView } from "./types";
+import type { ChampionId, Duel, DuelRecord, DuelRule, DuelSeason, DuelStage, DuelTerms, DuelView } from "./types";
 
 /** How long a challenge waits for its answer, in seconds; the server's own. */
 export const CHALLENGE_SECONDS = 60;
@@ -62,16 +62,36 @@ export function stageText(view: DuelView): string | null {
   return view.stage ? STAGES[view.stage](other) : `Open the League client to play ${other}.`;
 }
 
-/** How a duel that ended went for `me`: the result, and what it did to their rating. */
+/** How a duel that ended went for `me`: the result, and what it did to their season points. */
 export function resultText(duel: Duel, me: string): { title: string; line: string } {
   const other = rival(duel, me).name;
   if (duel.state === "void") {
     return { title: "Duel void", line: `It does not count: ${duel.void_reason ?? "it was not played to its terms"}.` };
   }
   const won = duel.winner === me;
-  const change = duel.rating_change?.[duel.challenger.puuid === me ? 0 : 1];
-  const rating = change == null ? "" : ` ${change >= 0 ? "+" : "−"}${Math.abs(change)} rating.`;
-  return { title: won ? "Duel won" : "Duel lost", line: `${won ? "You beat" : "You lost to"} ${other}.${rating}` };
+  const change = duel.points_change?.[duel.challenger.puuid === me ? 0 : 1];
+  const points = change
+    ? ` ${change > 0 ? "+" : "−"}${Math.abs(change)} ${Math.abs(change) === 1 ? "point" : "points"}.`
+    : "";
+  return { title: won ? "Duel won" : "Duel lost", line: `${won ? "You beat" : "You lost to"} ${other}.${points}` };
+}
+
+/** The month a season is played in, from its id: `2026-12` is December. */
+export function seasonName(id: string): string {
+  const [year, month] = id.split("-").map(Number);
+  return new Date(Date.UTC(year ?? 0, (month ?? 1) - 1)).toLocaleString("en", { month: "long", timeZone: "UTC" });
+}
+
+/** A day as `1 Dec`, from Unix seconds. */
+export function dayText(seconds: number): string {
+  return new Date(seconds * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/** Where a season is, in a few words. */
+export function seasonText(season: DuelSeason): string {
+  if (season.state === "sign_up") return `Starts ${dayText(season.starts_at)} · ${season.players} joined`;
+  if (season.state === "waiting") return `${season.players} of ${season.needed} players to start`;
+  return `${season.players} players · ends ${dayText(season.ends_at)}`;
 }
 
 /** The terms a challenge is sent with from the composer's choices. */

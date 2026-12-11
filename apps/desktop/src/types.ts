@@ -631,15 +631,15 @@ export interface Duel {
   opponent: DuelPlayer;
   terms: DuelTerms;
   state: DuelState;
-  /** Made by the duel queue, so it moves the ladder. */
+  /** Made by the season's queue, so it counts in the season's standings. */
   ranked: boolean;
   /** Unix seconds. */
   created_at: number;
   /** The winner's PUUID once finished. */
   winner: string | null;
   void_reason: string | null;
-  /** What the result did to each rating, challenger first; ranked duels only. */
-  rating_change: [number, number] | null;
+  /** What the result did to each player's season points, challenger first; ranked duels only. */
+  points_change: [number, number] | null;
 }
 
 export interface DuelRecord {
@@ -647,11 +647,36 @@ export interface DuelRecord {
   losses: number;
 }
 
+/** One month's duel tournament in the player's region. */
+export interface DuelSeason {
+  /** The month it is played in, as `2026-12`. */
+  id: string;
+  /** When play starts and ends, in Unix seconds. */
+  starts_at: number;
+  ends_at: number;
+  /** `sign_up` before it starts, `waiting` while it has fewer players than `needed`. */
+  state: "sign_up" | "waiting" | "running";
+  players: number;
+  needed: number;
+  joined: boolean;
+}
+
 export interface DuelStanding {
   player: DuelPlayer;
-  rating: number;
+  /** Three for a win, one off for a loss, never under zero. */
+  points: number;
+  /** The season's duels. */
   record: DuelRecord;
+  /** `null` before a first duel of the season. */
   rank: number | null;
+}
+
+/** Where the player finished a past season. */
+export interface DuelPlacement {
+  season: string;
+  rank: number;
+  players: number;
+  points: number;
 }
 
 export interface DuelVersus {
@@ -666,7 +691,11 @@ export interface DuelHome {
   active: Duel | null;
   last: Duel | null;
   queued: boolean;
-  standing: DuelStanding;
+  season: DuelSeason;
+  /** `null` until the player joins the season. */
+  standing: DuelStanding | null;
+  /** Latest first. */
+  placements: DuelPlacement[];
   record: DuelRecord;
   versus: DuelVersus[];
 }
@@ -681,7 +710,8 @@ export interface DuelView {
   stage: DuelStage | null;
 }
 
-export interface DuelLadder {
+export interface DuelStandings {
+  season: DuelSeason;
   top: DuelStanding[];
   me: DuelStanding | null;
 }
