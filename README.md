@@ -16,7 +16,7 @@ Rift is for every League player who wants builds and imports without ads, for ra
 
 - Home follows the League client: your Riot ID and rank, your focus goal, your last game, and this patch's changes to the champions you play.
 - **Play** queues for your two roles through the client, and **Accept** and **Decline** answer a found match. Each acts only on a click.
-- Session form beside **Play** reads fresh, steady or tired from your own win rate in the same situation, such as after a losing streak or late at night. It reports past games and never blocks a game.
+- Session form beside **Play** reads fresh, cold, warmed up, steady, tilted or tired from your own win rate in the same situation, such as your first game, after a losing streak or late at night, and says why in a sentence. It reports past games and never blocks a game.
 - A tier list by role and rank, and a page for each champion with its abilities, its most played build and the alternatives, runes, skill order, and your CS at 10, 15 and 20 minutes beside the usual.
 - Patch notes compared from Data Dragon, with your champions first. Beside each changed champion, the win rate Rift called from the patch's numbers and the win rate the patch's games then showed.
 - Player profiles and match history by Riot ID.

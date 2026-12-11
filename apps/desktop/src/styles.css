@@ -598,28 +598,22 @@ footer p {
   letter-spacing: var(--track-label);
 }
 /* The session's form as a light on the button's left edge, like a broadcast console's: blue when
-   fresh, Paper when steady, rose when tired. The one block on a side in the app: the button is a
-   control, not a card, and the light is its state. */
-.play-button.fresh,
-.play-button.steady,
-.play-button.tired {
+   fresh or warmed up, Paper when steady, rose when cold, tilted or tired. The one block on a side
+   in the app: the button is a control, not a card, and the light is its state. */
+.play-button:is(.fresh, .warm, .steady, .cold, .tilted, .tired) {
   padding-left: 42px;
 }
-.play-button.fresh::before,
-.play-button.steady::before,
-.play-button.tired::before {
+.play-button:is(.fresh, .warm, .steady, .cold, .tilted, .tired)::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
   width: 14px;
-}
-.play-button.fresh::before {
-  background: var(--blue);
-}
-.play-button.steady::before {
   background: var(--text);
 }
-.play-button.tired::before {
+.play-button:is(.fresh, .warm)::before {
+  background: var(--blue);
+}
+.play-button:is(.cold, .tilted, .tired)::before {
   background: var(--rose);
 }
 .play-button:hover:not(:disabled) {
@@ -686,13 +680,13 @@ footer p {
   align-items: center;
   gap: 6px;
 }
-.session.fresh .third .form {
+.session:is(.fresh, .warm) .third .form {
   color: var(--blue-ink);
 }
-.session.tired .third b {
+.session:is(.cold, .tilted, .tired) .third b {
   background: var(--rose);
 }
-.session.tired .third .form {
+.session:is(.cold, .tilted, .tired) .third .form {
   color: var(--rose);
 }
 /* Which game of the session the next one is: a fact beside the form, never its value. Since when
@@ -719,17 +713,21 @@ footer p {
 .pips li.on {
   background: var(--text);
 }
-.session.tired .pips li.on {
+.session:is(.cold, .tilted, .tired) .pips li.on {
   background: var(--rose);
 }
-.warnings {
+/* Why the form reads as it does, from the player's own games: rose-framed when they do worse. */
+.form-lines {
   margin: 0;
   padding: 8px 12px;
   list-style: none;
   max-width: 60ch;
   background: rgb(12 13 18 / 0.85);
-  border: 1px solid var(--rose);
+  border: 1px solid var(--blue);
   font-size: 13px;
+}
+.form-lines:is(.cold, .tilted, .tired) {
+  border-color: var(--rose);
 }
 .stage .meta {
   margin: 0;

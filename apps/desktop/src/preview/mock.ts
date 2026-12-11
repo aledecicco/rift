@@ -4,7 +4,7 @@
 // `?phase=home|draft|game|after` picks where the client is. `window.rift.phase(...)` moves it live.
 // It answers as the Rift server would, so every screen has its numbers; `?online=0` shows Rift
 // without its server. `?client=closed` closes the League client two hours ago, leaving the player
-// it last showed. `?form=steady|tired` sets the session the Play button reads. In the draft,
+// it last showed. `?form=steady|tilted|tired|cold|warm` sets the session the Play button reads. In the draft,
 // `?stage=bans|pick|locked` shows the ban phase, the player still to pick, or their pick locked in;
 // `?stage=banned` has a ban take the champion they hover, three seconds in.
 // In game, the live screen plays a made-up game from `?at=` seconds (15:00 by default) at `?speed=`
@@ -345,6 +345,15 @@ function inSession(records: GameRecord[], now: number, results: boolean[]): Game
     return g;
   });
   return [...recent, ...records.slice(results.length)];
+}
+
+/** The games, newest first, with the first of every session lost. */
+function coldStarts(records: GameRecord[]): GameRecord[] {
+  return records.map((g, i) => {
+    const before = records[i + 1];
+    const first = !before || g.ended_at - g.seconds * 1000 - before.ended_at > SESSION_BREAK_MS;
+    return first ? { ...g, won: false } : g;
+  });
 }
 
 /** Each session's results, oldest game first: strong first games, worse after two losses and late in a session. */
@@ -1254,12 +1263,19 @@ export async function installPreview() {
       const teams = recordedTeams(r, catalog, now);
       return { ...r, teams: teams && kept(teams, catalog) };
     });
+  // The session the Play button reads: steady after a win, tilted after two losses, tired five
+  // games in; cold and warm before and after the first game of a player whose first games go worse.
+  const form = params.get("form") ?? "";
   const older = history(now);
   let records = withTeams([...games(now, phase === "after"), ...older]);
-  // Steady after one game won; tired after two lost, which these games say goes worse.
-  const form = params.get("form");
-  if (form === "steady" || form === "tired")
-    records = inSession(records, now, form === "tired" ? [false, false] : [true]);
+  if (form === "cold" || form === "warm") records = coldStarts(records);
+  const played: Record<string, boolean[]> = {
+    steady: [true],
+    warm: [true],
+    tilted: [false, false],
+    tired: [true, false, true, true],
+  };
+  if (played[form]) records = inSession(records, now, played[form]);
   let goals: GoalSummary = {
     goal: { kind: "cs_at_ten", target: 70 },
     // Met in the last three games, so the dots agree with the streak.
