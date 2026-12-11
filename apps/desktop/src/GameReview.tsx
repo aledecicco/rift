@@ -233,7 +233,7 @@ function StoryButton(props: { clip: string; gameId: number; index: number; champ
         setText(`Cutting… ${Math.round(share * 100)}%`),
       );
       const saved = await saveStory(props.clip, story.extension, story.video);
-      setText(`Saved for your phone: ${saved}`);
+      setText(`Saved: ${saved}`);
     } catch (e) {
       setText(`Could not cut it: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -262,7 +262,7 @@ function NoteBox(props: { game: GameRecord; opponent: string; onSaved: () => voi
     const note = new FormData(e.currentTarget as HTMLFormElement).get("note");
     try {
       await setNote(props.game.ended_at, String(note ?? ""));
-      setStatus(`Saved. It shows in champion select against ${props.opponent}.`);
+      setStatus("Saved.");
       props.onSaved();
     } catch (err) {
       setStatus(`Could not save the note: ${String(err)}`);

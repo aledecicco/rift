@@ -128,7 +128,7 @@ describe("importing into the client", () => {
 
     await user.click(screen.getByRole("tab", { name: /1,500 games/ }));
     await user.click(screen.getByRole("button", { name: "Import runes" }));
-    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Rune page imported into the client.");
+    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Rune page imported.");
     await user.click(screen.getByRole("tab", { name: /900 games/ }));
     expect(screen.queryByRole("status")).toBeNull();
 

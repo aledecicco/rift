@@ -357,7 +357,6 @@ export function App(props: { now?: () => number }) {
                 class="tab"
                 aria-current={view().kind === s.kind ? "page" : undefined}
                 disabled={closed(s)}
-                title={closed(s) ? "Not open yet" : undefined}
                 onClick={() => go({ kind: s.kind })}
               >
                 {s.label}
@@ -381,9 +380,7 @@ export function App(props: { now?: () => number }) {
           <Errored fallback={null}>
             <Loading fallback={null}>
               <Show when={stats().mocked}>
-                <span class="mock" title="Made-up numbers, not real games">
-                  Mock stats
-                </span>
+                <span class="mock">Mock stats</span>
               </Show>
             </Loading>
           </Errored>

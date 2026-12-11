@@ -168,7 +168,6 @@ describe("Home", () => {
       />
     ));
     expect(await screen.findByText("Last seen 2 h ago")).toBeTruthy();
-    expect(screen.queryByText("Open the League client to see your rank.")).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: /^Fennec#EUW/ }));
     expect(onOpenPlayer.mock.calls).toEqual([["Fennec#EUW"]]);
   });
@@ -210,11 +209,11 @@ describe("Home", () => {
         onGo={onGo}
       />
     ));
-    expect(await screen.findByText("Open the League client to see your rank.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Best picks" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /#/ }), "no rank before the client shows a player").toBeNull();
     expect(screen.queryByText(/^Patch/)).toBeNull();
     const year = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Your year/ });
     expect((year as HTMLButtonElement).disabled, "no profile to open without the client").toBe(true);
-    expect(screen.getByRole("heading", { name: "Best picks" })).toBeTruthy();
     const boards = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Boards/ });
     expect(boards.textContent).toContain("Under construction");
     await userEvent.setup().click(boards);
@@ -240,8 +239,9 @@ describe("Home", () => {
     ));
     const shut = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Boards/ });
     expect((shut as HTMLButtonElement).disabled).toBe(true);
-    expect(shut.textContent).toContain("Not open yet");
-    expect(screen.getByText("Clips from your replays")).toBeTruthy();
+    expect(shut.textContent, "shut without a word on why").toBe("Boards");
+    const clips = within(screen.getByRole("navigation", { name: "More" })).getByRole("button", { name: /Highlights/ });
+    expect(clips.textContent).toBe("Highlights");
     await userEvent.setup().click(shut);
     expect(onGo).not.toHaveBeenCalled();
     openConstruction(false);

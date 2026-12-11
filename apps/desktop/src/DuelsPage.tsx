@@ -21,7 +21,7 @@ export function DuelsPage(props: { view: DuelView | null; now?: () => number }) 
   return (
     <article class="duels">
       <h2>Duels</h2>
-      <Show when={props.view} fallback={<p class="meta">Sign in with Riot to play duels.</p>}>
+      <Show when={props.view} fallback={<p class="meta">Sign in with Riot to duel.</p>}>
         {(view) => <Arena view={view()} now={props.now ?? Date.now} />}
       </Show>
     </article>

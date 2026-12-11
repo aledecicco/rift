@@ -50,7 +50,7 @@ const STAGES: Record<DuelStage, (rival: string) => string> = {
   inviting: (rival) => `Lobby made. Waiting for ${rival} to join.`,
   invited: (rival) => `Waiting for ${rival}'s lobby invitation.`,
   picking: () => "Both in. Pick your champion in the client.",
-  playing: () => "Playing. Rift is refereeing.",
+  playing: () => "Playing.",
   reported: (rival) => `Result sent. Waiting for ${rival}'s side.`,
 };
 

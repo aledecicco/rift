@@ -57,9 +57,9 @@ describe("GroupsPage", () => {
     expect(getByRole("button", { name: "Rename" })).toBeTruthy();
   });
 
-  it("says where groups come from when there are none", async () => {
+  it("says when there are no groups", async () => {
     mockIPC(() => ({ groups: [], alone: { games: 0, wins: 0 } }));
     const { findByText } = render(() => <GroupsPage catalog={catalog} />);
-    expect(await findByText(/No one has been on your side in three games yet/)).toBeTruthy();
+    expect(await findByText("No groups yet.")).toBeTruthy();
   });
 });

@@ -87,11 +87,8 @@ describe("InsightsPage", () => {
     const calls = serve({ available: true, games: history(), missing: 2 });
     page();
     expect((await screen.findByText("Games")).parentElement?.textContent).toBe("Games40");
-    expect(screen.getByText("On the way").parentElement?.textContent).toBe("On the way2");
 
-    expect(tiles("What wins your games")[0]).toBe(
-      "CS at 10:00 over 70100%Better0% otherwiseWith CS at 10:00 above 70, your usual, you win more.",
-    );
+    expect(tiles("What wins your games")[0]).toBe("CS at 10:00 over 70100%Better0% otherwise");
     expect(tiles("Habits that cost you")).toEqual([
       "Death before 5:000%Worse100% without itRespect level 2 and 3 spikes, and play the first waves for farm, not kills.In 20 of 40 games",
     ]);

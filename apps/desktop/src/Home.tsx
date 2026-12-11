@@ -62,7 +62,7 @@ export function pool(games: GameRecord[]): PoolEntry[] {
  */
 function Rank(props: { me: Me | null; now: number; onOpenPlayer: (riotId: string) => void }) {
   return (
-    <Show when={props.me} fallback={<p class="meta">Open the League client to see your rank.</p>}>
+    <Show when={props.me}>
       {(me) => (
         <div class="thirds">
           <button type="button" class="third me" onClick={() => props.onOpenPlayer(riotIdText(me().riot_id))}>
@@ -86,13 +86,7 @@ function Rank(props: { me: Me | null; now: number; onOpenPlayer: (riotId: string
               </span>
             )}
           </Show>
-          <Show when={me().seen_at}>
-            {(at) => (
-              <span class="seen" title="Open the League client to update your rank">
-                Last seen {ago(at(), props.now)}
-              </span>
-            )}
-          </Show>
+          <Show when={me().seen_at}>{(at) => <span class="seen">Last seen {ago(at(), props.now)}</span>}</Show>
         </div>
       )}
     </Show>
@@ -267,7 +261,6 @@ export function Home(props: Props) {
         <button type="button" onClick={() => props.onGo("insights")}>
           <Icon name="chart" size={20} />
           <strong>Insights</strong>
-          <span class="dim">What your wins have in common</span>
         </button>
         <button
           type="button"
@@ -276,18 +269,16 @@ export function Home(props: Props) {
         >
           <Icon name="trophy" size={20} />
           <strong>Boards</strong>
-          <span class="dim">
-            {underConstruction("boards")
-              ? "Under construction"
-              : props.online
-                ? "Your best games against everyone's"
-                : "Not open yet"}
-          </span>
+          <Show when={underConstruction("boards")}>
+            <span class="dim">Under construction</span>
+          </Show>
         </button>
         <button type="button" onClick={() => props.onGo("games")}>
           <Icon name="film" size={20} />
           <strong>Highlights</strong>
-          <span class="dim">{underConstruction("clips") ? "Under construction" : "Clips from your replays"}</span>
+          <Show when={underConstruction("clips")}>
+            <span class="dim">Under construction</span>
+          </Show>
         </button>
         <button
           type="button"
@@ -296,7 +287,6 @@ export function Home(props: Props) {
         >
           <Icon name="calendar" size={20} />
           <strong>Your year</strong>
-          <span class="dim">The season in your games</span>
         </button>
       </nav>
     </article>

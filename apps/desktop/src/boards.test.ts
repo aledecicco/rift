@@ -33,14 +33,12 @@ describe("boards", () => {
         board({ title: "Epic monsters stolen" }),
       ],
     });
-    expect(placed).toBe(
-      "On the boards: #1 of 3 for kill participation, #4 of 12 for jungle cs by 10 minutes. Every number is Riot's own record of the game.",
-    );
-    expect(SUBMITTED_TEXT({ kind: "placed", boards: [board({})] })).toMatch(/has none of the numbers/);
-    expect(SUBMITTED_TEXT({ kind: "not_yet" })).toMatch(/has not published/);
+    expect(placed).toBe("On the boards: #1 of 3 for kill participation, #4 of 12 for jungle cs by 10 minutes.");
+    expect(SUBMITTED_TEXT({ kind: "placed", boards: [board({})] })).toBe("Not on any board.");
+    expect(SUBMITTED_TEXT({ kind: "not_yet" })).toBe("Try again in a few minutes.");
     expect(SUBMITTED_TEXT({ kind: "rejected", reason: "the game ended in a remake" })).toBe(
       "Not taken: the game ended in a remake.",
     );
-    expect(SUBMITTED_TEXT({ kind: "no_server" })).toBe("The boards are not open yet.");
+    expect(SUBMITTED_TEXT({ kind: "no_server" })).toBe("Could not send the game.");
   });
 });

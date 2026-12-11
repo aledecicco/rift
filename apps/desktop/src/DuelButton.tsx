@@ -45,7 +45,7 @@ function Composer(props: { target: DuelTarget; catalog: Catalog }) {
       } else {
         const picks = { mine: props.target.mine, theirs: props.target.champion };
         await duelChallenge(props.target.player.puuid, composeTerms(rule(), champions(), picks, page));
-        setStatus(`Challenge sent. ${them()} has a minute to answer.`);
+        setStatus("Challenge sent.");
         setOpen(false);
       }
     } catch (e) {
@@ -65,10 +65,10 @@ function Composer(props: { target: DuelTarget; catalog: Catalog }) {
           Duel {them()}
         </button>
         <span class="meta">
-          <Show when={props.target.presence.online} fallback={`${them()} is on Rift but not online now.`}>
-            {props.target.presence.record.wins + props.target.presence.record.losses > 0
-              ? `You are ${recordText(props.target.presence.record)} against them.`
-              : "A 1v1 on the Howling Abyss. Rift sets it up and referees it."}
+          <Show when={props.target.presence.online} fallback="Offline">
+            <Show when={props.target.presence.record.wins + props.target.presence.record.losses > 0}>
+              You are {recordText(props.target.presence.record)} against them.
+            </Show>
           </Show>
         </span>
       </div>

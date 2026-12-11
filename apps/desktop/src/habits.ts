@@ -38,7 +38,7 @@ export const HABITS: Habit[] = [
   {
     id: "dies_after_kill",
     title: "Death within 30 s of a kill",
-    advice: "After a kill, back or push the wave out. Staying on low health hands the kill back.",
+    advice: "After a kill, back or push the wave out.",
     shows: (t) => {
       const mine = kills(t);
       if (mine.length === 0) return null;
@@ -54,7 +54,7 @@ export const HABITS: Habit[] = [
   {
     id: "late_ultimate",
     title: "Ultimate not taken at 6",
-    advice: "Level your ultimate the moment you reach 6. It is the lane's biggest power spike.",
+    advice: "Level your ultimate the moment you reach 6.",
     shows: (t) => {
       const skills = t.events.filter((e) => e.kind === "skill");
       const sixth = skills[5];

@@ -26,7 +26,6 @@ export function BoardsPage(props: {
     <article class="boards">
       <h2>Boards</h2>
       <Show when={props.online} fallback={<Tabs tab={tab()} onTab={setTab} disabled />}>
-        <p class="meta">Each player's best ranked game, from Riot's record of it. Put yours on from Your games.</p>
         <Tabs tab={tab()} onTab={setTab} />
         <Boards catalog={props.catalog} tab={tab()} />
       </Show>

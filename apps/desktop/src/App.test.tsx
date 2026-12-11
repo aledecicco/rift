@@ -362,7 +362,7 @@ describe("App", () => {
   test("asks for the client when it cannot tell who is playing", async () => {
     serve({ me: null });
     render(() => <App now={() => NOW} />);
-    expect(await screen.findByText("Open the League client to see your rank.")).toBeTruthy();
+    expect(await screen.findByText("Open the League client to queue.")).toBeTruthy();
     expect(screen.getByText("Play a game with Rift open to see it here.")).toBeTruthy();
   });
 
@@ -407,11 +407,9 @@ describe("App", () => {
     serve();
     const user = userEvent.setup();
     const { unmount } = render(() => <App />);
-    const badge = await screen.findByText("Mock stats");
-    expect(badge.title).toBe("Made-up numbers, not real games");
+    await screen.findByText("Mock stats");
     const boards = tab("Boards") as HTMLButtonElement;
     expect(boards.disabled).toBe(true);
-    expect(boards.title).toBe("Not open yet");
     expect((screen.getByRole("button", { name: "Sign in with Riot" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(boards);
     expect(boards.getAttribute("aria-current")).toBeNull();

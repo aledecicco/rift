@@ -27,7 +27,7 @@ export function UpdateBanner() {
                 {state() === "installing" ? "Installing…" : "Update and restart"}
               </button>
               <Show when={state() === "failed"}>
-                <span class="error">Could not update. Try again later.</span>
+                <span class="error">Could not update.</span>
               </Show>
             </div>
           )}

@@ -95,7 +95,7 @@ export function BuildPanel(props: Props) {
                   type="button"
                   onClick={() =>
                     run(importRunes, (replaced) =>
-                      replaced ? `Runes written over your page “${replaced}”.` : "Rune page imported into the client.",
+                      replaced ? `Runes written over your page “${replaced}”.` : "Rune page imported.",
                     )
                   }
                 >

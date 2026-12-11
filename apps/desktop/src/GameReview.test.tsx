@@ -132,7 +132,7 @@ describe("GameReview", () => {
     const box = await screen.findByLabelText("A line for next time against Wukong");
     fireEvent.input(box, { target: { value: "Dodge his E, then trade" } });
     fireEvent.submit(box.closest("form") as HTMLFormElement);
-    expect(await screen.findByText("Saved. It shows in champion select against Wukong.")).toBeTruthy();
+    expect(await screen.findByText("Saved.")).toBeTruthy();
     expect(notes).toEqual([{ endedAt: 1_700_000_000_000, note: "Dodge his E, then trade" }]);
     expect(onChange).toHaveBeenCalledOnce();
   });
@@ -145,7 +145,7 @@ describe("GameReview", () => {
     fireEvent.click(
       within(card).getByRole("button", { name: "Make “At most 1 death before 10 minutes” my focus goal" }),
     );
-    expect(await within(card).findByText("Goal set. The overlay tracks it next game.")).toBeTruthy();
+    expect(await within(card).findByText("Goal set.")).toBeTruthy();
     expect(goals).toEqual([{ kind: "deaths_before_ten", max: 1 }]);
   });
 
@@ -245,7 +245,7 @@ describe("GameReview", () => {
     };
     const answers: [unknown, RegExp][] = [
       [{ kind: "placed", boards: [board] }, /^On the boards: #3 of 9 for jungle cs by 10 minutes\./],
-      [{ kind: "not_yet" }, /has not published this game yet/],
+      [{ kind: "not_yet" }, /^Try again in a few minutes\.$/],
       [{ kind: "rejected", reason: "only ranked games go on the boards" }, /^Not taken: only ranked games/],
     ];
     for (const [answer, text] of answers) {

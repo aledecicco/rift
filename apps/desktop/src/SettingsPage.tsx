@@ -8,13 +8,15 @@ import { type Me, type OverlayRest, type Prefs, RANKS } from "./types";
 
 const REST_LABEL: Record<OverlayRest, string> = { faint: "Faint", normal: "Normal", solid: "Solid" };
 
-/** One setting: what it is, what it does in a line, and its control. */
-function Setting(props: { label: string; hint: string; wide?: boolean; children: JSX.Element }) {
+/** One setting: what it is, what it does in a line when its name does not say, and its control. */
+function Setting(props: { label: string; hint?: string; wide?: boolean; children: JSX.Element }) {
   return (
     <div class={["setting", { wide: props.wide }]}>
       <div class="setting-text">
         <strong>{props.label}</strong>
-        <span class="dim">{props.hint}</span>
+        <Show when={props.hint}>
+          <span class="dim">{props.hint}</span>
+        </Show>
       </div>
       {props.children}
     </div>
@@ -53,9 +55,9 @@ export function SettingsPage(props: {
       () => setReset("failed"),
     );
   const widgets = [
-    { key: "overlay_pace", label: WIDGETS.pace, hint: "CS a minute, your focus goal, CS against the usual, vision." },
-    { key: "overlay_lane", label: WIDGETS.lane, hint: "Your first clear and its camps, and your lane opponent." },
-    { key: "overlay_build", label: WIDGETS.build, hint: "The skill to level, the next item and the build path." },
+    { key: "overlay_pace", label: WIDGETS.pace },
+    { key: "overlay_lane", label: WIDGETS.lane },
+    { key: "overlay_build", label: WIDGETS.build },
   ] as const;
 
   return (
@@ -76,7 +78,7 @@ export function SettingsPage(props: {
         <h3>Overlay</h3>
         <For each={widgets}>
           {(w) => (
-            <Setting label={w.label} hint={w.hint}>
+            <Setting label={w.label}>
               <Switch label={w.label} on={props.prefs[w.key]} onChange={(on) => set(w.key, on)} />
             </Setting>
           )}
@@ -102,7 +104,7 @@ export function SettingsPage(props: {
             </For>
           </fieldset>
         </Setting>
-        <Setting label="Positions" hint="Hold Tab in game to drag a widget. Reset puts them back in one column.">
+        <Setting label="Positions" hint="Hold Tab in game to drag a widget.">
           <span class="setting-action">
             <Show when={reset()}>
               {(r) => (

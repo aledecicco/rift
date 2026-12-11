@@ -42,7 +42,7 @@ describe("YourChampions", () => {
       ],
     };
     render(() => <YourChampions games={games} catalog={wide} snapshot={{ ...snapshot, bans: [] }} />);
-    expect(screen.getByText("No gaps: deep enough, varied, and no weak link.")).toBeTruthy();
+    expect(screen.getByText("No gaps.")).toBeTruthy();
     expect(document.querySelectorAll(".curve .progress")).toHaveLength(0);
     expect(document.querySelector(".sparkline")).toBeNull();
   });

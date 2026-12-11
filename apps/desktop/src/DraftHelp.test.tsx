@@ -65,7 +65,7 @@ describe("DraftHelp", () => {
 
     const section = await screen.findByRole("region", { name: "Picks for you" });
     expect(within(section).getByRole("heading").textContent).toBe("Picks for you");
-    expect(within(section).getByText("From your champions · Top")).toBeTruthy();
+    expect(within(section).getByText("Top")).toBeTruthy();
     const items = await within(section).findAllByRole("listitem");
     expect(items.map((i) => i.textContent)).toEqual(["AhriWin rate vs Wukong60.0%"]);
     expect(asked).toEqual([{ champions: [103, 62], role: "TOP", rank: "ALL" }]);
@@ -197,10 +197,7 @@ describe("DraftHelp", () => {
       within(shapes)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual([
-      "Your team so far deals mostly magic damage. A physical pick keeps the enemy from building against one type.",
-      "No tank or fighter on your team yet. Someone will need to stand in front.",
-    ]);
+    ).toEqual(["Your team so far deals mostly magic damage.", "No tank or fighter on your team yet."]);
     expect(await screen.findByText("Balances your damage")).toBeTruthy();
   });
 });

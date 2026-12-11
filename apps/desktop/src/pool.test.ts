@@ -57,9 +57,9 @@ describe("poolDoctor", () => {
     expect(advice?.role).toBe("MIDDLE");
     expect(advice?.pool).toEqual(["Ahri", "Syndra"]);
     expect(advice?.notes).toEqual([
-      "Two champions in your Mid pool. One ban or counter pick leaves you on something you rarely play.",
+      "Two champions in your Mid pool.",
       "Ahri is banned in 20.0% of games. Keep a second pick ready.",
-      "All your Mid champions deal mostly magic damage. A physical pick helps when your team leans the same way.",
+      "All your Mid champions deal mostly magic damage.",
       "You win 25.0% on Ahri, against 75.0% on your other Mid champions.",
     ]);
     expect(advice?.suggestion).toEqual({
@@ -88,7 +88,7 @@ describe("poolDoctor", () => {
   test("handles an empty pool, a physical one, and champions it does not know", () => {
     const scattered = ["Ahri", "Syndra", "Talon", "Akali", "Cassiopeia"].flatMap((slug) => games(slug, [true, false]));
     expect(poolDoctor(scattered, catalog, { ...snapshot, total_matches: 0 })?.notes).toEqual([
-      "No champion in your Mid pool. One ban or counter pick leaves you on something you rarely play.",
+      "No champion in your Mid pool.",
     ]);
 
     const physical = [
@@ -98,9 +98,7 @@ describe("poolDoctor", () => {
     ];
     const advice = poolDoctor(physical, catalog, { ...snapshot, bans: [] });
     expect(advice?.pool).toEqual(["Talon", "Akali", "Unknown"]);
-    expect(advice?.notes).toEqual([
-      "All your Mid champions deal mostly physical damage. A magic pick helps when your team leans the same way.",
-    ]);
+    expect(advice?.notes).toEqual(["All your Mid champions deal mostly physical damage."]);
     expect(advice?.suggestion).toEqual({
       slug: "Ahri",
       reason: "An assassin like Talon, deals magic damage, and wins 50.0% as Mid this patch.",

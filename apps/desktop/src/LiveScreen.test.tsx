@@ -76,7 +76,7 @@ describe("LiveTimeline", () => {
     expect(screen.getByRole("list").querySelectorAll(".mark svg")).toHaveLength(4);
   });
 
-  test("says what will show before anything has happened", () => {
+  test("shows only its heading before anything has happened", () => {
     render(() => (
       <LiveTimeline
         view={liveView({ feed: [], deaths: [], built: [] })}
@@ -85,7 +85,8 @@ describe("LiveTimeline", () => {
         skin={() => null}
       />
     ));
-    expect(screen.getByText("Takedowns, deaths, objectives and items show here.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Timeline" })).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 });
 
@@ -125,9 +126,7 @@ describe("LiveAgainst", () => {
     };
     const { getByRole } = render(() => <LiveAgainst view={liveView({ against })} version="16.23.1" />);
     const section = getByRole("region", { name: "Against their five" });
-    expect(section.querySelector("p")?.textContent).toBe(
-      "Their five have 86 armor and 52 magic resist each, from level and items.",
-    );
+    expect(section.querySelector("p")?.textContent).toBe("Their five have 86 armor and 52 magic resist each.");
     expect([...section.querySelectorAll(".against-options > li")].map((li) => li.textContent)).toEqual([
       "Serylda's Grudge3,000 goldYour AD after their armor148 to 171 (+16%)",
       "Youmuu's Ghostblade2,800 goldMost combo damage for its goldEach ability once and an attack900 to 1,080 (+20%)Your damage a second300 to 330 (+10%)",

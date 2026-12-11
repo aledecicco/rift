@@ -60,19 +60,13 @@ function Readings(props: { catalog: Catalog; now: () => number }) {
 
   return (
     <Errored fallback={(err) => <p class="error">Could not read your games: {String(err())}</p>}>
-      <Loading fallback={<p class="meta">Reading your games from Riot…</p>}>
+      <Loading fallback={<p class="meta">Reading your games…</p>}>
         <Show when={data().available} fallback={<OffAir />}>
           <div class="thirds">
             <span class="third">
               <b>Games</b>
               <span>{owned().length}</span>
             </span>
-            <Show when={data().missing > 0}>
-              <span class="third">
-                <b>On the way</b>
-                <span>{data().missing}</span>
-              </span>
-            </Show>
           </div>
           <WhatWins timelines={timelines()} />
           <Habits timelines={timelines()} />
@@ -104,7 +98,6 @@ function WhatWins(props: { timelines: OwnGame["timeline"][] }) {
                   other={other}
                   against="otherwise"
                   verdict={call}
-                  meaning={`With ${f.metric.label} above ${count(f.median)}, your usual, you win ${call === "worse" ? "less" : "more"}.`}
                 />
               );
             }}
@@ -131,7 +124,7 @@ function Habits(props: { timelines: OwnGame["timeline"][] }) {
                 other={h.without}
                 against="without it"
                 verdict={verdictOf(h.withIt, h.without)}
-                meaning={h.habit.advice}
+                advice={h.habit.advice}
               >
                 <span class="tile-label">
                   In {h.shown} of {games(h.games)}
@@ -297,7 +290,6 @@ function Experiments(props: {
     <Show when={all().length + played().length > 0}>
       <section aria-label="Experiments">
         <h3>Experiments</h3>
-        <p class="meta">Follow this patch's build on one champion, and see how the games that keep it go.</p>
         <For each={all()}>
           {(exp) => {
             const r = () => report(exp, props.games);

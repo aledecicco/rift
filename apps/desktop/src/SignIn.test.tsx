@@ -46,7 +46,6 @@ describe("SignIn", () => {
     render(() => <SignIn online={false} />);
     const button = (await screen.findByRole("button", { name: "Sign in with Riot" })) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(button.title).toBe("Not open yet");
     fireEvent.click(button);
     expect(calls).toEqual(["account"]);
   });

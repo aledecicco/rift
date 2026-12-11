@@ -83,11 +83,7 @@ function Pace(props: { o: OverlayData; recap: boolean }) {
             {(pace) => {
               const expected = () => Math.round(pace().typical.mid);
               return (
-                <Line
-                  class="pace"
-                  label="CS"
-                  title="Your CS against what players on this champion and role have by now, this patch"
-                >
+                <Line class="pace" label="CS">
                   <b>{pace().cs}</b> <Gap by={pace().cs - expected()} side={pace().standing} />{" "}
                   <span class="dim">expected {expected()}</span>
                 </Line>
@@ -96,7 +92,7 @@ function Pace(props: { o: OverlayData; recap: boolean }) {
           </Show>
           <Show when={props.o.vision}>
             {(vision) => (
-              <Line class="vision" label="Vision" title="Your vision score against your own usual by now in this role">
+              <Line class="vision" label="Vision">
                 <b>{vision().score}</b>
                 <Show when={vision().usual}>
                   {(usual) => {
@@ -137,7 +133,7 @@ function Pace(props: { o: OverlayData; recap: boolean }) {
                   </Show>
                   <Show when={found().has("levels") && death().killer_level}>
                     {(killer) => (
-                      <Line class="levels" label="Level" title="Your level against your killer's">
+                      <Line class="levels" label="Level">
                         <b>{death().level}</b> <Gap by={death().level - killer()} side="behind" />{" "}
                         <span class="dim">killer {killer()}</span>
                       </Line>
@@ -170,11 +166,7 @@ function Lane(props: { o: OverlayData }) {
     <>
       <Show when={!props.o.dead && props.o.clear}>
         {(split) => (
-          <Line
-            class="clear"
-            label="First clear"
-            title="Your first jungle clear against your fastest full clear on this champion"
-          >
+          <Line class="clear" label="First clear">
             <b>{split().camp < FULL_CLEAR ? `Camp ${split().camp}/${FULL_CLEAR}` : preciseClock(split().at)}</b>
             <Show when={split().best}>
               {(best) => {
@@ -195,11 +187,7 @@ function Lane(props: { o: OverlayData }) {
           <>
             {/* While dead, the recap's own level line speaks for the fight. */}
             <Show when={!props.o.dead && rival().level > props.o.level}>
-              <Line
-                class="rival"
-                label="Level"
-                title="Your level against your lane opponent's, as the Tab scoreboard shows them"
-              >
+              <Line class="rival" label="Level">
                 <b>{props.o.level}</b> <Gap by={props.o.level - rival().level} side="behind" />{" "}
                 <span class="dim">
                   <span>{rival().champion}</span> {rival().level}
@@ -208,11 +196,7 @@ function Lane(props: { o: OverlayData }) {
             </Show>
             <Show when={rival().finished}>
               {(item) => (
-                <Line
-                  class="finished"
-                  label={rival().champion}
-                  title={`${rival().champion} just finished ${item().name}, as the Tab scoreboard shows`}
-                >
+                <Line class="finished" label={rival().champion}>
                   <img src={itemIcon(props.o.version, item().id)} alt="" width="20" height="20" />
                   <b>{item().name}</b>
                 </Line>
@@ -227,7 +211,7 @@ function Lane(props: { o: OverlayData }) {
           return (
             <Show when={due()[0]}>
               {(soonest) => (
-                <Line class="respawns" label={line.label} title={line.title}>
+                <Line class="respawns" label={line.label}>
                   <b>in {clock(Math.max(0, soonest().at - props.o.time))}</b>
                   <Show when={due().length > 1}>
                     {" "}
@@ -318,17 +302,17 @@ const DEATH_GOALS = new Set<GoalProgress["goal"]["kind"] | undefined>(["deaths",
  * 2:15. Each line counts down to the soonest and says how many follow: one number to read.
  */
 const RESPAWN_LINES = [
-  { label: "Next camp", buff: false, title: "Until the next camp of your first clear is back" },
-  { label: "Next buff", buff: true, title: "Until the next buff of your first clear is back" },
+  { label: "Next camp", buff: false },
+  { label: "Next buff", buff: true },
 ] as const;
 
 /**
  * One line of the overlay, read in a glance: a label in the fixed first column, then a hero in Saira
  * caps, then at most a gap and a short dim detail.
  */
-function Line(props: { class: string; label: string; title?: string; children: JSX.Element }) {
+function Line(props: { class: string; label: string; children: JSX.Element }) {
   return (
-    <p class={props.class} title={props.title}>
+    <p class={props.class}>
       <span class="label">{props.label}</span> {props.children}
     </p>
   );

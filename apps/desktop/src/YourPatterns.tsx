@@ -13,14 +13,7 @@ export function YourPatterns(props: { games: GameRecord[] }) {
         <ul class="verdicts">
           <For each={found()}>
             {(p) => (
-              <VerdictTile
-                label={p.label}
-                rate={p.rate}
-                other={p.other}
-                against={p.against}
-                verdict={p.verdict}
-                meaning={p.meaning}
-              />
+              <VerdictTile label={p.label} rate={p.rate} other={p.other} against={p.against} verdict={p.verdict} />
             )}
           </For>
         </ul>
