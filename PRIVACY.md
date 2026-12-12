@@ -4,7 +4,7 @@
 
 The privacy of your data, and it is your data, not ours, is a big deal to us. In this policy, we lay out: what data we collect and why; how your data is handled; and your rights with respect to your data. We promise we never sell your data: never have, never will.
 
-This policy applies to Crit, a free, open-source companion app for League of Legends, to its website and to the Crit server. When we say "we", "our" or "us", we mean the maintainers of Crit. The source code is public at [github.com/aledecicco/rift](https://github.com/aledecicco/rift), so everything on this page can be checked against it.
+This policy applies to Crit, a free, open-source companion app for League of Legends, to its website and to the Crit server. When we say "we", "our" or "us", we mean the maintainers of Crit. The source code is public at [github.com/aledecicco/crit](https://github.com/aledecicco/crit), so everything on this page can be checked against it.
 
 ## What we collect and why
 
@@ -105,7 +105,7 @@ We keep your information for the time necessary for the purposes for which it is
 
 ## Changes and questions
 
-We may update this policy as needed to comply with relevant regulations and reflect any new practices. You can view a history of the changes to our policies [on GitHub](https://github.com/aledecicco/rift/commits/main/PRIVACY.md). Whenever we make a significant change to our policies, we will refresh the date at the top of this page.
+We may update this policy as needed to comply with relevant regulations and reflect any new practices. You can view a history of the changes to our policies [on GitHub](https://github.com/aledecicco/crit/commits/main/PRIVACY.md). Whenever we make a significant change to our policies, we will refresh the date at the top of this page.
 
 Have any questions, comments, or concerns about this privacy policy, your data, or your rights with respect to your information? Please get in touch by emailing us at [contact email] and we'll be happy to try to answer them!
 

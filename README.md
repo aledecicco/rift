@@ -86,7 +86,7 @@ Champion data is real, from Data Dragon, and so is everything Crit reads from th
 
 ## Install
 
-1. Download the latest installer from [Releases](https://github.com/aledecicco/rift/releases).
+1. Download the latest installer from [Releases](https://github.com/aledecicco/crit/releases).
 2. Run it. The installer is not code-signed yet, so Windows SmartScreen asks before it runs.
 3. Open Crit beside the League client. There is no account and nothing to set up.
 
@@ -149,7 +149,7 @@ The test fixtures are recorded once and do not need a refresh each patch. `scrip
 Until Crit has a production key, its server runs on your own PC with your Riot development key. One script starts the server and opens the installed Crit against it. Every feature that needs the server then works, except the ones under construction.
 
 1. Sign in at [developer.riotgames.com](https://developer.riotgames.com) and copy your development key, which starts with `RGAPI-`. The key expires 24 hours after you make it, so click **Regenerate API Key** each day you play.
-2. On the PC you play on, open the latest [`ci` run on `main`](https://github.com/aledecicco/rift/actions/workflows/ci.yml?query=branch%3Amain), download the `crit-server-windows` artifact, and unzip it into one folder. It holds `crit-server.exe`, `crit-dev.ps1` and `crit-dev.cmd`.
+2. On the PC you play on, open the latest [`ci` run on `main`](https://github.com/aledecicco/crit/actions/workflows/ci.yml?query=branch%3Amain), download the `crit-server-windows` artifact, and unzip it into one folder. It holds `crit-server.exe`, `crit-dev.ps1` and `crit-dev.cmd`.
 3. Double-click `crit-dev.cmd`, and paste the key when it asks. The key stays hidden as you paste it.
 
 The script starts the server, closes Crit if it is open, and opens Crit against the server. It asks before it closes Crit, and it refuses while a game runs. Keep the window open while you play. Closing it, or pressing Ctrl+C, stops the server.

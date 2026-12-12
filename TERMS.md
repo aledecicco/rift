@@ -10,7 +10,7 @@ When we say "Services", we mean the Crit desktop application, its website, and t
 
 When we say "You" or "your", we are referring to the people who use the Services.
 
-We may update these Terms of Service ("Terms") in the future. You can track all changes made [on GitHub](https://github.com/aledecicco/rift/commits/main/TERMS.md). Whenever we make a significant change to our policies, we will refresh the date at the top of this page.
+We may update these Terms of Service ("Terms") in the future. You can track all changes made [on GitHub](https://github.com/aledecicco/crit/commits/main/TERMS.md). Whenever we make a significant change to our policies, we will refresh the date at the top of this page.
 
 When you use our Services, now or in the future, you are agreeing to the latest Terms. There may be times where we do not exercise or enforce a right or provision of the Terms; however, that does not mean we are waiving that right or provision. **These Terms do contain a limitation of our liability.**
 

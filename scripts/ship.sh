@@ -5,7 +5,7 @@
 # main is rebased and tried again. Needs the lol-rift-bot App's key for scripts/bot-token.sh.
 here=$(cd "$(dirname "$0")" && pwd)
 dir=$1 branch=$2 title=$3 body=$4 upstream=${5:-}
-R=aledecicco/rift
+R=aledecicco/crit
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/crit-ship.lock"; flock 9
 cd "$dir" || exit 1
 tok() { "$here/bot-token.sh"; }
