@@ -325,7 +325,14 @@ function snapshot(catalog: Catalog, rank: string): StatsSnapshot {
     return roles.map((role, i) => {
       const games = Math.round(300 + noise(c.id * 7 + i) ** 2 * 9000);
       const rate = 0.45 + noise(c.id * 3 + i + rank.length) * 0.1;
-      return { champion: c.id, role, games, wins: Math.round(games * rate) };
+      // About 20,000 damage a game, split as the champion's ratings lean, a little of it true.
+      const magic = c.ratings.magic / Math.max(1, c.ratings.magic + c.ratings.attack);
+      const damage: [number, number, number] = [
+        Math.round(19_000 * (1 - magic)),
+        Math.round(19_000 * magic),
+        Math.round(400 + noise(c.id * 13) * 1_200),
+      ];
+      return { champion: c.id, role, games, wins: Math.round(games * rate), damage };
     });
   });
   const bans = catalog.champions
@@ -1018,11 +1025,8 @@ function liveView(at: number): LiveView {
             item: s.item,
             effect: {
               // Lee Sin's abilities and attacks, as they land on that armor.
-              combo: i % 2 === 0 ? { before: landed * 9, after: landed * 9 * (1.12 + i * 0.03) } : null,
-              per_second: i % 2 === 0 ? { before: landed * 2.4, after: landed * 2.4 * (1.16 - i * 0.02) } : null,
               physical_dealt: i % 2 === 0 ? { before: landed, after: landed * (1.14 + i * 0.03) } : null,
               magic_dealt: null,
-              combo_taken: i % 2 === 1 ? { before: 2_100 + t, after: (2_100 + t) * (0.9 - i * 0.02) } : null,
               physical_taken: i % 2 === 1 ? { before: 420, after: 420 * 0.86 } : null,
               magic_taken: i === 3 ? { before: 310, after: 310 * 0.8 } : null,
               health: i % 2 === 1 ? { before: 1_400 + t, after: 1_850 + t } : null,
@@ -1492,6 +1496,19 @@ export async function installPreview() {
               const n = Math.round(80 + noise(o.id + champion) * 600);
               return { opponent: o.id, games: n, wins: Math.round(n * (0.44 + noise(o.id * champion) * 0.12)) };
             }),
+            // Every champion has a record with and against every other, in any lane.
+            ...Object.fromEntries(
+              (["allies", "enemies"] as const).map((side, salt) => [
+                side,
+                catalog.champions
+                  .filter((o) => o.id !== champion)
+                  .map((o) => {
+                    const n = Math.round(60 + noise(o.id * 3 + champion + salt) * 900);
+                    const rate = 0.44 + noise(o.id * champion + 17 * (salt + 1)) * 0.12;
+                    return { champion: o.id, games: n, wins: Math.round(n * rate) };
+                  }),
+              ]),
+            ),
           }));
         case "my_champions":
           return POOL.map((s) => id(s, catalog));
@@ -1509,16 +1526,6 @@ export async function installPreview() {
           return loadItems(catalog.version);
         case "patch_notes":
           return notes(catalog, typeof a.patch === "string" ? a.patch : catalog.patch);
-        case "lane_levels": {
-          const [mine, theirs] = [Number(a.mine), Number(a.theirs)];
-          const at = (champion: number, level: number) =>
-            (70 + noise(champion * 37) * 40) * level ** 0.9 + (level >= 6 ? 90 + noise(champion * 31) * 200 : 0);
-          return [1, 2, 3, 4, 5, 6, 9, 13].map((level) => ({
-            level,
-            yours: at(mine, level),
-            theirs: at(theirs, level),
-          }));
-        }
         case "patch_calls": {
           // The stats server sizes calls from earlier patches; here every numeric change gets one.
           if (!online) return null;

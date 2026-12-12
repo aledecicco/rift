@@ -1,10 +1,11 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
-import { championArt, fetchGoals } from "./api";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { championArt, fetchGoals, fetchStats } from "./api";
 import { BadgeRuns } from "./BadgePlates";
 import { BuildPanel } from "./BuildPanel";
 import type { Rarity } from "./badges";
 import { ChampSelectPanel } from "./ChampSelectPanel";
-import { championById, championName } from "./catalog";
+import { championById, championBySlug, championName } from "./catalog";
+import { teamSplit } from "./comp";
 import { underConstruction } from "./construction";
 import { BanHelp, DraftHelp } from "./DraftHelp";
 import { DuelButton } from "./DuelButton";
@@ -136,7 +137,13 @@ export function DraftNow(props: {
     <article class="now draft-now">
       <ChampSelectPanel select={props.select} catalog={props.catalog} onOpen={props.onOpen} />
       <div class="draft-center">
-        <BanHelp select={props.select} catalog={props.catalog} snapshot={props.snapshot} onOpen={props.onOpen} />
+        <BanHelp
+          select={props.select}
+          catalog={props.catalog}
+          snapshot={props.snapshot}
+          rank={props.rank}
+          onOpen={props.onOpen}
+        />
         <Show when={banned()}>
           {(c) => (
             <section class="my-pick struck" aria-label="Your pick was banned">
@@ -215,6 +222,25 @@ export function GameNow(props: {
   const name = (slug: string) => championName(props.catalog, slug);
   /** The skin a champion of this game wears, as the game shows it. */
   const skin = (slug: string) => props.players.find((p) => p.champion === slug)?.skin ?? null;
+  // This patch's numbers, for how the enemy five's damage splits; the screen stands without them.
+  const [snapshot, setSnapshot] = createSignal<StatsSnapshot | null>(null);
+  createEffect(
+    () => props.rank,
+    (rank) =>
+      void fetchStats(rank).then(
+        (stats) => setSnapshot(stats.snapshot),
+        () => {},
+      ),
+  );
+  const theirs = () => {
+    const stats = snapshot();
+    if (!stats) return null;
+    const enemies = props.players.flatMap((p) => {
+      const champion = p.ally ? undefined : championBySlug(props.catalog, p.champion);
+      return champion ? [{ champion: champion.id, role: p.position }] : [];
+    });
+    return teamSplit(enemies, stats);
+  };
   return (
     <article class="now game-now">
       <Show when={me()}>
@@ -241,6 +267,7 @@ export function GameNow(props: {
                   rarity={props.rarity}
                   name={name}
                   skin={skin}
+                  theirs={theirs()}
                 />
               )}
             </Show>

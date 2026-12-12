@@ -3,9 +3,6 @@ import { effectLines, mostForGold } from "./against";
 import type { ItemEffect } from "./types";
 
 const none: ItemEffect = {
-  combo: null,
-  per_second: null,
-  combo_taken: null,
   physical_dealt: null,
   magic_dealt: null,
   physical_taken: null,
@@ -42,60 +39,23 @@ describe("effectLines", () => {
     expect(effectLines({ ...none, physical_dealt: { before: 100.1, after: 100.3 } })).toEqual([]);
     expect(effectLines(none)).toEqual([]);
   });
-
-  it("tells what the abilities and attacks deal when the champion's abilities are known", () => {
-    expect(
-      effectLines({
-        ...none,
-        combo: { before: 812.2, after: 934.4 },
-        per_second: { before: 240, after: 281 },
-        magic_dealt: { before: 100, after: 180 },
-      }),
-    ).toEqual([
-      { kind: "dealt", label: "Each ability once and an attack", text: "812 to 934 (+15%)" },
-      { kind: "dealt", label: "Your damage a second", text: "240 to 281 (+17%)" },
-    ]);
-  });
-});
-
-describe("effectLines with their abilities", () => {
-  it("tells what their abilities and attacks deal in place of their attack damage and ability power", () => {
-    expect(
-      effectLines({
-        ...none,
-        combo_taken: { before: 2_340, after: 2_010 },
-        physical_taken: { before: 500, after: 440 },
-        health: { before: 2_000, after: 2_350 },
-      }),
-    ).toEqual([
-      { kind: "taken", label: "Each of their abilities once and an attack", text: "2,340 to 2,010 (−14%)" },
-      { kind: "health", label: "Your health", text: "2,000 to 2,350 (+18%)" },
-    ]);
-  });
 });
 
 describe("mostForGold", () => {
-  const option = (id: number, gold: number, combo: number, perSecond: number) => ({
+  const option = (id: number, gold: number, effect: Partial<ItemEffect>) => ({
     item: { id, name: String(id), gold },
-    effect: {
-      ...none,
-      combo: combo ? { before: 1_000, after: 1_000 + combo } : null,
-      per_second: perSecond ? { before: 200, after: 200 + perSecond } : null,
-    },
+    effect: { ...none, ...effect },
   });
 
-  it("marks the item that adds the most for each gold spent, a measure at a time", () => {
-    const marks = mostForGold([option(1, 3_000, 150, 20), option(2, 2_000, 120, 30), option(3, 2_500, 0, 0)]);
-    expect([...marks]).toEqual([[2, ["Most combo damage for its gold", "Most damage a second for its gold"]]]);
-    const split = mostForGold([option(1, 3_000, 300, 20), option(2, 2_000, 120, 30)]);
-    expect([...split]).toEqual([
-      [1, ["Most combo damage for its gold"]],
-      [2, ["Most damage a second for its gold"]],
-    ]);
-  });
-
-  it("marks nothing with one item to compare, or a tie", () => {
-    expect(mostForGold([option(1, 3_000, 150, 20), option(3, 2_500, 0, 0)]).size).toBe(0);
-    expect(mostForGold([option(1, 2_000, 100, 0), option(2, 2_000, 100, 0)]).size).toBe(0);
+  it("marks the resist that takes the most off their damage, by how their damage splits", () => {
+    // Armor that stops 20% of physical damage, magic resist that stops 25% of magic damage, for the same gold.
+    const armor = option(1, 2_500, { physical_taken: { before: 500, after: 400 } });
+    const resist = option(2, 2_500, { magic_taken: { before: 400, after: 300 } });
+    const mark = "Takes the most off their damage for its gold";
+    const physical = { physical: 0.7, magic: 0.25, pure: 0.05 };
+    expect([...mostForGold([armor, resist], physical)]).toEqual([[1, [mark]]]);
+    expect([...mostForGold([armor, resist], { physical: 0.3, magic: 0.65, pure: 0.05 })]).toEqual([[2, [mark]]]);
+    expect(mostForGold([armor, resist]).size, "nothing without their split").toBe(0);
+    expect(mostForGold([armor, option(3, 3_000, {})], physical).size, "one resist, nothing to compare").toBe(0);
   });
 });

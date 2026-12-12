@@ -105,9 +105,6 @@ describe("LiveTimeline", () => {
 describe("LiveAgainst", () => {
   test("tells what each item of the build changes against the enemy team as it stands", () => {
     const none: ItemEffect = {
-      combo: null,
-      per_second: null,
-      combo_taken: null,
       physical_dealt: null,
       magic_dealt: null,
       physical_taken: null,
@@ -124,11 +121,11 @@ describe("LiveAgainst", () => {
         },
         {
           item: { id: 3142, name: "Youmuu's Ghostblade", gold: 2_800 },
-          effect: { ...none, combo: { before: 900, after: 1_080 }, per_second: { before: 300, after: 330 } },
+          effect: { ...none, physical_dealt: { before: 120, after: 150 } },
         },
         {
           item: { id: 3071, name: "Black Cleaver", gold: 3_000 },
-          effect: { ...none, combo: { before: 900, after: 990 }, per_second: { before: 300, after: 345 } },
+          effect: { ...none, magic_dealt: { before: 0, after: 80 } },
         },
         {
           item: { id: 3075, name: "Thornmail", gold: 2_450 },
@@ -141,9 +138,44 @@ describe("LiveAgainst", () => {
     expect(section.querySelector("p")?.textContent).toBe("Their five have 86 armor and 52 magic resist each.");
     expect([...section.querySelectorAll(".against-options > li")].map((li) => li.textContent)).toEqual([
       "Serylda's Grudge3,000 goldYour AD after their armor148 to 171 (+16%)",
-      "Youmuu's Ghostblade2,800 goldMost combo damage for its goldEach ability once and an attack900 to 1,080 (+20%)Your damage a second300 to 330 (+10%)",
-      "Black Cleaver3,000 goldMost damage a second for its goldEach ability once and an attack900 to 990 (+10%)Your damage a second300 to 345 (+15%)",
+      "Youmuu's Ghostblade2,800 goldYour AD after their armor120 to 150 (+25%)",
+      "Black Cleaver3,000 goldYour AP after their magic resist0 to 80",
       "Thornmail2,450 goldTheir AD after your armor−12%Your health2,000 to 2,200 (+10%)",
+    ]);
+  });
+
+  test("with their damage split, shows it and marks the resist that takes the most off it for its gold", () => {
+    const none: ItemEffect = {
+      physical_dealt: null,
+      magic_dealt: null,
+      physical_taken: null,
+      magic_taken: null,
+      health: null,
+    };
+    const against: Against = {
+      armor: 60,
+      magic_resist: 40,
+      options: [
+        {
+          item: { id: 3075, name: "Thornmail", gold: 2_450 },
+          effect: { ...none, physical_taken: { before: 500, after: 440 } },
+        },
+        {
+          item: { id: 4401, name: "Force of Nature", gold: 2_800 },
+          effect: { ...none, magic_taken: { before: 400, after: 300 } },
+        },
+      ],
+    };
+    const { getByRole } = render(() => (
+      <LiveAgainst view={liveView({ against })} version="16.23.1" theirs={{ physical: 0.7, magic: 0.3, pure: 0 }} />
+    ));
+    const section = getByRole("region", { name: "Against their five" });
+    expect(section.querySelector(".damage-split")?.textContent).toBe(
+      "Their damage in ranked games70% physical30% magic",
+    );
+    expect([...section.querySelectorAll(".against-options > li")].map((li) => li.textContent)).toEqual([
+      "Thornmail2,450 goldTakes the most off their damage for its goldTheir AD after your armor−12%",
+      "Force of Nature2,800 goldTheir AP after your magic resist−25%",
     ]);
   });
 

@@ -71,7 +71,7 @@ The crawler uses at most 70% of each rate-limit window, so profile lookups alway
 
 | `GET /v1/stats?patch=16.23&rank=GOLD` | A `crit_types::StatsSnapshot`: pick, win and ban rates per champion and role. `rank` defaults to `ALL` |
 | `GET /v1/builds/{champion}/{role}?patch=16.23&rank=ALL` | A `crit_types::ChampionBuild`. `404` until a game with that pick is crawled |
-| `GET /v1/matchups/{champion}/{role}?patch=16.23&rank=ALL` | A `crit_types::Matchups`: games and wins against each lane opponent, most played first |
+| `GET /v1/matchups/{champion}/{role}?patch=16.23&rank=ALL` | A `crit_types::Matchups`: games and wins against each lane opponent, with each teammate and against each enemy in any lane, most played first |
 | `GET /v1/benchmarks/{champion}/{role}?patch=16.23&rank=ALL` | A `crit_types::Benchmark`: the middle half of CS and gold by each minute, and core item timings. `404` until 3 games with timelines are crawled |
 | `GET /v1/boards/{role}?puuid=&champion=` | The role's `crit_types::Board`s, of every champion or one, with where the signed-in player (`Authorization: Bearer`), or else `puuid`, stands |
 | `POST /v1/boards` | Takes a `crit_types::GameClaim` and reads the player's numbers from the match's challenges. Answers the role's boards, `404` while Riot has not published the game, `422` for an unranked game, a remake, or no role |

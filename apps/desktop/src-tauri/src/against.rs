@@ -2,10 +2,9 @@
 //! damage the player deals and takes, worked out from every player's level and items as the Tab
 //! scoreboard shows them.
 
-use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
+use std::collections::BTreeMap;
 
-use crit_model::{Casting, Effect, Foe, Kit, Stats, effect, ranks_at};
+use crit_model::{Effect, Stats, effect};
 use lcu::live::LiveGame;
 use lcu::scoreboard::Line;
 use serde::Serialize;
@@ -43,57 +42,33 @@ fn whole(value: f64) -> u32 {
 }
 
 /// What each of `candidates`, items by id in the order to tell them, changes for the player against
-/// the enemy team. With the champions' abilities in `kits`, by champion, also what it changes
-/// about the damage of the player's abilities and attacks, and of the enemy team's on the player,
-/// whose ranks the game does not show and are taken from their levels. `None` until the scoreboard
-/// shows that team, and when no candidate changes anything.
+/// the enemy team. `None` until the scoreboard shows that team, and when no candidate changes
+/// anything.
 pub fn read(
     game: &LiveGame,
     held: &[u32],
     store: &BTreeMap<u32, Item>,
     catalog: &Catalog,
-    kits: &HashMap<String, Arc<Kit>>,
     candidates: impl Iterator<Item = u32>,
 ) -> Option<Against> {
     let theirs = game.teams.iter().find(|team| !team.players.is_empty() && team.players.iter().all(|p| !p.me))?;
-    let own = |champion: &str| catalog.champions.iter().find(|c| c.slug == champion).map(|c| c.base);
     let mut enemies: Vec<Stats> = Vec::new();
-    let mut foes: Vec<Foe> = Vec::new();
     for line in &theirs.players {
         let line: &Line = line;
         let Some(stats) = fighter(&line.champion, line.level, &line.items, catalog, store) else { continue };
-        let stats = stats.resolved();
-        enemies.push(stats);
-        if let (Some(kit), Some(base)) = (kits.get(&line.champion), own(&line.champion)) {
-            let casting = Casting {
-                kit,
-                base: base.at(line.level),
-                level: line.level,
-                ranks: ranks_at(kit, &base, line.level),
-                attack_speed: base.attack_speed,
-            };
-            foes.push(Foe { stats, casting });
-        }
+        enemies.push(stats.resolved());
     }
     if enemies.is_empty() {
         return None;
     }
     let me = fighter(&game.champion, game.level, held, catalog, store)?;
-    let mine = own(&game.champion)?;
-    let casting = kits.get(&game.champion).map(|kit| Casting {
-        kit,
-        base: mine.at(game.level),
-        level: game.level,
-        ranks: game.ranks,
-        attack_speed: mine.attack_speed,
-    });
     let mut options: Vec<Choice> = Vec::new();
     for id in candidates {
         if held.contains(&id) || options.iter().any(|o| o.item.id == id) {
             continue;
         }
         let Some(item) = store.get(&id) else { continue };
-        let effect = effect(&me, &item.stats, &enemies, casting.as_ref(), &foes);
+        let effect = effect(&me, &item.stats, &enemies);
         if !effect.is_empty() {
             options.push(Choice { item: item.clone(), effect });
         }
@@ -202,15 +177,8 @@ mod tests {
         let game = game(vec![line("Malphite", 1, &[], false), line("Malphite", 1, &[FORCE_OF_NATURE], false)]);
         let force = store[&FORCE_OF_NATURE].stats.magic_resist;
         assert!(force > 0.0, "the fixture holds the item's stat block");
-        let found = read(
-            &game,
-            &[],
-            &store,
-            &catalog(),
-            &HashMap::new(),
-            [VOID_STAFF, ZHONYAS, POTION, VOID_STAFF].into_iter(),
-        )
-        .unwrap();
+        let found =
+            read(&game, &[], &store, &catalog(), [VOID_STAFF, ZHONYAS, POTION, VOID_STAFF].into_iter()).unwrap();
         assert_eq!((found.armor, found.magic_resist), (37, whole(28.0 + force / 2.0)));
         assert_eq!(found.options.iter().map(|o| o.item.id).collect::<Vec<_>>(), [VOID_STAFF, ZHONYAS]);
 
@@ -230,22 +198,12 @@ mod tests {
     #[tokio::test]
     async fn says_nothing_without_an_enemy_team_or_an_item_that_changes_anything() {
         let store = ddragon::tests::game_data().await.items;
-        assert_eq!(read(&game(vec![]), &[], &store, &catalog(), &HashMap::new(), [VOID_STAFF].into_iter()), None);
+        assert_eq!(read(&game(vec![]), &[], &store, &catalog(), [VOID_STAFF].into_iter()), None);
         let enemies = || vec![line("Malphite", 3, &[], false)];
-        assert_eq!(read(&game(enemies()), &[], &store, &catalog(), &HashMap::new(), [POTION].into_iter()), None);
+        assert_eq!(read(&game(enemies()), &[], &store, &catalog(), [POTION].into_iter()), None);
+        assert_eq!(read(&game(enemies()), &[VOID_STAFF], &store, &catalog(), [VOID_STAFF].into_iter()), None);
         assert_eq!(
-            read(&game(enemies()), &[VOID_STAFF], &store, &catalog(), &HashMap::new(), [VOID_STAFF].into_iter()),
-            None
-        );
-        assert_eq!(
-            read(
-                &game(vec![line("Nobody", 3, &[], false)]),
-                &[],
-                &store,
-                &catalog(),
-                &HashMap::new(),
-                [VOID_STAFF].into_iter()
-            ),
+            read(&game(vec![line("Nobody", 3, &[], false)]), &[], &store, &catalog(), [VOID_STAFF].into_iter()),
             None
         );
     }

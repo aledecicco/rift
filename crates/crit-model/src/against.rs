@@ -67,7 +67,7 @@ pub struct Casting<'a> {
 /// The damage a fighter puts out against a team, after its resists.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Output {
-    /// Each ranked ability once and one attack.
+    /// Each ranked ability once and one attack: what ranks and weights are worked out from, never shown.
     pub combo: f64,
     /// A second, with every ability cast as its cooldown comes up and attacks in between. An
     /// ability with a cooldown under a second is left out.
@@ -150,13 +150,6 @@ pub fn ranks_at(kit: &Kit, own: &Base, level: u8) -> [u8; 4] {
     ranks
 }
 
-/// One of each ability and an attack from a champion at `level`, before items and resists, at
-/// the ranks `ranks_at` gives.
-#[must_use]
-pub fn combo_at(kit: &Kit, own: &Base, level: u8) -> f64 {
-    bare_combo(kit, own, level, ranks_at(kit, own, level))
-}
-
 /// The level abilities are weighed at: every ability has ranks and the ultimate has two.
 const WEIGHED_AT: u8 = 11;
 /// No ability counts for less than a quarter or more than three times an even share: the model
@@ -212,19 +205,6 @@ pub fn importance(kit: &Kit, own: &Base) -> [f64; 4] {
     })
 }
 
-/// An enemy as a caster: their stats with items, and their abilities at the ranks taken for them.
-#[derive(Debug, Clone, Copy)]
-pub struct Foe<'a> {
-    pub stats: Stats,
-    pub casting: Casting<'a>,
-}
-
-/// One of each ability and an attack from every one of `foes`, as it all lands on `me`.
-#[must_use]
-pub fn taken(me: &Stats, foes: &[Foe]) -> f64 {
-    foes.iter().map(|foe| output(&foe.stats, &foe.casting, std::slice::from_ref(me)).combo).sum()
-}
-
 /// A number before and after one more item.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct Change {
@@ -235,14 +215,6 @@ pub struct Change {
 /// What one more item changes for a fighter against a team; `None` where it changes nothing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize)]
 pub struct Effect {
-    /// Each ranked ability once and one attack, as they land; `None` too without the champion's
-    /// abilities.
-    pub combo: Option<Change>,
-    /// Damage a second, as it lands.
-    pub per_second: Option<Change>,
-    /// One of each ability and an attack from each of the enemy team, as it lands on the fighter;
-    /// `None` too without any of their abilities.
-    pub combo_taken: Option<Change>,
     pub physical_dealt: Option<Change>,
     pub magic_dealt: Option<Change>,
     pub physical_taken: Option<Change>,
@@ -257,20 +229,14 @@ impl Effect {
     }
 }
 
-/// What adding `item` to `me` changes against `enemies`; with `casting`, also what it changes
-/// about the damage of the champion's abilities and attacks; with `foes`, what it changes about
-/// the damage of theirs.
+/// What adding `item` to `me` changes against `enemies`.
 #[must_use]
-pub fn effect(me: &Stats, item: &Stats, enemies: &[Stats], casting: Option<&Casting>, foes: &[Foe]) -> Effect {
+pub fn effect(me: &Stats, item: &Stats, enemies: &[Stats]) -> Effect {
     // What multiplies a stat counts once every item is in.
     let (me, with) = (&me.resolved(), (*me + *item).resolved());
     let (before, after) = (standing(me, enemies), standing(&with, enemies));
     let change = |before: f64, after: f64| ((after - before).abs() > 1e-9).then_some(Change { before, after });
-    let put_out = casting.map(|casting| (output(me, casting, enemies), output(&with, casting, enemies)));
     Effect {
-        combo: put_out.and_then(|(before, after)| change(before.combo, after.combo)),
-        per_second: put_out.and_then(|(before, after)| change(before.per_second, after.per_second)),
-        combo_taken: if foes.is_empty() { None } else { change(taken(me, foes), taken(&with, foes)) },
         physical_dealt: change(before.physical_dealt, after.physical_dealt),
         magic_dealt: change(before.magic_dealt, after.magic_dealt),
         physical_taken: change(before.physical_taken, after.physical_taken),
@@ -306,7 +272,7 @@ mod tests {
         let squishy = [Stats { armor: 40.0, ..Stats::default() }; 5];
         let tanky = [Stats { armor: 200.0, ..Stats::default() }; 5];
         let gain = |enemies: &[Stats]| {
-            let c = effect(&me, &grudge, enemies, None, &[]).physical_dealt.unwrap();
+            let c = effect(&me, &grudge, enemies).physical_dealt.unwrap();
             c.after / c.before
         };
         // 245 × 100/126 over 200 × 100/140, and 245 × 100/230 over 200 × 100/300.
@@ -323,12 +289,12 @@ mod tests {
             Stats { attack_damage: 250.0, lethality: 15.0, ..Stats::default() },
             Stats { ability_power: 300.0, magic_pen: 0.4, ..Stats::default() },
         ];
-        let found = effect(&me, &plate, &enemies, None, &[]);
+        let found = effect(&me, &plate, &enemies);
         let taken = found.physical_taken.unwrap();
         assert!(close(taken.before, 250.0 * 100.0 / 145.0) && close(taken.after, 250.0 * 100.0 / 200.0));
         assert_eq!(found.health, Some(Change { before: 2_000.0, after: 2_350.0 }));
         assert_eq!((found.magic_taken, found.physical_dealt, found.magic_dealt), (None, None, None));
-        assert!(!found.is_empty() && effect(&me, &Stats::default(), &enemies, None, &[]).is_empty());
+        assert!(!found.is_empty() && effect(&me, &Stats::default(), &enemies).is_empty());
     }
 
     #[test]
@@ -339,7 +305,7 @@ mod tests {
     }
 
     #[test]
-    fn an_item_is_worth_what_it_adds_to_the_abilities_and_attacks() {
+    fn abilities_and_attacks_land_after_resists_and_come_back_on_their_cooldowns() {
         let kit = crate::kit::tests::kit("Ahri");
         let casting =
             Casting { kit: &kit, base: Stats::default(), level: 11, ranks: [5, 3, 1, 1], attack_speed: 0.668 };
@@ -358,18 +324,6 @@ mod tests {
         let attacks = 80.0 * 0.668 / 2.0;
         let per_second = cast(0, 5) / 7.0 + cast(1, 3) / 7.0 + cast(2, 1) / 12.0 + cast(3, 1) / 140.0 + attacks;
         assert!(close(before.per_second, per_second), "{before:?}");
-
-        // Void Staff: 95 ability power and 40% of magic resist ignored. Abilities gain, attacks do not.
-        let staff = Stats { ability_power: 95.0, magic_pen: 0.4, ..Stats::default() };
-        let found = effect(&me, &staff, &enemies, Some(&casting), &[]);
-        let combo = found.combo.unwrap();
-        assert!(close(combo.before, before.combo) && combo.after > combo.before * 1.4, "{combo:?}");
-        // Haste brings the abilities back sooner and leaves one cast of each as it was.
-        let haste = effect(&me, &Stats { ability_haste: 100.0, ..Stats::default() }, &enemies, Some(&casting), &[]);
-        assert_eq!(haste.combo, None);
-        let faster = haste.per_second.unwrap();
-        assert!(close(faster.after - faster.before, per_second - attacks), "{faster:?}");
-        assert_eq!(effect(&me, &staff, &enemies, None, &[]).combo, None, "no abilities known, nothing claimed");
     }
 
     #[test]
@@ -440,25 +394,5 @@ mod tests {
         let nine = at(9);
         assert_eq!(nine.iter().sum::<u8>(), 9);
         assert!(nine[..3].contains(&5) && nine[..3].contains(&1), "one ability first: {nine:?}");
-    }
-
-    #[test]
-    fn armor_takes_off_what_their_physical_abilities_and_attacks_deal() {
-        let own = Base { attack_damage: 60.0, attack_speed: 0.65, ..Base::default() };
-        let (zed, ahri) = (crate::kit::tests::kit("Zed"), crate::kit::tests::kit("Ahri"));
-        let foe = |kit, ability_power: f64| {
-            let stats = Stats { attack_damage: 120.0, ability_power, ..Stats::default() };
-            Foe { stats, casting: Casting { kit, base: own.at(9), level: 9, ranks: [5, 1, 3, 1], attack_speed: 0.65 } }
-        };
-        let foes = [foe(&zed, 0.0), foe(&ahri, 150.0)];
-        let me = Stats { health: 2_000.0, ..Stats::default() };
-        let plate = Stats { armor: 100.0, ..Stats::default() };
-        let found = effect(&me, &plate, &[], None, &foes);
-        let change = found.combo_taken.unwrap();
-        // Zed's kit and both attacks are physical and halve; Ahri's abilities are untouched.
-        let (zed_all, ahri_all) = (taken(&me, &foes[..1]), taken(&me, &foes[1..]));
-        assert!(close(change.before, zed_all + ahri_all), "{change:?}");
-        assert!(close(change.after, zed_all / 2.0 + ahri_all - 60.0), "{change:?} {zed_all} {ahri_all}");
-        assert_eq!(effect(&me, &plate, &[], None, &[]).combo_taken, None);
     }
 }
