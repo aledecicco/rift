@@ -212,15 +212,6 @@ pub fn importance(kit: &Kit, own: &Base) -> [f64; 4] {
     })
 }
 
-/// What a champion's ultimate adds the level it comes: one of each ability and an attack at
-/// level 5 and at level 6, before items and resists, at the ranks `ranks_at` gives. `None` when
-/// the ultimate deals no damage the model can work out.
-#[must_use]
-pub fn level_six(kit: &Kit, own: &Base) -> Option<Change> {
-    kit.abilities[3].hit.as_ref()?;
-    Some(Change { before: combo_at(kit, own, 5), after: combo_at(kit, own, 6) })
-}
-
 /// An enemy as a caster: their stats with items, and their abilities at the ranks taken for them.
 #[derive(Debug, Clone, Copy)]
 pub struct Foe<'a> {
@@ -437,23 +428,6 @@ mod tests {
             importance(&Kit { abilities: [poke, bare, Ability::default(), Ability::default()] }, &own)[1],
             1.0
         ));
-    }
-
-    #[test]
-    fn an_ultimate_adds_its_damage_at_level_six() {
-        let own = Base { attack_damage: 60.0, attack_damage_per_level: 3.0, attack_speed: 0.65, ..Base::default() };
-        assert_eq!(ranks_at(&crate::kit::tests::kit("Zed"), &own, 1).iter().sum::<u8>(), 1);
-        let zed = crate::kit::tests::kit("Zed");
-        let spike = level_six(&zed, &own).unwrap();
-        let at_six = own.at(6);
-        let ult = zed.abilities[3].damage(&Caster { rank: 1, level: 6, base: &at_six, total: &at_six }).unwrap().1;
-        // The same ranks a level later: a little more attack damage, and the ultimate.
-        assert!(ult > 0.0 && spike.after - spike.before > ult, "{spike:?} {ult}");
-        assert!(spike.after - spike.before < ult + 20.0, "{spike:?} {ult}");
-        // A kit whose ultimate has no damage worked out claims nothing.
-        let mut blunt = zed.clone();
-        blunt.abilities[3].hit = None;
-        assert_eq!(level_six(&blunt, &own), None);
     }
 
     #[test]

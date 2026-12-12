@@ -129,13 +129,6 @@ struct AppState {
     badge_rarity: OnceCell<Vec<crit_types::BadgeRarity>>,
 }
 
-/// One of each ability and an attack, at level 5 and at level 6, before items and resists.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct LevelSix {
-    champion: ChampionId,
-    combo: crit_model::Change,
-}
-
 /// The levels a lane is told at: each one to the ultimate, then the levels that max an ability.
 const LANE_LEVELS: [u8; 8] = [1, 2, 3, 4, 5, 6, 9, 13];
 
@@ -303,22 +296,6 @@ impl AppState {
         let kit = self.fetch_kit(slug).await.map(Arc::new);
         self.kits.lock().await.insert(slug.to_owned(), kit.clone());
         kit
-    }
-
-    /// What each of `champions` gains the level its ultimate comes, worked out from its
-    /// abilities; a champion whose abilities cannot be read, or whose ultimate deals no damage
-    /// the model can work out, is left out.
-    async fn level_six(&self, champions: &[ChampionId]) -> Result<Vec<LevelSix>, Error> {
-        let catalog = self.catalog().await?;
-        let mut found = Vec::new();
-        for &id in champions {
-            let Some(champion) = catalog.champions.iter().find(|c| c.id == id) else { continue };
-            let Some(kit) = self.kit(&champion.slug).await else { continue };
-            if let Some(combo) = crit_model::level_six(&kit, &champion.base) {
-                found.push(LevelSix { champion: id, combo });
-            }
-        }
-        Ok(found)
     }
 
     /// The player's champion against the lane opponent, level by level: one of each ability and
@@ -1459,12 +1436,6 @@ fn set_goal(
     Ok(goals.set(goal, players.puuid().as_deref())?)
 }
 
-/// What each champion gains at level 6, for the draft and the running game.
-#[tauri::command]
-async fn level_six(state: tauri::State<'_, AppState>, champions: Vec<ChampionId>) -> Result<Vec<LevelSix>, Error> {
-    state.level_six(&champions).await
-}
-
 /// The player's champion against the lane opponent, level by level; null when it cannot be worked out.
 #[tauri::command]
 async fn lane_levels(
@@ -2075,7 +2046,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             duel_runes,
             set_goal,
             lane_levels,
-            level_six,
             patch_calls,
             patch_notes,
             my_champions,
@@ -2413,8 +2383,6 @@ mod tests {
 
         let kit = state.kit("Ahri").await.unwrap();
         assert!(kit.abilities[0].hit.is_some() && kit.abilities[1].hit.is_none(), "{kit:?}");
-        // Only the Q's tooltip names its damage here, so the ultimate claims nothing at level 6.
-        assert_eq!(state.level_six(&[ChampionId(103), ChampionId(999)]).await.unwrap(), []);
         let lane = state.lane_levels(ChampionId(103), ChampionId(103)).await.unwrap().unwrap();
         assert_eq!(lane.iter().map(|l| l.level).collect::<Vec<_>>(), LANE_LEVELS);
         assert!(lane.iter().all(|l| (l.yours - l.theirs).abs() < 1e-9) && lane[5].yours > lane[0].yours, "{lane:?}");

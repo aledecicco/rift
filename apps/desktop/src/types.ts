@@ -634,12 +634,6 @@ export interface PatchNotes {
   items: ItemNotes[];
 }
 
-/** One of each ability and an attack, at level 5 and at level 6, before items and resists. */
-export interface LevelSix {
-  champion: ChampionId;
-  combo: Moved;
-}
-
 /** What ends a duel; CLASSIC is whichever of the three comes first. */
 export type DuelRule = "FIRST_BLOOD" | "HUNDRED_CS" | "FIRST_TOWER" | "CLASSIC";
 

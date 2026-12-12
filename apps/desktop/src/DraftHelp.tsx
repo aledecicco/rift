@@ -7,7 +7,6 @@ import { Forecast } from "./Forecast";
 import { percent } from "./format";
 import { ChampionIcon } from "./GameIcons";
 import { LaneLevels } from "./LaneLevels";
-import { LevelSixPanel } from "./LevelSixPanel";
 import type { Drafted } from "./lengths";
 import { OpponentNotes } from "./OpponentNotes";
 import { Empty, Skeleton } from "./States";
@@ -47,31 +46,12 @@ const hover = (kind: "ban" | "pick", id: ChampionId, open: () => void) =>
   );
 
 /**
- * Help through the draft, each part its own panel: bans while they ban (their usual ones, the lane
- * opponents they lose to, then the lane's strongest), up to three picks from the champions they play
- * until they lock one in, their notes against the likely lane opponent, and the shape of both teams.
- * A click hovers the ban or pick in the client; locking it in stays the player's, and everything
- * comes from what champion select already shows and their own games.
+ * Bans while the player bans: their usual ones, the lane opponents they lose to, then the lane's
+ * strongest. A click hovers the ban in the client; locking it in stays the player's.
  */
-export function DraftHelp(props: Props) {
+export function BanHelp(props: Omit<Props, "rank">) {
   const role = () => myRole(props.select);
-  const locked = () => props.select.allies.find((p) => p.is_me)?.pick === "locked";
   const champion = (id: ChampionId | null) => championById(props.catalog, id);
-  const opponent = () => {
-    const r = role();
-    return r ? champion(likelyOpponent(props.select, r, props.snapshot)) : undefined;
-  };
-  const comp = () =>
-    readComp(
-      champions(
-        props.select.allies.filter((p) => !p.is_me).map((p) => p.champion),
-        props.catalog.champions,
-      ),
-      champions(
-        props.select.enemies.map((p) => p.champion),
-        props.catalog.champions,
-      ),
-    );
   const banning = () => props.select.phase === "PLANNING" || props.select.allies.find((p) => p.is_me)?.acting === "ban";
   // The player's own bans and games: read once, the bans standing on the lane's numbers until they answer.
   const [banned, setBanned] = createSignal<ChampionId[]>([]);
@@ -97,36 +77,69 @@ export function DraftHelp(props: Props) {
   return (
     <Show when={role()}>
       {(r) => (
+        <Show when={bans().length > 0}>
+          <section class="draft-help ban-picks">
+            <span class="third">
+              <b>Ban</b>
+              <span>{ROLE_LABEL[r()]}</span>
+            </span>
+            <ol aria-label="Bans to consider">
+              <For each={bans()}>
+                {(ban) => (
+                  <Show when={champion(ban.champion)}>
+                    {(c) => (
+                      <li>
+                        <button
+                          type="button"
+                          ref={tip(() => `Hover ${c().name} as your ban`)}
+                          onClick={() => hover("ban", c().id, () => props.onOpen(c().slug))}
+                        >
+                          <ChampionIcon catalog={props.catalog} slug={c().slug} size={32} decorative tip={false} />
+                          <span class="name">{c().name}</span>
+                          <span class="dim">{why(ban)}</span>
+                        </button>
+                      </li>
+                    )}
+                  </Show>
+                )}
+              </For>
+            </ol>
+          </section>
+        </Show>
+      )}
+    </Show>
+  );
+}
+
+/**
+ * Help through the draft, each part its own panel: up to three picks from the champions they play
+ * until they lock one in, their notes against the likely lane opponent, and the shape of both teams.
+ * A click hovers the pick in the client; locking it in stays the player's, and everything comes
+ * from what champion select already shows and their own games.
+ */
+export function DraftHelp(props: Props) {
+  const role = () => myRole(props.select);
+  const locked = () => props.select.allies.find((p) => p.is_me)?.pick === "locked";
+  const champion = (id: ChampionId | null) => championById(props.catalog, id);
+  const opponent = () => {
+    const r = role();
+    return r ? champion(likelyOpponent(props.select, r, props.snapshot)) : undefined;
+  };
+  const comp = () =>
+    readComp(
+      champions(
+        props.select.allies.filter((p) => !p.is_me).map((p) => p.champion),
+        props.catalog.champions,
+      ),
+      champions(
+        props.select.enemies.map((p) => p.champion),
+        props.catalog.champions,
+      ),
+    );
+  return (
+    <Show when={role()}>
+      {(r) => (
         <>
-          <Show when={bans().length > 0}>
-            <section class="draft-help ban-picks">
-              <span class="third">
-                <b>Ban</b>
-                <span>{ROLE_LABEL[r()]}</span>
-              </span>
-              <ol aria-label="Bans to consider">
-                <For each={bans()}>
-                  {(ban) => (
-                    <Show when={champion(ban.champion)}>
-                      {(c) => (
-                        <li>
-                          <button
-                            type="button"
-                            ref={tip(() => `Hover ${c().name} as your ban`)}
-                            onClick={() => hover("ban", c().id, () => props.onOpen(c().slug))}
-                          >
-                            <ChampionIcon catalog={props.catalog} slug={c().slug} size={32} decorative tip={false} />
-                            <span class="name">{c().name}</span>
-                            <span class="dim">{why(ban)}</span>
-                          </button>
-                        </li>
-                      )}
-                    </Show>
-                  )}
-                </For>
-              </ol>
-            </section>
-          </Show>
           <Show when={!locked()}>
             <Picks {...props} role={r()} missing={comp().missing} />
           </Show>
@@ -146,11 +159,6 @@ export function DraftHelp(props: Props) {
               </Show>
             )}
           </Show>
-          <LevelSixPanel
-            allies={drafted(props.select.allies).map((p) => p.champion)}
-            enemies={drafted(props.select.enemies).map((p) => p.champion)}
-            catalog={props.catalog}
-          />
           <Show when={comp().lines.length > 0}>
             <section class="draft-help">
               <h3>Team shapes</h3>

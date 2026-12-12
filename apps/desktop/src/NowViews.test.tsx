@@ -234,6 +234,37 @@ describe("DraftNow", () => {
       .map((b) => [b.textContent, b.className]);
   };
 
+  test("puts the bans to consider above the pick and its build", async () => {
+    mockIPC((cmd) => {
+      if (cmd === "build") return ahriBuild("TOP");
+      if (cmd === "my_champions" || cmd === "matchups" || cmd === "games" || cmd === "my_bans") return [];
+      throw new Error(`unexpected command ${cmd}`);
+    });
+    const draft = midDraft();
+    const select = {
+      ...draft,
+      allies: draft.allies.map((p) => (p.is_me ? { ...p, acting: "ban" as const } : { ...p, champion: null })),
+      enemies: draft.enemies.map((p) => ({ ...p, champion: null, pick: "none" as const })),
+      ally_bans: [],
+      enemy_bans: [],
+    };
+    render(() => (
+      <DraftNow
+        select={select}
+        catalog={catalog}
+        snapshot={both}
+        rows={tierRows(catalog, both)}
+        mainRoles={[]}
+        rank="ALL"
+        favourites={new Map()}
+        onOpen={() => {}}
+      />
+    ));
+    const bans = await screen.findByRole("list", { name: "Bans to consider" });
+    const pick = screen.getByRole("region", { name: "Your pick" });
+    expect(bans.compareDocumentPosition(pick) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   test("marks the ban that takes the champion the player had selected, until they select another", async () => {
     mockIPC((cmd) => {
       if (cmd === "build") return ahriBuild("TOP");

@@ -6,7 +6,8 @@ import { championById, championBySlug } from "../catalog";
 // It answers as the Crit server would, so every screen has its numbers; `?online=0` shows Crit
 // without its server. `?client=closed` closes the League client two hours ago, leaving the player
 // it last showed. `?form=steady|tilted|tired|cold|warm` sets the session the Play button reads. In the draft,
-// `?stage=bans|pick|locked` shows the ban phase, the player still to pick, or their pick locked in;
+// `?stage=bans|declared|pick|locked` shows the ban phase, the ban phase with the player's champion
+// declared, the player still to pick, or their pick locked in;
 // `?stage=banned` has a ban take the champion they hover, three seconds in.
 // In game, the live screen plays a made-up game from `?at=` seconds (15:00 by default) at `?speed=`
 // game seconds a second (1 by default): `?at=1165` reaches the pentakill, `?at=870` a death.
@@ -786,15 +787,18 @@ function mainBuild(role: Role): BuildChoice {
   };
 }
 
-/** The ban phase of ranked: everyone bans at once; the player and a teammate hover theirs. */
-function bans(catalog: Catalog): ChampSelect {
+/**
+ * The ban phase of ranked: everyone bans at once; the player and a teammate hover theirs. With
+ * `declared`, the player still shows the champion they declared before the bans.
+ */
+function bans(catalog: Catalog, declared = false): ChampSelect {
   const select = draft(catalog);
   const hovered: Record<number, number> = { 1: id("Viego", catalog), 3: id("Yasuo", catalog) };
   const all = (team: ChampSelect["allies"]) =>
     team.map((p) => ({
       ...p,
-      champion: null,
-      pick: "none" as const,
+      champion: declared && p.is_me ? p.champion : null,
+      pick: declared && p.is_me ? ("intent" as const) : ("none" as const),
       acting: "ban" as const,
       banning: hovered[p.cell_id] ?? null,
     }));
@@ -1515,14 +1519,6 @@ export async function installPreview() {
             theirs: at(theirs, level),
           }));
         }
-        case "level_six":
-          // Every sixth champion has an ultimate that deals no damage to work out.
-          return (a.champions as number[])
-            .filter((champion) => champion % 6 !== 0)
-            .map((champion) => {
-              const before = 280 + noise(champion * 29) * 220;
-              return { champion, combo: { before, after: before + 90 + noise(champion * 31) * 260 } };
-            });
         case "patch_calls": {
           // The stats server sizes calls from earlier patches; here every numeric change gets one.
           if (!online) return null;
@@ -1570,7 +1566,11 @@ export async function installPreview() {
           // `?phase=loading`: champion select as it ended, then the game loading.
           if (loading) return draft(catalog, "locked");
           if (phase !== "draft") return null;
-          return params.get("stage") === "bans" ? bans(catalog) : draft(catalog, params.get("stage"));
+          {
+            const stage = params.get("stage");
+            if (stage === "bans" || stage === "declared") return bans(catalog, stage === "declared");
+            return draft(catalog, stage);
+          }
         case "live_view":
           return phase === "game" ? liveView(gameAt) : null;
         case "live_game":

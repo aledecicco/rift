@@ -2141,22 +2141,6 @@ tbody tr:hover {
 .lane-levels .meta {
   margin: 0 0 12px;
 }
-/* Level 6: one Dim line a champion, the name and the two numbers in Paper. */
-.level-six ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-  color: var(--dim);
-  font-variant-numeric: tabular-nums;
-}
-.level-six b {
-  color: var(--text);
-}
-.level-six .meta {
-  margin: 0 0 12px;
-}
 /* Draft help, each part its own panel. The picks are a short standings list: a portrait, the name
    over what its win rate is measured against, then the win rate, which stays Paper as a choice. */
 .draft-help h3 {
