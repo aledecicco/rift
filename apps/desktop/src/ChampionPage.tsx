@@ -4,7 +4,7 @@ import { BuildPanel } from "./BuildPanel";
 import { Icon } from "./icons";
 import { PacePanel } from "./PacePanel";
 import { percent, ROLE_LABEL, type TierRow } from "./tier";
-import type { Ability, ChampionDetail, RankFilter, Role } from "./types";
+import type { Ability, ChampionDetail, LengthStats, RankFilter, Role } from "./types";
 
 interface Props {
   slug: string;
@@ -12,6 +12,8 @@ interface Props {
   rank: RankFilter;
   /** This champion's rows from the current stats snapshot, one per role. */
   roles: TierRow[];
+  /** The snapshot's games by game length, for every champion and role. */
+  lengths?: LengthStats[];
   /** True during champion select, so the build offers its imports. */
   canImport: boolean;
   onBack: () => void;
@@ -62,7 +64,12 @@ export function ChampionPage(props: Props) {
                   role={shown()}
                   canImport={props.canImport}
                 />
-                <PacePanel slug={props.slug} lane={shown()} rank={props.rank} />
+                <PacePanel
+                  slug={props.slug}
+                  lane={shown()}
+                  rank={props.rank}
+                  lengths={props.lengths?.find((l) => l.champion === champion().id && l.role === shown())}
+                />
               </>
             )}
           </Show>
@@ -137,24 +144,38 @@ function Kit(props: { champion: ChampionDetail; version: string }) {
     },
     ...props.champion.spells.map((spell) => ({ ...spell, icon: spellIcon(props.version, spell.image) })),
   ];
-  const [key, setKey] = createSignal<KitKey>("P");
-  const shown = () => slots().find((slot) => slot.key === key()) as KitSlot;
-  // The picked ability plays Riot's clip of it on a muted loop; under reduced motion, its still.
+  // Every ability's clip from Riot loads with the page, so a pick plays from its first frame at once.
+  // Under reduced motion the picked ability shows its still.
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const media = () => abilityClip(props.champion.id, key(), still ? "jpg" : "webm");
+  const clip = (slot: KitKey) => abilityClip(props.champion.id, slot, still ? "jpg" : "webm");
   // Not every ability has a clip: one that fails to load shows the ability's icon instead.
   const [missing, setMissing] = createSignal<string[]>([]);
   const miss = (e: Event) => {
     const src = (e.currentTarget as HTMLElement).getAttribute("src") as string;
     setMissing((all) => [...all, src]);
   };
+  const clips: Partial<Record<KitKey, HTMLVideoElement>> = {};
+  const [key, setKey] = createSignal<KitKey>("P");
+  const pick = (next: KitKey) => {
+    for (const [slot, video] of Object.entries(clips)) {
+      if (slot !== next) video.pause();
+    }
+    const video = clips[next];
+    if (video) {
+      video.currentTime = 0;
+      // A clip that cannot play yet starts by itself once it can.
+      video.play().catch(() => {});
+    }
+    setKey(next);
+  };
+  const shown = () => slots().find((slot) => slot.key === key()) as KitSlot;
   let kit: HTMLElement | undefined;
   const tabs: Partial<Record<KitKey, HTMLButtonElement>> = {};
 
   const onKeyDown = (e: KeyboardEvent) => {
     const pressed = slots().find((slot) => slot.key === e.key.toUpperCase());
     if (!pressed || typing(e)) return;
-    setKey(pressed.key);
+    pick(pressed.key);
     flush();
     kit?.scrollIntoView({ block: "nearest" });
   };
@@ -164,7 +185,7 @@ function Kit(props: { champion: ChampionDetail; version: string }) {
   const step = (by: number) => {
     const all = slots();
     const next = all[(all.findIndex((slot) => slot.key === key()) + by + all.length) % all.length] as KitSlot;
-    setKey(next.key);
+    pick(next.key);
     tabs[next.key]?.focus();
   };
 
@@ -194,7 +215,7 @@ function Kit(props: { champion: ChampionDetail; version: string }) {
               aria-selected={key() === slot.key ? "true" : "false"}
               aria-controls="kit-panel"
               tabindex={key() === slot.key ? 0 : -1}
-              onClick={() => setKey(slot.key)}
+              onClick={() => pick(slot.key)}
             >
               <img src={slot.icon} alt="" width="48" height="48" />
               <span class="letter">{slot.key}</span>
@@ -204,26 +225,37 @@ function Kit(props: { champion: ChampionDetail; version: string }) {
         </For>
       </div>
       <div class="kit-panel" role="tabpanel" id="kit-panel" aria-labelledby={`kit-${key()}`}>
+        <Show when={missing().includes(clip(key()))}>
+          <img class="kit-icon" src={shown().icon} alt="" width="88" height="88" />
+        </Show>
         <Show
-          when={!missing().includes(media())}
-          fallback={<img class="kit-icon" src={shown().icon} alt="" width="88" height="88" />}
+          when={still}
+          fallback={
+            <div class="clips-stack" hidden={missing().includes(clip(key()))}>
+              <For each={slots()}>
+                {(slot) => (
+                  <video
+                    ref={(el) => {
+                      clips[slot.key] = el;
+                    }}
+                    class="clip"
+                    data-picked={key() === slot.key ? "" : undefined}
+                    src={clip(slot.key)}
+                    poster={abilityClip(props.champion.id, slot.key, "jpg")}
+                    preload="auto"
+                    autoplay={key() === slot.key}
+                    muted
+                    loop
+                    playsinline
+                    onError={miss}
+                  />
+                )}
+              </For>
+            </div>
+          }
         >
-          <Show
-            when={still}
-            fallback={
-              <video
-                class="clip"
-                src={media()}
-                poster={abilityClip(props.champion.id, key(), "jpg")}
-                autoplay
-                muted
-                loop
-                playsinline
-                onError={miss}
-              />
-            }
-          >
-            <img class="clip" src={media()} alt="" onError={miss} />
+          <Show when={!missing().includes(clip(key()))}>
+            <img class="clip" src={clip(key())} alt="" onError={miss} />
           </Show>
         </Show>
         <div>
