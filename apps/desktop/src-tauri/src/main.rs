@@ -654,7 +654,7 @@ impl GameLog {
     /// stands against the fastest one and when its camps come back, the deaths so far, what the lane
     /// opponent just got, and the usual vision score by now, of the player `owner`.
     fn follow(&self, game: &LiveGame, owner: Option<&str>) -> overlay::Seen {
-        let (clear, respawns, deaths, opponent_got, opponent_ultimate) = {
+        let (clear, respawns, deaths, opponent_got, opponent_ultimate, (cs, opponent_cs)) = {
             let mut tape = self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             tape.update(game);
             let since = game.game_time - overlay::FINISHED_FOR;
@@ -664,6 +664,7 @@ impl GameLog {
                 tape.deaths().to_vec(),
                 tape.opponent_items_since(since),
                 tape.opponent_ultimate_since(since),
+                tape.cs_now(),
             )
         };
         let history = self.history();
@@ -673,6 +674,8 @@ impl GameLog {
             deaths,
             opponent_got,
             opponent_ultimate,
+            cs: Some(cs),
+            opponent_cs: game.lane_opponent().map(|_| opponent_cs),
             usual_vision: game.position.and_then(|role| history.usual_vision(owner, role, game.game_time)),
         }
     }

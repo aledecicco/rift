@@ -173,6 +173,9 @@ pub struct Tape {
     opponent_levels: Vec<(u8, f64)>,
     won: Option<bool>,
     clear: ClearTimer,
+    /// The player's CS and the lane opponent's, between the tens the game counts them in.
+    cs_count: crate::overlay::CsCount,
+    opponent_cs_count: crate::overlay::CsCount,
     teams: Option<Teams>,
     kills: Option<Kills>,
     feats: Feats,
@@ -200,6 +203,12 @@ impl Tape {
     #[must_use]
     pub fn respawns(&self) -> Vec<Respawn> {
         self.clear.respawns(self.seconds)
+    }
+
+    /// The player's CS and the lane opponent's at the latest snapshot, as `CsCount` counts them.
+    #[must_use]
+    pub fn cs_now(&self) -> (u32, u32) {
+        (self.cs_count.at(self.seconds), self.opponent_cs_count.at(self.seconds))
     }
 
     /// Each death so far, oldest first.
@@ -248,6 +257,10 @@ impl Tape {
             self.deaths.push(Death::seen(death, game));
         }
         self.clear.update(game);
+        self.cs_count.update(game.creep_score, game.game_time);
+        if let Some(opponent) = game.lane_opponent() {
+            self.opponent_cs_count.update(opponent.cs, game.game_time);
+        }
         self.seconds = game.game_time;
         self.won = game.won.or(self.won);
         self.teams = Some(game.teams.clone());
@@ -347,6 +360,11 @@ impl History {
     /// `false` when no such game is kept.
     pub fn keep_teams(&mut self, game_id: u64, teams: Teams) -> bool {
         let Some(game) = self.games.iter_mut().rev().find(|g| g.game_id == Some(game_id)) else { return false };
+        if let Some([own, enemy]) = game.teams.as_ref().and_then(|live| cs_behind(live, &teams)) {
+            tracing::info!(
+                "cs: the live game's last count stood {own} behind the final one at most on the player's team, {enemy} on the enemy's"
+            );
+        }
         game.teams = Some(teams);
         true
     }
@@ -416,6 +434,28 @@ impl History {
 #[must_use]
 pub fn history_path(data_dir: &Path) -> PathBuf {
     data_dir.join("games.json")
+}
+
+/// How far the live game's last CS stood behind the end-of-game count, the most for any champion:
+/// on the player's team, then on the enemy's. `None` unless `live` is a live scoreboard, which
+/// shows no gold. For the log, where it says how well the live count can be trusted.
+fn cs_behind(live: &Teams, ended: &Teams) -> Option<[u32; 2]> {
+    let players = || live.iter().flat_map(|t| &t.players);
+    if players().any(|p| p.gold.is_some()) || !players().any(|p| p.me) {
+        return None;
+    }
+    let behind = |own: bool| {
+        live.iter()
+            .filter(|team| team.players.iter().any(|p| p.me) == own)
+            .flat_map(|team| &team.players)
+            .filter_map(|shown| {
+                let last = ended.iter().flat_map(|t| &t.players).find(|p| p.champion == shown.champion)?;
+                Some(last.cs.saturating_sub(shown.cs))
+            })
+            .max()
+            .unwrap_or(0)
+    };
+    Some([behind(true), behind(false)])
 }
 
 #[cfg(test)]
@@ -656,6 +696,18 @@ pub mod tests {
 
         let teams = tape.finish(Ended { at: 1, ..Ended::default() }).unwrap().teams.unwrap();
         assert_eq!((teams[0].won, teams[0].players[0].kills), (Some(true), 5));
+    }
+
+    #[test]
+    fn says_how_far_the_live_cs_stood_behind_the_final_count() {
+        let team = |lines: &[(&str, u32, bool)]| Team {
+            won: None,
+            players: lines.iter().map(|&(champion, cs, me)| Line { cs, me, ..line(champion, 0) }).collect(),
+        };
+        let live = [team(&[("Viego", 150, true), ("Ahri", 180, false)]), team(&[("Kindred", 50, false)])];
+        let ended = [team(&[("Viego", 156, false), ("Ahri", 181, false)]), team(&[("Kindred", 90, false)])];
+        assert_eq!(cs_behind(&live, &ended), Some([6, 40]));
+        assert_eq!(cs_behind(&ended, &ended), None, "no player marked: not a live scoreboard");
     }
 
     #[test]

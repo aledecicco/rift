@@ -589,14 +589,14 @@ Lane, the same two rows all game:
 Jungle, for junglers only (the widget is absent in other roles), the same three rows all game:
 
 - FIRST CLEAR from the first second: 0/6 with a Dim BEST 3:25.1 (their fastest full clear) before the first camp; then the latest camp's time, 2:50.5, a blue up arrow and 1.6 s against the same camp of their fastest full clear, and a Dim 4/6; then the clear's own time, 3:23.4, with its gap, which stays for the rest of the game. A clear that ends short keeps its last camp's time and count.
-- NEXT CAMP IN 0:40 and NEXT BUFF IN 2:58: each row counts down to the soonest one back, with a Dim THEN 3 MORE while others follow, and holds a dash while none is due. One number a row, never a list of clock times.
+- NEXT CAMP IN 0:40 and NEXT BUFF IN 2:58: each row counts down to the soonest one back, with a Dim THEN 3 MORE while others follow, and holds a dash while none is due. A countdown starts as its camp dies; the buff row runs all game, the camp row for the first clear's camps. One number a row, never a list of clock times.
 
 Power spikes, empty until one comes, then two rows a spike for 20 seconds:
 
 - SPIKE in Rose, then the lane opponent's name: SPIKE DIANA.
 - What it is, labelled: FINISHED, the item's 20px icon and its name (NASHOR'S TOOTH) for a legendary item; REACHED LEVEL 6 with a Dim ULTIMATE (ULTIMATE UP at 11 and 16) when their ultimate comes or grows. Only what the Tab scoreboard shows.
 - LEVEL 5, a Rose down arrow and 1, KINDRED 6: the player's level against the lane opponent's on the Tab scoreboard, all game, a blue up arrow when ahead and EVEN when level; the name gives way before the level does.
-- LANE CS 21, a Rose down arrow and 39, KINDRED 60: the player's CS against the lane opponent's. The game counts theirs in tens, so a gap under ten is signed and uncoloured.
+- LANE CS 21, a Rose down arrow and 39, KINDRED 60: the player's CS against the lane opponent's. The game tells CS in tens and Crit counts on between them, so a gap under ten is signed and uncoloured.
 
 
 

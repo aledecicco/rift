@@ -9,6 +9,9 @@
 //! Only the first clear counts: six camps in a row from the first. Going back to buy, dying or
 //! taking part in a champion kill ends it early, and gold from that kill is not a camp. The
 //! thresholds are checked against one recorded game, a full clear from red buff.
+//!
+//! Buffs are followed all game. A buff is one monster worth 90 gold that dies alone, which no
+//! minion and no other monster is, so its gold tells it apart at any minute.
 
 use std::time::Duration;
 
@@ -36,9 +39,15 @@ pub const FULL_CLEAR: usize = 6;
 /// comes back five minutes after it dies, every other camp two minutes fifteen.
 const BUFF_RESPAWN: f64 = 300.0;
 const CAMP_RESPAWN: f64 = 135.0;
-/// A buff is one monster worth 90 gold, the same pages say. No other camp gives more at once:
-/// Gromp gives 80, and all three wolves dying together 85.
-const BUFF_GOLD: f64 = 88.0;
+/// A buff is one monster worth 90 gold, the same pages say. A reading holds whole gold and
+/// passive income comes in halves of a second, so a buff reads as 88 to 92. No other monster gives
+/// as much at once: Gromp gives 80, and all three wolves dying together 85.
+const BUFF_GOLD: std::ops::RangeInclusive<f64> = 88.0..=92.5;
+/// A buff dies alone: no other kill within this many seconds of it. A wave of minions dying to one
+/// ability can add up to a buff's gold, but its minions never all die in the same instant.
+const BUFF_ALONE: f64 = 2.0;
+/// Readings further apart than this, in seconds, hide too much passive income to tell a buff's gold.
+const BUFF_READING: f64 = 1.5;
 
 /// Whether the game needs reading fast: the player jungles and a clear can still be running.
 #[must_use]
@@ -79,9 +88,9 @@ struct Camp {
 }
 
 impl Camp {
-    fn respawn(&self) -> Respawn {
-        let buff = self.kills == 1 && self.gold >= BUFF_GOLD;
-        Respawn { at: (self.at + if buff { BUFF_RESPAWN } else { CAMP_RESPAWN }).round(), buff }
+    /// A buff, which `ClearTimer::buffs` follows instead.
+    fn buff(&self) -> bool {
+        self.kills == 1 && BUFF_GOLD.contains(&self.gold)
     }
 }
 
@@ -104,20 +113,30 @@ pub struct ClearTimer {
     over: bool,
     /// The game has shown the player in the jungle.
     jungling: bool,
+    /// When each buff the player killed died, all game.
+    buffs: Vec<f64>,
+    /// A kill worth a buff's gold, until `BUFF_ALONE` passes with no other kill.
+    buff_seen: Option<f64>,
+    /// The latest kill of any monster or minion.
+    last_kill: Option<f64>,
 }
 
 impl ClearTimer {
     pub fn update(&mut self, game: &LiveGame) {
-        if self.over || game.position != Some(Role::Jungle) {
+        if game.position != Some(Role::Jungle) {
             return;
         }
         self.jungling = true;
         let now = Reading::of(game);
         // A game first seen past the window has no first clear to time.
-        self.over = now.at >= CLEAR_WINDOW;
+        self.over |= now.at >= CLEAR_WINDOW;
         let Some(then) = self.last.replace(now) else { return };
-        let started = !self.camps.is_empty();
         let fought = now.deaths > then.deaths || now.takedowns > then.takedowns;
+        self.follow_buffs(then, now, fought);
+        if self.over {
+            return;
+        }
+        let started = !self.camps.is_empty();
         let last_camp_done = self.camps.len() == FULL_CLEAR && now.at - self.camps[FULL_CLEAR - 1].at >= CAMP_GAP;
         if now.at >= CLEAR_WINDOW || last_camp_done || started && (fought || now.gold < then.gold) {
             self.over = true;
@@ -138,6 +157,22 @@ impl ClearTimer {
         }
     }
 
+    /// Buffs, all game: a kill worth a buff's gold with no other kill around it.
+    fn follow_buffs(&mut self, then: Reading, now: Reading, fought: bool) {
+        if self.buff_seen.is_some_and(|seen| now.at - seen >= BUFF_ALONE) {
+            self.buffs.extend(self.buff_seen.take());
+        }
+        let gained = f64::from(now.gold) - f64::from(then.gold) - PASSIVE_GOLD * (now.at - then.at);
+        if then.at < CAMPS_UP || gained < KILL_GOLD {
+            return;
+        }
+        let at = f64::midpoint(then.at, now.at);
+        let alone = self.last_kill.replace(at).is_none_or(|last| at - last >= BUFF_ALONE);
+        let trusted = !fought && now.at - then.at <= BUFF_READING;
+        // Another kill this close to one worth a buff's gold makes that one a minion or a small monster.
+        self.buff_seen = (alone && trusted && BUFF_GOLD.contains(&gained)).then_some(at);
+    }
+
     /// The first clear's camps, rounded to tenths of a second: six for a full clear, fewer for
     /// one still running or ended early.
     #[must_use]
@@ -145,15 +180,16 @@ impl ClearTimer {
         self.camps.iter().map(|c| (c.at * 10.0).round() / 10.0).collect()
     }
 
-    /// When the first clear's camps come back after game time `now`, soonest first, once the clear
-    /// is over. Only the first clear's camps: later on, gold from a camp cannot be told from gold
-    /// from minions, plates or wards.
+    /// What comes back after game time `now`, soonest first: every buff the player killed, all
+    /// game, and the small camps of the first clear, each from the moment it dies. Only the first
+    /// clear's small camps: later on, their gold cannot be told from gold from minions, plates or
+    /// wards.
     #[must_use]
     pub fn respawns(&self, now: f64) -> Vec<Respawn> {
-        if !self.over {
-            return Vec::new();
-        }
-        let mut respawns: Vec<Respawn> = self.camps.iter().map(Camp::respawn).filter(|r| r.at > now).collect();
+        let camps = self.camps.iter().filter(|c| !c.buff()).map(|c| (c.at + CAMP_RESPAWN, false));
+        let buffs = self.buffs.iter().map(|at| (at + BUFF_RESPAWN, true));
+        let mut respawns: Vec<Respawn> =
+            camps.chain(buffs).map(|(at, buff)| Respawn { at: at.round(), buff }).filter(|r| r.at > now).collect();
         respawns.sort_by(|a, b| a.at.total_cmp(&b.at));
         respawns
     }
@@ -384,18 +420,41 @@ mod tests {
     }
 
     #[test]
-    fn a_buff_is_one_ninety_gold_kill_and_respawns_show_once_the_clear_is_over() {
-        let mut games = readings(90.0, 140.0, &[(95.0, 90), (115.0, 85)]);
+    fn a_buff_is_one_ninety_gold_kill_and_respawns_show_as_each_camp_dies() {
+        let games = readings(90.0, 140.0, &[(95.0, 90), (115.0, 85)]);
         let running = replay(&games);
-        assert_eq!(running.respawns(120.0), [], "the clear still runs");
-
-        games.iter_mut().filter(|g| g.game_time >= 130.0).for_each(|g| g.current_gold -= 400);
-        let over = replay(&games);
+        assert!(!running.over(), "the clear still runs");
         assert_eq!(
-            over.respawns(120.0),
+            running.respawns(120.0),
             [Respawn { at: 250.0, buff: false }, Respawn { at: 395.0, buff: true }],
             "all three wolves at once are not a buff"
         );
+        let just_died = clear(90.0, 96.0, &[(95.0, 90)]);
+        assert_eq!(just_died.respawns(96.0), [], "a buff counts once nothing else died beside it");
+    }
+
+    #[test]
+    fn buffs_are_followed_all_game_and_a_wave_worth_as_much_is_no_buff() {
+        // A second a reading, as the game is read past the first clear.
+        let mut timer = ClearTimer::default();
+        let mut gold = 1_000.0;
+        // The second red at 12:00; at 14:00 a wave dies to one ability, 88 gold and then a cannon.
+        let kills = [(720, 90.0), (840, 88.0), (841, 62.0), (900, 90.0)];
+        for second in 400..960 {
+            let time = f64::from(second);
+            gold += 2.04 + kills.iter().find(|k| k.0 == second).map_or(0.0, |k| k.1);
+            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "test gold is small")]
+            let mut game = at(time, gold as u32);
+            // The kill at 15:00 is a champion's, worth what a buff is.
+            if second >= 900 {
+                game.teams[0].players.push(me(1));
+            }
+            timer.update(&game);
+        }
+        assert!(timer.over() && timer.camps().is_empty(), "no first clear this late");
+        assert_eq!(timer.respawns(725.0), [Respawn { at: 1020.0, buff: true }]);
+        assert_eq!(timer.respawns(950.0), [Respawn { at: 1020.0, buff: true }]);
+        assert_eq!(timer.respawns(1020.0), []);
     }
 
     #[test]
