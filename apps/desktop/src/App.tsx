@@ -349,7 +349,7 @@ export function App(props: { now?: () => number }) {
     <div class="app">
       <UpdateBanner />
       <header class="bug">
-        <span class="brand">Crit</span>
+        <img class="brand" src="/logo.svg" alt="Crit" />
         <nav class="sections" aria-label="Sections">
           <button
             type="button"

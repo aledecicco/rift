@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws Crit's logo files, the desktop app's icons and the site's favicons.
+"""Draws Crit's logo files, the desktop app's icons and header logo, and the site's favicons and header logo.
 
 Run from the repository root: python3 docs/brand/build.py
 The SVGs need nothing; the PNG and ICO files need rsvg-convert and ImageMagick.
@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BRAND = ROOT / "docs/brand"
 ICONS = ROOT / "apps/desktop/src-tauri/icons"
 SITE = ROOT / "site"
+APP = ROOT / "apps/desktop/public"
 
 RED, INK, PAPER = "#ff2d55", "#0c0d12", "#f4f4f6"
 LEAN = math.tan(math.radians(15))  # the exclamation, the C's cut and the block's edge share it
@@ -114,6 +115,10 @@ def write_svgs():
         (BRAND / name).write_text(text)
     (ICONS / "source.svg").write_text(files["crit-icon.svg"])
     (SITE / "favicon.svg").write_text(files["crit-icon-small.svg"])
+    # The header of the app and of the site: both are dark.
+    APP.mkdir(exist_ok=True)
+    (APP / "logo.svg").write_text(files["crit-horizontal-on-dark.svg"])
+    (SITE / "logo.svg").write_text(files["crit-horizontal-on-dark.svg"])
 
 
 def png(source, size, out):
