@@ -147,6 +147,9 @@ pub struct Ability {
     /// The shield the tooltip states first, and the healing; `None` without one to work out.
     pub shield: Option<Part>,
     pub heal: Option<Part>,
+    /// The tooltip marks a crowd control or another status the ability puts on someone: a stun,
+    /// a root, a slow, a knock up.
+    pub control: bool,
     /// Seconds by rank, rank 1 first.
     pub cooldown: Vec<f64>,
 }
@@ -207,6 +210,7 @@ impl Kit {
             if let Some(tooltip) = tooltips.get(slot) {
                 ability.shield = spell.first_in(tooltip, "<shield>");
                 ability.heal = spell.first_in(tooltip, "<healing>");
+                ability.control = tooltip.contains("<status>");
             }
         }
         Some(Self { abilities })
