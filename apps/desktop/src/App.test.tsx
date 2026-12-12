@@ -4,6 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "./App";
+import { championBySlug } from "./catalog";
 import { openConstruction } from "./construction";
 import { ahriBuild, caps, capsGame, liveView, loadingScreen, midDraft } from "./testing/fixtures";
 import { game } from "./testing/games";
@@ -136,7 +137,7 @@ function serve(
           return ahriBuild((args as { role: "TOP" }).role);
         case "champion": {
           const slug = (args as { slug: string }).slug;
-          const summary = catalog.champions.find((c) => c.slug === slug);
+          const summary = championBySlug(catalog, slug);
           return {
             ...summary,
             tags: [],
@@ -493,7 +494,7 @@ describe("App", () => {
   test("shows the error when data cannot load", async () => {
     serve({ failCatalog: true });
     render(() => <App />);
-    expect(await screen.findByText(/Could not load data: .*offline/)).toBeTruthy();
+    expect(await screen.findByText("Could not load data.")).toBeTruthy();
   });
 
   test("always shows the Riot legal notice", () => {

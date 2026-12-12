@@ -1,3 +1,4 @@
+import { whole } from "./format";
 import type { Badge, BadgeRarity, OwnGame } from "./types";
 
 /** How often the player earned one badge, and their runs of games in a row with it. */
@@ -52,17 +53,15 @@ const TIERS = [
 /** With fewer games read than this, a badge's count is mostly chance, so it shows no rarity. */
 export const FEWEST_GAMES = 1_000;
 
-const count = (n: number) => n.toLocaleString("en-US");
-
 /** One badge's rarity. The tier follows the number shown, so "1 in 50 games" is rare and "1 in 51" epic. */
 function rarity({ badge, games, of }: BadgeRarity): Rarity {
   const share = games / of;
-  if (games === 0) return { badge, tier: "legendary", share, text: `None in ${count(of)} games` };
+  if (games === 0) return { badge, tier: "legendary", share, text: `None in ${whole(of)} games` };
   // One in this many games, to two figures: 1 in 1,300 rather than 1 in 1,337.
   const every = Number(Math.round(of / games).toPrecision(2));
   const tier = TIERS.find(([, most]) => every <= most)?.[0] ?? "legendary";
   // "1 in 2" would stand for anything from 40% to 67%, so most games read as a percentage.
-  const text = every < 3 ? `${Math.round(share * 100)}% of games` : `1 in ${count(every)} games`;
+  const text = every < 3 ? `${Math.round(share * 100)}% of games` : `1 in ${whole(every)} games`;
   return { badge, tier, share, text };
 }
 

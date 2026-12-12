@@ -21,6 +21,7 @@ import type {
   Goal,
   GoalSummary,
   Groups,
+  ItemDetail,
   LaneLevel,
   LevelSix,
   LivePlayer,
@@ -71,6 +72,8 @@ export const fetchMatchDetail = (region: Region, riotId: string, matchId: string
   invoke<MatchDetailView | null>("match_detail", { region, riotId, matchId });
 
 /** What changed in `patch`, the current one when absent, since the patch before it. */
+export const fetchItems = () => invoke<ItemDetail[]>("items");
+
 export const fetchPatchNotes = (patch?: string) => invoke<PatchNotes>("patch_notes", { patch: patch ?? null });
 /** What each champion gains the level its ultimate comes; champions that cannot be worked out are left out. */
 export const fetchLevelSix = (champions: ChampionId[]) => invoke<LevelSix[]>("level_six", { champions });

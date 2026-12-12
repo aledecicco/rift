@@ -132,7 +132,7 @@ const MORE_ABILITY_POWER: &str = "total Ability Power by ";
 #[must_use]
 pub fn item_stats(description: &str) -> Stats {
     let mut stats = Stats::default();
-    let text = plain(description);
+    let text = plain_text(description);
     if let Some((_, after)) = text.split_once(MORE_ABILITY_POWER)
         && let Some((percent, _)) = after.split_once('%')
         && let Ok(percent) = percent.trim().parse::<f64>()
@@ -143,7 +143,7 @@ pub fn item_stats(description: &str) -> Stats {
         return stats;
     };
     for line in block.0.split("<br>") {
-        let text = plain(line);
+        let text = plain_text(line);
         let Some((number, name)) = text.trim().split_once(' ') else { continue };
         let percent = number.ends_with('%');
         let Ok(value) = number.trim_end_matches('%').parse::<f64>() else { continue };
@@ -167,24 +167,43 @@ pub fn item_stats(description: &str) -> Stats {
     stats
 }
 
-/// `text` without its tags.
-fn plain(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut in_tag = false;
-    for c in text.chars() {
-        match c {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => out.push(c),
-            _ => {}
+/// Data Dragon text carries markup such as `<br>` and `<magicDamage>`. Keeps line breaks, drops the rest.
+#[must_use]
+pub fn plain_text(markup: &str) -> String {
+    let mut out = String::with_capacity(markup.len());
+    let mut rest = markup;
+    while let Some(start) = rest.find('<') {
+        out.push_str(&rest[..start]);
+        let Some(end) = rest[start..].find('>') else {
+            rest = &rest[start..];
+            break;
+        };
+        let tag = &rest[start + 1..start + end];
+        if tag.trim_end_matches('/').trim().eq_ignore_ascii_case("br") {
+            out.push('\n');
         }
+        rest = &rest[start + end + 1..];
     }
-    out
+    out.push_str(rest);
+    out.lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_text_keeps_breaks_and_drops_markup() {
+        assert_eq!(plain_text("a<br>b<BR />c"), "a\nb\nc");
+        assert_eq!(plain_text("<status>Stun</status> for 1s"), "Stun for 1s");
+        assert_eq!(plain_text("unclosed <tag"), "unclosed <tag");
+        assert_eq!(plain_text("  spaced   out  "), "spaced out");
+    }
 
     /// Ahri on patch 16.23, from Data Dragon.
     pub fn ahri() -> Base {

@@ -3,6 +3,7 @@
 // passing tests, so a warning alone goes unseen.
 import { afterEach } from "vitest";
 import diagnostics from "../../node_modules/solid-js/diagnostics.json";
+import { clearToasts } from "../Toast";
 
 const diagnostic = new RegExp(`\\[(${diagnostics.map((d) => d.code).join("|")})\\]`);
 
@@ -21,3 +22,6 @@ afterEach(() => {
   const found = reported.splice(0);
   throw new Error(`Solid reported ${found.length} diagnostic(s):\n${[...new Set(found)].join("\n")}`);
 });
+
+// A toast outlives the test that raised it unless it is put away.
+afterEach(clearToasts);

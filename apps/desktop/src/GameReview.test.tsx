@@ -3,6 +3,7 @@ import type { Channel } from "@tauri-apps/api/core";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type Rarity, rarities } from "./badges";
+import { championName } from "./catalog";
 import { openConstruction } from "./construction";
 import { GameHighlights, GameReview } from "./GameReview";
 import { catalog } from "./testing/fixtures";
@@ -59,7 +60,7 @@ function serve(watch: Run = {}, clips: Run = {}) {
   return calls;
 }
 
-const name = (slug: string) => catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+const name = (slug: string) => championName(catalog, slug);
 
 const review = (
   g: GameRecord,
@@ -122,7 +123,7 @@ describe("GameReview", () => {
     serve({ steps: [{ step: "opening" }], ends: new Error("the replay's API did not answer") });
     review(game({ deaths: [death()] }));
     fireEvent.click(await screen.findByRole("button", { name: /Watch from/ }));
-    expect(await screen.findByText("Could not jump: the replay's API did not answer")).toBeTruthy();
+    expect(await screen.findByText("Could not jump.")).toBeTruthy();
   });
 
   test("keeps a note for the next time against the same opponent", async () => {
@@ -132,7 +133,7 @@ describe("GameReview", () => {
     const box = await screen.findByLabelText("A line for next time against Wukong");
     fireEvent.input(box, { target: { value: "Dodge his E, then trade" } });
     fireEvent.submit(box.closest("form") as HTMLFormElement);
-    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(await screen.findByText("Note saved.")).toBeTruthy();
     expect(notes).toEqual([{ endedAt: 1_700_000_000_000, note: "Dodge his E, then trade" }]);
     expect(onChange).toHaveBeenCalledOnce();
   });
@@ -145,7 +146,7 @@ describe("GameReview", () => {
     fireEvent.click(
       within(card).getByRole("button", { name: "Make “At most 1 death before 10 minutes” my focus goal" }),
     );
-    expect(await within(card).findByText("Goal set.")).toBeTruthy();
+    expect(await screen.findByText("Goal set.")).toBeTruthy();
     expect(goals).toEqual([{ kind: "deaths_before_ten", max: 1 }]);
   });
 
@@ -215,15 +216,13 @@ describe("GameReview", () => {
     serve({}, { steps: [step([]), step(["a"])], ends: new Error("the game took too long to record the clip") });
     review(game());
     fireEvent.click(await screen.findByRole("button", { name: "Make highlight clips" }));
-    expect(
-      await screen.findByText("1 of 2 clips made. Stopped: the game took too long to record the clip"),
-    ).toBeTruthy();
+    expect(await screen.findByText("1 of 2 clips made. Stopped early.")).toBeTruthy();
     cleanup();
 
     serve({}, { ends: new Error("no kills in this game to make clips of") });
     review(game());
     fireEvent.click(await screen.findByRole("button", { name: "Make highlight clips" }));
-    expect(await screen.findByText("Could not make clips: no kills in this game to make clips of")).toBeTruthy();
+    expect(await screen.findByText("Could not make clips.")).toBeTruthy();
     cleanup();
 
     serve({}, { steps: [{ step: "downloading" }], ends: "unavailable" });
@@ -254,7 +253,7 @@ describe("GameReview", () => {
       review(game({ champion: "MonkeyKing" }), { online: true });
       fireEvent.click(await screen.findByRole("button", { name: "Put this game on the boards" }));
       await waitFor(() =>
-        expect(document.querySelector(".game-boards [role=status]")?.textContent?.trim()).toMatch(text),
+        expect([...document.querySelectorAll(".toast span")].at(-1)?.textContent?.trim()).toMatch(text),
       );
       cleanup();
     }
@@ -274,7 +273,7 @@ describe("GameReview", () => {
     );
     review(game({ champion: "MonkeyKing" }), { online: true });
     fireEvent.click(await screen.findByRole("button", { name: "Put this game on the boards" }));
-    expect(await screen.findByText(/Could not send the game: network down/)).toBeTruthy();
+    expect(await screen.findByText("Could not send the game.")).toBeTruthy();
   });
 
   test("offline, keeps the boards button off and reads the game without usual numbers", async () => {

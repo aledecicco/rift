@@ -1,11 +1,15 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchBadgeBoards, fetchBoards, fetchMyChampions } from "./api";
+import { fetchBadgeBoards, fetchBoards, fetchMyChampions } from "./api";
 import { boardValue } from "./boards";
+import { championById } from "./catalog";
+import { plural } from "./format";
+import { ChampionIcon } from "./GameIcons";
 import { LaneIcon } from "./icons";
+import { Empty, failed, Skeleton } from "./States";
+import { Tabs } from "./Tabs";
 import { ROLE_LABEL } from "./tier";
-import type { BadgeBoard, Board, Catalog, ChampionId, Role } from "./types";
+import { type BadgeBoard, type Board, type Catalog, type ChampionId, ROLES, type Role } from "./types";
 
-const ROLES: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 type Tab = Role | "BADGES";
 const TABS: Tab[] = [...ROLES, "BADGES"];
 const TAB_LABEL = (tab: Tab) => (tab === "BADGES" ? "Badges" : ROLE_LABEL[tab]);
@@ -25,32 +29,31 @@ export function BoardsPage(props: {
   return (
     <article class="boards">
       <h2>Boards</h2>
-      <Show when={props.online} fallback={<Tabs tab={tab()} onTab={setTab} disabled />}>
-        <Tabs tab={tab()} onTab={setTab} />
+      <Show when={props.online} fallback={<BoardTabs tab={tab()} onTab={setTab} disabled />}>
+        <BoardTabs tab={tab()} onTab={setTab} />
         <Boards catalog={props.catalog} tab={tab()} />
       </Show>
     </article>
   );
 }
 
-function Tabs(props: { tab: Tab; onTab: (tab: Tab) => void; disabled?: boolean }) {
+function BoardTabs(props: { tab: Tab; onTab: (tab: Tab) => void; disabled?: boolean }) {
   return (
-    <div class="segmented role-tabs" role="tablist" aria-label="Board">
-      <For each={TABS}>
-        {(t) => (
-          <button
-            type="button"
-            role="tab"
-            disabled={props.disabled}
-            aria-selected={!props.disabled && props.tab === t ? "true" : "false"}
-            onClick={() => props.onTab(t)}
-          >
-            {t === "BADGES" ? null : <LaneIcon lane={t} />}
-            {TAB_LABEL(t)}
-          </button>
-        )}
-      </For>
-    </div>
+    <Tabs
+      class="segmented role-tabs"
+      label="Board"
+      tabs={TABS}
+      selected={props.tab}
+      onSelect={props.onTab}
+      disabled={props.disabled}
+    >
+      {(t) => (
+        <>
+          {t === "BADGES" ? null : <LaneIcon lane={t} />}
+          {TAB_LABEL(t)}
+        </>
+      )}
+    </Tabs>
   );
 }
 
@@ -62,13 +65,16 @@ function Boards(props: { catalog: Catalog; tab: Tab }) {
       ? { roles: [], badges: await fetchBadgeBoards(champion()) }
       : { roles: await fetchBoards(t, champion()), badges: [] };
   });
-  const name = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id)?.name ?? `#${id}`;
+  const name = (id: ChampionId) => championById(props.catalog, id)?.name ?? `#${id}`;
   return (
     <>
       <ChampionPicker catalog={props.catalog} value={champion()} onChange={setChampion} />
-      <Errored fallback={(err) => <p class="error">Could not load the boards: {String(err())}</p>}>
-        <Loading fallback={<p class="meta">Loading the boards…</p>}>
-          <Show when={shown().roles.length + shown().badges.length > 0} fallback={<p class="meta">No boards yet.</p>}>
+      <Errored fallback={failed("Could not load the boards.")}>
+        <Loading fallback={<Skeleton label="Loading the boards…" rows={6} height={48} />}>
+          <Show
+            when={shown().roles.length + shown().badges.length > 0}
+            fallback={<Empty title="No boards yet">They fill as players finish games.</Empty>}
+          >
             <div class="board-grid">
               <For each={shown().roles}>{(b) => <BoardCard board={b} name={name} />}</For>
               <For each={shown().badges}>{(b) => <BadgeCard board={b} />}</For>
@@ -95,7 +101,7 @@ function ChampionPicker(props: {
     () => setMine([]),
   );
   const [query, setQuery] = createSignal("");
-  const byId = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id);
+  const byId = (id: ChampionId) => championById(props.catalog, id);
   const shown = () => {
     const q = query().trim().toLowerCase();
     if (q) {
@@ -127,7 +133,7 @@ function ChampionPicker(props: {
       <For each={shown()}>
         {(c) => (
           <button type="button" aria-pressed={props.value === c.id ? "true" : "false"} onClick={() => pick(c.id)}>
-            <img src={championIcon(props.catalog.version, c.slug)} alt="" width="28" height="28" />
+            <ChampionIcon catalog={props.catalog} slug={c.slug} size={28} decorative />
             {c.name}
           </button>
         )}
@@ -141,7 +147,10 @@ function BoardCard(props: { board: Board; name: (id: ChampionId) => string }) {
   return (
     <section class="board-card" aria-label={props.board.title}>
       <h3>{props.board.title}</h3>
-      <Show when={props.board.players > 0} fallback={<p class="meta">Nobody yet.</p>}>
+      <Show
+        when={props.board.players > 0}
+        fallback={<Empty title="Nobody yet">Play a game to take the first place.</Empty>}
+      >
         <ol class="board-rows">
           <For each={props.board.top}>
             {(r) => (
@@ -161,7 +170,7 @@ function BoardCard(props: { board: Board; name: (id: ChampionId) => string }) {
           </For>
         </ol>
         <p class="meta">
-          {props.board.players.toLocaleString("en-US")} {props.board.players === 1 ? "player" : "players"}
+          {plural(props.board.players, "player")}
           <Show when={props.board.yours}>
             {(y) => (
               <>
@@ -177,12 +186,14 @@ function BoardCard(props: { board: Board; name: (id: ChampionId) => string }) {
 }
 
 function BadgeCard(props: { board: BadgeBoard }) {
-  const games = (n: number) => (n === 1 ? "1 game" : `${n} games`);
   return (
     <section class="board-card" aria-label={props.board.badge.title}>
       <h3>{props.board.badge.title}</h3>
       <p class="meta">{props.board.badge.description}</p>
-      <Show when={props.board.players > 0} fallback={<p class="meta">Nobody yet.</p>}>
+      <Show
+        when={props.board.players > 0}
+        fallback={<Empty title="Nobody yet">Play a game to take the first place.</Empty>}
+      >
         <ol class="board-rows">
           <For each={props.board.top}>
             {(r) => (
@@ -196,18 +207,18 @@ function BadgeCard(props: { board: BadgeBoard }) {
                     </>
                   )}
                 </Show>{" "}
-                <strong>{games(r.games)}</strong>
+                <strong>{plural(r.games, "game")}</strong>
               </li>
             )}
           </For>
         </ol>
         <p class="meta">
-          {props.board.players.toLocaleString("en-US")} {props.board.players === 1 ? "player" : "players"}
+          {plural(props.board.players, "player")}
           <Show when={props.board.yours}>
             {(y) => (
               <>
                 {" "}
-                · You: <strong>#{y().rank}</strong>, {games(y().games)}
+                · You: <strong>#{y().rank}</strong>, {plural(y().games, "game")}
               </>
             )}
           </Show>

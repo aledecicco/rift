@@ -1,11 +1,13 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { fetchProfile, profileIcon } from "./api";
 import { YourBadges } from "./BadgePlates";
+import { championName } from "./catalog";
+import { percent } from "./format";
 import { type Detail, GameRow } from "./GameRow";
 import { type Own, profileLines } from "./gameline";
 import { Icon } from "./icons";
 import { rankLabel, winRate } from "./profile";
-import { percent } from "./tier";
+import { Empty, failed, Skeleton } from "./States";
 import type { Catalog, Region, StatsSnapshot } from "./types";
 import { YourChampions } from "./YourChampions";
 import { YourPatterns } from "./YourPatterns";
@@ -32,7 +34,7 @@ const QUEUE_NAME = { RANKED_SOLO_5x5: "Ranked Solo/Duo", RANKED_FLEX_SR: "Ranked
 export function ProfilePage(props: Props) {
   const profile = createMemo(() => fetchProfile(props.region, props.riotId));
   const now = () => (props.now ?? Date.now)();
-  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+  const name = (slug: string) => championName(props.catalog, slug);
   const games = () => profileLines(profile(), props.catalog, props.own);
   /** Remakes count for neither side. */
   const record = () => {
@@ -46,8 +48,8 @@ export function ProfilePage(props: Props) {
       <button type="button" class="back" onClick={() => props.onBack()}>
         <Icon name="back" /> Back
       </button>
-      <Errored fallback={(err) => <p class="error">Could not load this player: {String(err())}</p>}>
-        <Loading fallback={<p class="meta">Loading…</p>}>
+      <Errored fallback={failed("Could not load this player.")}>
+        <Loading fallback={<Skeleton label="Loading…" rows={8} height={48} />}>
           <header class="profile-header">
             <img
               class="avatar"
@@ -105,7 +107,10 @@ export function ProfilePage(props: Props) {
               {record().wins}W {record().losses}L
             </span>
           </h3>
-          <Show when={games().length > 0} fallback={<p class="meta">No recent games</p>}>
+          <Show
+            when={games().length > 0}
+            fallback={<Empty title="No recent games">They show up here once played.</Empty>}
+          >
             <ol class="game-rows" aria-label="Match history">
               <For each={games()} keyed={(g) => g.match?.id}>
                 {(g) => (

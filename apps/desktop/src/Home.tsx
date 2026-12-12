@@ -1,6 +1,9 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championArt, championIcon, fetchPatchNotes } from "./api";
+import { championArt, fetchPatchNotes } from "./api";
+import { championName } from "./catalog";
 import { underConstruction } from "./construction";
+import { percent, perMinute, plural } from "./format";
+import { ChampionIcon } from "./GameIcons";
 import { GameRow } from "./GameRow";
 import { GoalCard } from "./GoalCard";
 import type { GameLine } from "./gameline";
@@ -8,8 +11,10 @@ import { Icon, type IconName } from "./icons";
 import { PlayButton } from "./PlayButton";
 import { mainRoles } from "./pool";
 import { ago, rankLabel, riotIdText, winRate } from "./profile";
+import { Empty } from "./States";
 import { favouriteSkins, ownSkin } from "./skins";
-import { percent, ROLE_LABEL, type TierRow } from "./tier";
+import { tip } from "./Tooltip";
+import { ROLE_LABEL, type TierRow } from "./tier";
 import type { Catalog, GameRecord, Me, Role, Verdict } from "./types";
 
 /** Champions shown on the home row. */
@@ -94,12 +99,12 @@ function Rank(props: { me: Me | null; now: number; onOpenPlayer: (riotId: string
 }
 
 function LastGame(props: { game: GameRecord; catalog: Catalog; now: number; onOpenGame: (endedAt: number) => void }) {
-  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
-  const cs = () => (props.game.cs.at(-1) ?? 0) / Math.max(1, props.game.seconds / 60);
+  const name = (slug: string) => championName(props.catalog, slug);
+  const cs = () => perMinute(props.game.cs.at(-1) ?? 0, props.game.seconds);
   return (
     <button type="button" class="rundown-row last-game" onClick={() => props.onOpenGame(props.game.ended_at)}>
       <span class="label">Last game</span>
-      <img src={championIcon(props.catalog.version, props.game.champion)} alt="" width="36" height="36" />
+      <ChampionIcon catalog={props.catalog} slug={props.game.champion} size={36} decorative />
       <span class="body">
         <strong>
           {name(props.game.champion)}
@@ -108,8 +113,7 @@ function LastGame(props: { game: GameRecord; catalog: Catalog; now: number; onOp
           </Show>
         </strong>
         <span class="dim">
-          {props.game.deaths.length === 1 ? "1 death" : `${props.game.deaths.length} deaths`} · {cs().toFixed(1)} CS/min
-          · {ago(props.game.ended_at, props.now)}
+          {plural(props.game.deaths.length, "death")} · {cs()} CS/min · {ago(props.game.ended_at, props.now)}
         </span>
       </span>
       <Icon name="right" />
@@ -141,8 +145,8 @@ function PatchForYou(props: { catalog: Catalog; mine: string[]; onGo: (to: Desti
               <span class="changed">
                 <For each={changed()}>
                   {(c) => (
-                    <span class={["chip", c.verdict]} title={`${c.name}: ${c.verdict}`}>
-                      <img src={championIcon(props.catalog.version, c.slug)} alt={c.name} width="32" height="32" />
+                    <span class={["chip", c.verdict]} ref={tip(() => `${c.name}: ${c.verdict}`)}>
+                      <ChampionIcon catalog={props.catalog} slug={c.slug} size={32} tip={false} />
                       <Show when={VERDICT_ICON[c.verdict]}>{(i) => <Icon name={i()} size={18} />}</Show>
                     </span>
                   )}
@@ -164,7 +168,7 @@ export function Home(props: Props) {
   const role = () => mainRoles(props.games)[0];
   const favourites = createMemo(() => favouriteSkins(props.games));
   const art = () => mine()[0]?.slug ?? "Ahri";
-  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+  const name = (slug: string) => championName(props.catalog, slug);
   const peek = () =>
     props.rows
       .filter((r) => r.tier !== null && (role() === undefined || r.role === role()))
@@ -223,7 +227,10 @@ export function Home(props: Props) {
             All games
           </button>
         </header>
-        <Show when={props.recent.length > 0} fallback={<p class="empty">Play a game with Crit open to see it here.</p>}>
+        <Show
+          when={props.recent.length > 0}
+          fallback={<Empty title="No games yet">Play a game with Crit open to see it here.</Empty>}
+        >
           <ol class="game-rows">
             <For each={props.recent.slice(0, RECENT)}>
               {(g) => (
@@ -247,7 +254,7 @@ export function Home(props: Props) {
               <li>
                 <button type="button" class="peek-row" onClick={() => props.onOpen(r.champion.slug)}>
                   <span class={["tier", `tier-${r.tier}`]}>{r.tier}</span>
-                  <img src={championIcon(props.catalog.version, r.champion.slug)} alt="" width="36" height="36" />
+                  <ChampionIcon catalog={props.catalog} slug={r.champion.slug} size={36} decorative />
                   <span class="name">{r.champion.name}</span>
                   <span class={["rate", verdictOf(r)]}>{percent(r.winRate)}</span>
                 </button>

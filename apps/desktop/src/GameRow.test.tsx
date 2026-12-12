@@ -7,6 +7,7 @@ import { type GameLine, matchLine, recordLine } from "./gameline";
 import { caps, capsGame, catalog } from "./testing/fixtures";
 import { death, game, scoreboard, scoreboardTeams } from "./testing/games";
 import { minute, timeline } from "./testing/timelines";
+import { tipOf } from "./testing/tips";
 import type { Teams } from "./types";
 
 afterEach(async () => {
@@ -71,11 +72,12 @@ const row = (line: GameLine, more: { detail?: Detail; open?: boolean; onOpen?: (
 const bar = () => document.querySelector(".game-line") as HTMLElement;
 
 describe("GameRow", () => {
-  test("shows a profile's game: result, champion and role, spells, score, farm, build and when", () => {
+  test("shows a profile's game: result, champion and role, spells, score, farm, build and when", async () => {
     row(matchLine(ahri, "EUW1", catalog));
     const shown = within(bar());
     expect(document.querySelector(".game-row")?.className).toBe("game-row win");
-    expect(shown.getByTitle("Victory").textContent).toBe("W");
+    expect(bar().querySelector(".result")?.textContent).toBe("W");
+    expect(await tipOf(bar().querySelector(".result"))).toBe("Victory");
     expect(shown.getByRole("button", { name: "Ahri" }).getAttribute("aria-expanded")).toBe("false");
     expect(shown.getByText("Mid").querySelector("svg"), "the role led by its lane icon").toBeTruthy();
     expect(shown.getByText("· Ranked Solo/Duo")).toBeTruthy();
@@ -93,21 +95,23 @@ describe("GameRow", () => {
     expect(items.querySelectorAll(".slot")).toHaveLength(5);
     expect(shown.getByText("28:14")).toBeTruthy();
     expect(shown.getByText("31 min ago")).toBeTruthy();
-    expect(shown.queryByTitle("Champion level"), "a profile's list has no levels").toBeNull();
+    expect(bar().querySelector(".level"), "a profile's list has no levels").toBeNull();
     expect(bar().querySelector(".portrait img")?.getAttribute("src"), "the default skin's tile").toBe(
       "https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/Ahri_0.jpg",
     );
   });
 
-  test("shows a recorded game with what its record and timeline know", () => {
+  test("shows a recorded game with what its record and timeline know", async () => {
     const t = timeline({ me: [{ ...minute(7), level: 14 }], badges: [{ id: "a", title: "Matrix", description: "" }] });
     row(recordLine(game({ ended_at: NOW - 3 * HOUR, deaths: [death()], won: false, skin: 14 }), t, null, catalog));
     const shown = within(bar());
     expect(bar().querySelector(".portrait img")?.getAttribute("src"), "the skin the player wore").toBe(
       "https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/Ahri_14.jpg",
     );
-    expect(shown.getByTitle("Defeat").textContent).toBe("L");
-    expect(shown.getByTitle("Champion level").textContent).toBe("14");
+    expect(bar().querySelector(".result")?.textContent).toBe("L");
+    expect(await tipOf(bar().querySelector(".result"))).toBe("Defeat");
+    expect(bar().querySelector(".level")?.textContent).toBe("14");
+    expect(await tipOf(bar().querySelector(".level"))).toBe("Champion level");
     expect(shown.getByText("0 / 1 / 0")).toBeTruthy();
     expect(shown.getByText("Matrix")).toBeTruthy();
     expect(shown.getByText("210 CS")).toBeTruthy();
@@ -126,10 +130,11 @@ describe("GameRow", () => {
     expect(within(bar()).getByText("2 deaths")).toBeTruthy();
   });
 
-  test("marks a remake, and a champion this patch lacks", () => {
+  test("marks a remake, and a champion this patch lacks", async () => {
     row(matchLine({ ...aram, remake: true, champion: 999, trinket: null }, "EUW1", catalog));
     expect(document.querySelector(".game-row")?.className).toBe("game-row remake");
-    expect(within(bar()).getByTitle("Remake").textContent).toBe("–");
+    expect(bar().querySelector(".result")?.textContent).toBe("–");
+    expect(await tipOf(bar().querySelector(".result"))).toBe("Remake");
     expect(within(bar()).getByRole("button", { name: "Unknown" })).toBeTruthy();
     expect(bar().querySelector(".portrait .slot")).toBeTruthy();
     expect(within(bar()).getByText("Perfect KDA")).toBeTruthy();
@@ -191,7 +196,7 @@ describe("GameRow", () => {
 
     serve("the League client is not running");
     row({ ...matchLine(aram, "EUW1", catalog), mine: true }, { open: true });
-    expect(await screen.findByText(/Could not load this game: the League client is not running/)).toBeTruthy();
+    expect(await screen.findByText("Could not load this game.")).toBeTruthy();
   });
 
   test("opens a recorded game on the scoreboard it kept, the same without the stats server", async () => {
@@ -199,7 +204,7 @@ describe("GameRow", () => {
     row(recordLine(game({ teams: scoreboard(), deaths: [death()] }), null, null, catalog), { open: true });
     const shown = within(bar());
     expect(shown.getByText("5 / 2 / 9"), "the score the game showed, not the deaths alone").toBeTruthy();
-    expect(shown.getByTitle("Champion level").textContent).toBe("16");
+    expect(bar().querySelector(".level")?.textContent).toBe("16");
 
     const panel = document.querySelector(".game-detail") as HTMLElement;
     expect(within(panel).getByRole("region", { name: "Game review" })).toBeTruthy();

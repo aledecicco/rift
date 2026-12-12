@@ -1,4 +1,5 @@
 import { mainRole } from "./draft";
+import { mean } from "./math";
 import type { ChampionId, LengthStats, Role, StatsSnapshot } from "./types";
 
 /** Minutes that split games by length, as the stats do: under 20, 20 to 25, 25 to 30, 30 to 35, 35 on. */
@@ -69,8 +70,6 @@ function rates(pick: Drafted, snapshot: StatsSnapshot): number[] | null {
   const overall = sum(lengths.wins) / games;
   return lengths.games.map((n, i) => (n >= MIN_LENGTH_GAMES ? (lengths.wins[i] ?? 0) / n : overall));
 }
-
-const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /**
  * How the game leans as it runs longer: at each game length, the win rate of each team's champions

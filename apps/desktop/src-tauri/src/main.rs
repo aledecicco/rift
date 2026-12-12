@@ -518,34 +518,35 @@ impl AppState {
             };
             learned.push((old, before, now));
         }
-        let samples = |skip: Option<usize>| -> Vec<(patch_calls::Features, f64)> {
-            learned
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| Some(*i) != skip)
-                .flat_map(|(_, (old, before, now))| {
-                    patch_calls::samples(old, &patch_calls::calls(old, before, now, None))
-                })
-                .collect()
+        let patches: Vec<Vec<patch_calls::Sample>> = learned
+            .iter()
+            .map(|(old, before, now)| patch_calls::samples(old, &patch_calls::calls(old, before, now, None)))
+            .collect();
+        let without = |skip: Option<usize>| -> Vec<patch_calls::Sample> {
+            patches.iter().enumerate().filter(|(i, _)| Some(*i) != skip).flat_map(|(_, p)| p.iter().copied()).collect()
         };
+        // Calls carry a size only when sizes learned from some patches do better on the others
+        // than calling no change at all.
+        let miss = patch_calls::held_out(&patches);
+        let sized = |samples: &[patch_calls::Sample]| miss.and_then(|_| patch_calls::fit(samples));
         // An earlier patch is judged by calls sized from the other patches, never from its own outcome.
         let record = learned
             .iter()
             .enumerate()
             .map(|(i, (old, before, now))| {
-                let weights = patch_calls::fit(&samples(Some(i)));
+                let weights = sized(&without(Some(i)));
                 patch_calls::record(&old.to, &patch_calls::calls(old, before, now, weights.as_ref()))
             })
             .filter(|record| record.calls > 0)
             .collect();
-        let weights = patch_calls::fit(&samples(None));
+        let weights = sized(&without(None));
         let (before, now) = (snapshot(notes.from.clone()).await?, snapshot(notes.to.clone()).await?);
         let mut champions = patch_calls::calls(&notes, &before, &now, weights.as_ref());
         // A server from before days were kept answers with an error: the calls stand without a track.
         if let Ok(days) = self.stats.days(&self.http, &notes.to).await {
             patch_calls::follow(&mut champions, &days);
         }
-        Ok(Some(patch_calls::PatchCalls { from: notes.from, to: notes.to, champions, record }))
+        Ok(Some(patch_calls::PatchCalls { from: notes.from, to: notes.to, champions, record, miss }))
     }
 
     async fn stats(&self, rank: RankFilter) -> Result<StatsResponse, Error> {
@@ -1759,6 +1760,12 @@ async fn match_detail(
     Ok(detail.map(|d| profiles::resolve_detail(d, &owner, data)))
 }
 
+/// Every store item with the store's description, for the item tooltip.
+#[tauri::command]
+async fn items(state: tauri::State<'_, AppState>) -> Result<Vec<ddragon::ItemDetail>, Error> {
+    Ok(state.game_data().await?.item_details.clone())
+}
+
 #[tauri::command]
 async fn check_update(
     app: tauri::AppHandle,
@@ -2036,6 +2043,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             import_items,
             profile,
             match_detail,
+            items,
             recorded_teams,
             match_history,
             history_teams,

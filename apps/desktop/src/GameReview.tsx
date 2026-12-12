@@ -5,12 +5,14 @@ import type { Rarity } from "./badges";
 import { SUBMITTED_TEXT } from "./boards";
 import { fullClear, preciseClock } from "./clear";
 import { underConstruction } from "./construction";
+import { clock } from "./format";
 import { GameStory } from "./GameStory";
 import { GoalVerdict } from "./GoalCard";
 import { OneThing } from "./OneThing";
-import { clock } from "./PacePanel";
 import { LEAD, stepText, UNAVAILABLE, watchFrom } from "./replay";
 import { causes, PATTERN_TEXT, pattern } from "./review";
+import { failure } from "./States";
+import { toast, toastFailure } from "./Toast";
 import type { Badge, Death, GameRecord } from "./types";
 import { ConstructionNote } from "./UnderConstruction";
 import { cutStory, streakName } from "./upright";
@@ -142,12 +144,11 @@ export function GameReview(props: {
 
 /** Puts the game on the boards of its role, with numbers the server reads from Riot's record. */
 function GameBoards(props: { endedAt: number; online?: boolean }) {
-  const [text, setText] = createSignal("");
   const submit = async () => {
     try {
-      setText(SUBMITTED_TEXT(await submitGame(props.endedAt)));
+      toast(SUBMITTED_TEXT(await submitGame(props.endedAt)));
     } catch (e) {
-      setText(`Could not send the game: ${String(e)}`);
+      toastFailure("Could not send the game.", e);
     }
   };
   return (
@@ -155,12 +156,6 @@ function GameBoards(props: { endedAt: number; online?: boolean }) {
       <button type="button" disabled={!props.online} onClick={() => void submit()}>
         Put this game on the boards
       </button>
-      <Show when={text()}>
-        <span class="meta" role="status">
-          {" "}
-          {text()}
-        </span>
-      </Show>
     </p>
   );
 }
@@ -186,7 +181,7 @@ function Clips(props: { gameId: number; champion: string }) {
       });
       setText(opened === "watching" ? `${clipsMade()}, in your Videos folder under Crit.` : UNAVAILABLE);
     } catch (e) {
-      setText(filming.total > 0 ? `${clipsMade()}. Stopped: ${String(e)}` : `Could not make clips: ${String(e)}`);
+      setText(filming.total > 0 ? failure(`${clipsMade()}. Stopped early.`, e) : failure("Could not make clips.", e));
     }
     setMaking(false);
   };
@@ -233,9 +228,11 @@ function StoryButton(props: { clip: string; gameId: number; index: number; champ
         setText(`Cutting… ${Math.round(share * 100)}%`),
       );
       const saved = await saveStory(props.clip, story.extension, story.video);
-      setText(`Saved: ${saved}`);
+      setText("");
+      toast(`Saved: ${saved}`);
     } catch (e) {
-      setText(`Could not cut it: ${e instanceof Error ? e.message : String(e)}`);
+      setText("");
+      toastFailure("Could not cut it.", e);
     }
     setCutting(false);
   };
@@ -256,16 +253,15 @@ function StoryButton(props: { clip: string; gameId: number; index: number; champ
 
 /** One line for the next time the player meets this opponent, shown again in champion select. */
 function NoteBox(props: { game: GameRecord; opponent: string; onSaved: () => void }) {
-  const [status, setStatus] = createSignal("");
   const save = async (e: SubmitEvent) => {
     e.preventDefault();
     const note = new FormData(e.currentTarget as HTMLFormElement).get("note");
     try {
       await setNote(props.game.ended_at, String(note ?? ""));
-      setStatus("Saved.");
+      toast("Note saved.");
       props.onSaved();
     } catch (err) {
-      setStatus(`Could not save the note: ${String(err)}`);
+      toastFailure("Could not save the note.", err);
     }
   };
   return (
@@ -275,9 +271,6 @@ function NoteBox(props: { game: GameRecord; opponent: string; onSaved: () => voi
         <textarea name="note" rows="2" maxlength="280" value={props.game.note ?? ""} />
       </label>
       <button type="submit">Save note</button>
-      <span class="meta" role="status">
-        {status()}
-      </span>
     </form>
   );
 }

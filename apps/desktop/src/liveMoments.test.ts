@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { against, lines, timeline } from "./liveMoments";
+import { against, timeline } from "./liveMoments";
 import { liveView } from "./testing/fixtures";
 import type { LiveTrack, Objective } from "./types";
 
@@ -111,27 +111,5 @@ describe("against", () => {
       ),
     ).toEqual({ you: 10, usual: null, standing: "behind" });
     expect(against(track([], []))).toBeNull();
-  });
-});
-
-describe("lines", () => {
-  test("draws both numbers on one scale, time along and the number up from zero", () => {
-    const drawn = lines(
-      {
-        you: [
-          { at: 60, value: 5 },
-          { at: 120, value: 10 },
-        ],
-        usual: [
-          { at: 60, value: 4 },
-          { at: 120, value: 8 },
-        ],
-        standing: null,
-      },
-      100,
-      20,
-    );
-    expect(drawn).toEqual({ you: "50.0,10.0 100.0,0.0", usual: "50.0,12.0 100.0,4.0" });
-    expect(lines({ you: [], usual: [], standing: null }, 100, 20)).toEqual({ you: "", usual: "" });
   });
 });

@@ -1,8 +1,10 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championArt, fetchProfile } from "./api";
+import { fetchProfile } from "./api";
+import { championName } from "./catalog";
+import { ChampionIcon } from "./GameIcons";
 import { LaneMark } from "./icons";
 import { REGION_LABEL } from "./PlayerSearch";
-import { rankLabel } from "./profile";
+import { rankLabel, riotIdText } from "./profile";
 import type { Catalog, LivePlayer, Region } from "./types";
 
 interface Props {
@@ -14,8 +16,6 @@ interface Props {
   /** Opens a player's profile by Riot ID. */
   onOpenPlayer: (riotId: string) => void;
 }
-
-const riotIdText = (id: NonNullable<LivePlayer["riot_id"]>) => `${id.game_name}#${id.tag_line}`;
 
 /** Solo queue rank and recent record of one player, looked up by the name the loading screen shows. */
 function Standing(props: { riotId: string; region: Region }) {
@@ -41,7 +41,7 @@ function Standing(props: { riotId: string; region: Region }) {
 
 /** Both teams of the running game with each player's rank, from the loading screen on. */
 export function LiveGamePanel(props: Props) {
-  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+  const name = (slug: string) => championName(props.catalog, slug);
 
   const Team = (teamProps: { players: LivePlayer[]; label: string }) => (
     <ul class="team" aria-label={teamProps.label}>
@@ -50,7 +50,7 @@ export function LiveGamePanel(props: Props) {
           <li class={{ me: player.is_me }}>
             <LaneMark lane={player.position} />
             <button type="button" class="link pick" onClick={() => props.onOpen(player.champion)}>
-              <img src={championArt("tiles", player.champion, player.skin)} alt="" width="32" height="32" />
+              <ChampionIcon catalog={props.catalog} slug={player.champion} skin={player.skin} size={32} decorative />
               {name(player.champion)}
             </button>
             <Show when={player.riot_id} fallback={<span class="dim">Bot</span>}>

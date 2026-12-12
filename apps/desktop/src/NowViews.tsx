@@ -1,14 +1,17 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { championArt, championIcon, fetchGoals } from "./api";
+import { championArt, fetchGoals } from "./api";
 import { BuildPanel } from "./BuildPanel";
 import type { Rarity } from "./badges";
 import { ChampSelectPanel } from "./ChampSelectPanel";
+import { championById, championName } from "./catalog";
 import { underConstruction } from "./construction";
 import { DraftHelp } from "./DraftHelp";
 import { DuelButton } from "./DuelButton";
 import { followSelection, type Selection } from "./draft";
 import { GameClock } from "./Forecast";
+import { clock, perMinute } from "./format";
 import { GameBuild } from "./GameBuild";
+import { ChampionIcon } from "./GameIcons";
 import { GameHighlights } from "./GameReview";
 import { BadgeRuns, GameReview } from "./GamesPage";
 import { FocusGoal } from "./GoalCard";
@@ -17,7 +20,6 @@ import { LanePlan } from "./LanePlan";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { LiveBoard, LiveThirds } from "./LiveScreen";
 import { big, Teams } from "./MatchDetails";
-import { clock } from "./PacePanel";
 import { type Favourites, ownSkin } from "./skins";
 import type { TierRow } from "./tier";
 import type {
@@ -39,7 +41,7 @@ import type {
  * champion select left them. Without a champion select seen, the stage alone.
  */
 export function LoadingNow(props: { select: ChampSelect | null; catalog: Catalog; favourites: Favourites }) {
-  const champion = (id: number | null) => props.catalog.champions.find((c) => c.id === id);
+  const champion = (id: number | null) => championById(props.catalog, id);
   const me = () => props.select?.allies.find((p) => p.is_me);
   const mine = () => champion(me()?.champion ?? null);
   const picked = (players: ChampSelectPlayer[]) => players.flatMap((p) => champion(p.champion) ?? []);
@@ -51,7 +53,7 @@ export function LoadingNow(props: { select: ChampSelect | null; catalog: Catalog
           <For each={picked(team.players)}>
             {(c) => (
               <li class={{ me: c.id === mine()?.id }}>
-                <img src={championIcon(props.catalog.version, c.slug)} alt="" width="32" height="32" />
+                <ChampionIcon catalog={props.catalog} slug={c.slug} size={32} decorative />
                 <span class="name">{c.name}</span>
               </li>
             )}
@@ -118,8 +120,8 @@ export function DraftNow(props: {
   const me = () => props.select.allies.find((p) => p.is_me);
   /** The champion a ban just took from the player, until they select another. */
   const lost = createMemo<Selection>((before) => followSelection(before, props.select));
-  const banned = () => props.catalog.champions.find((c) => c.id === lost().banned);
-  const mine = () => (banned() ? undefined : props.catalog.champions.find((c) => c.id === (me()?.champion ?? null)));
+  const banned = () => championById(props.catalog, lost().banned);
+  const mine = () => (banned() ? undefined : championById(props.catalog, me()?.champion ?? null));
   /**
    * The build's roles in order: the lane the client assigned, then the player's own roles the
    * champion is played in, then its other roles.
@@ -209,7 +211,7 @@ export function GameNow(props: {
   onOpenPlayer: (riotId: string) => void;
 }) {
   const me = () => props.players.find((p) => p.is_me);
-  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+  const name = (slug: string) => championName(props.catalog, slug);
   /** The skin a champion of this game wears, as the game shows it. */
   const skin = (slug: string) => props.players.find((p) => p.champion === slug)?.skin ?? null;
   return (
@@ -297,8 +299,8 @@ export function AfterNow(props: {
   onOpenPlayer?: (riotId: string) => void;
   onOpenChampion?: (slug: string) => void;
 }) {
-  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
-  const perMinute = (cs: number) => (cs / Math.max(1, props.game.seconds / 60)).toFixed(1);
+  const name = (slug: string) => championName(props.catalog, slug);
+  const csPerMinute = (cs: number) => perMinute(cs, props.game.seconds);
   const result = () => (props.game.won === null ? "Game over" : props.game.won ? "Victory" : "Defeat");
   /** The player's own line on the scoreboard the game showed at its end. */
   const mine = () => props.game.teams?.flatMap((t) => t.players).find((p) => p.me) ?? null;
@@ -336,7 +338,7 @@ export function AfterNow(props: {
                 <>
                   <span class="third">
                     <b>CS/min</b>
-                    <span>{perMinute(props.game.cs.at(-1) ?? 0)}</span>
+                    <span>{csPerMinute(props.game.cs.at(-1) ?? 0)}</span>
                   </span>
                   <span class="third">
                     <b>Deaths</b>
@@ -356,7 +358,7 @@ export function AfterNow(props: {
                   <span class="third">
                     <b>CS</b>
                     <span>
-                      {line().cs} · {perMinute(line().cs)}/min
+                      {line().cs} · {csPerMinute(line().cs)}/min
                     </span>
                   </span>
                   <Show when={line().vision}>

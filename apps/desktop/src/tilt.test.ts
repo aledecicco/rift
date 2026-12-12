@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { wholePercent } from "./format";
 import { game } from "./testing/games";
 import { byDayPart, current, patterns, records, sessionForm, warnings } from "./tilt";
 import type { GameRecord } from "./types";
-import { whole } from "./verdict";
 
 const HALF_HOUR = 30 * 60_000;
 
@@ -187,7 +187,12 @@ describe("patterns", () => {
     // Twenty sessions of a win then three losses: ten in the evening, ten in the morning.
     const games = Array.from({ length: 20 }, (_, i) => session(20 - i, i < 10 ? 9 : 18, [true, false, false, false]));
     expect(
-      patterns(games.flat()).map((p) => [p.label, whole(p.rate), p.verdict, `${whole(p.other)} ${p.against}`]),
+      patterns(games.flat()).map((p) => [
+        p.label,
+        wholePercent(p.rate),
+        p.verdict,
+        `${wholePercent(p.other)} ${p.against}`,
+      ]),
     ).toEqual([
       ["First game of a session", "100%", "better", "0% otherwise"],
       ["After a loss", "0%", "worse", "50% otherwise"],
@@ -204,7 +209,12 @@ describe("patterns", () => {
       session(20 - i, i < 10 ? 9 : 18, i < 10 ? [true, true, false, false] : [true, false, false, false]),
     );
     expect(
-      patterns(games.flat()).map((p) => [p.label, whole(p.rate), p.verdict, `${whole(p.other)} ${p.against}`]),
+      patterns(games.flat()).map((p) => [
+        p.label,
+        wholePercent(p.rate),
+        p.verdict,
+        `${wholePercent(p.other)} ${p.against}`,
+      ]),
     ).toEqual([
       ["First game of a session", "100%", "better", "17% otherwise"],
       ["Game 3 and later", "0%", "worse", "75% otherwise"],

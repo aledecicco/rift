@@ -1,6 +1,8 @@
 import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
 import { fetchGoals, onGoals, setGoal } from "./api";
 import { describeGoal, GOAL_KINDS, type GoalKind, goalNumber, makeGoal, reached } from "./goals";
+import { failure } from "./States";
+import { tip } from "./Tooltip";
 import type { GoalResult, GoalSummary } from "./types";
 
 /** Results shown as dots, newest last. */
@@ -14,7 +16,7 @@ export function GoalCard() {
   const [n, setN] = createSignal(GOAL_KINDS[0]?.start ?? 0);
   const [error, setError] = createSignal<string | null>(null);
 
-  fetchGoals().then(setSummary, (e) => setError(String(e)));
+  fetchGoals().then(setSummary, (e) => setError(failure("Could not read your goal.", e)));
   const stop = onGoals(setSummary);
   onCleanup(() => void stop.then((unlisten) => unlisten()));
 
@@ -34,7 +36,7 @@ export function GoalCard() {
         setEditing(false);
         setError(null);
       },
-      (e) => setError(String(e)),
+      (e) => setError(failure("Could not save the goal.", e)),
     );
 
   return (
@@ -124,7 +126,7 @@ function GoalResults(props: { results: GoalResult[] }) {
           {(result) => (
             <li
               class={["result-dot", result.met ? "met" : "missed"]}
-              title={`${describeGoal(result.goal)}: ${result.value}`}
+              ref={tip(() => `${describeGoal(result.goal)}: ${result.value}`)}
             >
               {result.met ? "Met" : "Missed"}
             </li>

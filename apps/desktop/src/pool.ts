@@ -1,4 +1,6 @@
-import { percent, ROLE_LABEL, winInterval } from "./tier";
+import { championById } from "./catalog";
+import { percent } from "./format";
+import { ROLE_LABEL, winInterval } from "./tier";
 import type { Catalog, ChampionSummary, GameRecord, Role, StatsSnapshot } from "./types";
 
 /** Games in the main role before the doctor says anything. */
@@ -111,7 +113,7 @@ function suggest(
         (r) => r.role === role && r.games >= SUGGEST_GAMES && !inPool.has(r.champion) && banRate(r.champion) < BAN_RATE,
       )
       .flatMap((r) => {
-        const c = catalog.champions.find((x) => x.id === r.champion);
+        const c = championById(catalog, r.champion);
         if (!c || (sameClass && !c.tags.includes(kind)) || (oneDamageType && magical(c) === magical(main))) return [];
         return [{ c, row: r, low: winInterval(r.wins, r.games)[0], sameClass }];
       })

@@ -1,12 +1,13 @@
 import type { JSX } from "@solidjs/web";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { fetchSettings, itemIcon, onOverlay, onOverlayHeld, onSettings } from "./api";
+import { fetchSettings, onOverlay, onOverlayHeld, onSettings } from "./api";
 import { maxOrder } from "./BuildPanel";
 import { FULL_CLEAR, preciseClock } from "./clear";
+import { clock, whole } from "./format";
+import { ItemIcon } from "./GameIcons";
 import { progressParts, STATE_LABEL } from "./goals";
 import { Icon } from "./icons";
-import { clock } from "./PacePanel";
 import { causes } from "./review";
 import { DEFAULT_PREFS, REST_OPACITY } from "./settings";
 import type { GoalProgress, Overlay as OverlayData } from "./types";
@@ -165,7 +166,7 @@ function Death(props: { o: OverlayData }) {
                   </Show>
                   <Show when={found().has("unspent")}>
                     <Line class="unspent" label="Unspent">
-                      <b>{gold(death().unspent_gold)}</b> <span class="dim">gold</span>
+                      <b>{whole(death().unspent_gold)}</b> <span class="dim">gold</span>
                     </Line>
                   </Show>
                 </>
@@ -301,7 +302,7 @@ function Spikes(props: { o: OverlayData }) {
           </Line>
           {spike.kind === "item" ? (
             <Line class="spike-what" label="Finished">
-              <img src={itemIcon(props.o.version, spike.item.id)} alt="" width="20" height="20" />
+              <ItemIcon item={spike.item} version={props.o.version} size={20} decorative tip={false} />
               <b>{spike.item.name}</b>
             </Line>
           ) : (
@@ -338,7 +339,7 @@ function Build(props: { o: OverlayData }) {
             <Show when={props.o.items.find((i) => !i.owned)}>
               {(entry) => (
                 <Line class="next-item" label="Next item">
-                  <img src={itemIcon(props.o.version, entry().item.id)} alt="" width="24" height="24" />
+                  <ItemIcon item={entry().item} version={props.o.version} size={24} decorative tip={false} />
                   <b>{entry().item.name}</b>
                 </Line>
               )}
@@ -346,7 +347,7 @@ function Build(props: { o: OverlayData }) {
             <Line class={next().gold ? "gold" : "gold ready"} label="Gold">
               {next().gold ? (
                 <>
-                  <b>{gold(next().gold)}</b> <span class="dim">to go</span>
+                  <b>{whole(next().gold)}</b> <span class="dim">to go</span>
                 </>
               ) : (
                 <b>In hand</b>
@@ -356,9 +357,9 @@ function Build(props: { o: OverlayData }) {
               <ol class="parts" aria-label="Its parts">
                 <For each={next().parts}>
                   {(part) => (
-                    <li class={{ held: part.price === null, affordable: part.affordable }} title={part.item.name}>
-                      <img src={itemIcon(props.o.version, part.item.id)} alt={part.item.name} width="20" height="20" />
-                      <Show when={part.price}>{(price) => <b>{gold(price())}</b>}</Show>
+                    <li class={{ held: part.price === null, affordable: part.affordable }}>
+                      <ItemIcon item={part.item} version={props.o.version} size={20} />
+                      <Show when={part.price}>{(price) => <b>{whole(price())}</b>}</Show>
                     </li>
                   )}
                 </For>
@@ -370,8 +371,8 @@ function Build(props: { o: OverlayData }) {
       <ol class="path" aria-label="Build path">
         <For each={props.o.items}>
           {(entry) => (
-            <li class={{ owned: entry.owned, next: entry.item.id === nextItem() }} title={entry.item.name}>
-              <img src={itemIcon(props.o.version, entry.item.id)} alt={entry.item.name} width="28" height="28" />
+            <li class={{ owned: entry.owned, next: entry.item.id === nextItem() }}>
+              <ItemIcon item={entry.item} version={props.o.version} size={28} />
             </li>
           )}
         </For>
@@ -379,8 +380,6 @@ function Build(props: { o: OverlayData }) {
     </>
   );
 }
-
-const gold = (n: number) => n.toLocaleString("en-US");
 
 /** Focus goals about deaths, which the death recap keeps. */
 const DEATH_GOALS = new Set<GoalProgress["goal"]["kind"] | undefined>(["deaths", "deaths_before_ten"]);

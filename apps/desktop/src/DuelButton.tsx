@@ -1,6 +1,9 @@
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { duelChallenge, fetchDuelRunes, fetchDuelTarget } from "./api";
+import { championById } from "./catalog";
 import { composeTerms, RULES, recordText } from "./duels";
+import { toast, toastFailure } from "./Toast";
+import { tip } from "./Tooltip";
 import type { Catalog, ChampionId, DuelRule, DuelTarget } from "./types";
 
 type Champions = "free" | "played" | "mirror";
@@ -28,7 +31,7 @@ function Composer(props: { target: DuelTarget; catalog: Catalog }) {
   const [runes, setRunes] = createSignal(false);
   const [status, setStatus] = createSignal("");
   const [sending, setSending] = createSignal(false);
-  const name = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id)?.name ?? `#${id}`;
+  const name = (id: ChampionId) => championById(props.catalog, id)?.name ?? `#${id}`;
   const them = () => props.target.player.name;
   const choices = (): { value: Champions; label: string }[] => [
     { value: "free", label: "Any champion" },
@@ -45,11 +48,11 @@ function Composer(props: { target: DuelTarget; catalog: Catalog }) {
       } else {
         const picks = { mine: props.target.mine, theirs: props.target.champion };
         await duelChallenge(props.target.player.puuid, composeTerms(rule(), champions(), picks, page));
-        setStatus("Challenge sent.");
+        toast("Challenge sent.");
         setOpen(false);
       }
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
+      toastFailure("Could not send the challenge.", e);
     }
     setSending(false);
   };
@@ -80,7 +83,7 @@ function Composer(props: { target: DuelTarget; catalog: Catalog }) {
                 <button
                   type="button"
                   aria-pressed={rule() === r.rule ? "true" : "false"}
-                  title={r.told}
+                  ref={tip(() => r.told)}
                   onClick={() => setRule(r.rule)}
                 >
                   {r.label}

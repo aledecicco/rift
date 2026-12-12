@@ -1,3 +1,4 @@
+import { mean } from "./math";
 import type { GameRecord, Role } from "./types";
 
 /** Games averaged together, so one great or awful game does not bend the curve. */
@@ -20,8 +21,6 @@ export interface Curve {
   rolling: number[];
   progress: Progress;
 }
-
-const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /** When a champion clicked: the game from which the player's farm stayed near where it settled. */
 export function progressOf(csAtTen: number[]): Progress {

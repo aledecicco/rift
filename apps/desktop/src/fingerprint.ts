@@ -1,3 +1,4 @@
+import { mean as average } from "./math";
 import type { PlayerTimeline } from "./types";
 import { before } from "./wins";
 
@@ -16,7 +17,8 @@ export interface Axis {
   read: (games: PlayerTimeline[]) => number;
 }
 
-const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+/** The mean, 0 of no games. */
+const mean = (xs: number[]) => (xs.length ? average(xs) : 0);
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const long = (games: PlayerTimeline[]) => games.filter((t) => t.duration >= 15 * 60);
 

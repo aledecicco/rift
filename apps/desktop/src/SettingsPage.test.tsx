@@ -80,7 +80,7 @@ test("puts the overlay's widgets back, and says when it could not", async () => 
   const { user } = page(reset);
   await user.click(screen.getByRole("button", { name: "Reset positions" }));
   expect(reset).toHaveBeenCalledOnce();
-  expect((await screen.findByRole("status")).textContent).toBe("Positions reset.");
+  expect(await screen.findByText("Positions reset.")).toBeTruthy();
 
   reset.mockImplementation(() => {
     throw new Error("no window");

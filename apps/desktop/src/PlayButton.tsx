@@ -3,6 +3,8 @@ import { acceptMatch, declineMatch, play, queuePhase, stopQueue } from "./api";
 import { Icon, LaneIcon } from "./icons";
 import { readOwn, writeOwn } from "./own";
 import { mainRoles } from "./pool";
+import { failure } from "./States";
+import { tip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
 import { type Form, sessionForm, WORSE_FORMS } from "./tilt";
 import { type GameRecord, type QueuePhase, ROLES, type Role } from "./types";
@@ -81,7 +83,7 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
         setPhase(await play(roles()));
       }
     } catch (e) {
-      setError(`${phase() === "ready_check" ? "Could not accept" : "Could not queue"}: ${String(e)}`);
+      setError(failure(`${phase() === "ready_check" ? "Could not accept" : "Could not queue"}.`, e));
     }
   };
   const label = () => {
@@ -106,7 +108,7 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
     setError("");
     declineMatch().then(
       () => setPhase("searching"),
-      (e) => setError(`Could not decline: ${String(e)}`),
+      (e) => setError(failure("Could not decline.", e)),
     );
   };
 
@@ -141,7 +143,7 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
                     <button
                       type="button"
                       aria-label={ROLE_LABEL[r]}
-                      title={ROLE_LABEL[r]}
+                      ref={tip(() => ROLE_LABEL[r])}
                       aria-pressed={roles()[i] === r ? "true" : "false"}
                       onClick={() => pick(i, r)}
                     >

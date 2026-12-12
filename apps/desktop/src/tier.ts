@@ -1,19 +1,8 @@
+import type { Sort } from "./sort";
 import type { Catalog, ChampionSummary, Role, StatsSnapshot } from "./types";
 
 /** A column the tier list sorts by. `tier` ranks by `winLow`, which is what places a tier. */
 export type SortKey = "tier" | "winRate" | "pickRate" | "banRate";
-
-/** The direction is named as `aria-sort` names it, so a header can carry it as is. */
-export interface Sort {
-  key: SortKey;
-  direction: "descending" | "ascending";
-}
-
-/** A header click: a new column sorts high to low first, the active one flips. */
-export const nextSort = (current: Sort, key: SortKey): Sort =>
-  current.key === key
-    ? { key, direction: current.direction === "descending" ? "ascending" : "descending" }
-    : { key, direction: "descending" };
 
 export type Tier = "S" | "A" | "B" | "C" | "D";
 
@@ -69,7 +58,6 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
-export const percent = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 export function tierRows(catalog: Catalog, snapshot: StatsSnapshot): TierRow[] {
   const byId = new Map(catalog.champions.map((c) => [c.id, c]));
@@ -97,7 +85,7 @@ export function tierRows(catalog: Catalog, snapshot: StatsSnapshot): TierRow[] {
 export interface RowFilter {
   role: Role | null;
   query: string;
-  sort: Sort;
+  sort: Sort<SortKey>;
 }
 
 /** Keeps rows matching the role and name query, ordered by the sort. */

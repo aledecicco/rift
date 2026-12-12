@@ -1,7 +1,8 @@
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
+import { wholePercent } from "./format";
 import { Icon, type IconName } from "./icons";
-import { type Verdict, whole } from "./verdict";
+import type { Verdict } from "./verdict";
 
 /** Each call as a word, with an arrow when it goes one way: colour is never the only signal. */
 const CALL: Record<Verdict, { word: string; icon: IconName | null }> = {
@@ -39,11 +40,11 @@ export function VerdictTile(props: {
     <li class={["verdict-tile", props.verdict]}>
       <span class="tile-label">{props.label}</span>
       <span class="tile-hero">
-        <strong>{whole(props.rate)}</strong>
+        <strong>{wholePercent(props.rate)}</strong>
         <Call verdict={props.verdict} />
       </span>
       <span class="tile-label">
-        {whole(props.other)} {props.against}
+        {wholePercent(props.other)} {props.against}
       </span>
       <Show when={props.advice}>
         <p>{props.advice}</p>

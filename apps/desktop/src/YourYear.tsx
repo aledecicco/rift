@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { preciseClock } from "./clear";
-import { percent } from "./tier";
+import { percent } from "./format";
 import type { GameRecord } from "./types";
 import { wrapped } from "./wrapped";
 

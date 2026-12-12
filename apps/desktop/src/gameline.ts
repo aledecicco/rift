@@ -1,3 +1,4 @@
+import { championById } from "./catalog";
 import type {
   Badge,
   Catalog,
@@ -72,7 +73,7 @@ export interface Own {
 export const matchOf = (r: GameRecord, region = r.player?.region): GameLine["match"] =>
   r.game_id !== null && region ? { region, id: `${region}_${r.game_id}` } : null;
 
-const slugOf = (catalog: Catalog, id: number) => catalog.champions.find((c) => c.id === id)?.slug ?? null;
+const slugOf = (catalog: Catalog, id: number) => championById(catalog, id)?.slug ?? null;
 
 /** A game from a profile's history. */
 export function matchLine(m: MatchView, region: Region, catalog: Catalog): GameLine {

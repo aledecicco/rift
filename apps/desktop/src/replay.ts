@@ -1,5 +1,6 @@
 import { watchMoment } from "./api";
-import { clock } from "./PacePanel";
+import { clock } from "./format";
+import { failure } from "./States";
 import type { ReplayStep } from "./types";
 
 export const UNAVAILABLE = "Replay not available for this game";
@@ -20,6 +21,6 @@ export async function watchFrom(gameId: number, at: number, show: (text: string)
     const opened = await watchMoment(gameId, at, (step) => show(stepText(step)));
     show(opened === "watching" ? `Playing from ${clock(Math.max(0, at - LEAD))}` : UNAVAILABLE);
   } catch (e) {
-    show(`Could not jump: ${String(e)}`);
+    show(failure("Could not jump.", e));
   }
 }

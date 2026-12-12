@@ -1,6 +1,10 @@
 import { createMemo, Errored, For, Loading } from "solid-js";
-import { fetchBuild, runeIcon } from "./api";
+import { fetchBuild } from "./api";
 import { maxOrder } from "./BuildPanel";
+import { whole } from "./format";
+import { RuneIcon } from "./GameIcons";
+import { Skeleton } from "./States";
+import { runeTip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
 import type { RankFilter, Role, Rune, WornRunes } from "./types";
 
@@ -16,11 +20,11 @@ export function GameBuild(props: { slug: string; position: Role; rank: RankFilte
   return (
     <section class="game-build" aria-label="Build">
       <Errored fallback={<p class="meta">No build for this champion in this role.</p>}>
-        <Loading fallback={<p class="meta">Loading build…</p>}>
+        <Loading fallback={<Skeleton label="Loading build…" rows={2} height={36} />}>
           <header class="build-head">
             <h3>Build</h3>
             <span class="meta">
-              {ROLE_LABEL[props.position]} · {build().games.toLocaleString()} games
+              {ROLE_LABEL[props.position]} · {whole(build().games)} games
             </span>
           </header>
           <dl class="build-rows">
@@ -31,8 +35,10 @@ export function GameBuild(props: { slug: string; position: Role; rank: RankFilte
               <For each={runes().primary.runes.slice(0, 1)}>
                 {(keystone) => (
                   <>
-                    <img src={runeIcon(keystone.icon)} alt="" width="32" height="32" />
-                    <span class="keystone">{keystone.name}</span>
+                    <RuneIcon rune={keystone} size={32} decorative />
+                    <span class="keystone" ref={runeTip(keystone)}>
+                      {keystone.name}
+                    </span>
                   </>
                 )}
               </For>
@@ -50,11 +56,5 @@ export function GameBuild(props: { slug: string; position: Role; rank: RankFilte
 }
 
 function Runes(props: { runes: Rune[]; size: number }) {
-  return (
-    <For each={props.runes}>
-      {(rune) => (
-        <img src={runeIcon(rune.icon)} alt={rune.name} title={rune.name} width={props.size} height={props.size} />
-      )}
-    </For>
-  );
+  return <For each={props.runes}>{(rune) => <RuneIcon rune={rune} size={props.size} />}</For>;
 }

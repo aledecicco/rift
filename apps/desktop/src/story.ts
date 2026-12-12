@@ -1,4 +1,5 @@
-import { clock } from "./PacePanel";
+import { clock, whole } from "./format";
+import { median } from "./math";
 import type { PlayerTimeline } from "./types";
 
 /** Minutes a turning point is measured over. */
@@ -132,12 +133,6 @@ function lane(t: PlayerTimeline): Lane | null {
   };
 }
 
-const middle = (values: number[]) => {
-  const sorted = values.toSorted((a, b) => a - b);
-  const half = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? (sorted[half] ?? 0) : ((sorted[half - 1] ?? 0) + (sorted[half] ?? 0)) / 2;
-};
-
 function usual(t: PlayerTimeline, others: PlayerTimeline[]): Usual[] {
   const same = others.filter((o) => o.champion === t.champion && o.match_id !== t.match_id);
   const deaths = (g: PlayerTimeline) => g.events.filter((e) => e.kind === "death").length;
@@ -150,7 +145,7 @@ function usual(t: PlayerTimeline, others: PlayerTimeline[]): Usual[] {
   return rows.flatMap(({ label, more, of }) => {
     const yours = of(t);
     const theirs = same.flatMap((g) => of(g) ?? []);
-    return yours === undefined || theirs.length < USUAL_GAMES ? [] : [{ label, yours, usual: middle(theirs), more }];
+    return yours === undefined || theirs.length < USUAL_GAMES ? [] : [{ label, yours, usual: median(theirs), more }];
   });
 }
 
@@ -177,7 +172,7 @@ export function story(t: PlayerTimeline, others: PlayerTimeline[]): Story {
   };
 }
 
-const gold = (n: number) => Math.abs(Math.round(n)).toLocaleString("en-US");
+const gold = (n: number) => whole(Math.abs(Math.round(n)));
 const times = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
 /** The top line: the game in one sentence, from its largest lead or deficit and its result. */

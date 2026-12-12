@@ -1,8 +1,11 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { fetchBenchmark, fetchGames } from "./api";
+import { clock, percent } from "./format";
 import { Icon } from "./icons";
 import { LENGTH_EDGES, MIN_LENGTH_GAMES, phaseLabel } from "./lengths";
-import { percent, ROLE_LABEL } from "./tier";
+import { median } from "./math";
+import { failed } from "./States";
+import { ROLE_LABEL } from "./tier";
 import type { Benchmark, GameRecord, LengthStats, Pace, RankFilter, Role } from "./types";
 
 /** CS a minute is read over the first 20 minutes, before games start to end. */
@@ -10,17 +13,6 @@ const CS_MINUTES = 20;
 /** Your CS a minute comes from your latest games on the champion in the role. */
 export const RECENT_GAMES = 10;
 const ITEMS = ["First item", "Second item", "Third item"];
-
-export const clock = (seconds: number) => {
-  const s = Math.round(seconds);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
-
-const median = (values: number[]) => {
-  const sorted = values.toSorted((a, b) => a - b);
-  const half = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? (sorted[half] as number) : ((sorted[half - 1] as number) + (sorted[half] as number)) / 2;
-};
 
 /** CS a minute: yours, the usual for the champion and role, and where yours stands. */
 interface Farm {
@@ -73,7 +65,7 @@ export function PacePanel(props: { slug: string; lane: Role; rank: RankFilter; l
   };
   const cs = () => farm(mine(), benchmark());
   return (
-    <Errored fallback={(err) => <p class="error">Could not load the pace: {String(err())}</p>}>
+    <Errored fallback={failed("Could not load the pace.")}>
       <Loading>
         <Show when={wins().length > 0 || items().length > 0 || record() || cs()}>
           <section class="pace-panel" aria-label="Pace">

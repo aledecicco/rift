@@ -446,11 +446,11 @@ One bar per champion and role, 48px tall, 2px apart, Saira 17px. Columns: a Dim 
 Five keys in a five-across grid, 4px apart, one tab each (P, Q, W, E, R) in a `tablist`: a 48px ability icon beside a 30px key letter over a 13px Dim ability name. The picked key flips to Paper. Under it, one Bar panel (the `tabpanel`): Riot's own clip of the picked ability in a 16:9 window up to 400px wide on a Ground backing, a muted loop that plays only for the picked key, all five loaded with the page so a pick starts on its first frame with no wait (its still under reduced motion, the 88px icon where Riot has no clip), then the heading as a Paper letter block beside the name at 30px, Cooldown, Cost and Range as lower thirds whose value block is Raise with per-rank steps split by 1px Bar rules and a Dim unit, and the description in Segoe.
 
 ### Build Tabs
-The champion's builds as a `tablist` over the picked one: the main build first, then up to three alternatives that differ in keystone or first legendary, auto-filled at 280px and 4px apart. Each tab is a 36px keystone, the four core items at 26px in buying order, and the win rate at 24px bold over its games in Dim 12px caps; the main one carries a MAIN chip in Paper. The picked tab flips to Paper and its chip to Ground. The runes, spells, items and skill order below, and the imports, are the picked build's. Win rates stay Paper: a tab is a choice, not a verdict.
+The champion's builds as a `tablist` over the picked one: the main build first, then up to three alternatives that differ in keystone or first legendary, auto-filled at 300px and 4px apart. Each tab is a 36px keystone, the four core items at 26px in buying order, and the win rate at 24px bold over its games in Dim 12px caps; the main one carries a MAIN chip in Paper. The picked tab flips to Paper and its chip to Ground. The runes, spells, items and skill order below, and the imports, are the picked build's. Win rates stay Paper: a tab is a choice, not a verdict.
 
 ### Build Body
-The picked build under its tabs, read as a rundown in two parts, what is set before the game (RUNES, SPELLS) then what is bought and levelled in it (START, CORE, SKILLS): stacked in champion select's narrow column, side by side with a 32px gutter from 760px of body width, as on the champion page. One row per part under a 1px Line rule, labelled in a fixed 56px column of Dim 13px Saira caps (RUNES, SPELLS, START, CORE, SKILLS) set on the middle of the row's first line. Each kind of icon holds one size.
-- **Runes:** a tree per style. Each heads its runes with its 20px style icon and 15px bold caps name; the secondary carries a SECONDARY tag in a Line outline. The keystone leads the primary tree at 48px with a 20px bold name on a Raise block; the other runes follow at 28px with 15px caps names, centred in their tree's icon column so every name lines up; the shards are smallest, 20px with 13px names under a Dim SHARDS. The two trees sit side by side with the shards under the secondary, and take three columns from 1280px of body width.
+The picked build under its tabs, in two parts: what is set before the game (RUNES, SPELLS), then what is bought and levelled in it (START, CORE, SKILLS). Each section sits under its own label in Dim 13px Saira caps, 8px above it, sections 20px apart. Stacked in champion select's narrow column; from 760px of body width the parts sit side by side under one 1px Line rule, 24px either side of a 1px Line rule between them. Each kind of icon holds one size.
+- **Runes:** a tree per style. Each heads its runes with its 20px style icon and 15px bold caps name. The keystone leads the primary tree at 48px with a 20px bold name on a Raise block; the other runes follow at 28px with 15px caps names, centred in their tree's icon column so every name lines up; the shards are smallest, 20px with 13px names under a Dim SHARDS. The two trees sit side by side with the shards under the secondary, and take three columns from 1280px of body width.
 - **Spells and starting items:** Raise tiles 4px apart, a 32px icon inset 4px beside a 15px bold caps name.
 - **Core items:** the buying path, left to right: 40px icons over 12px caps names, a Ground step number (1 to 4) on each icon's top corner and a Dim arrow between.
 - **Skills:** MAX in Dim beside the max order at 18px bold, then the eighteen levels across, 2px apart on Raise, a rank taken at a level filled Ally Blue with the level on it.
@@ -497,8 +497,15 @@ A Bar panel in the live screen under Items. An h3, one Dim line naming the enemy
 ### How the Game Went
 In the game review, above the one thing. An h4, one 16px sentence in Paper, then the moments in the order the game went, drawn as the deaths list draws its rows: Raise rows 2px apart, the time in 16px bold display type with tabular figures, one bold line, one Dim line of what happened, and "Watch from" as a link on its own line. Each row has a 3px left rule: blue where the player's team gained or the lane was ahead, rose where it lost or was behind, Line when even; the words say the same, so the rule is never the only signal. Under the moments, a three-column table as the clock draws its own (12px display caps heads in Dim, 1px Line rules): the number, this game, the player's usual on the champion, the better of the two in Paper and bold. The section is absent, not empty, when Riot's record of the game is not there.
 
-### Crit's Calls
-On the patch page above the changes. An h3, then a six-column table as the clock draws its own (12px display caps heads in Dim, 1px Line rules, tabular figures): the champion as a 28px icon, name and Dim lane; its win rate on the patch before in Dim; the call in Paper bold ("51.4% (+1.2)", or Up, Down, Either way); the patch's own win rate with its games in Dim, or a dash; the patch's win rate day by day as a 96 by 24 line in Paper at 1.5px, over the called win rate as a dashed 1px Paper line and the win rate before as a 1px Line rule, or a dash with fewer than two days; and how far the call was off as a signed number in Paper bold, or "As called" / "Not as called" in words. No colour marks a call as right or wrong. Under the table, one Dim line an earlier patch with the two counts in Paper. The section is absent without the stats server.
+### Crit's Predictions
+On the patch page above the changes. An h3, one Dim sentence saying what the table compares (and, once predictions carry a size, how close they usually land), then one 48px Bar row per changed champion, 2px apart, under 12px Dim caps heads, 17px Saira with tabular figures:
+- **Champion:** a 32px icon, the name and a Dim lane; it opens the champion.
+- **On the patch before:** the win rate in Dim.
+- **Predicted:** a chip for the way it goes (UP 0.5 on Ally Blue, DOWN 0.7 on Signal Rose, EITHER WAY in a Line outline; no number until predictions have a size), then the predicted win rate in Paper bold.
+- **On the patch:** the win rate in Paper bold with its games in Dim 13px Segoe, or "No games yet".
+- **Day by day:** a 120 by 28 line chart in Paper at 1.5px over the predicted win rate as a dashed line and the win rate before as a Line rule; the pointer reads a day. A dash with fewer than two days.
+- **Result:** AS PREDICTED in Paper or NOT AS PREDICTED in Signal Rose, by whether the win rate went the predicted way, or TOO CLOSE TO TELL in Dim when it moved less than chance and the patch's own drift would move it; then how far it is from the predicted one in Dim ("0.2 off"). Words, never colour alone.
+Under the rows, one line a past patch: "11 of 14 clear moves on 16.23 went the way Crit said."
 
 ### Earlier Patches
 A list of 44px Bar heads 4px apart, each the patch in Saira 17px caps with a chevron; an open head steps to Raise and its notes sit under it on the ground, lined up with the current patch's notes, 16px above the next head.
@@ -520,6 +527,31 @@ A challenge is the one thing in Crit that takes the whole window: a scrim over t
 - **Tier badge:** 24 by 22px Saira letter (a 32px square with a 19px letter in the standings). S solid blue, A blue outline, B Raise, C rose outline, D solid rose; an unsure tier goes Dim.
 - **Patch chip:** Raise with a portrait and an up or down arrow, Ally Blue Ink for a buff, Rose for a nerf.
 - **Mock badge:** Mock Amber, Ground Saira 13px caps.
+
+### Tooltips
+One panel for every hover, and the only one: nothing carries a native `title`. Raise fill in a 1px Line Hover frame, square, 8px by 10px padding, at most 320px wide, no shadow. It sits 4px under what it describes, centred on it, goes above when there is no room below, and stays 8px inside the window. It shows after the pointer rests 150ms, at once when moving on from another tooltip within 400ms, and on keyboard focus; it leaves with the pointer or the focus, on Escape, a press or a scroll. It fades in over 120ms, not under reduced motion, and never takes the pointer.
+- **Text:** a plain fact (Victory for a W, Champion level, a column's full name) is one line of 13px Segoe.
+- **Card:** a head of the name in 17px bold Saira caps with a Dim 14px fact on the right (an item's price), then 13px Segoe sentences, 6px apart. Runes and badges are a name over one sentence. A shard's sentence is what it gives (+10% Attack Speed).
+- **Item card:** 280px wide so it holds its shape while the store's text arrives under the name. The purpose in Dim, then the stats in 15px Saira caps, Dim, each number in Paper right-aligned in its own 5ch column, then each passive under a 1px Line rule: its name in 14px bold Saira caps, a Dim 12px ACTIVE beside one the player triggers, and its sentence in Segoe.
+- **Champion and spell cards:** a champion's portrait says its name; a summoner spell's icon is a card of its name, its cooldown in Dim on the right, and what it does. Every item, champion, rune and spell picture is drawn by one icon component, so each carries its tooltip wherever it appears. A picture that fails to load leaves a Bar square of its size.
+
+### Loading, Failed and Empty
+Every region that waits on data uses the same three states.
+- **Loading:** Bar blocks 2px apart, sized to the rows about to replace them (a lineup is two 332px blocks, a build six 64px rows), so the page holds its shape when the data lands. Each block breathes between Bar and Raise over 900ms, alternate blocks 120ms behind; reduced motion holds them still. What is loading is named for a screen reader only.
+- **Failed:** one plain sentence in Signal Rose that says what did not load, and a Try again button beside it where trying again can help. Never the error's own text: the reason goes to the log.
+- **Empty:** a 17px bold Saira caps line in Dim saying what is missing, then one Segoe sentence, at most 72ch, on what fills it (play a game, add a friend). General, not a walkthrough.
+
+### Toast
+How an action the player took went, when the result would otherwise appear nowhere: a lower third at the foot of the window, centred, 20px up. A white DONE label, or a Signal Rose FAILED label, beside a sentence in Paper on Raise in a 1px Line Hover frame. It rises 150ms, stays five seconds, at most three stack 4px apart, and it never takes the pointer. Progress stays inline beside its button; only the result is a toast.
+
+### Tabs
+One component for every row where one thing is picked and a panel changes: the boards, a champion's builds, the ability kit. Each keeps its own look; the behaviour is shared. A click or Left and Right pick, wrapping at the ends, Home and End jump, and Tab leaves the row from the selected tab.
+
+### Sortable Columns
+A number column's header is a button: the first press sorts high to low, the next low to high. The active header is Paper with a 14px arrow showing the direction; the others show a half-strength arrow on hover. The tier list is always sorted; a game's two lineups sort together by one column, and a third press puts them back in lane order. K / D / A sorts by kills and assists per death. Rows without the number go last.
+
+### Line Charts
+One component draws every small line: a call's day by day, the live screen's pace, a champion's CS curve. Lines share one scale; rules (the call, the patch before) are drawn under them. The pointer reads the first line: a 1px Dim vertical rule marks the nearest point and a tooltip says it (Day 3 · 49.7%, or 12:00 · 96 · expected 88).
 
 ### Inputs / Fields
 - **Style:** Raise fill (Ground inside the score bug and for notes), 1px Line, 2px corner, 34px tall.

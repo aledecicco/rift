@@ -1,8 +1,9 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { resetOverlay } from "./api";
 import { WIDGETS } from "./Overlay";
 import { riotIdText } from "./profile";
+import { toast, toastFailure } from "./Toast";
 import { titleCase } from "./tier";
 import { type Me, type OverlayRest, type Prefs, RANKS } from "./types";
 
@@ -46,11 +47,10 @@ export function SettingsPage(props: {
   onChange: (next: Prefs) => void;
 }) {
   const set = <K extends keyof Prefs>(key: K, value: Prefs[K]) => props.onChange({ ...props.prefs, [key]: value });
-  const [reset, setReset] = createSignal<"done" | "failed" | null>(null);
   const putBack = () =>
     void resetOverlay().then(
-      () => setReset("done"),
-      () => setReset("failed"),
+      () => toast("Positions reset."),
+      (e) => toastFailure("Could not reset positions.", e),
     );
   const widgets = [
     {
@@ -116,13 +116,6 @@ export function SettingsPage(props: {
         </Setting>
         <Setting label="Positions" hint="Hold Tab in game to drag a widget.">
           <span class="setting-action">
-            <Show when={reset()}>
-              {(r) => (
-                <span class={r() === "done" ? "dim" : "error"} role="status">
-                  {r() === "done" ? "Positions reset." : "Could not reset positions."}
-                </span>
-              )}
-            </Show>
             <button type="button" onClick={putBack}>
               Reset positions
             </button>

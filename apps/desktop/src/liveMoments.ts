@@ -128,15 +128,3 @@ export function against(track: LiveTrack): Against | null {
   const usual = track.usual.at(-1);
   return { you: now.value, usual: usual?.at === now.at ? usual.value : null, standing: track.standing };
 }
-
-/**
- * Both lines of a track as SVG polyline points in a `width` by `height` box, time along and the
- * number up from zero, both on one scale so they compare.
- */
-export function lines(track: LiveTrack, width: number, height: number): { you: string; usual: string } {
-  const end = Math.max(1, track.you.at(-1)?.at ?? 1);
-  const top = Math.max(1, ...track.you.map((p) => p.value), ...track.usual.map((p) => p.value));
-  const points = (line: LiveTrack["you"]) =>
-    line.map((p) => `${((p.at / end) * width).toFixed(1)},${(height - (p.value / top) * height).toFixed(1)}`).join(" ");
-  return { you: points(track.you), usual: points(track.usual) };
-}

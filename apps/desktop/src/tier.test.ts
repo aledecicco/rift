@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { nextSort, percent, type Sort, sortRows, tierOf, tierRows, titleCase, winInterval } from "./tier";
+import { percent } from "./format";
+import { nextSort, type Sort } from "./sort";
+import type { SortKey } from "./tier";
+import { sortRows, tierOf, tierRows, titleCase, winInterval } from "./tier";
 import type { Catalog, StatsSnapshot } from "./types";
 
 const catalog: Catalog = {
@@ -25,7 +28,7 @@ const catalog: Catalog = {
   ],
 };
 
-const TIER_FIRST: Sort = { key: "tier", direction: "descending" };
+const TIER_FIRST: Sort<SortKey> = { key: "tier", direction: "descending" };
 
 const snapshot: StatsSnapshot = {
   patch: "16.23",
@@ -101,7 +104,7 @@ describe("honest win rates", () => {
 
 describe("sortRows", () => {
   const rows = tierRows(catalog, snapshot);
-  const by = (sort: Sort) => sortRows(rows, { role: null, query: "", sort });
+  const by = (sort: Sort<SortKey>) => sortRows(rows, { role: null, query: "", sort });
 
   test("sorts high to low, or low to high, by the chosen column", () => {
     expect(by({ key: "winRate", direction: "descending" }).map((r) => [r.champion.name, r.role])).toEqual([

@@ -1,8 +1,11 @@
 import { For, Show } from "solid-js";
-import { championIcon } from "./api";
-import { type Curve, curves, type Progress, typicalClick } from "./curves";
+import { championName } from "./catalog";
+import { type Curve, curves, type Progress, typicalClick, WINDOW } from "./curves";
+import { percent, whole } from "./format";
+import { ChampionIcon } from "./GameIcons";
+import { LineChart } from "./LineChart";
 import { poolDoctor } from "./pool";
-import { percent, ROLE_LABEL } from "./tier";
+import { ROLE_LABEL } from "./tier";
 import type { Catalog, GameRecord, StatsSnapshot } from "./types";
 
 /** Where a champion's curve stands; nothing before it has one. */
@@ -21,15 +24,17 @@ function progressText(p: Progress): string | null {
 
 /** CS at 10 over the player's games on a champion, from zero, as a small line. Needs two values. */
 function Sparkline(props: { values: number[] }) {
-  const points = () => {
-    const top = Math.max(...props.values);
-    const step = 100 / (props.values.length - 1);
-    return props.values.map((v, i) => `${(i * step).toFixed(1)},${(28 - (v / top) * 26).toFixed(1)}`).join(" ");
-  };
   return (
-    <svg class="sparkline" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={points()} />
-    </svg>
+    <LineChart
+      class="sparkline"
+      width={100}
+      height={30}
+      stretch
+      yFromZero
+      pad={2}
+      lines={[{ points: props.values.map((value, i) => [i, value] as const) }]}
+      says={(i) => `Games ${i + 1} to ${i + WINDOW} · ${whole(props.values[i] ?? 0)} CS at 10`}
+    />
   );
 }
 
@@ -42,7 +47,7 @@ export function YourChampions(props: {
   online?: boolean;
 }) {
   const all = () => curves(props.games);
-  const name = (slug: string) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug;
+  const name = (slug: string) => championName(props.catalog, slug);
   const snapshot = () => (props.online ? props.snapshot : { ...props.snapshot, rows: [], bans: [], total_matches: 0 });
   const advice = () => poolDoctor(props.games, props.catalog, snapshot());
   return (
@@ -53,7 +58,7 @@ export function YourChampions(props: {
         <For each={all()}>
           {(c: Curve) => (
             <li class="curve">
-              <img src={championIcon(props.catalog.version, c.champion)} alt="" width="24" height="24" />
+              <ChampionIcon catalog={props.catalog} slug={c.champion} size={24} decorative />
               <span>{name(c.champion)}</span>
               <span class="dim">
                 {c.games} games · {percent(c.wins / c.games)}
@@ -78,7 +83,7 @@ export function YourChampions(props: {
             <Show when={a().suggestion}>
               {(s) => (
                 <p class="suggestion">
-                  <img src={championIcon(props.catalog.version, s().slug)} alt="" width="24" height="24" />
+                  <ChampionIcon catalog={props.catalog} slug={s().slug} size={24} decorative />
                   <span>
                     Try <strong>{name(s().slug)}</strong>. {s().reason}
                   </span>

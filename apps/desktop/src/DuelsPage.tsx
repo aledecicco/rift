@@ -11,6 +11,7 @@ import {
   stageText,
   wonShare,
 } from "./duels";
+import { Empty, failure, Skeleton } from "./States";
 import type { DuelStanding, DuelStandings, DuelView } from "./types";
 
 /**
@@ -21,7 +22,7 @@ export function DuelsPage(props: { view: DuelView | null; now?: () => number }) 
   return (
     <article class="duels">
       <h2>Duels</h2>
-      <Show when={props.view} fallback={<p class="meta">Sign in with Riot to duel.</p>}>
+      <Show when={props.view} fallback={<Empty title="No duels yet">Sign in with Riot to duel.</Empty>}>
         {(view) => <Arena view={view()} now={props.now ?? Date.now} />}
       </Show>
     </article>
@@ -38,7 +39,7 @@ function Arena(props: { view: DuelView; now: () => number }) {
     try {
       await call();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(failure("That did not go through.", e));
     }
     setBusy(false);
   };
@@ -233,8 +234,11 @@ function Standings(props: { me: string; season: string }) {
   return (
     <section aria-label="Standings">
       <h3>{seasonName(props.season)} standings</h3>
-      <Loading fallback={<p class="meta">Loading…</p>}>
-        <Show when={(standings()?.top.length ?? 0) > 0 && standings()} fallback={<p class="meta">No duels yet</p>}>
+      <Loading fallback={<Skeleton label="Loading…" rows={5} height={40} />}>
+        <Show
+          when={(standings()?.top.length ?? 0) > 0 && standings()}
+          fallback={<Empty title="No duels yet">Challenge a player to start the ladder.</Empty>}
+        >
           {(table) => (
             <table class="duel-table ladder">
               <thead>

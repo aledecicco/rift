@@ -1,7 +1,8 @@
 import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test } from "vitest";
-import { clock, PacePanel, RECENT_GAMES } from "./PacePanel";
+import { clock } from "./format";
+import { PacePanel, RECENT_GAMES } from "./PacePanel";
 import type { Benchmark, GameRecord, LengthStats, Role } from "./types";
 
 afterEach(() => {
@@ -157,7 +158,7 @@ describe("PacePanel", () => {
 
     serve("network: offline");
     panel();
-    expect(await screen.findByText("Could not load the pace: network: offline")).toBeTruthy();
+    expect(await screen.findByText("Could not load the pace.")).toBeTruthy();
   });
 
   test("clock", () => {

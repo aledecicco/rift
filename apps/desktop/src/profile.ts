@@ -33,8 +33,6 @@ export const winRate = (wins: number, losses: number) => (wins + losses === 0 ? 
 export const kda = (m: Pick<MatchView, "kills" | "deaths" | "assists">) =>
   m.deaths === 0 ? "Perfect" : ((m.kills + m.assists) / m.deaths).toFixed(1);
 
-export const duration = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-
 /** "5 min ago", "3 h ago", "2 d ago". */
 export function ago(then: number, now = Date.now()) {
   const minutes = Math.max(0, Math.floor((now - then) / 60_000));

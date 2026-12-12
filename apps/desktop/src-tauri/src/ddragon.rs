@@ -215,11 +215,11 @@ pub async fn fetch_champion(
         name: raw.name,
         title: raw.title,
         tags: raw.tags,
-        blurb: plain_text(&raw.blurb),
+        blurb: crit_model::plain_text(&raw.blurb),
         resource: raw.partype,
         passive: Passive {
             name: raw.passive.name,
-            description: plain_text(&raw.passive.description),
+            description: crit_model::plain_text(&raw.passive.description),
             image: raw.passive.image.full,
         },
         spells: SPELL_KEYS
@@ -228,7 +228,7 @@ pub async fn fetch_champion(
             .map(|(key, s)| Spell {
                 key,
                 name: s.name,
-                description: plain_text(&s.description),
+                description: crit_model::plain_text(&s.description),
                 cooldown: s.cooldown_burn,
                 cost: Some(s.cost_burn).filter(|c| c != "0"),
                 range: Some(s.range_burn).filter(|r| r != "self" && r != "0"),
@@ -239,31 +239,6 @@ pub async fn fetch_champion(
             .collect(),
         skins: Skins(raw.skins.iter().map(|s| (s.num, s.parent_skin.unwrap_or(s.num))).collect()),
     })
-}
-
-/// Data Dragon text carries markup such as `<br>` and `<magicDamage>`. Keeps line breaks, drops the rest.
-fn plain_text(markup: &str) -> String {
-    let mut out = String::with_capacity(markup.len());
-    let mut rest = markup;
-    while let Some(start) = rest.find('<') {
-        out.push_str(&rest[..start]);
-        let Some(end) = rest[start..].find('>') else {
-            rest = &rest[start..];
-            break;
-        };
-        let tag = &rest[start + 1..start + end];
-        if tag.trim_end_matches('/').trim().eq_ignore_ascii_case("br") {
-            out.push('\n');
-        }
-        rest = &rest[start + end + 1..];
-    }
-    out.push_str(rest);
-    out.lines()
-        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
-        .collect::<Vec<_>>()
-        .join("\n")
-        .trim()
-        .to_owned()
 }
 
 pub async fn fetch_catalog(http: &reqwest::Client, base_url: &str) -> Result<Catalog, Error> {
@@ -306,6 +281,8 @@ pub async fn fetch_catalog(http: &reqwest::Client, base_url: &str) -> Result<Cat
 pub struct GameData {
     pub rune_styles: Vec<RuneStyle>,
     pub items: BTreeMap<u32, Item>,
+    /// The same items as the store describes them, by ID.
+    pub item_details: Vec<ItemDetail>,
     pub summoner_spells: BTreeMap<u32, SummonerSpell>,
 }
 
@@ -349,6 +326,72 @@ pub struct Item {
     pub stats: crit_model::Stats,
 }
 
+/// An item as the store describes it, in plain text.
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+pub struct ItemText {
+    /// One line on what the item is for.
+    pub blurb: String,
+    /// Its stat lines as the store words them: "130 Ability Power".
+    pub stats: Vec<String>,
+    pub passives: Vec<ItemPassive>,
+}
+
+/// One passive or active of an item.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ItemPassive {
+    /// Empty where the store gives the effect no name.
+    pub name: String,
+    /// The player triggers it.
+    pub active: bool,
+    pub text: String,
+}
+
+/// An item with the store's description, for a tooltip.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ItemDetail {
+    pub id: u32,
+    pub name: String,
+    pub gold: u32,
+    #[serde(flatten)]
+    pub text: ItemText,
+}
+
+/// Reads the store's markup for an item: a stat block, then each passive or active under its name.
+fn item_text(blurb: &str, description: &str) -> ItemText {
+    let (stats, rest) = description
+        .split_once("<stats>")
+        .and_then(|(_, rest)| rest.split_once("</stats>"))
+        .unwrap_or(("", description));
+    let stats = crit_model::plain_text(stats).lines().filter(|line| !line.is_empty()).map(str::to_owned).collect();
+    let mut passives: Vec<ItemPassive> = Vec::new();
+    for line in rest.replace("<li>", "<br>").split("<br>") {
+        let line = line.trim();
+        let named = [("<passive>", "</passive>", false), ("<active>", "</active>", true)].into_iter().find_map(
+            |(open, close, active)| {
+                let (name, text) = line.strip_prefix(open)?.split_once(close)?;
+                Some(ItemPassive { name: crit_model::plain_text(name), active, text: crit_model::plain_text(text) })
+            },
+        );
+        if let Some(passive) = named {
+            passives.push(passive);
+            continue;
+        }
+        let text = crit_model::plain_text(line);
+        if text.is_empty() {
+            continue;
+        }
+        match passives.last_mut() {
+            Some(last) if last.text.is_empty() => last.text = text,
+            Some(last) => {
+                last.text.push(' ');
+                last.text.push_str(&text);
+            }
+            None => passives.push(ItemPassive { name: String::new(), active: false, text }),
+        }
+    }
+    ItemText { blurb: crit_model::plain_text(blurb), stats, passives }
+}
+
 impl Item {
     pub fn has_tag(&self, tag: &str) -> bool {
         self.tags.iter().any(|t| t == tag)
@@ -361,34 +404,39 @@ pub struct SummonerSpell {
     pub name: String,
     /// File name under `img/spell/`.
     pub image: String,
+    /// What it does, in plain text.
+    pub summary: String,
+    /// Its cooldown in seconds, as the game writes it.
+    pub cooldown: String,
 }
 
-/// Stat shards by row. Data Dragon does not list them, so the client's perk IDs live here.
-pub const SHARD_ROWS: [&[(u32, &str, &str)]; 3] = [
+/// Stat shards by row. Data Dragon does not list them, so the client's perk IDs live here, each
+/// with what it gives as the client's own perk list words it.
+pub const SHARD_ROWS: [&[(u32, &str, &str, &str)]; 3] = [
     &[
-        (5008, "Adaptive Force", "StatModsAdaptiveForceIcon.png"),
-        (5005, "Attack Speed", "StatModsAttackSpeedIcon.png"),
-        (5007, "Ability Haste", "StatModsCDRScalingIcon.png"),
+        (5008, "Adaptive Force", "StatModsAdaptiveForceIcon.png", "+9 Adaptive Force"),
+        (5005, "Attack Speed", "StatModsAttackSpeedIcon.png", "+10% Attack Speed"),
+        (5007, "Ability Haste", "StatModsCDRScalingIcon.png", "+8 Ability Haste"),
     ],
     &[
-        (5008, "Adaptive Force", "StatModsAdaptiveForceIcon.png"),
-        (5010, "Move Speed", "StatModsMovementSpeedIcon.png"),
-        (5001, "Health Scaling", "StatModsHealthPlusIcon.png"),
+        (5008, "Adaptive Force", "StatModsAdaptiveForceIcon.png", "+9 Adaptive Force"),
+        (5010, "Move Speed", "StatModsMovementSpeedIcon.png", "+2.5% Move Speed"),
+        (5001, "Health Scaling", "StatModsHealthPlusIcon.png", "+10-180 Health (based on level)"),
     ],
     &[
-        (5011, "Health", "StatModsHealthScalingIcon.png"),
-        (5013, "Tenacity and Slow Resist", "StatModsTenacityIcon.png"),
-        (5001, "Health Scaling", "StatModsHealthPlusIcon.png"),
+        (5011, "Health", "StatModsHealthScalingIcon.png", "+65 Health"),
+        (5013, "Tenacity and Slow Resist", "StatModsTenacityIcon.png", "+15% Tenacity and Slow Resist"),
+        (5001, "Health Scaling", "StatModsHealthPlusIcon.png", "+10-180 Health (based on level)"),
     ],
 ];
 
 /// The shard with this ID in this row, as a rune the UI can show.
 pub fn shard(row: usize, id: u32) -> Option<Rune> {
-    SHARD_ROWS.get(row)?.iter().find(|(shard, ..)| *shard == id).map(|&(id, name, icon)| Rune {
+    SHARD_ROWS.get(row)?.iter().find(|(shard, ..)| *shard == id).map(|&(id, name, icon, summary)| Rune {
         id,
         name: name.to_owned(),
         icon: format!("perk-images/StatMods/{icon}"),
-        summary: String::new(),
+        summary: summary.to_owned(),
     })
 }
 
@@ -423,6 +471,8 @@ struct ItemFile {
 #[serde(rename_all = "camelCase")]
 struct RawItem {
     name: String,
+    #[serde(default)]
+    plaintext: String,
     #[serde(default)]
     description: String,
     gold: RawGold,
@@ -468,6 +518,10 @@ struct SummonerFile {
 struct RawSummoner {
     key: String,
     name: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default, rename = "cooldownBurn")]
+    cooldown_burn: String,
     modes: Vec<String>,
     image: RawImage,
 }
@@ -496,32 +550,46 @@ pub async fn fetch_game_data(http: &reqwest::Client, base_url: &str, version: &s
                 .map(|slot| {
                     slot.runes
                         .into_iter()
-                        .map(|r| Rune { id: r.id, name: r.name, icon: r.icon, summary: plain_text(&r.short_desc) })
+                        .map(|r| Rune {
+                            id: r.id,
+                            name: r.name,
+                            icon: r.icon,
+                            summary: crit_model::plain_text(&r.short_desc),
+                        })
                         .collect()
                 })
                 .collect(),
         })
         .collect();
 
-    let items = items
+    let (items, mut item_details): (BTreeMap<u32, Item>, Vec<ItemDetail>) = items
         .data
         .into_iter()
         .filter_map(|(id, raw)| {
             let id: u32 = id.parse().ok().filter(|&id| id <= LAST_BASE_ITEM_ID)?;
             let from = raw.from.iter().map(|part| part.parse().ok()).collect::<Option<_>>()?;
-            raw.in_rift_store().then(|| Item {
-                id,
-                name: raw.name,
-                gold: raw.gold.total,
-                tags: raw.tags,
-                finished: raw.into.is_none_or(|into| into.is_empty()),
-                depth: raw.depth.unwrap_or(1),
-                from,
-                stats: crit_model::item_stats(&raw.description),
+            raw.in_rift_store().then(|| {
+                let detail = ItemDetail {
+                    id,
+                    name: raw.name.clone(),
+                    gold: raw.gold.total,
+                    text: item_text(&raw.plaintext, &raw.description),
+                };
+                let item = Item {
+                    id,
+                    name: raw.name,
+                    gold: raw.gold.total,
+                    tags: raw.tags,
+                    finished: raw.into.is_none_or(|into| into.is_empty()),
+                    depth: raw.depth.unwrap_or(1),
+                    from,
+                    stats: crit_model::item_stats(&raw.description),
+                };
+                ((id, item), detail)
             })
         })
-        .map(|item| (item.id, item))
-        .collect();
+        .unzip();
+    item_details.sort_by_key(|item| item.id);
 
     let summoner_spells = summoners
         .data
@@ -529,11 +597,12 @@ pub async fn fetch_game_data(http: &reqwest::Client, base_url: &str, version: &s
         .filter(|s| s.modes.iter().any(|m| m == "CLASSIC"))
         .map(|s| {
             let id = s.key.parse().map_err(|_| Error::Malformed("summoner spell key is not a number"))?;
-            Ok((id, SummonerSpell { id, name: s.name, image: s.image.full }))
+            let summary = crit_model::plain_text(&s.description);
+            Ok((id, SummonerSpell { id, name: s.name, image: s.image.full, summary, cooldown: s.cooldown_burn }))
         })
         .collect::<Result<_, Error>>()?;
 
-    Ok(GameData { rune_styles, items, summoner_spells })
+    Ok(GameData { rune_styles, items, item_details, summoner_spells })
 }
 
 #[cfg(test)]
@@ -741,11 +810,32 @@ pub mod tests {
     }
 
     #[test]
-    fn plain_text_keeps_breaks_and_drops_markup() {
-        assert_eq!(plain_text("a<br>b<BR />c"), "a\nb\nc");
-        assert_eq!(plain_text("<status>Stun</status> for 1s"), "Stun for 1s");
-        assert_eq!(plain_text("unclosed <tag"), "unclosed <tag");
-        assert_eq!(plain_text("  spaced   out  "), "spaced out");
+    fn item_text_reads_stats_and_named_effects() {
+        let text = item_text(
+            "Dealing physical damage to enemy champions reduces their Armor",
+            "<mainText><stats><attention>45</attention> Attack Damage<br><attention>400</attention> Health</stats>\
+             <br><br><passive>Carve</passive><br>Dealing <physicalDamage>physical damage</physicalDamage> to champions \
+             reduces the target's <scaleArmor>Armor by 6%</scaleArmor>.<br><br><active>Time Stop</active> (120s)<br>Enter \
+             <keyword>Stasis</keyword>.<br></mainText>",
+        );
+        assert_eq!(text.blurb, "Dealing physical damage to enemy champions reduces their Armor");
+        assert_eq!(text.stats, ["45 Attack Damage", "400 Health"]);
+        let passive = |name: &str, active, text: &str| ItemPassive { name: name.into(), active, text: text.into() };
+        assert_eq!(
+            text.passives,
+            [
+                passive("Carve", false, "Dealing physical damage to champions reduces the target's Armor by 6%."),
+                passive("Time Stop", true, "(120s) Enter Stasis."),
+            ]
+        );
+    }
+
+    #[test]
+    fn item_text_keeps_an_unnamed_effect_and_survives_no_markup() {
+        assert_eq!(item_text("", ""), ItemText::default());
+        let text = item_text("", "<mainText><stats></stats><br><br>Grants vision.</mainText>");
+        assert_eq!(text.stats, [] as [&str; 0]);
+        assert_eq!(text.passives, [ItemPassive { name: String::new(), active: false, text: "Grants vision.".into() }]);
     }
 
     #[tokio::test]
@@ -784,6 +874,9 @@ pub mod tests {
         assert!(precision.slots.iter().flatten().all(|r| !r.summary.contains('<')));
 
         assert_eq!(data.items[&3089].name, "Rabadon's Deathcap");
+        let deathcap = data.item_details.iter().find(|item| item.id == 3089).unwrap();
+        assert_eq!((deathcap.name.as_str(), deathcap.gold), ("Rabadon's Deathcap", data.items[&3089].gold));
+        assert_eq!(deathcap.text.stats, ["130 Ability Power"]);
         assert!(data.items[&3089].finished);
         assert!(!data.items[&1001].finished, "Boots build into other boots");
         assert_eq!(data.items[&3089].from, [1058, 1058], "two Needlessly Large Rods");
@@ -800,6 +893,7 @@ pub mod tests {
     fn rift_store_filter() {
         let item = |maps: bool, champion: Option<&str>, in_store: Option<bool>| RawItem {
             name: String::new(),
+            plaintext: String::new(),
             description: String::new(),
             gold: RawGold { total: 0, purchasable: true },
             tags: vec![],
@@ -836,6 +930,7 @@ pub mod tests {
     fn shards_are_found_by_row() {
         assert_eq!(shard(0, 5008).unwrap().icon, "perk-images/StatMods/StatModsAdaptiveForceIcon.png");
         assert_eq!(shard(2, 5013).unwrap().name, "Tenacity and Slow Resist");
+        assert_eq!(shard(1, 5010).unwrap().summary, "+2.5% Move Speed");
         assert!(shard(0, 5011).is_none(), "health is a defense shard");
         assert!(shard(3, 5008).is_none());
     }

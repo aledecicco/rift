@@ -1,4 +1,4 @@
-import { clock } from "./PacePanel";
+import { clock } from "./format";
 import type { Benchmark, GameRecord, Goal } from "./types";
 
 /** Deaths before ten minutes that set a laning phase back. */

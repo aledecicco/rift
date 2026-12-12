@@ -1,7 +1,10 @@
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
-import { championIcon, fetchGroups, nameGroup } from "./api";
+import { fetchGroups, nameGroup } from "./api";
+import { championById } from "./catalog";
 import { readComp } from "./comp";
+import { ChampionIcon } from "./GameIcons";
 import { aloneText, bestPicks, groupTitle, recordText, streakText } from "./groups";
+import { Empty, Skeleton } from "./States";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog, ChampionId, Group, Groups } from "./types";
 
@@ -26,8 +29,11 @@ export function GroupsPage(props: { catalog: Catalog }) {
   return (
     <article class="groups">
       <h2>Your groups</h2>
-      <Loading fallback={<p class="meta">Reading your match history…</p>}>
-        <Show when={found().groups.length > 0} fallback={<p class="meta">No groups yet.</p>}>
+      <Loading fallback={<Skeleton label="Reading your match history…" rows={2} height={420} />}>
+        <Show
+          when={found().groups.length > 0}
+          fallback={<Empty title="No groups yet">Queue with the same players a few times and they show up here.</Empty>}
+        >
           <Show when={aloneText(found().alone)}>{(text) => <p class="meta">{text()}</p>}</Show>
           <For each={found().groups}>{(g) => <GroupCard group={g} catalog={props.catalog} onName={rename} />}</For>
         </Show>
@@ -38,7 +44,7 @@ export function GroupsPage(props: { catalog: Catalog }) {
 
 function GroupCard(props: { group: Group; catalog: Catalog; onName: (key: string, name: string) => Promise<void> }) {
   const [naming, setNaming] = createSignal(false);
-  const champion = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id);
+  const champion = (id: ChampionId) => championById(props.catalog, id);
   const title = () => groupTitle(props.group);
   /** "your Ahri 3–2, Mako's Wukong 3–1": each member's best champion in the group's games. */
   const best = () => {
@@ -106,11 +112,11 @@ function GroupCard(props: { group: Group; catalog: Catalog; onName: (key: string
                     <For each={m.champions}>
                       {(p) => (
                         <li>
-                          <img
-                            src={championIcon(props.catalog.version, champion(p.champion)?.slug ?? "")}
-                            alt=""
-                            width="24"
-                            height="24"
+                          <ChampionIcon
+                            catalog={props.catalog}
+                            slug={champion(p.champion)?.slug ?? ""}
+                            size={24}
+                            decorative
                           />
                           {champion(p.champion)?.name ?? `#${p.champion}`} {p.wins}–{p.games - p.wins}
                         </li>
@@ -132,12 +138,7 @@ function GroupCard(props: { group: Group; catalog: Catalog; onName: (key: string
                 <li>
                   <For each={l.picks}>
                     {(id) => (
-                      <img
-                        src={championIcon(props.catalog.version, champion(id)?.slug ?? "")}
-                        alt=""
-                        width="24"
-                        height="24"
-                      />
+                      <ChampionIcon catalog={props.catalog} slug={champion(id)?.slug ?? ""} size={24} decorative />
                     )}
                   </For>
                   <span>

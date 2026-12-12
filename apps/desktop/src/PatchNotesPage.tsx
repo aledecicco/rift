@@ -1,9 +1,12 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchGames, fetchMyChampions, fetchPatchNotes, itemIcon } from "./api";
+import { fetchGames, fetchMyChampions, fetchPatchNotes } from "./api";
+import { percent } from "./format";
+import { ChampionIcon, ItemIcon } from "./GameIcons";
 import { Icon } from "./icons";
 import { PatchCalls } from "./PatchCalls";
 import { type Effect, patchEffect, type Side, told } from "./patcheffect";
-import { percent } from "./tier";
+import { Empty, failed, Skeleton } from "./States";
+import { itemTip } from "./Tooltip";
 import type { Catalog, ChampionId, ChampionNotes, Change, PatchNotes } from "./types";
 
 interface Props {
@@ -71,7 +74,7 @@ function Notes(props: { notes: PatchNotes; mine: ChampionId[]; catalog: Catalog;
       {(champion) => (
         <section class="note">
           <button type="button" class="note-head" onClick={() => props.onOpen(champion.slug)}>
-            <img src={championIcon(props.catalog.version, champion.slug)} alt="" width="40" height="40" />
+            <ChampionIcon catalog={props.catalog} slug={champion.slug} size={40} decorative />
             {champion.name}
           </button>
           <Changes changes={champion.changes} isNew={champion.new} />
@@ -86,7 +89,7 @@ function Notes(props: { notes: PatchNotes; mine: ChampionId[]; catalog: Catalog;
         <h3>Your champions</h3>
         <Show
           when={split().played > 0}
-          fallback={<p class="meta">Open the League client to see your champions here.</p>}
+          fallback={<Empty title="No champions of yours yet">Open the League client to see your champions here.</Empty>}
         >
           <Show when={split().yours.length > 0} fallback={<p class="meta">None of your recent champions changed.</p>}>
             <ChampionList champions={split().yours} />
@@ -107,8 +110,8 @@ function Notes(props: { notes: PatchNotes; mine: ChampionId[]; catalog: Catalog;
           <For each={props.notes.items}>
             {(item) => (
               <section class="note">
-                <span class="note-head item">
-                  <img src={itemIcon(props.catalog.version, item.id)} alt="" width="40" height="40" />
+                <span class="note-head item" ref={itemTip(item)}>
+                  <ItemIcon item={item} version={props.catalog.version} size={40} decorative tip={false} />
                   {item.name}
                 </span>
                 <Changes changes={item.changes} isNew={item.new} />
@@ -146,8 +149,8 @@ function OlderNotes(props: { patch: string; mine: ChampionId[]; catalog: Catalog
   const notes = createMemo(() => fetchPatchNotes(props.patch));
   return (
     <section class="earlier-body" aria-label={`Patch ${props.patch}`}>
-      <Errored fallback={(err) => <p class="error">Could not compare patches: {String(err())}</p>}>
-        <Loading fallback={<p class="meta">Comparing patches…</p>}>
+      <Errored fallback={failed("Could not compare patches.")}>
+        <Loading fallback={<Skeleton label="Comparing patches…" rows={4} height={130} />}>
           <Notes notes={notes()} mine={props.mine} catalog={props.catalog} onOpen={props.onOpen} />
         </Loading>
       </Errored>
@@ -164,8 +167,8 @@ export function PatchNotesPage(props: Props) {
 
   return (
     <article class="patch-notes">
-      <Errored fallback={(err) => <p class="error">Could not compare patches: {String(err())}</p>}>
-        <Loading fallback={<p class="meta">Comparing patches…</p>}>
+      <Errored fallback={failed("Could not compare patches.")}>
+        <Loading fallback={<Skeleton label="Comparing patches…" rows={4} height={130} />}>
           <h2>
             What changed in {notes().to} <span class="dim">since {notes().from}</span>
           </h2>

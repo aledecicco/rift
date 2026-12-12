@@ -1,5 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { acceptMatch, declineMatch } from "./api";
+import { failure } from "./States";
 import type { QueuePhase } from "./types";
 
 /** The match found, answered from Crit as from the client's own buttons. */
@@ -7,7 +8,7 @@ export function ReadyCheck(props: { phase: QueuePhase | null }) {
   const [error, setError] = createSignal("");
   const answer = (call: () => Promise<void>, verb: string) => {
     setError("");
-    call().catch((e) => setError(`Could not ${verb}: ${String(e)}`));
+    call().catch((e) => setError(failure(`Could not ${verb}.`, e)));
   };
   return (
     <Show when={props.phase === "ready_check" || props.phase === "accepted"}>

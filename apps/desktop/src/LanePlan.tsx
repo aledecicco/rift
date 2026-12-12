@@ -1,9 +1,11 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championArt, fetchBenchmark, fetchMatchups } from "./api";
+import { fetchBenchmark, fetchMatchups } from "./api";
+import { championBySlug } from "./catalog";
+import { clock, percent, whole } from "./format";
+import { ChampionIcon } from "./GameIcons";
 import { lane } from "./lane";
 import { OpponentNotes } from "./OpponentNotes";
-import { clock } from "./PacePanel";
-import { percent } from "./tier";
+import { Skeleton } from "./States";
 import type { Benchmark, Catalog, LivePlayer, RankFilter } from "./types";
 
 /** Typical seconds into the game of the first and second core item, where known. */
@@ -26,7 +28,7 @@ export function LanePlan(props: {
     <Show when={pair()}>
       {(p) => {
         const role = () => p().me.position ?? "MIDDLE";
-        const champion = (slug: string) => props.catalog.champions.find((c) => c.slug === slug);
+        const champion = (slug: string) => championBySlug(props.catalog, slug);
         const name = (slug: string) => champion(slug)?.name ?? slug;
         const mine = createMemo(() => fetchBenchmark(p().me.champion, role(), props.rank).catch(() => null));
         const theirs = createMemo(() => fetchBenchmark(p().opponent.champion, role(), props.rank).catch(() => null));
@@ -46,17 +48,18 @@ export function LanePlan(props: {
             <h3>
               <span class="dim">vs</span>
               <button type="button" class="link pick" onClick={() => props.onOpen(p().opponent.champion)}>
-                <img
-                  src={championArt("tiles", p().opponent.champion, p().opponent.skin)}
-                  alt=""
-                  width="28"
-                  height="28"
+                <ChampionIcon
+                  catalog={props.catalog}
+                  slug={p().opponent.champion}
+                  skin={p().opponent.skin}
+                  size={28}
+                  decorative
                 />
                 {name(p().opponent.champion)}
               </button>
             </h3>
             <Errored fallback={null}>
-              <Loading fallback={<p class="meta">Reading the matchup…</p>}>
+              <Loading fallback={<Skeleton label="Reading the matchup…" rows={3} height={32} />}>
                 <Show when={matchup()}>
                   {(m) => (
                     <p class="thirds">
@@ -64,7 +67,7 @@ export function LanePlan(props: {
                         <b>Lane win rate</b>
                         <span>{percent(m().wins / m().games)}</span>
                       </span>
-                      <span class="dim">this patch · {m().games.toLocaleString("en-US")} games</span>
+                      <span class="dim">this patch · {whole(m().games)} games</span>
                     </p>
                   )}
                 </Show>
