@@ -7,6 +7,8 @@
 //! A win rate also moves when nothing about the champion changed: its games are a sample, and
 //! the patch moves everyone around it. A call is only judged when the move is larger than that.
 
+use std::collections::HashMap;
+
 use crit_types::{ChampionId, DayStats, Patch, Role, StatsSnapshot};
 use serde::Serialize;
 
@@ -15,6 +17,9 @@ use crate::patch_notes::{Change, PatchNotes, Verdict};
 /// Kinds of numeric change a call is made from: base stats, cooldowns, costs, ranges, and ability
 /// damage, shields and healing.
 pub const KINDS: usize = 5;
+/// How much each of a champion's Q, W, E and R matters to what it deals, 1 for an ability of
+/// average weight; a champion without an entry has every ability at 1.
+pub type Importance = HashMap<ChampionId, [f64; 4]>;
 /// How much each kind changed for one champion: the mean relative change, positive when it helps.
 pub type Features = [f64; KINDS];
 /// Points of win rate a full (100%) change of each kind moved, as earlier patches showed.
@@ -130,11 +135,15 @@ fn relative(change: &Change) -> Option<f64> {
     Some(mean)
 }
 
-/// How much each kind of number changed for a champion, positive when the change helps it.
-pub fn features(changes: &[Change]) -> Features {
+/// How much each kind of number changed for a champion, positive when the change helps it. A
+/// change to an ability counts by how much the ability matters to the champion: 10% off the
+/// damage it deals most of its damage with is more than 10% off one it hardly uses.
+pub fn features(changes: &[Change], importance: Option<&[f64; 4]>) -> Features {
     let mut found = [0.0; KINDS];
     for change in changes {
         let Some(by) = relative(change) else { continue };
+        let slot = ["Q ", "W ", "E ", "R "].iter().position(|key| change.what.starts_with(key));
+        let by = by * slot.zip(importance).map_or(1.0, |(slot, importance)| importance[slot]);
         if change.what.ends_with(" cooldown") {
             found[1] -= by;
         } else if change.what.ends_with(" cost") {
@@ -274,7 +283,13 @@ fn rate(snapshot: &StatsSnapshot, champion: ChampionId, role: Option<Role>) -> O
 
 /// The calls for `notes`' patch: every champion whose numbers changed and that had the games on
 /// the patch before, with the win rate the patch itself shows once it has the games.
-pub fn calls(notes: &PatchNotes, before: &StatsSnapshot, now: &StatsSnapshot, weights: Option<&Weights>) -> Vec<Call> {
+pub fn calls(
+    notes: &PatchNotes,
+    before: &StatsSnapshot,
+    now: &StatsSnapshot,
+    weights: Option<&Weights>,
+    importance: &Importance,
+) -> Vec<Call> {
     let drift = drift(notes, before, now);
     let mut found: Vec<Call> = notes
         .champions
@@ -282,7 +297,7 @@ pub fn calls(notes: &PatchNotes, before: &StatsSnapshot, now: &StatsSnapshot, we
         .filter(|c| !c.new && c.changes.iter().any(|change| change.before.is_some()))
         .filter_map(|c| {
             let (role, was) = rate(before, c.id, None)?;
-            let predicted = weights.map(|w| predict(w, &features(&c.changes)));
+            let predicted = weights.map(|w| predict(w, &features(&c.changes, importance.get(&c.id))));
             let is = rate(now, c.id, Some(role)).map(|(_, rate)| rate);
             let direction = match predicted {
                 Some(p) if p >= CALLED => Some(Direction::Up),
@@ -333,12 +348,16 @@ pub fn follow(calls: &mut [Call], days: &[DayStats]) {
 }
 
 /// What earlier calls teach: each call with an outcome, as its features and the points it moved.
-pub fn samples(notes: &PatchNotes, calls: &[Call]) -> Vec<Sample> {
+pub fn samples(notes: &PatchNotes, calls: &[Call], importance: &Importance) -> Vec<Sample> {
     calls
         .iter()
         .filter_map(|call| {
             let changes = &notes.champions.iter().find(|c| c.id == call.id)?.changes;
-            Some(Sample { features: features(changes), moved: call.now?.rate - call.before.rate, margin: call.margin? })
+            Some(Sample {
+                features: features(changes, importance.get(&call.id)),
+                moved: call.now?.rate - call.before.rate,
+                margin: call.margin?,
+            })
         })
         .collect()
 }
@@ -437,18 +456,42 @@ mod tests {
 
     #[test]
     fn reads_each_kind_of_change_as_how_much_it_helps() {
-        let found = features(&[
-            change("Base armor", "30", "33", Verdict::Buff),
-            change("Q cooldown", "10/9/8/7/6", "9/8.1/7.2/6.3/5.4", Verdict::Buff),
-            change("W cost", "50", "60", Verdict::Nerf),
-            change("E range", "600", "570", Verdict::Nerf),
-            Change { what: "R text".into(), before: None, after: None, verdict: Verdict::Changed },
-            change("Base mana", "0", "100", Verdict::Buff),
-            change("Q damage", "40/80", "44/88", Verdict::Buff),
-            change("Q damage per 100 ability power", "50", "45", Verdict::Nerf),
-        ]);
+        let found = features(
+            &[
+                change("Base armor", "30", "33", Verdict::Buff),
+                change("Q cooldown", "10/9/8/7/6", "9/8.1/7.2/6.3/5.4", Verdict::Buff),
+                change("W cost", "50", "60", Verdict::Nerf),
+                change("E range", "600", "570", Verdict::Nerf),
+                Change { what: "R text".into(), before: None, after: None, verdict: Verdict::Changed },
+                change("Base mana", "0", "100", Verdict::Buff),
+                change("Q damage", "40/80", "44/88", Verdict::Buff),
+                change("Q damage per 100 ability power", "50", "45", Verdict::Nerf),
+            ],
+            None,
+        );
         assert!(close(found[0], 0.1) && close(found[1], 0.1) && close(found[2], -0.2) && close(found[3], -0.05));
         assert!(close(found[4], 0.0), "10% more of its own damage, 10% less from ability power");
+    }
+
+    #[test]
+    fn a_change_counts_by_how_much_its_ability_matters() {
+        let changes = [
+            change("Q damage", "100", "110", Verdict::Buff),
+            change("W cooldown", "10", "9", Verdict::Buff),
+            change("Base armor", "30", "33", Verdict::Buff),
+        ];
+        let found = features(&changes, Some(&[2.0, 0.25, 1.0, 1.0]));
+        assert!(close(found[4], 0.2) && close(found[1], 0.025), "{found:?}");
+        assert!(close(found[0], 0.1), "base stats are no ability's");
+
+        // The same numbers call a larger move for the champion whose Q carries its damage.
+        let notes = notes(vec![(1, changes[..1].to_vec()), (2, changes[..1].to_vec())]);
+        let before = snapshot(&[(1, Role::Top, 1_000, 500), (2, Role::Top, 1_000, 500)]);
+        let weights = [0.0, 0.0, 0.0, 0.0, 10.0];
+        let importance = Importance::from([(ChampionId(2), [2.0, 1.0, 1.0, 1.0])]);
+        let made = calls(&notes, &before, &snapshot(&[]), Some(&weights), &importance);
+        assert_eq!(made.iter().map(|c| c.id.0).collect::<Vec<_>>(), [2, 1], "the larger call first");
+        assert!(close(made[0].predicted.unwrap(), 2.0) && close(made[1].predicted.unwrap(), 1.0));
     }
 
     #[test]
@@ -481,7 +524,7 @@ mod tests {
         ]);
         let now = snapshot(&[(1, Role::Top, 400, 208), (1, Role::Jungle, 900, 400), (2, Role::Middle, 100, 40)]);
 
-        let plain = calls(&notes, &before, &now, None);
+        let plain = calls(&notes, &before, &now, None, &Importance::new());
         assert_eq!(plain.iter().map(|c| c.id.0).collect::<Vec<_>>(), [1, 2, 5], "numbers, and games before");
         assert_eq!(plain[0].role, Role::Top);
         assert_eq!(
@@ -494,7 +537,7 @@ mod tests {
         );
         assert_eq!(plain[1].now, None, "too few games on the patch yet");
 
-        let sized = calls(&notes, &before, &now, Some(&[20.0, 10.0, 5.0, 0.0, 0.0]));
+        let sized = calls(&notes, &before, &now, Some(&[20.0, 10.0, 5.0, 0.0, 0.0]), &Importance::new());
         assert_eq!(sized.iter().map(|c| c.id.0).collect::<Vec<_>>(), [1, 2, 5], "the largest call first");
         assert!(close(sized[0].predicted.unwrap(), 2.0) && close(sized[1].predicted.unwrap(), -2.0));
         assert!(close(sized[2].predicted.unwrap(), 0.75));
@@ -510,11 +553,11 @@ mod tests {
         ]);
         let before = snapshot(&[(1, Role::Top, 1_000, 500), (2, Role::Middle, 1_000, 500), (3, Role::Top, 1_000, 500)]);
         let now = snapshot(&[(1, Role::Top, 1_000, 520), (2, Role::Middle, 1_000, 510), (3, Role::Top, 100, 60)]);
-        let made = calls(&notes, &before, &now, None);
+        let made = calls(&notes, &before, &now, None, &Importance::new());
         // 1,000 games on each side leave about 2.2 points to chance: neither move says anything.
         assert!((made[0].margin.unwrap() - 2.235).abs() < 0.01, "{:?}", made[0].margin);
         assert_eq!(record(&patch("16.23.1"), &made), Record { patch: patch("16.23.1"), calls: 0, right: 0 });
-        let learned = samples(&notes, &made);
+        let learned = samples(&notes, &made, &Importance::new());
         assert_eq!(learned.len(), 2);
         assert!(close(learned[0].features[0], 0.1) && close(learned[0].moved, 2.0));
         assert!(close(learned[1].features[1], -0.2) && close(learned[1].moved, 1.0));
@@ -524,7 +567,7 @@ mod tests {
             snapshot(&[(1, Role::Top, 40_000, 20_000), (2, Role::Middle, 40_000, 20_000), (3, Role::Top, 1_000, 500)]);
         let now =
             snapshot(&[(1, Role::Top, 40_000, 20_800), (2, Role::Middle, 40_000, 20_400), (3, Role::Top, 100, 60)]);
-        let made = calls(&notes, &before, &now, None);
+        let made = calls(&notes, &before, &now, None, &Importance::new());
         assert_eq!(record(&patch("16.23.1"), &made), Record { patch: patch("16.23.1"), calls: 2, right: 1 });
     }
 
@@ -537,13 +580,13 @@ mod tests {
             |by: i32| (2..14).map(move |id| row(id, (50_000 + if id % 2 == 0 { by } else { -by }).cast_unsigned()));
         let before: Vec<_> = std::iter::once(row(1, 50_000)).chain(untouched(0)).collect();
         let now: Vec<_> = std::iter::once(row(1, 50_800)).chain(untouched(1_000)).collect();
-        let made = calls(&notes, &snapshot(&before), &snapshot(&now), None);
+        let made = calls(&notes, &snapshot(&before), &snapshot(&now), None, &Importance::new());
         assert!((made[0].margin.unwrap() - 1.0).abs() < 0.05, "{:?}", made[0].margin);
         assert_eq!(record(&patch("16.23.1"), &made).calls, 0, "0.8 points up, inside a point of drift");
 
         // The same move with the others standing still is far outside what the games leave to chance.
         let now: Vec<_> = std::iter::once(row(1, 50_800)).chain(untouched(0)).collect();
-        let made = calls(&notes, &snapshot(&before), &snapshot(&now), None);
+        let made = calls(&notes, &snapshot(&before), &snapshot(&now), None, &Importance::new());
         assert_eq!(record(&patch("16.23.1"), &made), Record { patch: patch("16.23.1"), calls: 1, right: 1 });
     }
 
@@ -584,8 +627,13 @@ mod tests {
     fn a_call_is_followed_day_by_day_once_the_patch_has_the_games() {
         let before = snapshot(&[(1, Role::Middle, 1_000, 500)]);
         let now = snapshot(&[(1, Role::Middle, 450, 234)]);
-        let mut found =
-            calls(&notes(vec![(1, vec![change("Q cooldown", "10", "8", Verdict::Buff)])]), &before, &now, None);
+        let mut found = calls(
+            &notes(vec![(1, vec![change("Q cooldown", "10", "8", Verdict::Buff)])]),
+            &before,
+            &now,
+            None,
+            &Importance::new(),
+        );
         let day =
             |day: u32, role: Role, games: u32, wins: u32| DayStats { champion: ChampionId(1), role, day, games, wins };
         let days = [
