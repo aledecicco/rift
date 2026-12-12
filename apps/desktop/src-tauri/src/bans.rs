@@ -55,6 +55,21 @@ pub fn bans_path(data_dir: &Path) -> PathBuf {
     data_dir.join("bans.json")
 }
 
+/// Follows the player's ban through one champion select, an update after the other: `shown` is
+/// the ban the client shows as theirs, `None` once the select is over. Answers the ban to keep
+/// when it ends. The first ban shown stands: a player who trades their place in the pick order
+/// takes their teammate's seat, and the client then shows that teammate's ban as theirs.
+#[expect(clippy::option_option, reason = "no champion select, or one with no ban yet")]
+pub fn follow(kept: &mut Option<ChampionId>, shown: Option<Option<ChampionId>>) -> Option<ChampionId> {
+    match shown {
+        Some(shown) => {
+            *kept = kept.or(shown);
+            None
+        }
+        None => kept.take(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,5 +99,19 @@ mod tests {
         std::fs::write(&path, "not json").unwrap();
         assert_eq!(Bans::open(path).of("a"), []);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_first_ban_of_a_champion_select_is_the_one_kept() {
+        let (rammus, zoe) = (ChampionId(33), ChampionId(142));
+        let mut kept = None;
+        assert_eq!(follow(&mut kept, Some(None)), None, "nothing banned yet");
+        assert_eq!(follow(&mut kept, Some(Some(rammus))), None);
+        // They trade their place in the pick order: the client shows the teammate's ban as theirs.
+        assert_eq!(follow(&mut kept, Some(Some(zoe))), None);
+        assert_eq!(follow(&mut kept, None), Some(rammus));
+        // The next champion select starts from nothing, and one without a ban keeps none.
+        assert_eq!(follow(&mut kept, Some(None)), None);
+        assert_eq!(follow(&mut kept, None), None);
     }
 }
