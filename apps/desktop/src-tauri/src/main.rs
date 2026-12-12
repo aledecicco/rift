@@ -1819,13 +1819,7 @@ fn follow_champ_select(handle: tauri::AppHandle) {
                 handle.state::<AppState>().show_select_skins(select).await;
             }
             // A champion select that ends leaves the player's ban with their account.
-            let banned = match (&select, std::mem::take(&mut my_ban)) {
-                (Some(select), _) => {
-                    my_ban = select.my_ban;
-                    None
-                }
-                (None, banned) => banned,
-            };
+            let banned = bans::follow(&mut my_ban, select.as_ref().map(|select| select.my_ban));
             match (banned, handle.state::<player::Players>().puuid()) {
                 (Some(champion), Some(owner)) => match handle.state::<bans::Bans>().keep(&owner, champion) {
                     Ok(()) => tracing::info!("bans: kept the player's ban of this champion select"),
