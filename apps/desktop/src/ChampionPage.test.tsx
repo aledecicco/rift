@@ -198,15 +198,27 @@ describe("ChampionPage", () => {
     ));
     await screen.findByRole("tabpanel", { name: /Essence Theft/ });
 
-    const clip = () => kitPanel().querySelector("video") as HTMLVideoElement;
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue();
+    const all = () => [...kitPanel().querySelectorAll("video")];
+    const clip = () => kitPanel().querySelector("video[data-picked]") as HTMLVideoElement;
     const clips = "https://lol.dyn.riotcdn.net/x/videos/champion-abilities/0103";
+    expect(
+      all().map((video) => [video.getAttribute("src"), video.getAttribute("preload")]),
+      "every clip loads with the page",
+    ).toEqual(["P", "Q", "W", "E", "R"].map((slot) => [`${clips}/ability_0103_${slot}1.webm`, "auto"]));
     expect(clip().getAttribute("src")).toBe(`${clips}/ability_0103_P1.webm`);
     expect(clip().getAttribute("poster")).toBe(`${clips}/ability_0103_P1.jpg`);
     expect([clip().muted, clip().loop, clip().autoplay]).toEqual([true, true, true]);
+    expect(all().filter((video) => video.autoplay)).toHaveLength(1);
 
+    const charm = all()[3] as HTMLVideoElement;
+    charm.currentTime = 2;
     await user.click(keys().getByRole("tab", { name: /Charm/ }));
-    expect(clip().getAttribute("src")).toBe(`${clips}/ability_0103_E1.webm`);
-    expect(document.querySelectorAll("video")).toHaveLength(1);
+    expect(clip(), "the picked clip is the one showing").toBe(charm);
+    expect(charm.currentTime, "from its first frame").toBe(0);
+    expect(play.mock.contexts).toEqual([charm]);
+    expect(pause.mock.contexts, "the others stop").toEqual(all().filter((video) => video !== charm));
   });
 
   test("shows the icon for an ability whose clip does not load", async () => {
@@ -218,13 +230,15 @@ describe("ChampionPage", () => {
     await screen.findByRole("tabpanel", { name: /Essence Theft/ });
     const icon = () => kitPanel().querySelector("img")?.getAttribute("src");
 
+    const stack = () => kitPanel().querySelector(".clips-stack") as HTMLElement;
     fireEvent.error(kitPanel().querySelector("video") as HTMLVideoElement);
     flush();
-    expect(kitPanel().querySelector("video")).toBeNull();
+    expect(stack().hidden).toBe(true);
     expect(icon()).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png");
 
     await user.click(keys().getByRole("tab", { name: /Orb of Deception/ }));
-    expect(kitPanel().querySelector("video")).not.toBeNull();
+    expect(stack().hidden).toBe(false);
+    expect(kitPanel().querySelector("img")).toBeNull();
     await user.click(keys().getByRole("tab", { name: /Essence Theft/ }));
     expect(icon(), "a missing clip stays missing").toBe(
       "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/passive/Ahri_P.png",

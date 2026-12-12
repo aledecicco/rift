@@ -2566,6 +2566,19 @@ tbody tr:hover {
   object-fit: cover;
   background: var(--ground);
 }
+/* Every ability's clip on one spot, only the picked one showing, so a pick never waits on a load. */
+.clips-stack {
+  display: grid;
+}
+.clips-stack[hidden] {
+  display: none;
+}
+.clips-stack .clip {
+  grid-area: 1 / 1;
+}
+.clips-stack .clip:not([data-picked]) {
+  visibility: hidden;
+}
 .kit-panel h4 {
   display: flex;
   align-items: stretch;
@@ -3473,11 +3486,19 @@ tbody tr:hover {
   background: var(--bar);
 }
 
+.pace-panel h4 {
+  margin: 12px 0 6px;
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: var(--track-micro);
+  color: var(--dim);
+}
 .pace-panel .thirds {
   margin: 0 0 8px;
   padding: 0;
   list-style: none;
 }
+
 .pace-panel .third > span + span {
   border-left: 1px solid var(--ground);
 }

@@ -546,6 +546,7 @@ export function App(props: { now?: () => number }) {
                     version={catalog().version}
                     rank={rank()}
                     roles={rows().filter((r) => r.champion.slug === slug())}
+                    lengths={stats().snapshot.lengths}
                     canImport={champSelect() !== null}
                     onBack={goBack}
                   />
