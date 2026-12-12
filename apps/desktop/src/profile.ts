@@ -46,18 +46,19 @@ export interface RankStep {
   next: { label: string; left: number; share: number } | null;
 }
 
-/** A tier by its place on the ladder, with its division below Master. */
-const stepName = (at: number, tier: Tier, division: number) =>
-  at >= APEX ? titleCase(tier) : `${titleCase(tier)} ${DIVISIONS[division - 1]}`;
+/** A tier with its division, which it has below Master only. */
+const stepName = (tier: Tier, division: number) =>
+  LADDER.indexOf(tier) >= APEX ? titleCase(tier) : `${titleCase(tier)} ${DIVISIONS[division - 1]}`;
 
 export function rankStep(entry: Ranked): RankStep {
   const at = LADDER.indexOf(entry.tier);
   const lp = entry.league_points;
-  const tier = stepName(at, entry.tier, entry.division);
+  const tier = stepName(entry.tier, entry.division);
   if (at >= APEX) return { tier, lp, next: null };
-  const up = LADDER[at + 1] ?? entry.tier;
   const label =
-    entry.division > 1 ? stepName(at, entry.tier, entry.division - 1) : stepName(at + 1, up, DIVISIONS.length);
+    entry.division > 1
+      ? stepName(entry.tier, entry.division - 1)
+      : stepName(LADDER[at + 1] ?? entry.tier, DIVISIONS.length);
   return { tier, lp, next: { label, left: Math.max(0, 100 - lp), share: Math.min(1, Math.max(0, lp / 100)) } };
 }
 
