@@ -2,7 +2,7 @@
 # ship.sh <worktree> <branch> <title> <body-file> [upstream]
 # Rebases on main (dropping commits up to <upstream> once, if given), checks formatting, opens or
 # updates the bot's PR, waits for CI and squash-merges. Runs one at a time; a PR that fell behind
-# main is rebased and tried again. Needs the lol-rift-bot App's key for scripts/bot-token.sh.
+# main is rebased and tried again. Needs the lol-crit-bot App's key for scripts/bot-token.sh.
 here=$(cd "$(dirname "$0")" && pwd)
 dir=$1 branch=$2 title=$3 body=$4 upstream=${5:-}
 R=aledecicco/crit
