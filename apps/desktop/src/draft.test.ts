@@ -194,6 +194,12 @@ describe("draft help", () => {
       { champion: 238, reason: { kind: "usual", times: 2 } },
       { champion: 103, reason: { kind: "record", wins: 1, losses: 3 } },
     ]);
+    // The player hovers Yasuo, their usual ban: it stays named. A teammate hovering Zed takes Zed off.
+    const hovering = select({
+      enemies: [],
+      allies: [player(0, { banning: 238 }), player(1, { position: "MIDDLE", is_me: true, banning: 157 })],
+    });
+    expect(suggestBans(hovering, snapshot, own).map((b) => b.champion)).toEqual([157, 103, 61]);
     expect(
       suggestBans(select({ enemies: [], ally_bans: [157, 238] }), snapshot, own).map((b) => [
         b.champion,

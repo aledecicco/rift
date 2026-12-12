@@ -128,8 +128,9 @@ export interface OwnBans {
  * opponents they lose to more than they beat, most lost to first. The lane's numbers fill the rest:
  * the champions with the best proven win rate there this patch (the low end of the interval, so a
  * small sample does not win), among those played often enough to meet, then the lane's most banned
- * champions while the patch has too few games to prove three. Leaves out what is banned, picked or
- * hovered, and what teammates plan to play.
+ * champions while the patch has too few games to prove three. Leaves out what is banned or picked,
+ * what teammates hover to ban, and what the team plans to play. The ban the player hovers themself
+ * stays: it is most often their usual one, and hovering it is no reason to stop naming it.
  */
 export function banSuggestions(
   select: ChampSelect,
@@ -140,7 +141,7 @@ export function banSuggestions(
   if (role === null) return [];
   const taken = new Set([
     ...unavailable(select),
-    ...select.allies.flatMap((p) => [p.champion, p.banning]),
+    ...select.allies.flatMap((p) => [p.champion, p.is_me ? null : p.banning]),
     ...select.enemies.map((p) => p.banning),
   ]);
   const times = new Map<ChampionId, number>();
