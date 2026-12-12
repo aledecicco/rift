@@ -10,7 +10,7 @@ import { rankStep, winRate } from "./profile";
 import { Empty, failed, Skeleton } from "./States";
 import type { Catalog, ProfileView, RankedEntry, Region, StatsSnapshot } from "./types";
 import { YourChampions } from "./YourChampions";
-import { YourPatterns } from "./YourPatterns";
+import { YourForm } from "./YourForm";
 import { YourYear } from "./YourYear";
 
 interface Props {
@@ -24,9 +24,11 @@ interface Props {
   detail: Omit<Detail, "owner">;
   /**
    * The signed-in player's own games, when the profile is theirs: their year, badges, champions and
-   * patterns lead the page, and the history is their games as the Games page lists them.
+   * form lead the page, and the history is their games as the Games page lists them.
    */
   own?: Own;
+  /** Opens Insights, from the player's own form. */
+  onInsights?: () => void;
   /** The profile to show when the lookup fails, as the player's own from the client: their games are theirs without it. */
   standIn?: ProfileView;
   /** The game to open, by when it ended, as when Home opens one here; none starts open without it. */
@@ -104,7 +106,7 @@ export function ProfilePage(props: Props) {
                   online={props.detail.online}
                   onOpen={props.detail.onOpenChampion}
                 />
-                <YourPatterns games={own().records} />
+                <YourForm games={own().records} now={now()} onInsights={props.onInsights} />
               </>
             )}
           </Show>

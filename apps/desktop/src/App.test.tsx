@@ -384,7 +384,7 @@ describe("App", () => {
   });
 
   test("opens the player's own profile from their icon at the right of the bar, a figure in its place without one", async () => {
-    serve();
+    serve({ games: [game({ ended_at: NOW - 3 * 3_600_000 })] });
     const user = userEvent.setup();
     const { unmount } = render(() => <App now={() => NOW} />);
     const face = () => profileTab().querySelector("img");
@@ -396,6 +396,10 @@ describe("App", () => {
     await user.click(profileTab());
     expect(await screen.findByText("Level 412")).toBeTruthy();
     expect(profileTab().getAttribute("aria-current")).toBe("page");
+    await user.click(
+      within(screen.getByRole("region", { name: "Your form" })).getByRole("button", { name: "All insights" }),
+    );
+    expect(tab("Insights").getAttribute("aria-current")).toBe("page");
     unmount();
 
     serve({ me: null });

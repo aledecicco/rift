@@ -3992,6 +3992,17 @@ tbody tr:hover {
   color: var(--ground);
   white-space: nowrap;
 }
+/* Your form: the form read as Play wears it, the player's patterns grouped by which way they go,
+   then the way to Insights. */
+.your-form .form-lines {
+  margin-top: 8px;
+}
+.your-form > .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 12px;
+}
 /* Verdicts: a finding with its win rate as the hero, called better or worse in the side colours. */
 .verdicts {
   display: grid;

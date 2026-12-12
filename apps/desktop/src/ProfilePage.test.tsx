@@ -355,8 +355,12 @@ describe("ProfilePage", () => {
     page({ own: { region: "EUW1", records, timelines, matches: caps().matches } });
 
     expect(await screen.findByRole("region", { name: "Your year" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Your badges" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Your champions" })).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole("region")
+        .map((r) => r.getAttribute("aria-label"))
+        .filter((name) => name?.startsWith("Your ")),
+    ).toEqual(["Your year", "Your badges", "Your champions", "Your form"]);
     // Their recorded games, then their game Crit did not record, newest first, as on the Games page.
     const rows = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
     expect(rows).toHaveLength(records.length + 1);
@@ -383,6 +387,7 @@ describe("ProfilePage", () => {
     await history();
     expect(screen.queryByRole("region", { name: "Your year" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Your champions" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your form" })).toBeNull();
   });
 
   test("names players without links when the page cannot open profiles", async () => {

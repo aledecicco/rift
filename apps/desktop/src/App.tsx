@@ -564,6 +564,7 @@ export function App(props: { now?: () => number }) {
                         onOpenChampion: openChampion,
                       }}
                       own={own()}
+                      onInsights={() => go({ kind: "insights" })}
                       standIn={myProfile()}
                       selected={selectedGame()}
                       now={props.now}
@@ -627,6 +628,7 @@ export function App(props: { now?: () => number }) {
                           onOpenChampion: openChampion,
                         }}
                         own={isMe(v.region, v.riotId) ? own() : undefined}
+                        onInsights={() => go({ kind: "insights" })}
                         now={props.now}
                       />
                     )}
