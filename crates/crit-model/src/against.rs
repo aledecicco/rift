@@ -1,7 +1,7 @@
 //! One fighter against a team: how much of their damage gets through the other side's armor and
 //! magic resist, and what one more item changes about it.
 
-use crate::kit::{Ability, Caster, Kind, Kit};
+use crate::kit::{Caster, Kind, Kit};
 use crate::stats::{Base, Stats};
 
 /// The share of damage that gets through `resist`, after penetration in the game's order: the
@@ -160,35 +160,55 @@ pub fn combo_at(kit: &Kit, own: &Base, level: u8) -> f64 {
 /// The level abilities are weighed at: every ability has ranks and the ultimate has two.
 const WEIGHED_AT: u8 = 11;
 /// No ability counts for less than a quarter or more than three times an even share: the model
-/// reads only damage, and an ability is more than its damage.
+/// reads only numbers, and an ability is more than its numbers.
 const WEIGHT_RANGE: (f64, f64) = (0.25, 3.0);
 
-/// How much each of Q, W, E and R matters to what a champion deals, before items: the share of
-/// its damage that goes when the ability does, halfway between one of each (where an ultimate
-/// weighs most) and damage a second (where a short cooldown does), against an even share of
-/// five (the four abilities and attacks), so an ability of average weight is 1. An ability on a
-/// toggle or a charge is weighed by one of each alone. An ability whose damage the model cannot
+/// How much each of Q, W, E and R matters to a champion, before items, 1 for an ability of
+/// average weight. An ability is worth the damage it deals and the health it gives back or
+/// shields, a point of one for a point of the other; its weight is its share of what the
+/// champion's abilities and attacks are worth together, halfway between one of each (where an
+/// ultimate weighs most) and by the second (where a short cooldown does), against an even share
+/// of five. An ability on a toggle or a charge is weighed by one of each alone.
+///
+/// Crowd control has no number to weigh: an ability that stuns, roots, slows or knocks up never
+/// counts for less than average, whatever its damage. An ability with nothing the model can
 /// work out is 1: nothing says it matters more or less than another.
 #[must_use]
 pub fn importance(kit: &Kit, own: &Base) -> [f64; 4] {
     let stats = own.at(WEIGHED_AT);
     let ranks = ranks_at(kit, own, WEIGHED_AT);
-    let deals = |kit: &Kit| {
-        let casting = Casting { kit, base: stats, level: WEIGHED_AT, ranks, attack_speed: own.attack_speed };
-        output(&stats, &casting, &[])
-    };
-    let whole = deals(kit);
+    // What one cast is worth, and what it is worth by the second; nothing by the second for a
+    // cooldown under a second, which belongs to a toggle or a charge.
+    let worth: [Option<(f64, f64)>; 4] = std::array::from_fn(|slot| {
+        let ability = &kit.abilities[slot];
+        if ability.hit.is_none() && ability.shield.is_none() && ability.heal.is_none() {
+            return None;
+        }
+        let caster = Caster { rank: ranks[slot], level: WEIGHED_AT, base: &stats, total: &stats };
+        if caster.rank == 0 {
+            return None;
+        }
+        let deals: f64 = ability.hits(&caster).into_iter().map(|(_, damage)| damage).sum();
+        let gives: f64 =
+            [&ability.shield, &ability.heal].into_iter().flatten().map(|p| p.value(&caster).max(0.0)).sum();
+        let cooldown = ability.cooldown(caster.rank);
+        Some((deals + gives, if cooldown >= 1.0 { (deals + gives) / cooldown } else { 0.0 }))
+    });
+    let attacks = (own.attack_speed * (1.0 + stats.attack_speed)).min(ATTACK_SPEED_CAP);
+    let at_once = stats.attack_damage + worth.iter().flatten().map(|(once, _)| once).sum::<f64>();
+    let by_second = stats.attack_damage * attacks + worth.iter().flatten().map(|(_, second)| second).sum::<f64>();
     std::array::from_fn(|slot| {
-        if kit.abilities[slot].hit.is_none() || whole.per_second <= 0.0 || whole.combo <= 0.0 {
+        let least = if kit.abilities[slot].control { 1.0 } else { WEIGHT_RANGE.0 };
+        let Some((once, second)) = worth[slot] else { return 1.0 };
+        if at_once <= 0.0 {
             return 1.0;
         }
-        let mut rest = kit.clone();
-        rest.abilities[slot] = Ability::default();
-        let rest = deals(&rest);
-        let at_once = (whole.combo - rest.combo) / whole.combo;
-        let by_second = (whole.per_second - rest.per_second) / whole.per_second;
-        let share = if by_second > 0.0 { f64::midpoint(at_once, by_second) } else { at_once };
-        (share * 5.0).clamp(WEIGHT_RANGE.0, WEIGHT_RANGE.1)
+        let share = if second > 0.0 && by_second > 0.0 {
+            f64::midpoint(once / at_once, second / by_second)
+        } else {
+            once / at_once
+        };
+        (share * 5.0).clamp(least, WEIGHT_RANGE.1)
     })
 }
 
@@ -271,6 +291,7 @@ pub fn effect(me: &Stats, item: &Stats, enemies: &[Stats], casting: Option<&Cast
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kit::Ability;
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-9
@@ -393,6 +414,29 @@ mod tests {
         let toggle = Kit { abilities: [hits(300.0, 0.5), hits(30.0, 10.0), Ability::default(), Ability::default()] };
         assert!(importance(&toggle, &own)[0] > 1.5);
         assert_eq!(importance(&Kit::default(), &own), [1.0; 4]);
+    }
+
+    #[test]
+    fn healing_shields_and_crowd_control_matter_as_damage_does() {
+        use crate::kit::Part;
+        let own = Base { attack_damage: 50.0, attack_damage_per_level: 2.0, attack_speed: 0.625, ..Base::default() };
+        let poke = Ability { hit: Some((Kind::Magic, Part::Number(40.0))), cooldown: vec![8.0], ..Ability::default() };
+        // An enchanter: a small poke, a big heal on a short cooldown, a shield, a poke that stuns.
+        let heal = Ability { heal: Some(Part::Number(300.0)), cooldown: vec![4.0], ..Ability::default() };
+        let shield = Ability { shield: Some(Part::Number(120.0)), cooldown: vec![10.0], ..Ability::default() };
+        let stun = Ability { control: true, ..poke.clone() };
+        let kit = Kit { abilities: [poke.clone(), heal, shield, stun] };
+        let [q, w, e, r] = importance(&kit, &own);
+        assert!(w > 2.0, "the heal is what this champion is for: {w}");
+        assert!(e > q, "a shield counts as the damage it takes away: {e} {q}");
+        assert!(q < 0.5 && close(r, 1.0), "the same poke counts as average once it stuns: {q} {r}");
+
+        // Crowd control alone, with nothing to work out, is average and not less.
+        let bare = Ability { control: true, ..Ability::default() };
+        assert!(close(
+            importance(&Kit { abilities: [poke, bare, Ability::default(), Ability::default()] }, &own)[1],
+            1.0
+        ));
     }
 
     #[test]
