@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use rift_types::{AbilityChange, ChampionId, Patch};
+use crit_types::{AbilityChange, ChampionId, Patch};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -429,7 +429,7 @@ pub mod tests {
 
     #[test]
     fn ability_damage_joins_the_notes_where_the_ability_is() {
-        use rift_types::Ability;
+        use crit_types::Ability;
         let text =
             |what: &str| Change { what: format!("{what} text"), before: None, after: None, verdict: Verdict::Changed };
         let mut notes = PatchNotes {

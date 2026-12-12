@@ -1,9 +1,9 @@
 //! Global boards per role. Every number on them is one Riot computed and keeps in its record of
 //! the game: match-v5's challenges, or the exact time of an event in its timeline. The player's app
-//! sends only which game; the server reads the rest, so a board holds nothing Rift estimated and
+//! sends only which game; the server reads the rest, so a board holds nothing Crit estimated and
 //! nothing a player typed.
 
-use rift_types::{Better, ChampionId, GameClaim, Role, Unit};
+use crit_types::{Better, ChampionId, GameClaim, Role, Unit};
 use serde::Deserialize;
 
 use crate::badges::{self, Rule, Stats};

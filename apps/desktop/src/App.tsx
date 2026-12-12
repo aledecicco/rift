@@ -108,7 +108,7 @@ const TICK_MS = 30_000;
 const QUEUE_MS = 1500;
 
 export function App(props: { now?: () => number }) {
-  // What the player set about the app, for their account; Rift's defaults until it answers.
+  // What the player set about the app, for their account; Crit's defaults until it answers.
   const [prefs, setPrefs] = createSignal<Prefs>(DEFAULT_PREFS);
   /** The rank the stats show: the player's choice on the page, their setting until they make one. */
   const [chosenRank, setRank] = createSignal<RankFilter | null>(null);
@@ -122,7 +122,7 @@ export function App(props: { now?: () => number }) {
       : { kind: "now" },
   );
   const [back, setBack] = createSignal<View>({ kind: "now" });
-  /** Set when the player browses away during a live phase; Rift stops cutting to the phase until they return. */
+  /** Set when the player browses away during a live phase; Crit stops cutting to the phase until they return. */
   const [paused, setPaused] = createSignal(false);
 
   const [champSelect, setChampSelect] = createSignal<ChampSelect | null>(null);
@@ -165,7 +165,7 @@ export function App(props: { now?: () => number }) {
   };
   // Read without suspending: the phase and the home screen work before (and without) the player's games.
   const [games, setGames] = createSignal<GameRecord[]>([]);
-  // Their timelines come from the Rift server, for the badges, levels and takedowns of each game.
+  // Their timelines come from the Crit server, for the badges, levels and takedowns of each game.
   const [timelines, setTimelines] = createSignal<OwnGame[]>([]);
   const loadGames = () =>
     void fetchGames().then(
@@ -239,7 +239,7 @@ export function App(props: { now?: () => number }) {
     const m = me();
     return m ? riotIdText(m.riot_id) : null;
   };
-  // The player's profile from the Rift server adds Riot's record of their games; a made-up one says
+  // The player's profile from the Crit server adds Riot's record of their games; a made-up one says
   // nothing of them.
   const [matches, setMatches] = createSignal<MatchView[]>([]);
   createEffect(
@@ -349,7 +349,7 @@ export function App(props: { now?: () => number }) {
     <div class="app">
       <UpdateBanner />
       <header class="bug">
-        <span class="brand">Rift</span>
+        <span class="brand">Crit</span>
         <nav class="sections" aria-label="Sections">
           <button
             type="button"
@@ -583,7 +583,7 @@ export function App(props: { now?: () => number }) {
 
       <footer>
         <p>
-          Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
+          Crit isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
           involved in producing or managing Riot Games properties. Riot Games, and all associated properties are
           trademarks or registered trademarks of Riot Games, Inc.
         </p>

@@ -50,7 +50,7 @@ export function GameReview(props: {
   game: GameRecord;
   name: (slug: string) => string;
   onChange: () => void;
-  /** Whether the Rift stats server answers: the boards and usual numbers need it. */
+  /** Whether the Crit stats server answers: the boards and usual numbers need it. */
   online?: boolean;
 }) {
   const [opened, setOpened] = createSignal<{ at: number; text: string } | null>(null);
@@ -184,7 +184,7 @@ function Clips(props: { gameId: number; champion: string }) {
         }
         setText(stepText(step));
       });
-      setText(opened === "watching" ? `${clipsMade()}, in your Videos folder under Rift.` : UNAVAILABLE);
+      setText(opened === "watching" ? `${clipsMade()}, in your Videos folder under Crit.` : UNAVAILABLE);
     } catch (e) {
       setText(filming.total > 0 ? `${clipsMade()}. Stopped: ${String(e)}` : `Could not make clips: ${String(e)}`);
     }

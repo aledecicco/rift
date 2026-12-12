@@ -19,7 +19,7 @@ const MONTHS = [
   "December",
 ];
 
-/** The player's year in League, looked back on from the games Rift recorded. */
+/** The player's year in League, looked back on from the games Crit recorded. */
 export function YourYear(props: { games: GameRecord[]; name: (slug: string) => string; now?: number }) {
   const year = () => wrapped(props.games, props.now ?? Date.now());
   return (

@@ -1,5 +1,5 @@
 //! Records what the League client and a live game expose locally, with player identities redacted,
-//! as JSON lines that Rift's tests replay: the client's events, the live game, and each game's
+//! as JSON lines that Crit's tests replay: the client's events, the live game, and each game's
 //! entry in the client's match history once it files it, with the history's list of the player's
 //! latest games that then holds it.
 

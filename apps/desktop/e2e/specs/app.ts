@@ -3,7 +3,7 @@ import { $, $$, browser, expect } from "@wdio/globals";
 // Names render in capitals and WebDriver's text match reads the rendered text, so match the DOM text.
 const ahri = () => $('//button[contains(@class, "name") and normalize-space()="Ahri"]');
 
-describe("Rift", () => {
+describe("Crit", () => {
   it("lists every champion with mock stats and the Riot notice", async () => {
     await expect($("span=Mock stats")).toBeDisplayed();
     await expect($(".play-button")).toBeDisplayed();

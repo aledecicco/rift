@@ -16,7 +16,7 @@
     },
     "currentGold": 758.5897216796875,
     "level": 8,
-    "riotId": "Myself#RIFT"
+    "riotId": "Myself#CRIT"
   },
   "allPlayers": [
     {
@@ -48,7 +48,7 @@
       "position": "TOP",
       "rawChampionName": "game_character_displayname_Darius",
       "respawnTimer": 0.0,
-      "riotId": "Player1#RIFT",
+      "riotId": "Player1#CRIT",
       "riotIdGameName": "Player1",
       "scores": {
         "assists": 0,
@@ -92,7 +92,7 @@
       "position": "JUNGLE",
       "rawChampionName": "game_character_displayname_JarvanIV",
       "respawnTimer": 0.0,
-      "riotId": "Player2#RIFT",
+      "riotId": "Player2#CRIT",
       "riotIdGameName": "Player2",
       "scores": {
         "assists": 2,
@@ -128,7 +128,7 @@
       "position": "MIDDLE",
       "rawChampionName": "game_character_displayname_Brand",
       "respawnTimer": 0.0,
-      "riotId": "Player3#RIFT",
+      "riotId": "Player3#CRIT",
       "riotIdGameName": "Player3",
       "scores": {
         "assists": 2,
@@ -164,7 +164,7 @@
       "position": "BOTTOM",
       "rawChampionName": "game_character_displayname_KogMaw",
       "respawnTimer": 0.0,
-      "riotId": "Player4#RIFT",
+      "riotId": "Player4#CRIT",
       "riotIdGameName": "Player4",
       "scores": {
         "assists": 1,
@@ -204,7 +204,7 @@
       "position": "UTILITY",
       "rawChampionName": "game_character_displayname_Teemo",
       "respawnTimer": 9.547037124633787,
-      "riotId": "Player5#RIFT",
+      "riotId": "Player5#CRIT",
       "riotIdGameName": "Player5",
       "scores": {
         "assists": 5,
@@ -240,7 +240,7 @@
       "position": "TOP",
       "rawChampionName": "game_character_displayname_Kennen",
       "respawnTimer": 0.0,
-      "riotId": "Player6#RIFT",
+      "riotId": "Player6#CRIT",
       "riotIdGameName": "Player6",
       "scores": {
         "assists": 1,
@@ -288,7 +288,7 @@
       "position": "JUNGLE",
       "rawChampionName": "game_character_displayname_Viego",
       "respawnTimer": 23.728952407836918,
-      "riotId": "Myself#RIFT",
+      "riotId": "Myself#CRIT",
       "riotIdGameName": "Myself",
       "scores": {
         "assists": 2,
@@ -324,7 +324,7 @@
       "position": "MIDDLE",
       "rawChampionName": "game_character_displayname_Ahri",
       "respawnTimer": 0.0,
-      "riotId": "Player7#RIFT",
+      "riotId": "Player7#CRIT",
       "riotIdGameName": "Player7",
       "scores": {
         "assists": 4,
@@ -360,7 +360,7 @@
       "position": "BOTTOM",
       "rawChampionName": "game_character_displayname_MissFortune",
       "respawnTimer": 0.0,
-      "riotId": "Player8#RIFT",
+      "riotId": "Player8#CRIT",
       "riotIdGameName": "Player8",
       "scores": {
         "assists": 1,
@@ -396,7 +396,7 @@
       "position": "UTILITY",
       "rawChampionName": "game_character_displayname_Leona",
       "respawnTimer": 0.0,
-      "riotId": "Player9#RIFT",
+      "riotId": "Player9#CRIT",
       "riotIdGameName": "Player9",
       "scores": {
         "assists": 4,

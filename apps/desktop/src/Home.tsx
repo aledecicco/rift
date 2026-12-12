@@ -223,7 +223,7 @@ export function Home(props: Props) {
             All games
           </button>
         </header>
-        <Show when={props.recent.length > 0} fallback={<p class="empty">Play a game with Rift open to see it here.</p>}>
+        <Show when={props.recent.length > 0} fallback={<p class="empty">Play a game with Crit open to see it here.</p>}>
           <ol class="game-rows">
             <For each={props.recent.slice(0, RECENT)}>
               {(g) => (

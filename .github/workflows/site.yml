@@ -1,6 +1,6 @@
 name: site
 
-# Publishes Rift's website (site/, with PRIVACY.md and TERMS.md as pages) to GitHub Pages.
+# Publishes Crit's website (site/, with PRIVACY.md and TERMS.md as pages) to GitHub Pages.
 on:
   push:
     branches: [main]

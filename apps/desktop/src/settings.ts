@@ -1,6 +1,6 @@
 import type { OverlayRest, Prefs } from "./types";
 
-/** Rift as it is before the player sets anything: what the app shows until their settings answer. */
+/** Crit as it is before the player sets anything: what the app shows until their settings answer. */
 export const DEFAULT_PREFS: Prefs = {
   overlay_pace: true,
   overlay_lane: true,

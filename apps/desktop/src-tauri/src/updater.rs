@@ -54,7 +54,7 @@ mod tests {
     }
 
     fn manifest(version: &str) -> serde_json::Value {
-        let platform = json!({ "signature": "unused", "url": "https://example.invalid/rift-setup.exe" });
+        let platform = json!({ "signature": "unused", "url": "https://example.invalid/crit-setup.exe" });
         json!({
             "version": version,
             "platforms": { "windows-x86_64": platform, "linux-x86_64": platform }
@@ -88,11 +88,11 @@ mod tests {
     #[tokio::test]
     async fn install_rejects_an_update_with_a_bad_signature() {
         let (app, server) = app_with_manifest(manifest("99.0.0")).await;
-        Mock::given(path("/rift-setup.exe"))
+        Mock::given(path("/crit-setup.exe"))
             .respond_with(ResponseTemplate::new(200).set_body_bytes(b"not an installer".to_vec()))
             .mount(&server)
             .await;
-        let signed_elsewhere = json!({ "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZQpSVVF4eHh4", "url": format!("{}/rift-setup.exe", server.uri()) });
+        let signed_elsewhere = json!({ "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZQpSVVF4eHh4", "url": format!("{}/crit-setup.exe", server.uri()) });
         Mock::given(path("/latest.json"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "version": "99.0.0",

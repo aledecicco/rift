@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Runs Rift's server on this PC with your Riot development key, then opens Rift against it.
+Runs Crit's server on this PC with your Riot development key, then opens Crit against it.
 
 .DESCRIPTION
 You type the key in hidden. It goes only into the server's environment, and it is never shown,
@@ -12,15 +12,15 @@ The platform the server crawls for stats and builds, such as LA2, BR1, NA1 or EU
 the one the open League client is signed in to; without a client, the script asks.
 
 .PARAMETER Server
-The path to rift-server.exe. By default, the one next to this script.
+The path to crit-server.exe. By default, the one next to this script.
 
-.PARAMETER Rift
-The path to Rift's program. By default, the installed Rift.
+.PARAMETER Crit
+The path to Crit's program. By default, the installed Crit.
 #>
 param(
     [string]$Region,
     [string]$Server,
-    [string]$Rift
+    [string]$Crit
 )
 
 $ErrorActionPreference = 'Stop'
@@ -71,28 +71,28 @@ function Test-ServerAnswers {
     }
 }
 
-# League's game process also runs replays, and Rift may be working over either.
+# League's game process also runs replays, and Crit may be working over either.
 function Assert-NoGame {
     if (Get-Process -Name 'League of Legends' -ErrorAction SilentlyContinue) {
         throw 'League is in a game. Run this again after the game.'
     }
 }
 
-# Rift's per-user installer records where it put Rift's program.
-function Find-Rift {
-    $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Rift' -ErrorAction SilentlyContinue
+# Crit's per-user installer records where it put Crit's program.
+function Find-Crit {
+    $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Crit' -ErrorAction SilentlyContinue
     $paths = @()
     if ($entry -and $entry.InstallLocation -and $entry.MainBinaryName) {
         $paths += Join-Path $entry.InstallLocation.Trim('"') $entry.MainBinaryName
     }
-    $paths += Join-Path $env:LOCALAPPDATA 'Rift\rift-desktop.exe'
+    $paths += Join-Path $env:LOCALAPPDATA 'Crit\crit-desktop.exe'
     $paths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 }
 
 # Prints what the server logged since the last call, with anything shaped like a key hidden.
 function Show-ServerLog {
     foreach ($e in @(Get-Event -ErrorAction SilentlyContinue)) {
-        if ($e.SourceIdentifier -like 'RiftServer*' -and $e.SourceEventArgs.Data) {
+        if ($e.SourceIdentifier -like 'CritServer*' -and $e.SourceEventArgs.Data) {
             Write-Host ($e.SourceEventArgs.Data -replace 'RGAPI-[0-9A-Fa-f-]+', 'RGAPI-***')
         }
         Remove-Event -EventIdentifier $e.EventIdentifier
@@ -100,25 +100,25 @@ function Show-ServerLog {
 }
 
 try {
-    if (-not $Server) { $Server = Join-Path $PSScriptRoot 'rift-server.exe' }
+    if (-not $Server) { $Server = Join-Path $PSScriptRoot 'crit-server.exe' }
     if (-not (Test-Path -LiteralPath $Server -PathType Leaf)) {
-        throw 'rift-server.exe is not next to this script. Unzip the whole rift-server-windows download into one folder, or pass -Server <path>.'
+        throw 'crit-server.exe is not next to this script. Unzip the whole crit-server-windows download into one folder, or pass -Server <path>.'
     }
-    if (-not $Rift) { $Rift = Find-Rift }
-    if (-not $Rift) {
-        throw 'Rift is not installed. Install it, or pass -Rift <path to rift-desktop.exe>.'
+    if (-not $Crit) { $Crit = Find-Crit }
+    if (-not $Crit) {
+        throw 'Crit is not installed. Install it, or pass -Crit <path to crit-desktop.exe>.'
     }
     if (Test-ServerAnswers) {
         throw "Something already answers on $url. Close the other server window, then run this again."
     }
 
-    # Closing Rift waits until the server answers, so a server that fails leaves Rift as it was.
-    $riftName = [IO.Path]::GetFileNameWithoutExtension($Rift)
-    $restart = [bool](Get-Process -Name $riftName -ErrorAction SilentlyContinue)
+    # Closing Crit waits until the server answers, so a server that fails leaves Crit as it was.
+    $critName = [IO.Path]::GetFileNameWithoutExtension($Crit)
+    $restart = [bool](Get-Process -Name $critName -ErrorAction SilentlyContinue)
     if ($restart) {
         Assert-NoGame
-        if ((Read-Host 'Rift is running. Restart it with your server? [y/N]') -notmatch '^\s*y') {
-            throw 'Rift was left running. Nothing changed.'
+        if ((Read-Host 'Crit is running. Restart it with your server? [y/N]') -notmatch '^\s*y') {
+            throw 'Crit was left running. Nothing changed.'
         }
     }
 
@@ -129,7 +129,15 @@ try {
         throw 'That is not a Riot key. Copy the key that starts with RGAPI- from developer.riotgames.com.'
     }
 
-    $data = Join-Path $env:LOCALAPPDATA 'Rift\dev'
+    $data = Join-Path $env:LOCALAPPDATA 'Crit\dev'
+    # Games crawled when Crit was called Rift come along.
+    $before = Join-Path $env:LOCALAPPDATA 'Rift\dev'
+    if ((Test-Path -LiteralPath $before) -and -not (Test-Path -LiteralPath $data)) {
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path $data)
+        Move-Item -LiteralPath $before -Destination $data
+        $db = Join-Path $data 'rift.db'
+        if (Test-Path -LiteralPath $db) { Rename-Item -LiteralPath $db -NewName 'crit.db' }
+    }
     $null = New-Item -ItemType Directory -Force -Path $data
 
     # The key goes into the server's environment only, never onto its command line or into a file.
@@ -139,16 +147,16 @@ try {
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
     $start.EnvironmentVariables['RIOT_API_KEY'] = $key
-    $start.EnvironmentVariables['RIFT_BIND'] = '127.0.0.1:8787'
-    $start.EnvironmentVariables['RIFT_DB'] = Join-Path $data 'rift.db'
-    $start.EnvironmentVariables['RIFT_CRAWL_REGION'] = $Region
+    $start.EnvironmentVariables['CRIT_BIND'] = '127.0.0.1:8787'
+    $start.EnvironmentVariables['CRIT_DB'] = Join-Path $data 'crit.db'
+    $start.EnvironmentVariables['CRIT_CRAWL_REGION'] = $Region
     $start.EnvironmentVariables['NO_COLOR'] = '1'
     # Unset, RIOT_RATE_LIMITS falls back to a development key's limits.
     $start.EnvironmentVariables.Remove('RIOT_RATE_LIMITS')
     $process = New-Object System.Diagnostics.Process
     $process.StartInfo = $start
-    $null = Register-ObjectEvent $process OutputDataReceived -SourceIdentifier RiftServerOut
-    $null = Register-ObjectEvent $process ErrorDataReceived -SourceIdentifier RiftServerErr
+    $null = Register-ObjectEvent $process OutputDataReceived -SourceIdentifier CritServerOut
+    $null = Register-ObjectEvent $process ErrorDataReceived -SourceIdentifier CritServerErr
     $null = $process.Start()
     $serverProcess = $process
     $start.EnvironmentVariables.Remove('RIOT_API_KEY')
@@ -171,20 +179,20 @@ try {
 
     if ($restart) {
         Assert-NoGame
-        Write-Host 'Closing Rift...'
-        Get-Process -Name $riftName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        Get-Process -Name $riftName -ErrorAction SilentlyContinue | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
+        Write-Host 'Closing Crit...'
+        Get-Process -Name $critName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Get-Process -Name $critName -ErrorAction SilentlyContinue | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
     }
 
-    # Only this Rift gets the server's address, and never a RIOT_API_KEY set elsewhere on the PC.
-    $open = New-Object System.Diagnostics.ProcessStartInfo $Rift
-    $open.WorkingDirectory = Split-Path -Parent $Rift
+    # Only this Crit gets the server's address, and never a RIOT_API_KEY set elsewhere on the PC.
+    $open = New-Object System.Diagnostics.ProcessStartInfo $Crit
+    $open.WorkingDirectory = Split-Path -Parent $Crit
     $open.UseShellExecute = $false
-    $open.EnvironmentVariables['RIFT_STATS_URL'] = $url
-    $open.EnvironmentVariables['RIFT_SERVER_URL'] = $url
+    $open.EnvironmentVariables['CRIT_STATS_URL'] = $url
+    $open.EnvironmentVariables['CRIT_SERVER_URL'] = $url
     $open.EnvironmentVariables.Remove('RIOT_API_KEY')
     $null = [System.Diagnostics.Process]::Start($open)
-    Write-Host "Rift is open with your server, which crawls $Region." -ForegroundColor Green
+    Write-Host "Crit is open with your server, which crawls $Region." -ForegroundColor Green
     Write-Host 'Keep this window open while you play. Close it, or press Ctrl+C, to stop the server.' -ForegroundColor Green
 
     while (-not $serverProcess.HasExited) {

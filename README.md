@@ -1,12 +1,12 @@
 <!-- logo -->
 
-# Rift
+# Crit
 
-A light, fast League of Legends companion for Windows.
+A light, fast League of Legends companion for Windows. Until December 2026 it was called Rift.
 
-Rift follows you through each game, from the queue to the review. It shows champion stats and builds, helps in champion select, puts a small overlay over the game, and turns your own games into one concrete thing to work on next. It is a native app of a few megabytes, not a bundled browser and not an Overwolf app. It is free, has no ads, and is open source under AGPL-3.0.
+Crit follows you through each game, from the queue to the review. It shows champion stats and builds, helps in champion select, puts a small overlay over the game, and turns your own games into one concrete thing to work on next. It is a native app of a few megabytes, not a bundled browser and not an Overwolf app. It is free, has no ads, and is open source under AGPL-3.0.
 
-Rift is for every League player who wants builds and imports without ads, for ranked players who want to improve from their own games, and for players who chase exact numbers such as jungle clear times and badges.
+Crit is for every League player who wants builds and imports without ads, for ranked players who want to improve from their own games, and for players who chase exact numbers such as jungle clear times and badges.
 
 <!-- screenshots -->
 
@@ -18,7 +18,7 @@ Rift is for every League player who wants builds and imports without ads, for ra
 - **Play** queues for your two roles through the client, and **Accept** and **Decline** answer a found match. Each acts only on a click.
 - Session form beside **Play** reads fresh, cold, warmed up, steady, tilted or tired from your own win rate in the same situation, such as your first game, after a losing streak or late at night, and says why in a sentence. It reports past games and never blocks a game.
 - A tier list by role and rank, and a page for each champion with its abilities, its most played build and the alternatives, runes, skill order, and your CS at 10, 15 and 20 minutes beside the usual.
-- Patch notes compared from Data Dragon, with your champions first. Beside each changed champion, the win rate Rift called from the patch's numbers and the win rate the patch's games then showed.
+- Patch notes compared from Data Dragon, with your champions first. Beside each changed champion, the win rate Crit called from the patch's numbers and the win rate the patch's games then showed.
 - Player profiles and match history by Riot ID.
 
 ### Champion select
@@ -57,19 +57,19 @@ Rift is for every League player who wants builds and imports without ads, for ra
 
 These are built but shut in the app. Duels and Boards open on an **Under construction** screen, Sign in with Riot is left out, and highlight clips show an **Under construction** line in their place.
 
-- Duels: 1v1 custom games between two Rift players, with a record against each opponent.
+- Duels: 1v1 custom games between two Crit players, with a record against each opponent.
 - Boards: each player's best ranked games by role, from Riot's record of them.
 - Sign in with Riot: your Riot ID beside your places on the boards.
 - Highlight clips: your kill streaks, filmed from the replay.
 
 Duels, Boards and Sign in with Riot wait on Riot's production key, Riot Sign On and a hosted server. Highlight clips wait on a check on a Windows client.
 
-## How Rift follows Riot's policies
+## How Crit follows Riot's policies
 
-Rift is built to stay within the [Riot Games developer policies](https://developer.riotgames.com/policies/general).
+Crit is built to stay within the [Riot Games developer policies](https://developer.riotgames.com/policies/general).
 
 - It never reads game memory and never injects into the game. The overlay is separate windows over the game.
-- On your computer, it reads only what the League client and the game expose through their local APIs. Only the Rift server calls Riot's web APIs, and only the server holds the API key.
+- On your computer, it reads only what the League client and the game expose through their local APIs. Only the Crit server calls Riot's web APIs, and only the server holds the API key.
 - The API key never ships in the app. `scripts/check-policy.sh` runs in CI and fails if the desktop app's code holds a Riot API key or calls Riot's web API.
 - It never identifies players the game hides, such as allies in ranked champion select. Loading-screen lookups use only the names the game shows.
 - It never estimates MMR or Elo. The only ranks it shows are Riot's own.
@@ -80,17 +80,17 @@ Rift is built to stay within the [Riot Games developer policies](https://develop
 
 ## Status
 
-Rift is in early development and is applying to Riot for a production API key.
+Crit is in early development and is applying to Riot for a production API key.
 
-Champion data is real, from Data Dragon, and so is everything Rift reads from the League client and the game. Stats, builds, profiles, Insights, How the game went and Rift's patch calls need Riot's data, which only the Rift server fetches. Until Riot grants the production key, the server is not hosted. Without it, stats, builds and profiles come from mock data, labelled **Mock stats**, and Insights, How the game went and the patch calls stay off. To see real numbers, [run Rift with your development key](#run-rift-with-your-development-key).
+Champion data is real, from Data Dragon, and so is everything Crit reads from the League client and the game. Stats, builds, profiles, Insights, How the game went and Crit's patch calls need Riot's data, which only the Crit server fetches. Until Riot grants the production key, the server is not hosted. Without it, stats, builds and profiles come from mock data, labelled **Mock stats**, and Insights, How the game went and the patch calls stay off. To see real numbers, [run Crit with your development key](#run-crit-with-your-development-key).
 
 ## Install
 
 1. Download the latest installer from [Releases](https://github.com/aledecicco/rift/releases).
 2. Run it. The installer is not code-signed yet, so Windows SmartScreen asks before it runs.
-3. Open Rift beside the League client. There is no account and nothing to set up.
+3. Open Crit beside the League client. There is no account and nothing to set up.
 
-Rift offers each new version in the app with **Update and restart**.
+Crit offers each new version in the app with **Update and restart**.
 
 ## Development
 
@@ -102,7 +102,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-Set `RIFT_STATS_URL` to point the app at a stats server. Without it, the app uses mock stats.
+Set `CRIT_STATS_URL` to point the app at a stats server. Without it, the app uses mock stats.
 
 Checks, the same ones CI runs:
 
@@ -113,7 +113,7 @@ cargo llvm-cov --workspace --fail-under-lines 90
 cd apps/desktop && pnpm lint && pnpm coverage
 ```
 
-The `e2e` job runs end-to-end tests (`apps/desktop/e2e`) against a debug Windows build through tauri-driver and msedgedriver. Locally, set `RIFT_APP`, `TAURI_DRIVER` and `MSEDGEDRIVER` and run `pnpm e2e`.
+The `e2e` job runs end-to-end tests (`apps/desktop/e2e`) against a debug Windows build through tauri-driver and msedgedriver. Locally, set `CRIT_APP`, `TAURI_DRIVER` and `MSEDGEDRIVER` and run `pnpm e2e`.
 
 Every change lands through a pull request, and `frontend`, `rust`, `build` and `e2e` must pass before merging.
 
@@ -121,49 +121,49 @@ Every change lands through a pull request, and `frontend`, `rust`, `build` and `
 |---|---|
 | `apps/desktop/src` | The Solid UI |
 | `apps/desktop/src-tauri` | The Rust core: Data Dragon, stats source, commands |
-| `apps/server` | The Rift server: holds the Riot API key, serves profiles, crawls ranked games for stats, builds, pace and matchups |
-| `crates/rift-types` | Wire types shared by the app and the server |
+| `apps/server` | The Crit server: holds the Riot API key, serves profiles, crawls ranked games for stats, builds, pace and matchups |
+| `crates/crit-types` | Wire types shared by the app and the server |
 | `crates/lcu` | Reading the League client and the live game API |
-| `tools/kit-survey` | Reads every champion's abilities for a patch and reports what Rift could work out |
+| `tools/kit-survey` | Reads every champion's abilities for a patch and reports what Crit could work out |
 | `site` | The website: one page, plus the privacy policy and terms built from `PRIVACY.md` and `TERMS.md` by `site/build.py` |
-| `scripts` | The policy check, the release bot's token helper, and `rift-dev`, which runs Rift on your development key |
+| `scripts` | The policy check, the release bot's token helper, and `crit-dev`, which runs Crit on your development key |
 
 [PLAN.md](PLAN.md) has the data sources, the Riot policy review behind each feature, and the build order.
 
 ## When a patch lands
 
-Nothing needs doing by hand. The app and the server read Riot's data for the current patch: champions, items and tooltips from Data Dragon, and each champion's ability formulas from the game's own files as CommunityDragon unpacks them (the patch's folder, or `latest` until that folder exists). The math in `crates/rift-model` holds no number of any champion or item, only the game's own rules, such as how resists reduce damage and how stats grow with level.
+Nothing needs doing by hand. The app and the server read Riot's data for the current patch: champions, items and tooltips from Data Dragon, and each champion's ability formulas from the game's own files as CommunityDragon unpacks them (the patch's folder, or `latest` until that folder exists). The math in `crates/crit-model` holds no number of any champion or item, only the game's own rules, such as how resists reduce damage and how stats grow with level.
 
-The shape of Riot's files can change without notice. `tools/kit-survey` reads every champion's abilities the way Rift does. It reports how many it could work out, which ones it could not, and any damage number worth a look:
+The shape of Riot's files can change without notice. `tools/kit-survey` reads every champion's abilities the way Crit does. It reports how many it could work out, which ones it could not, and any damage number worth a look:
 
 ```bash
 cargo run -p kit-survey
 ```
 
-Pass a patch, such as `16.24`, to survey an older one. The `kits` workflow runs the survey every day and fails when Rift works out fewer than 80% of the abilities that state damage. A patch that breaks the reading then shows up as a failed run, not as wrong numbers in the app. When a file cannot be read, the app shows what it showed before it counted abilities.
+Pass a patch, such as `16.24`, to survey an older one. The `kits` workflow runs the survey every day and fails when Crit works out fewer than 80% of the abilities that state damage. A patch that breaks the reading then shows up as a failed run, not as wrong numbers in the app. When a file cannot be read, the app shows what it showed before it counted abilities.
 
-The test fixtures are recorded once and do not need a refresh each patch. `scripts/ddragon-fixture.sh` records Data Dragon's files, and `crates/rift-model/fixtures` holds three champions' files cut down to what the model reads.
+The test fixtures are recorded once and do not need a refresh each patch. `scripts/ddragon-fixture.sh` records Data Dragon's files, and `crates/crit-model/fixtures` holds three champions' files cut down to what the model reads.
 
-## Run Rift with your development key
+## Run Crit with your development key
 
-Until Rift has a production key, its server runs on your own PC with your Riot development key. One script starts the server and opens the installed Rift against it. Every feature that needs the server then works, except the ones under construction.
+Until Crit has a production key, its server runs on your own PC with your Riot development key. One script starts the server and opens the installed Crit against it. Every feature that needs the server then works, except the ones under construction.
 
 1. Sign in at [developer.riotgames.com](https://developer.riotgames.com) and copy your development key, which starts with `RGAPI-`. The key expires 24 hours after you make it, so click **Regenerate API Key** each day you play.
-2. On the PC you play on, open the latest [`ci` run on `main`](https://github.com/aledecicco/rift/actions/workflows/ci.yml?query=branch%3Amain), download the `rift-server-windows` artifact, and unzip it into one folder. It holds `rift-server.exe`, `rift-dev.ps1` and `rift-dev.cmd`.
-3. Double-click `rift-dev.cmd`, and paste the key when it asks. The key stays hidden as you paste it.
+2. On the PC you play on, open the latest [`ci` run on `main`](https://github.com/aledecicco/rift/actions/workflows/ci.yml?query=branch%3Amain), download the `crit-server-windows` artifact, and unzip it into one folder. It holds `crit-server.exe`, `crit-dev.ps1` and `crit-dev.cmd`.
+3. Double-click `crit-dev.cmd`, and paste the key when it asks. The key stays hidden as you paste it.
 
-The script starts the server, closes Rift if it is open, and opens Rift against the server. It asks before it closes Rift, and it refuses while a game runs. Keep the window open while you play. Closing it, or pressing Ctrl+C, stops the server.
+The script starts the server, closes Crit if it is open, and opens Crit against the server. It asks before it closes Crit, and it refuses while a game runs. Keep the window open while you play. Closing it, or pressing Ctrl+C, stops the server.
 
 - The key stays in memory and goes only into the server's environment. Nothing shows, logs or saves it.
 - The server listens on `127.0.0.1:8787`, so no other computer can reach it.
-- The server crawls ranked games on the platform your League client is signed in to, and asks for one when League is closed. To pick one yourself, run `.\rift-dev.cmd -Region LA2` in a terminal in that folder.
-- Crawled games stay in `%LOCALAPPDATA%\Rift\dev\rift.db` between runs. Stats and builds fill in as the crawler stores games, at most about 1,000 an hour on a development key.
+- The server crawls ranked games on the platform your League client is signed in to, and asks for one when League is closed. To pick one yourself, run `.\crit-dev.cmd -Region LA2` in a terminal in that folder.
+- Crawled games stay in `%LOCALAPPDATA%\Crit\dev\crit.db` between runs. Stats and builds fill in as the crawler stores games, at most about 1,000 an hour on a development key.
 - When the server's log says that Riot refused the key, the key expired. Regenerate it and run the script again.
 
-On Linux or macOS, `scripts/rift-dev.sh [platform]` does the same from a checkout. It builds the server and runs `pnpm tauri dev` against it.
+On Linux or macOS, `scripts/crit-dev.sh [platform]` does the same from a checkout. It builds the server and runs `pnpm tauri dev` against it.
 
 ## License
 
 [AGPL-3.0](LICENSE). See also the [privacy policy](PRIVACY.md), the [terms of use](TERMS.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 
-Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+Crit isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

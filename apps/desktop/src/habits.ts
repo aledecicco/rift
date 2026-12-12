@@ -27,7 +27,7 @@ export interface Habit {
 const deaths = (t: PlayerTimeline) => t.events.filter((e) => e.kind === "death");
 const kills = (t: PlayerTimeline) => t.events.filter((e) => e.kind === "kill");
 
-/** The habits Rift looks for. Added by hand, each with its reason. */
+/** The habits Crit looks for. Added by hand, each with its reason. */
 export const HABITS: Habit[] = [
   {
     id: "early_death",

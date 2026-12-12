@@ -252,7 +252,7 @@ impl Spread {
     }
 }
 
-/// One player's game from match-v5, minute by minute and event by event: what Rift reads to
+/// One player's game from match-v5, minute by minute and event by event: what Crit reads to
 /// study the player's own games.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlayerTimeline {
@@ -313,7 +313,7 @@ pub struct BadgeRow {
     pub rank: u32,
     /// Games in which the player earned the badge.
     pub games: u32,
-    /// The player's Riot ID, while they are signed in to Rift with Riot.
+    /// The player's Riot ID, while they are signed in to Crit with Riot.
     pub name: Option<RiotId>,
 }
 
@@ -384,12 +384,12 @@ pub struct BoardRow {
     pub rank: u32,
     pub value: f64,
     pub champion: ChampionId,
-    /// The player's Riot ID, while they are signed in to Rift with Riot. `None` otherwise.
+    /// The player's Riot ID, while they are signed in to Crit with Riot. `None` otherwise.
     #[serde(default)]
     pub name: Option<RiotId>,
 }
 
-/// A Riot account signed in to Rift through Riot Sign On.
+/// A Riot account signed in to Crit through Riot Sign On.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Account {
     pub puuid: String,
@@ -796,7 +796,7 @@ pub enum DuelState {
     Void,
 }
 
-/// One duel between two players on Rift, from the challenge to its result.
+/// One duel between two players on Crit, from the challenge to its result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Duel {
     pub id: String,
@@ -929,8 +929,8 @@ pub struct DuelHome {
 /// Whether a player can be challenged, and the signed-in player's record against them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DuelPresence {
-    /// Signed in to Rift at some point.
-    pub on_rift: bool,
+    /// Signed in to Crit at some point.
+    pub on_crit: bool,
     /// Their app asked the server moments ago.
     pub online: bool,
     pub record: DuelRecord,

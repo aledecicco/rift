@@ -27,7 +27,7 @@ describe("UpdateBanner", () => {
   test("offers a newer version", async () => {
     serve("0.2.0");
     render(() => <UpdateBanner />);
-    expect(await screen.findByText("Rift 0.2.0 is available.")).toBeTruthy();
+    expect(await screen.findByText("Crit 0.2.0 is available.")).toBeTruthy();
   });
 
   test("shows nothing when the app is current", async () => {

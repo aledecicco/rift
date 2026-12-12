@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use rift_types::Region;
+use crit_types::Region;
 use serde::de::DeserializeOwned;
 
 use crate::limit::{Limiter, Priority};
@@ -105,7 +105,7 @@ impl Riot {
     /// When the HTTP client cannot be built.
     pub fn new(key: String, base: Option<String>, limiter: Arc<Limiter>) -> Result<Self, Error> {
         let http = reqwest::Client::builder()
-            .user_agent(concat!("rift-server/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("crit-server/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(10))
             .build()?;
         Ok(Self { http, key, limiter, priority: Priority::Interactive, base })

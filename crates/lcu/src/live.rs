@@ -1,8 +1,8 @@
 //! The game client's Live Client Data API on `https://127.0.0.1:2999`, which answers only while a
 //! game runs. Reads what the overlay needs about the local player.
 
-use rift_types::badges::{ASSISTS_IN_A_ROW, Feats};
-use rift_types::{Ability, RiotId, Role};
+use crit_types::badges::{ASSISTS_IN_A_ROW, Feats};
+use crit_types::{Ability, RiotId, Role};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -90,7 +90,7 @@ pub enum Objective {
     HextechDragon,
     ChemtechDragon,
     ElderDragon,
-    /// A dragon of an element Rift does not know by name.
+    /// A dragon of an element Crit does not know by name.
     Dragon,
 }
 
@@ -212,7 +212,7 @@ impl Own {
 
 /// A snapshot as the game sends it. Only what following the game needs is required: the game time,
 /// the local player's Riot ID, and each player's Riot ID, champion and team. Any other field of an
-/// unexpected shape reads as missing, so a change in a field Rift can do without never stops the
+/// unexpected shape reads as missing, so a change in a field Crit can do without never stops the
 /// overlay.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -455,7 +455,7 @@ const SKIN_PREFIX: &str = "game_character_skin_displayname_";
 
 /// Why a snapshot, or a part of one, could not be read: where in the payload, and what was wrong
 /// there, as in ``allPlayers[3]: missing field `team` ``. Never holds a player's name: of the
-/// payload's strings, it holds only a champion's raw name that Rift could not read.
+/// payload's strings, it holds only a champion's raw name that Crit could not read.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{path}: {message}")]
 pub struct ParseError {
@@ -485,7 +485,7 @@ impl ParseError {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
     pub game: LiveGame,
-    /// Other players whose champion the game names in a way Rift cannot read, and kill feed events
+    /// Other players whose champion the game names in a way Crit cannot read, and kill feed events
     /// of an unexpected shape, which the overlay goes on without.
     pub skipped: Vec<ParseError>,
 }
@@ -552,7 +552,7 @@ pub fn read(data: &Value) -> Result<Snapshot, ParseError> {
             Ok(read) => events.push(read),
             Err(e) => {
                 let mut error = ParseError::serde(&e, &format!("events.Events[{i}]"));
-                // Any other name reads as `Other`, so a failed event's name is one Rift reads.
+                // Any other name reads as `Other`, so a failed event's name is one Crit reads.
                 if let Some(name) = event.get("EventName").and_then(Value::as_str) {
                     error.message = format!("{name}: {}", error.message);
                 }
@@ -606,7 +606,7 @@ pub fn read(data: &Value) -> Result<Snapshot, ParseError> {
     Ok(Snapshot { game, skipped })
 }
 
-/// Reads a field Rift can do without: one missing, or of an unexpected shape, reads as its default.
+/// Reads a field Crit can do without: one missing, or of an unexpected shape, reads as its default.
 fn lenient<'de, D: Deserializer<'de>, T: DeserializeOwned + Default>(field: D) -> Result<T, D::Error> {
     Ok(T::deserialize(Value::deserialize(field)?).unwrap_or_default())
 }
@@ -619,7 +619,7 @@ fn each<'de, D: Deserializer<'de>, T: DeserializeOwned>(field: D) -> Result<Vec<
 
 /// Serde's message with every quoted value from the payload left out but numbers and booleans, as
 /// a string may be a player's name: `invalid type: string "…", expected u8`. A missing field's name
-/// stays, as it is one Rift reads.
+/// stays, as it is one Crit reads.
 fn scrub(message: &str) -> String {
     let mut out = String::with_capacity(message.len());
     let mut rest = message;
@@ -937,7 +937,7 @@ mod tests {
     }
 
     /// A real ranked game named Aatrox `Character_Aatrox_Name`; before this, one such player left
-    /// Rift with no snapshot at all, the whole game long.
+    /// Crit with no snapshot at all, the whole game long.
     #[test]
     fn reads_champions_the_game_names_the_newer_way() {
         let mut data = fixture("mid");
@@ -1027,7 +1027,7 @@ mod tests {
         let mut data = fixture("ended");
         let kill = |at: f64, killer: &str| json!({ "EventName": "ChampionKill", "EventTime": at, "KillerName": killer, "VictimName": "Player1", "Assisters": [] });
         data["events"]["Events"].as_array_mut().unwrap().extend([
-            kill(1500.0, "Myself#RIFT"),
+            kill(1500.0, "Myself#CRIT"),
             kill(1504.5, "Myself"),
             json!({ "EventName": "Multikill", "EventTime": 1504.5, "KillerName": "Myself", "KillStreak": 2 }),
             json!({ "EventName": "Ace", "EventTime": 1504.5, "Acer": "Myself", "AcingTeam": "ORDER" }),
@@ -1043,7 +1043,7 @@ mod tests {
             "another's multikill and ace are not the player's, nor one with no kill of theirs at its time"
         );
 
-        let me = data["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#RIFT").unwrap();
+        let me = data["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#CRIT").unwrap();
         me["riotIdGameName"] = "Moi".into();
         data["events"]["Events"].as_array_mut().unwrap().push(kill(1800.0, "Moi"));
         let named = parse(&data).unwrap().my_kills;
@@ -1107,7 +1107,7 @@ mod tests {
         assert_eq!(lines[1], ("Myself".into(), "Viego".into(), Some(Role::Jungle), true, true));
         assert_eq!(lines[5], ("Player1".into(), "Pantheon".into(), Some(Role::Top), false, false));
         assert!(lines[..5].iter().all(|l| l.3) && lines[5..].iter().all(|l| !l.3));
-        assert_eq!(game.players[0].riot_id.as_ref().unwrap().tag_line, "RIFT");
+        assert_eq!(game.players[0].riot_id.as_ref().unwrap().tag_line, "CRIT");
         let champions = |g: &LiveGame| g.players.iter().map(|p| p.champion.clone()).collect::<Vec<_>>();
         assert_eq!(champions(&game), champions(&parse(&fixture("mid")).unwrap()), "the same order all game");
     }
@@ -1139,7 +1139,7 @@ mod tests {
     #[test]
     fn a_skin_without_its_name_is_taken_as_sent() {
         let mut data = fixture("possessed");
-        let me = data["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#RIFT").unwrap();
+        let me = data["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#CRIT").unwrap();
         me.as_object_mut().unwrap().remove("rawSkinName");
         assert_eq!(parse(&data).unwrap().players[1].skin, Some(18));
 
@@ -1153,7 +1153,7 @@ mod tests {
         let as_viego = |items: Value| {
             let mut data = possessed.clone();
             let me =
-                data["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#RIFT").unwrap();
+                data["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#CRIT").unwrap();
             me["rawChampionName"] = "game_character_displayname_Viego".into();
             me["items"] = items;
             parse(&data).unwrap()
@@ -1210,16 +1210,16 @@ mod tests {
         };
         let data = serde_json::json!({
             "gameData": { "gameTime": 900.0 },
-            "activePlayer": { "riotId": "Myself#RIFT", "level": 11, "abilities": {
+            "activePlayer": { "riotId": "Myself#CRIT", "level": 11, "abilities": {
                 "Q": { "abilityLevel": 5 }, "W": { "abilityLevel": 1 }, "E": { "abilityLevel": 2 }, "R": { "abilityLevel": 2 }
             } },
-            "allPlayers": [player("Myself#RIFT", "Jinx", "ORDER", false), player("Jarvis", "Annie", "CHAOS", true)],
+            "allPlayers": [player("Myself#CRIT", "Jinx", "ORDER", false), player("Jarvis", "Annie", "CHAOS", true)],
         });
         let game = parse(&data).unwrap();
         assert_eq!(
             game.teams[0].players,
             [Line {
-                riot_id: RiotId::parse("Myself#RIFT"),
+                riot_id: RiotId::parse("Myself#CRIT"),
                 champion: "Jinx".into(),
                 role: None,
                 level: 11,
@@ -1261,13 +1261,13 @@ mod tests {
         events.push(json!({ "EventName": "GameEnd", "Result": "Win" }));
         json!({
             "gameData": { "gameTime": 1_250.0 },
-            "activePlayer": { "riotId": "Myself#RIFT", "level": 16, "abilities": {
+            "activePlayer": { "riotId": "Myself#CRIT", "level": 16, "abilities": {
                 "Q": { "abilityLevel": 5 }, "W": { "abilityLevel": 5 }, "E": { "abilityLevel": 3 }, "R": { "abilityLevel": 3 }
             } },
             "allPlayers": [
-                player("Myself#RIFT", "ORDER", 2, ["SummonerFlash", "SummonerDot"]),
-                player("Friend#RIFT", "ORDER", 1, ["SummonerFlash", "SummonerSmite"]),
-                player("Foe#RIFT", "CHAOS", 18, ["SummonerFlash", "SummonerSmiteAvatarOffensive"]),
+                player("Myself#CRIT", "ORDER", 2, ["SummonerFlash", "SummonerDot"]),
+                player("Friend#CRIT", "ORDER", 1, ["SummonerFlash", "SummonerSmite"]),
+                player("Foe#CRIT", "CHAOS", 18, ["SummonerFlash", "SummonerSmiteAvatarOffensive"]),
             ],
             "events": { "Events": events }
         })
@@ -1454,7 +1454,7 @@ mod tests {
 
     #[test]
     fn an_error_never_holds_a_string_from_the_snapshot() {
-        for name in ["Myself#RIFT", "Quo\"ted#RIFT", "Tick`ed#RIFT"] {
+        for name in ["Myself#CRIT", "Quo\"ted#CRIT", "Tick`ed#CRIT"] {
             let mut data = fixture("mid");
             data["gameData"]["gameTime"] = name.into();
 
@@ -1463,17 +1463,17 @@ mod tests {
             assert_eq!(error, "gameData.gameTime: invalid type: string \"…\", expected f64", "{name}");
         }
         assert_eq!(
-            scrub("unknown variant `Myself#RIFT`, expected one of `Win`; missing field `team`; integer `-3`, \"cut"),
+            scrub("unknown variant `Myself#CRIT`, expected one of `Win`; missing field `team`; integer `-3`, \"cut"),
             "unknown variant `…`, expected one of `…`; missing field `team`; integer `-3`, \"…\"",
-            "a field Rift reads and a number stay"
+            "a field Crit reads and a number stay"
         );
     }
 
     #[test]
-    fn another_player_whose_champion_has_no_name_rift_reads_is_left_out_not_the_snapshot() {
+    fn another_player_whose_champion_has_no_name_crit_reads_is_left_out_not_the_snapshot() {
         let mut data = fixture("mid");
         data["allPlayers"][0]["rawChampionName"] = "Character_Zed".into();
-        data["allPlayers"][3]["rawChampionName"] = "Player3#RIFT".into();
+        data["allPlayers"][3]["rawChampionName"] = "Player3#CRIT".into();
 
         let snapshot = read(&data).unwrap();
 
@@ -1499,14 +1499,14 @@ mod tests {
         let events = data["events"]["Events"].as_array_mut().unwrap();
         let odd = events.len();
         events.extend([
-            json!({ "EventName": "ChampionKill", "EventTime": "Myself#RIFT", "KillerName": "Player0", "VictimName": "Myself" }),
+            json!({ "EventName": "ChampionKill", "EventTime": "Myself#CRIT", "KillerName": "Player0", "VictimName": "Myself" }),
             json!({ "EventName": "SomethingNew", "Anything": [1, 2] }),
             json!({ "EventID": 9 }),
         ]);
         let other = &mut data["allPlayers"][0];
         other["level"] = Value::Null;
-        other["scores"]["wardScore"] = "Myself#RIFT".into();
-        other["items"] = json!([{ "itemID": "Myself#RIFT" }, { "itemID": 3340 }]);
+        other["scores"]["wardScore"] = "Myself#CRIT".into();
+        other["items"] = json!([{ "itemID": "Myself#CRIT" }, { "itemID": 3340 }]);
         other["summonerSpells"] = json!("none");
 
         let snapshot = read(&data).unwrap();
@@ -1516,11 +1516,11 @@ mod tests {
             ParseError::at(format!("events.Events[{odd}]"), "ChampionKill: invalid type: string \"…\", expected f64"),
             ParseError::at(format!("events.Events[{}]", odd + 2), "missing field `EventName`"),
         ]);
-        assert_eq!(snapshot.skipped, skipped, "an event of a name Rift does not read is no error");
+        assert_eq!(snapshot.skipped, skipped, "an event of a name Crit does not read is no error");
         let expected = parse(&clean).unwrap();
         assert_eq!(snapshot.game.feed, expected.feed, "every other event reads as before");
         assert_eq!(snapshot.game.players, expected.players);
-        let line = snapshot.game.teams[0].players.iter().find(|l| l.riot_id == RiotId::parse("Player0#RIFT")).unwrap();
+        let line = snapshot.game.teams[0].players.iter().find(|l| l.riot_id == RiotId::parse("Player0#CRIT")).unwrap();
         assert_eq!((line.level, line.vision, line.items[0]), (0, None, 3340), "each odd field reads as missing");
     }
 }

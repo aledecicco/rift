@@ -1,5 +1,5 @@
 [package]
-name = "rift-server"
+name = "crit-server"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -9,8 +9,8 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-rift-model.workspace = true
-rift-types.workspace = true
+crit-model.workspace = true
+crit-types.workspace = true
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio", "query"] }
 getrandom = "0.4.3"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }

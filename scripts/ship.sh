@@ -6,7 +6,7 @@
 here=$(cd "$(dirname "$0")" && pwd)
 dir=$1 branch=$2 title=$3 body=$4 upstream=${5:-}
 R=aledecicco/rift
-exec 9>"${XDG_RUNTIME_DIR:-/tmp}/rift-ship.lock"; flock 9
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/crit-ship.lock"; flock 9
 cd "$dir" || exit 1
 tok() { "$here/bot-token.sh"; }
 push() { T=$(tok); git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$T" | base64 -w0)" push -q --force-with-lease -u origin "$branch"; }

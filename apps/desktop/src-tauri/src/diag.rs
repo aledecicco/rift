@@ -1,4 +1,4 @@
-//! Rift's diagnostic log: why it could not follow a game, for the next bug report. Two files of at
+//! Crit's diagnostic log: why it could not follow a game, for the next bug report. Two files of at
 //! most a megabyte each in the app's log folder. Never holds a payload or a player's name.
 
 use std::collections::HashMap;
@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// The log, in the app's log folder. The one before it is `rift.1.log`.
-pub const FILE: &str = "rift.log";
+/// The log, in the app's log folder. The one before it is `crit.1.log`.
+pub const FILE: &str = "crit.log";
 /// How large the log grows before it is moved aside.
 const CAP: u64 = 1_000_000;
 /// How often the same cause is logged at most, as the game is asked up to four times a second.
@@ -26,11 +26,11 @@ pub fn init(dir: &Path) -> io::Result<()> {
         .with_max_level(tracing::Level::INFO)
         .finish();
     tracing::subscriber::set_global_default(subscriber).map_err(io::Error::other)?;
-    tracing::info!("Rift {} on {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
+    tracing::info!("Crit {} on {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
     Ok(())
 }
 
-/// A log file moved aside to `rift.1.log`, replacing the one there, once it would grow past `cap`.
+/// A log file moved aside to `crit.1.log`, replacing the one there, once it would grow past `cap`.
 #[derive(Debug)]
 struct Capped {
     path: PathBuf,
@@ -120,7 +120,7 @@ mod tests {
     use super::*;
 
     fn dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rift-diag-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-diag-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -137,11 +137,11 @@ mod tests {
         }
 
         assert_eq!(fs::read_to_string(&path).unwrap(), "four\nfive\n");
-        assert_eq!(fs::read_to_string(dir.join("rift.1.log")).unwrap(), "three\n");
+        assert_eq!(fs::read_to_string(dir.join("crit.1.log")).unwrap(), "three\n");
         let mut reopened = Capped::open(path.clone(), 10).unwrap();
         reopened.write_all(b"six\n").unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "six\n", "a restart counts what the log holds");
-        assert_eq!(fs::read_to_string(dir.join("rift.1.log")).unwrap(), "four\nfive\n");
+        assert_eq!(fs::read_to_string(dir.join("crit.1.log")).unwrap(), "four\nfive\n");
     }
 
     #[test]
@@ -152,7 +152,7 @@ mod tests {
         tracing::warn!("live client: timed out");
 
         let log = fs::read_to_string(dir.join(FILE)).unwrap();
-        assert!(log.contains(&format!("INFO Rift {} on ", env!("CARGO_PKG_VERSION"))), "{log}");
+        assert!(log.contains(&format!("INFO Crit {} on ", env!("CARGO_PKG_VERSION"))), "{log}");
         assert!(log.contains("WARN live client: timed out\n"), "{log}");
     }
 

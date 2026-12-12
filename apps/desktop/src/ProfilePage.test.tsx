@@ -262,7 +262,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByRole("region", { name: "Your year" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Your badges" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Your champions" })).toBeTruthy();
-    // Their recorded games, then their game Rift did not record, newest first, as on the Games page.
+    // Their recorded games, then their game Crit did not record, newest first, as on the Games page.
     const rows = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
     expect(rows).toHaveLength(records.length + 1);
     const mine = rows[0];

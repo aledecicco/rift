@@ -2,14 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
-use rift_types::PlayerTimeline;
+use crit_types::PlayerTimeline;
 use serde::Serialize;
 
 use lcu::identity::Identity;
 
 use crate::history::GameRecord;
 
-/// Games fetched from the Rift server in one call, so opening a page stays quick. The rest come
+/// Games fetched from the Crit server in one call, so opening a page stays quick. The rest come
 /// on the next visit.
 pub const FETCH_AT_ONCE: usize = 20;
 
@@ -23,7 +23,7 @@ pub struct OwnGame {
 /// What the app holds of the player's timelines.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Timelines {
-    /// `false` without a Rift server to ask.
+    /// `false` without a Crit server to ask.
     pub available: bool,
     /// Oldest first.
     pub games: Vec<OwnGame>,
@@ -103,12 +103,12 @@ where
 
 #[cfg(test)]
 mod tests {
-    use rift_types::{ChampionId, Region};
+    use crit_types::{ChampionId, Region};
 
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("rift-timelines-{name}-{}", std::process::id()))
+        std::env::temp_dir().join(format!("crit-timelines-{name}-{}", std::process::id()))
     }
 
     pub fn timeline(match_id: &str) -> PlayerTimeline {

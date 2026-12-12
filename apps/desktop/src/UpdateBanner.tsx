@@ -22,7 +22,7 @@ export function UpdateBanner() {
         <Show when={version()}>
           {(v) => (
             <div class="update" role="status">
-              <span>Rift {v()} is available.</span>
+              <span>Crit {v()} is available.</span>
               <button type="button" disabled={state() === "installing"} onClick={install}>
                 {state() === "installing" ? "Installing…" : "Update and restart"}
               </button>

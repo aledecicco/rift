@@ -14,6 +14,17 @@ export function setOwner(puuid: string | null) {
   setChanged((n) => n + 1);
 }
 
+/** Crit was called Rift, and kept its entries under that name. They are carried over once. */
+export function adoptRift() {
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith("rift.")) continue;
+    const now = `crit.${key.slice("rift.".length)}`;
+    if (localStorage.getItem(now) === null) localStorage.setItem(now, localStorage.getItem(key) ?? "");
+    localStorage.removeItem(key);
+  }
+}
+adoptRift();
+
 const keyOf = (key: string, puuid: string | null) => (puuid ? `${key}:${puuid}` : key);
 
 /**

@@ -1,7 +1,7 @@
 //! Both teams at the end of a game, as the game shows every player then: read from the client's
 //! end-of-game stats, or from the live game's last scoreboard when those never come.
 
-use rift_types::{RiotId, Role};
+use crit_types::{RiotId, Role};
 use serde::{Deserialize, Serialize};
 
 /// Both sides of a game, blue first.
@@ -37,13 +37,13 @@ pub struct Line {
     /// Damage taken. `None` from the live game, which shows no one's.
     #[serde(default)]
     pub damage_taken: Option<u32>,
-    /// Damage dealt to turrets. `None` from the live game, and in games recorded before Rift kept it.
+    /// Damage dealt to turrets. `None` from the live game, and in games recorded before Crit kept it.
     #[serde(default)]
     pub damage_turrets: Option<u32>,
     /// Damage dealt to objectives: turrets, inhibitors and epic monsters. `None` like the turrets'.
     #[serde(default)]
     pub damage_objectives: Option<u32>,
-    /// Vision score. `None` in games recorded before Rift kept it.
+    /// Vision score. `None` in games recorded before Crit kept it.
     #[serde(default)]
     pub vision: Option<u32>,
     /// Wards placed. `None` from the live game, which shows no one's.

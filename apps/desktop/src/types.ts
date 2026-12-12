@@ -1,4 +1,4 @@
-// Mirrors crates/rift-types and the desktop commands in src-tauri/src/main.rs.
+// Mirrors crates/crit-types and the desktop commands in src-tauri/src/main.rs.
 
 export type ChampionId = number;
 
@@ -478,7 +478,7 @@ export type Objective =
   | "hextech_dragon"
   | "chemtech_dragon"
   | "elder_dragon"
-  /** A dragon of an element Rift does not know by name. */
+  /** A dragon of an element Crit does not know by name. */
   | "dragon";
 
 /** A line of the kill feed from the player's side; champions by Data Dragon id. Their deaths come apart. */
@@ -524,7 +524,7 @@ export interface LiveView {
   pace: { cs: LiveTrack; gold: LiveTrack };
   /** Oldest first. */
   feed: Moment[];
-  /** Each finished item the player holds that they got while Rift watched, oldest first. */
+  /** Each finished item the player holds that they got while Crit watched, oldest first. */
   built: { at: number; item: Item }[];
   /** Each death so far, oldest first. */
   deaths: Death[];
@@ -739,7 +739,7 @@ export interface DuelTarget {
   player: DuelPlayer;
   champion: ChampionId;
   mine: ChampionId;
-  presence: { on_rift: boolean; online: boolean; record: DuelRecord };
+  presence: { on_crit: boolean; online: boolean; record: DuelRecord };
 }
 
 /** Games and wins. */
@@ -791,7 +791,7 @@ export interface PatchRate {
   rate: number;
 }
 
-/** One champion a patch changed in its numbers, with Rift's call for it. */
+/** One champion a patch changed in its numbers, with Crit's call for it. */
 export interface PatchCall {
   id: ChampionId;
   slug: string;
@@ -809,7 +809,7 @@ export interface PatchCall {
   track: { day: number; games: number; rate: number }[];
 }
 
-/** Rift's calls for a patch, and how earlier patches' calls went, newest first. */
+/** Crit's calls for a patch, and how earlier patches' calls went, newest first. */
 export interface PatchCalls {
   from: string;
   to: string;
@@ -839,7 +839,7 @@ export interface GameRecord {
   game_id: number | null;
   /** Data Dragon id. */
   champion: string;
-  /** The skin the player wore, by Data Dragon skin number; null for games recorded before Rift kept it. */
+  /** The skin the player wore, by Data Dragon skin number; null for games recorded before Crit kept it. */
   skin: number | null;
   role: Role | null;
   opponent: string | null;
@@ -850,7 +850,7 @@ export interface GameRecord {
   deaths: Death[];
   /** The player's own line about the game. */
   note: string | null;
-  /** The patch the game was played on, e.g. "16.23"; null for games from before Rift kept it. */
+  /** The patch the game was played on, e.g. "16.23"; null for games from before Crit kept it. */
   patch: string | null;
   /**
    * When each camp of a jungler's first clear was done, in seconds: six for a full clear, fewer when
@@ -861,15 +861,15 @@ export interface GameRecord {
   player: { puuid: string; region: Region } | null;
   /**
    * Both teams as the game showed them at its end, blue side first; null for games recorded
-   * before Rift kept them.
+   * before Crit kept them.
    */
   teams: [ScoreTeam, ScoreTeam] | null;
   /**
    * The badges the game itself proved as it was played, the few its scoreboard and kill feed can
-   * show; null for games recorded before Rift read them.
+   * show; null for games recorded before Crit read them.
    */
   badges: Badge[] | null;
-  /** How the focus goal went; null without a goal, in a game too short to count, or one recorded before Rift kept it. */
+  /** How the focus goal went; null without a goal, in a game too short to count, or one recorded before Crit kept it. */
   goal: GoalResult | null;
 }
 
@@ -899,7 +899,7 @@ export interface ScoreLine {
   /** Damage dealt to turrets, and to objectives (turrets, inhibitors and epic monsters). */
   damage_turrets?: number | null;
   damage_objectives?: number | null;
-  /** Null for games recorded before Rift kept it. */
+  /** Null for games recorded before Crit kept it. */
   vision: number | null;
   wards_placed: number | null;
   wards_killed: number | null;
@@ -1001,7 +1001,7 @@ export interface OwnGame {
 }
 
 export interface Timelines {
-  /** False without a Rift server to ask. */
+  /** False without a Crit server to ask. */
   available: boolean;
   /** Oldest first. */
   games: OwnGame[];
@@ -1017,14 +1017,14 @@ export type BoardRow = {
   rank: number;
   value: number;
   champion: ChampionId;
-  /** The player's Riot ID while they are signed in to Rift with Riot. */
+  /** The player's Riot ID while they are signed in to Crit with Riot. */
   name: RiotId | null;
 };
 
 /** A player's name and tag. */
 export type RiotId = { game_name: string; tag_line: string };
 
-/** A Riot account signed in to Rift through Riot Sign On. */
+/** A Riot account signed in to Crit through Riot Sign On. */
 export type Account = { puuid: string; riot_id: RiotId };
 
 /** A global board of one number Riot records, for one role: each player's best game, best first. */
@@ -1070,7 +1070,7 @@ export interface Prefs {
 
 /** The player as the local client shows them, or as it last did while it is closed. */
 export interface Me {
-  /** Riot's id for the account; what Rift keeps for the player is kept under it. */
+  /** Riot's id for the account; what Crit keeps for the player is kept under it. */
   puuid?: string;
   riot_id: RiotId;
   level: number;

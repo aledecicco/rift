@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Mutex;
 
-use rift_types::{
+use crit_types::{
     Ability, Account, BadgeBoard, BadgeRarity, BadgeRow, Benchmark, Better, Board, BoardRow, Build, ChampionBuild,
     ChampionId, ChampionRoleStats, DayStats, LENGTHS, LengthStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role,
     Spread, StatsSnapshot, length_of,
@@ -546,7 +546,7 @@ fn most_played(picks: &[&Pick]) -> Option<Build> {
         wins: u32::try_from(picks.iter().filter(|p| p.win).count()).unwrap_or(u32::MAX),
         runes: mode(picks.iter().map(|p| p.runes.clone()))?,
         summoner_spells: mode(picks.iter().map(|p| p.spells))?,
-        skill_order: rift_types::skill_order(priority),
+        skill_order: crit_types::skill_order(priority),
         starting_items: mode(picks.iter().map(|p| p.starting_items.clone()).filter(|s| !s.is_empty()))
             .unwrap_or_default(),
         core_items,
@@ -772,7 +772,7 @@ pub mod tests {
         assert_eq!(build.main.runes.primary_style, 8100);
         assert_eq!(build.alternatives, [], "one game is too few for an alternative");
         assert_eq!(build.main.summoner_spells, [4, 14]);
-        assert_eq!(build.main.skill_order, rift_types::skill_order([Q, E, W]));
+        assert_eq!(build.main.skill_order, crit_types::skill_order([Q, E, W]));
         assert_eq!(build.main.starting_items, [1056, 2003, 2003]);
         assert_eq!(build.main.core_items, [3020, 6655, 3089, 4645]);
 
@@ -785,11 +785,11 @@ pub mod tests {
 
         // The desktop app resolves this file against its Data Dragon fixture in its own tests.
         let golden = format!("{}/fixtures/riot/crawled-build.json", env!("CARGO_MANIFEST_DIR"));
-        if std::env::var_os("RIFT_BLESS").is_some() {
+        if std::env::var_os("CRIT_BLESS").is_some() {
             std::fs::write(&golden, serde_json::to_string_pretty(&build).unwrap() + "\n").unwrap();
         }
         let expected: ChampionBuild = serde_json::from_str(&std::fs::read_to_string(&golden).unwrap()).unwrap();
-        assert_eq!(build, expected, "rerun with RIFT_BLESS=1 after a deliberate change");
+        assert_eq!(build, expected, "rerun with CRIT_BLESS=1 after a deliberate change");
     }
 
     #[tokio::test]
@@ -874,9 +874,9 @@ pub mod tests {
 
     #[test]
     fn a_database_file_persists() {
-        let dir = std::env::temp_dir().join(format!("rift-store-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-store-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("rift.db");
+        let path = dir.join("crit.db");
         Store::open(&path).unwrap().mark_crawled("p", 5);
         assert!(Store::open(&path).unwrap().crawled_since("p", 5));
         std::fs::remove_dir_all(&dir).unwrap();

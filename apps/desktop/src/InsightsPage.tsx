@@ -28,7 +28,7 @@ const BLOCKS = [
 export function InsightsPage(props: {
   catalog: Catalog;
   now?: () => number;
-  /** Whether the Rift stats server answers: every block here reads from it. */
+  /** Whether the Crit stats server answers: every block here reads from it. */
   online?: boolean;
 }) {
   return (

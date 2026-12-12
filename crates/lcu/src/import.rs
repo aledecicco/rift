@@ -1,14 +1,14 @@
 //! Writes a build into the League client: a rune page and the summoner spells. Riot allows this
 //! only on the player's request, so callers run it from a click.
 
-use rift_types::RunePage;
+use crit_types::RunePage;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::lockfile::Lockfile;
 
-/// Pages Rift writes start with this, so the next import replaces Rift's page first.
-pub const PAGE_PREFIX: &str = "Rift: ";
+/// Pages Crit writes start with this, so the next import replaces Crit's page first.
+pub const PAGE_PREFIX: &str = "Crit: ";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -64,7 +64,7 @@ struct Inventory {
     can_add_custom_page: bool,
 }
 
-/// Replaces Rift's previous page with `page`, named `Rift: <title>`, and makes it current. When
+/// Replaces Crit's previous page with `page`, named `Crit: <title>`, and makes it current. When
 /// every slot is taken by the player's own pages, the page they have selected is overwritten (or
 /// their first editable one), as the client's own recommended pages do; its name comes back so the
 /// player knows which.
@@ -138,8 +138,8 @@ struct Summoner {
 
 const SUMMONERS_RIFT: u32 = 11;
 
-/// Adds an item set named `Rift: <title>` to the shop for `champion` on Summoner's Rift,
-/// replacing Rift's earlier set of that name. The player's own sets are kept as they are.
+/// Adds an item set named `Crit: <title>` to the shop for `champion` on Summoner's Rift,
+/// replacing Crit's earlier set of that name. The player's own sets are kept as they are.
 ///
 /// # Errors
 /// When the client cannot be reached or refuses the sets.
@@ -149,7 +149,7 @@ pub async fn import_item_set(rest: &Rest, title: &str, champion: u32, blocks: &[
     let me: Summoner =
         rest.request(Method::GET, "/lol-summoner/v1/current-summoner").send().await?.error_for_status()?.json().await?;
     let path = format!("/lol-item-sets/v1/item-sets/{}/sets", me.summoner_id);
-    // The client sends back the whole collection and takes it whole, so fields Rift does not know
+    // The client sends back the whole collection and takes it whole, so fields Crit does not know
     // pass through untouched.
     let mut sets: Value = rest.request(Method::GET, &path).send().await?.error_for_status()?.json().await?;
 
@@ -161,7 +161,7 @@ pub async fn import_item_set(rest: &Rest, title: &str, champion: u32, blocks: &[
         "mode": "any",
         "sortrank": 0,
         "startedFrom": "blank",
-        "uid": format!("rift-{}", title.to_lowercase().replace(' ', "-")),
+        "uid": format!("crit-{}", title.to_lowercase().replace(' ', "-")),
         "associatedChampions": [champion],
         "associatedMaps": [SUMMONERS_RIFT],
         "preferredItemSlots": [],
@@ -194,16 +194,16 @@ mod tests {
         RunePage { primary_style: 8200, sub_style: 8300, perks: [8214, 8226, 8210, 8237, 8345, 8347, 5008, 5008, 5011] }
     }
 
-    /// Two of the player's pages from a recorded client, plus an earlier Rift page when `with_rift`.
-    async fn client(with_rift: bool, can_add: bool) -> MockServer {
+    /// Two of the player's pages from a recorded client, plus an earlier Crit page when `with_crit`.
+    async fn client(with_crit: bool, can_add: bool) -> MockServer {
         let server = MockServer::start().await;
         let mut pages = vec![
             json!({ "id": 2_019_082_975_u64, "name": "Moba: Most Popular Xin Zhao Build", "isDeletable": true }),
             json!({ "id": 31, "name": "My Ahri", "isDeletable": true, "current": true }),
             json!({ "id": 50, "name": "Domination", "isDeletable": false }),
         ];
-        if with_rift {
-            pages.push(json!({ "id": 77, "name": "Rift: Ahri Mid", "isDeletable": true }));
+        if with_crit {
+            pages.push(json!({ "id": 77, "name": "Crit: Ahri Mid", "isDeletable": true }));
         }
         Mock::given(method("GET"))
             .and(path("/lol-perks/v1/pages"))
@@ -229,7 +229,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn replaces_only_rifts_own_page_and_makes_the_new_one_current() {
+    async fn replaces_only_crits_own_page_and_makes_the_new_one_current() {
         let server = client(true, true).await;
         Mock::given(method("DELETE"))
             .and(path("/lol-perks/v1/pages/77"))
@@ -239,7 +239,7 @@ mod tests {
         Mock::given(method("POST"))
             .and(path("/lol-perks/v1/pages"))
             .and(body_json(json!({
-                "name": "Rift: Ahri Mid",
+                "name": "Crit: Ahri Mid",
                 "primaryStyleId": 8200,
                 "subStyleId": 8300,
                 "selectedPerkIds": [8214, 8226, 8210, 8237, 8345, 8347, 5008, 5008, 5011],
@@ -263,7 +263,7 @@ mod tests {
             .and(path("/lol-perks/v1/pages/31"))
             .and(body_json(json!({
                 "id": 31,
-                "name": "Rift: Ahri Mid",
+                "name": "Crit: Ahri Mid",
                 "primaryStyleId": 8200,
                 "subStyleId": 8300,
                 "selectedPerkIds": [8214, 8226, 8210, 8237, 8345, 8347, 5008, 5008, 5011],
@@ -337,7 +337,7 @@ mod tests {
         ]
     }
 
-    /// A client whose player has one set of their own and an older Rift set for Ahri mid.
+    /// A client whose player has one set of their own and an older Crit set for Ahri mid.
     async fn client_with_sets() -> MockServer {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
@@ -354,7 +354,7 @@ mod tests {
                 "timestamp": 1_796_400_000_000_u64,
                 "itemSets": [
                     { "title": "My Ahri", "uid": "mine", "blocks": [], "associatedChampions": [103] },
-                    { "title": "Rift: Ahri Mid", "uid": "old", "blocks": [] },
+                    { "title": "Crit: Ahri Mid", "uid": "old", "blocks": [] },
                 ],
             })))
             .mount(&server)
@@ -369,7 +369,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn adds_an_item_set_and_replaces_only_rifts_earlier_one() {
+    async fn adds_an_item_set_and_replaces_only_crits_earlier_one() {
         let server = client_with_sets().await;
 
         import_item_set(&rest(&server), "Ahri Mid", 103, &blocks()).await.unwrap();
@@ -380,12 +380,12 @@ mod tests {
         assert_eq!(put["timestamp"], 1_796_400_000_000_u64);
         let sets = put["itemSets"].as_array().unwrap();
         let titles: Vec<_> = sets.iter().map(|s| s["title"].as_str().unwrap()).collect();
-        assert_eq!(titles, ["My Ahri", "Rift: Ahri Mid"]);
+        assert_eq!(titles, ["My Ahri", "Crit: Ahri Mid"]);
         assert_eq!(sets[0]["uid"], "mine");
         let new = &sets[1];
         assert_eq!(new["associatedChampions"], json!([103]));
         assert_eq!(new["associatedMaps"], json!([11]));
-        assert_eq!(new["uid"], "rift-ahri-mid");
+        assert_eq!(new["uid"], "crit-ahri-mid");
         assert_eq!(
             new["blocks"],
             json!([

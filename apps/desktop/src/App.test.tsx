@@ -260,8 +260,8 @@ describe("App", () => {
     expect(art("Your pick")).toEqual(["splash/Ahri_7.jpg"]);
   });
 
-  test("lists the player's games from the client's match history with the ones Rift recorded, on every list", async () => {
-    // The client holds the recorded Ahri game and a Wukong game played without Rift open.
+  test("lists the player's games from the client's match history with the ones Crit recorded, on every list", async () => {
+    // The client holds the recorded Ahri game and a Wukong game played without Crit open.
     const recorded = game({ ended_at: NOW - 3_600_000, game_id: 7_200_000_014 });
     serve({ games: [recorded], history: () => caps(NOW).matches });
     const user = userEvent.setup();
@@ -363,7 +363,7 @@ describe("App", () => {
     serve({ me: null });
     render(() => <App now={() => NOW} />);
     expect(await screen.findByText("Open the League client to queue.")).toBeTruthy();
-    expect(screen.getByText("Play a game with Rift open to see it here.")).toBeTruthy();
+    expect(screen.getByText("Play a game with Crit open to see it here.")).toBeTruthy();
   });
 
   test("opens what changed this patch, and a champion from there", async () => {

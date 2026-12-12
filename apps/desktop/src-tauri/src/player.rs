@@ -1,11 +1,11 @@
-//! The player the League client last showed, kept on disk so Rift knows whose games it holds while
+//! The player the League client last showed, kept on disk so Crit knows whose games it holds while
 //! the client is closed.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use crit_types::Region;
 use lcu::card::Card;
-use rift_types::Region;
 use serde::{Deserialize, Serialize};
 
 /// The player's card as the client last showed it.
@@ -45,7 +45,7 @@ impl Players {
         self.last.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Whose games Rift shows: the last player's PUUID. `None` before the client ever showed one.
+    /// Whose games Crit shows: the last player's PUUID. `None` before the client ever showed one.
     pub fn puuid(&self) -> Option<String> {
         self.lock().as_ref().map(|p| p.card.puuid.clone()).filter(|puuid| !puuid.is_empty())
     }
@@ -85,7 +85,7 @@ pub fn player_path(data_dir: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use rift_types::RiotId;
+    use crit_types::RiotId;
 
     use super::*;
 
@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn remembers_the_last_player_and_when_the_client_showed_them() {
-        let dir = std::env::temp_dir().join(format!("rift-player-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-player-{}", std::process::id()));
         let path = player_path(&dir);
         let _ = std::fs::remove_dir_all(&dir);
         let players = Players::open(path.clone());

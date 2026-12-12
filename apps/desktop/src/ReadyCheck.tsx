@@ -2,7 +2,7 @@ import { createSignal, Show } from "solid-js";
 import { acceptMatch, declineMatch } from "./api";
 import type { QueuePhase } from "./types";
 
-/** The match found, answered from Rift as from the client's own buttons. */
+/** The match found, answered from Crit as from the client's own buttons. */
 export function ReadyCheck(props: { phase: QueuePhase | null }) {
   const [error, setError] = createSignal("");
   const answer = (call: () => Promise<void>, verb: string) => {

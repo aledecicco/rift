@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-10T20:07:22+00:00",
-  "title": "Design System: Rift",
+  "title": "Design System: Crit",
   "extensions": {
     "colorMeta": {
       "ground": {
@@ -364,8 +364,8 @@
       "name": "Score Bug",
       "kind": "nav",
       "refersTo": "score-bug",
-      "description": "The top bar: red RIFT block, the Now tab as a live tally, then the sections.",
-      "html": "<nav class=\"ds-bug\"><span class=\"ds-brand\">RIFT</span><button class=\"ds-tab ds-live\" aria-current=\"page\"><span class=\"ds-tally\"></span>CHAMP SELECT</button><button class=\"ds-tab\">CHAMPIONS</button><button class=\"ds-tab\">GAMES</button><button class=\"ds-tab ds-calling\">IN GAME</button></nav>",
+      "description": "The top bar: red CRIT block, the Now tab as a live tally, then the sections.",
+      "html": "<nav class=\"ds-bug\"><span class=\"ds-brand\">CRIT</span><button class=\"ds-tab ds-live\" aria-current=\"page\"><span class=\"ds-tally\"></span>CHAMP SELECT</button><button class=\"ds-tab\">CHAMPIONS</button><button class=\"ds-tab\">GAMES</button><button class=\"ds-tab ds-calling\">IN GAME</button></nav>",
       "css": ".ds-bug { display: flex; align-items: stretch; gap: 4px; height: 52px; background: #16171f; border-bottom: 1px solid #2b2d3b; } .ds-brand { display: flex; align-items: center; padding: 0 18px; background: #ff2d55; color: #fff; font: 700 24px 'Saira Condensed', sans-serif; letter-spacing: 0.04em; } .ds-tab { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: none; border: 0; border-radius: 0; color: #9c9eae; font: 700 15px 'Saira Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; } .ds-tab:hover { background: #1e202b; color: #f4f4f6; } .ds-tab[aria-current='page'] { color: #f4f4f6; } .ds-tab[aria-current='page']::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; background: #f4f4f6; } .ds-tab:focus-visible { outline: 2px solid #f4f4f6; outline-offset: -2px; } .ds-tally { width: 9px; height: 9px; border-radius: 50%; background: #ff2d55; animation: ds-tally 1.6s ease-in-out infinite; } @keyframes ds-tally { 50% { opacity: 0.35; } } .ds-calling { background: color-mix(in srgb, #ff2d55 18%, transparent); animation: ds-calling 2.4s ease-in-out infinite; } @keyframes ds-calling { 50% { background: color-mix(in srgb, #ff2d55 34%, transparent); } } @media (prefers-reduced-motion: reduce) { .ds-tally, .ds-calling { animation: none; } }"
     },
     {
@@ -499,9 +499,9 @@
   ],
   "narrative": {
     "northStar": "The Broadcast Booth",
-    "overview": "Rift is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. Everywhere else the app is standings graphics: flat, square bars stacked 2 to 4px apart on a near-black ground, each carrying a name plate and one big number, so the art and one red signal carry the energy.\n\nDensity is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a verdict tile reads 66% beside BETTER, a champion row reads S, a portrait, AHRI / MID and 52.4%. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a verdict's meaning, a patch line) and never runs longer than 72 characters. Choices are made by pressing what you see: toolbars, toolbar grids and portrait pickers, never a dropdown.\n\nThe world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Rift leads with the moment, not the menu.",
+    "overview": "Crit is produced like an esports broadcast of the player's own session. A score bug runs across the top, the Now tab is a live tally that relabels itself to the League client's phase, and each phase gets its stage: splash art behind a huge condensed caps title, with the facts set as lower thirds beneath it. Everywhere else the app is standings graphics: flat, square bars stacked 2 to 4px apart on a near-black ground, each carrying a name plate and one big number, so the art and one red signal carry the energy.\n\nDensity is high and wordless. The system speaks in labels and numbers rather than sentences: a lower third reads FORM / FRESH, a verdict tile reads 66% beside BETTER, a champion row reads S, a portrait, AHRI / MID and 52.4%. Body copy in Segoe UI Variable is reserved for the few places a sentence is needed (the one thing, a goal, a verdict's meaning, a patch line) and never runs longer than 72 characters. Choices are made by pressing what you see: toolbars, toolbar grids and portrait pickers, never a dropdown.\n\nThe world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Crit leads with the moment, not the menu.",
     "keyCharacteristics": [
-      "A score-bug top bar with a red RIFT block and a live tally tab.",
+      "A score-bug top bar with a red CRIT block and a live tally tab.",
       "Stages: champion splash art in the player's own skin under a left-to-right ground scrim, with a display title and lower thirds.",
       "Two-tone lower thirds (light label block plus dark value block) as the signature device, also stood on end as badge plates and set as the champion kit's stat captions.",
       "Standings rows: a tier block, a portrait name plate and a hero number per row, 2px apart.",
@@ -515,7 +515,7 @@
     "rules": [
       {
         "name": "The On-Air Rule",
-        "body": "Red means now: the thing that is live or the one thing to press this moment. It never decorates a static page, a heading or a chart. If nothing on screen is live or pressable right now, the screen carries no red except the RIFT block.",
+        "body": "Red means now: the thing that is live or the one thing to press this moment. It never decorates a static page, a heading or a chart. If nothing on screen is live or pressable right now, the screen carries no red except the CRIT block.",
         "section": "colors"
       },
       {
@@ -545,7 +545,7 @@
       }
     ],
     "dos": [
-      "Do keep On-Air Red for what is live or what to press now: the RIFT block, Play, Next game, the tally, the acting slot, live-phase actions.",
+      "Do keep On-Air Red for what is live or what to press now: the CRIT block, Play, Next game, the tally, the acting slot, live-phase actions.",
       "Do set facts as lower thirds: a Paper label block beside a Bar value block, 17px Saira caps.",
       "Do lead a row or tile with one hero number in Saira, coloured by the Sides Rule.",
       "Do use Saira Condensed caps for names, numbers and labels, and Segoe UI Variable for sentences.",
@@ -569,7 +569,7 @@
       "Don't add a sentence explaining why a feature is switched off.",
       "Don't use colour stripes down the side of cards, rows or callouts.",
       "Don't use gradient text.",
-      "Don't use glyph or emoji icons, an icon font, or a lane icon of Rift's own drawing: lanes are Riot's.",
+      "Don't use glyph or emoji icons, an icon font, or a lane icon of Crit's own drawing: lanes are Riot's.",
       "Don't round the buttons inside a toolbar; only its outer corners take the 2px.",
       "Don't add shadows or glows to lift a surface.",
       "Don't round bars, panels, lower thirds, plates or broadcast buttons.",

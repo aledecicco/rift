@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use crit_types::{ChampionId, GroupName, Role};
 use lcu::import::Rest;
 use lcu::match_history::{self, Side, Sided};
-use rift_types::{ChampionId, GroupName, Role};
 use serde::{Deserialize, Serialize};
 
 /// Games on the player's side before a teammate counts as someone they queue with: twice can be

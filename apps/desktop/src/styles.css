@@ -1,4 +1,4 @@
-/* Rift: broadcast graphics. Bars, lower thirds and a live tally on a near-black ground. */
+/* Crit: broadcast graphics. Bars, lower thirds and a live tally on a near-black ground. */
 
 @font-face {
   font-family: "Saira Condensed";
@@ -1012,7 +1012,7 @@ button.third:hover:not(:disabled) {
 button.third:hover:not(:disabled) > span {
   background: var(--raise);
 }
-/* The rest of Rift as one bar of four, split by 1px rules. */
+/* The rest of Crit as one bar of four, split by 1px rules. */
 .features {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3391,7 +3391,7 @@ tbody tr:hover {
   height: 22px;
 }
 
-/* Rift's calls: a table of the changed champions, the call in Paper and bold beside the win rates
+/* Crit's calls: a table of the changed champions, the call in Paper and bold beside the win rates
    around it in Dim, tabular figures throughout. "Off by" is a number, or words for a call that
    only had a direction; never colour alone. */
 .patch-calls table {
@@ -4248,7 +4248,7 @@ tbody tr:hover {
   opacity: 0.35;
 }
 
-/* The skill glow: a faint red ring over League's own button for the skill a point waits for. Rift
+/* The skill glow: a faint red ring over League's own button for the skill a point waits for. Crit
    sizes its window to the button plus a quarter of it on each side (hud.rs), so the ring sits a
    sixth of the way in, on the button's frame, and its soft edge has room. It breathes slowly;
    under reduced motion it holds still. */

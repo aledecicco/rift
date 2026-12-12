@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use rift_types::{Patch, RankFilter, Region, Tier};
+use crit_types::{Patch, RankFilter, Region, Tier};
 use serde::Deserialize;
 
 use crate::ddragon::{self, ItemKinds};

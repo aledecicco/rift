@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use rift_types::RankFilter;
+use crit_types::RankFilter;
 use serde::{Deserialize, Serialize};
 
 use crate::tab::Placement;
@@ -31,7 +31,7 @@ pub enum Rest {
     Solid,
 }
 
-/// What the player chose on the settings page. The defaults are Rift as it is with nothing set.
+/// What the player chose on the settings page. The defaults are Crit as it is with nothing set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 #[expect(clippy::struct_excessive_bools, reason = "each is a switch on the settings page")]
@@ -89,7 +89,7 @@ impl Prefs {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Shelf {
-    /// What was set before Rift knew by whom. The first account the client shows takes it.
+    /// What was set before Crit knew by whom. The first account the client shows takes it.
     #[serde(flatten)]
     unowned: Settings,
     /// By PUUID.
@@ -124,7 +124,7 @@ pub struct Store {
 }
 
 impl Store {
-    /// The settings saved at `path`. Without a file, they start from `before`: what Rift kept
+    /// The settings saved at `path`. Without a file, they start from `before`: what Crit kept
     /// elsewhere before settings had a file. An unreadable file starts afresh.
     pub fn open(path: PathBuf, before: impl FnOnce() -> Settings) -> Self {
         let shelf = match std::fs::read(&path) {
@@ -194,7 +194,7 @@ mod tests {
             settings
         };
         let store = Store::open(path.clone(), before);
-        assert_eq!(pace(&store.of(None)), Some(10), "what Rift kept before settings had a file");
+        assert_eq!(pace(&store.of(None)), Some(10), "what Crit kept before settings had a file");
         assert_eq!(pace(&store.of(Some("me"))), Some(10), "the only player here so far");
         assert!(!path.exists(), "nothing is written until something changes");
 

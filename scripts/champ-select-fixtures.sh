@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cuts champion select fixtures out of an lcu-recorder recording, keeping only the fields
 # crates/lcu/src/champ_select.rs reads, so no player identity reaches the repo.
-# Usage: scripts/champ-select-fixtures.sh rift-recording-*.jsonl
+# Usage: scripts/champ-select-fixtures.sh crit-recording-*.jsonl
 set -euo pipefail
 
 recording=$1

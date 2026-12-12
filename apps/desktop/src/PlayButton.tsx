@@ -7,7 +7,7 @@ import { ROLE_LABEL } from "./tier";
 import { type Form, sessionForm, WORSE_FORMS } from "./tilt";
 import { type GameRecord, type QueuePhase, ROLES, type Role } from "./types";
 
-const ROLES_KEY = "rift.roles";
+const ROLES_KEY = "crit.roles";
 
 /** The form as a word, named for its cause. */
 const FORM_TEXT: Record<Form, string> = {
@@ -19,7 +19,7 @@ const FORM_TEXT: Record<Form, string> = {
   tired: "Tired",
 };
 
-/** The two roles the player last queued for from Rift, if any. */
+/** The two roles the player last queued for from Crit, if any. */
 function savedRoles(): [Role, Role] | null {
   try {
     const saved = JSON.parse(readOwn(ROLES_KEY) ?? "null");
@@ -38,7 +38,7 @@ function detected(games: GameRecord[]): [Role, Role] {
 }
 
 /**
- * Queues the player from Rift, dressed by how their session stands, with the reason from their own
+ * Queues the player from Crit, dressed by how their session stands, with the reason from their own
  * record in a sentence under it. It describes the
  * player, never the match, and never stops the click.
  */

@@ -122,7 +122,7 @@ describe("BadgeRuns", () => {
     expect(section.querySelector(".third")?.getAttribute("title")).toBe("Five happened");
   });
 
-  test("stays away without a run, or without the Rift server", async () => {
+  test("stays away without a run, or without the Crit server", async () => {
     mockIPC((cmd) => {
       if (cmd === "timelines") return { available: true, missing: 0, games: [own(1, { badges: [badge("One")] })] };
       throw new Error(`unexpected ${cmd}`);

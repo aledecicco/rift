@@ -5,7 +5,7 @@
 //! `LolLobbyLobbyInvitationDto`, `LolLobbyReceivedInvitationDto`) and have not been checked
 //! against a recording yet. The live data's shape is Riot's documented Live Client Data.
 
-use rift_types::DuelRule;
+use crit_types::DuelRule;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -444,7 +444,7 @@ mod tests {
 
         assert_eq!(summoner_id(&rest, "puuid-them").await.unwrap(), Some(77));
         assert_eq!(summoner_id(&rest, "puuid-nobody").await.unwrap(), None);
-        host(&rest, "Rift duel", "secret").await.unwrap();
+        host(&rest, "Crit duel", "secret").await.unwrap();
         invite(&rest, 77).await.unwrap();
         assert!(join(&rest, 77).await.unwrap());
         assert!(!join(&rest, 9).await.unwrap(), "no invitation from them");

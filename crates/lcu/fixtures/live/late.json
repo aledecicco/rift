@@ -3,7 +3,7 @@
     "gameTime": 1799.885009765625
   },
   "activePlayer": {
-    "riotId": "Myself#RIFT",
+    "riotId": "Myself#CRIT",
     "level": 16,
     "abilities": {
       "E": {
@@ -23,7 +23,7 @@
   },
   "allPlayers": [
     {
-      "riotId": "Player0#RIFT",
+      "riotId": "Player0#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Pantheon",
       "position": "TOP",
@@ -58,7 +58,7 @@
       "level": 17
     },
     {
-      "riotId": "Player1#RIFT",
+      "riotId": "Player1#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Jax",
       "position": "JUNGLE",
@@ -90,7 +90,7 @@
       "level": 16
     },
     {
-      "riotId": "Player2#RIFT",
+      "riotId": "Player2#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Akali",
       "position": "MIDDLE",
@@ -125,7 +125,7 @@
       "level": 18
     },
     {
-      "riotId": "Player3#RIFT",
+      "riotId": "Player3#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Caitlyn",
       "position": "BOTTOM",
@@ -157,7 +157,7 @@
       "level": 16
     },
     {
-      "riotId": "Player4#RIFT",
+      "riotId": "Player4#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Lux",
       "position": "UTILITY",
@@ -192,7 +192,7 @@
       "level": 14
     },
     {
-      "riotId": "Player5#RIFT",
+      "riotId": "Player5#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Ahri",
       "position": "TOP",
@@ -224,7 +224,7 @@
       "level": 16
     },
     {
-      "riotId": "Myself#RIFT",
+      "riotId": "Myself#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Viego",
       "position": "JUNGLE",
@@ -253,7 +253,7 @@
       "level": 16
     },
     {
-      "riotId": "Player7#RIFT",
+      "riotId": "Player7#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Jayce",
       "position": "MIDDLE",
@@ -288,7 +288,7 @@
       "level": 17
     },
     {
-      "riotId": "Player8#RIFT",
+      "riotId": "Player8#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Lissandra",
       "position": "BOTTOM",
@@ -320,7 +320,7 @@
       "level": 15
     },
     {
-      "riotId": "Player9#RIFT",
+      "riotId": "Player9#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Brand",
       "position": "UTILITY",
@@ -398,7 +398,7 @@
         "EventID": 5,
         "EventName": "ChampionKill",
         "EventTime": 905.0,
-        "KillerName": "Player2#RIFT",
+        "KillerName": "Player2#CRIT",
         "VictimName": "Myself",
         "Assisters": [
           "Player1",

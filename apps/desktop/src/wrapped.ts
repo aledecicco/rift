@@ -8,7 +8,7 @@ const NEMESIS_GAMES = 3;
 
 type Tally = { games: number; wins: number };
 
-/** The player's year in League, from the games Rift recorded. */
+/** The player's year in League, from the games Crit recorded. */
 export type Wrapped = {
   year: number;
   games: number;

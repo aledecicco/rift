@@ -1,4 +1,4 @@
-//! The app's side of a duel: asks the Rift server where the player's duels stand, and plays the
+//! The app's side of a duel: asks the Crit server where the player's duels stand, and plays the
 //! one that is on. The challenger's app makes the lobby and invites, the other's joins, and once
 //! the game runs each app checks the duel's locks and referees it from the game's live data,
 //! then tells the server what it saw.
@@ -6,11 +6,11 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use lcu::import::Rest;
-use rift_types::{
+use crit_types::{
     ChampionId, ChampionLock, Duel, DuelChallenge, DuelHome, DuelPresence, DuelReport, DuelSeason, DuelStandings,
     DuelTerms, Region, routes,
 };
+use lcu::import::Rest;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -42,7 +42,7 @@ pub struct View {
     pub stage: Option<Stage>,
 }
 
-/// The Rift server, asked as the signed-in player.
+/// The Crit server, asked as the signed-in player.
 #[derive(Debug, Clone, Copy)]
 pub struct Server<'a> {
     pub http: &'a reqwest::Client,
@@ -243,7 +243,7 @@ impl Arena {
                 };
                 // The duel's id is long and random, and only the two of them have it.
                 let password: String = duel.id.chars().take(16).collect();
-                lcu::duel::host(rest, &format!("Rift duel: {} vs {}", mine.name, other.name), &password).await?;
+                lcu::duel::host(rest, &format!("Crit duel: {} vs {}", mine.name, other.name), &password).await?;
                 lcu::duel::invite(rest, summoner).await?;
                 self.set(&duel.id, Stage::Inviting);
             }
@@ -290,7 +290,7 @@ mod tests {
         })
     }
 
-    async fn rift(active: Option<Value>) -> MockServer {
+    async fn crit(active: Option<Value>) -> MockServer {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/v1/duels"))
@@ -341,7 +341,7 @@ mod tests {
     #[tokio::test]
     async fn the_challenger_makes_the_lobby_invites_and_starts_once_the_other_is_in() {
         let terms: Value = serde_json::from_str(FREE).unwrap();
-        let rift = rift(Some(duel(terms))).await;
+        let crit = crit(Some(duel(terms))).await;
         let (lcu, rest) = client().await;
         Mock::given(method("POST"))
             .and(path("/lol-lobby/v2/lobby"))
@@ -374,7 +374,7 @@ mod tests {
             .mount(&lcu)
             .await;
         let http = reqwest::Client::new();
-        let base = rift.uri();
+        let base = crit.uri();
         let server = Server { http: &http, base_url: &base, token: "tok", region: Region::Euw1 };
         let arena = Arena::default();
         let look = || arena.step(&server, "me", Some(&rest), None, champion);
@@ -391,7 +391,7 @@ mod tests {
         let mut theirs = duel(serde_json::from_str(FREE).unwrap());
         theirs["challenger"] = json!({ "puuid": "them", "name": "Them" });
         theirs["opponent"] = json!({ "puuid": "me", "name": "Me" });
-        let rift = rift(Some(theirs)).await;
+        let crit = crit(Some(theirs)).await;
         let (lcu, rest) = client().await;
         Mock::given(path("/lol-lobby/v2/received-invitations"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
@@ -413,7 +413,7 @@ mod tests {
             .mount(&lcu)
             .await;
         let http = reqwest::Client::new();
-        let base = rift.uri();
+        let base = crit.uri();
         let server = Server { http: &http, base_url: &base, token: "tok", region: Region::Euw1 };
         let arena = Arena::default();
         assert_eq!(arena.step(&server, "me", Some(&rest), None, champion).await.unwrap().stage, Some(Stage::Invited));
@@ -434,9 +434,9 @@ mod tests {
         let http = reqwest::Client::new();
         let (_lcu, rest) = client().await;
 
-        let rift_server = rift(Some(duel(serde_json::from_str(FREE).unwrap()))).await;
-        report(json!({ "game_id": 42, "winner": "me", "void_reason": null })).mount(&rift_server).await;
-        let base = rift_server.uri();
+        let crit_server = crit(Some(duel(serde_json::from_str(FREE).unwrap()))).await;
+        report(json!({ "game_id": 42, "winner": "me", "void_reason": null })).mount(&crit_server).await;
+        let base = crit_server.uri();
         let server = Server { http: &http, base_url: &base, token: "tok", region: Region::Euw1 };
         let arena = Arena::default();
         let open = live("Ahri", "Zed", json!([]));
@@ -456,11 +456,11 @@ mod tests {
 
         // Set to a mirror on Ahri, and the other player is on Zed.
         let mirror = json!({ "rule": "CLASSIC", "champions": { "kind": "mirror", "champion": 103 }, "runes": [8112] });
-        let rift_server = rift(Some(duel(mirror))).await;
+        let crit_server = crit(Some(duel(mirror))).await;
         report(json!({ "game_id": 42, "winner": null, "void_reason": "Them did not play the champion the duel was set to" }))
-            .mount(&rift_server)
+            .mount(&crit_server)
             .await;
-        let base = rift_server.uri();
+        let base = crit_server.uri();
         let server = Server { http: &http, base_url: &base, token: "tok", region: Region::Euw1 };
         let arena = Arena::default();
         assert_eq!(
@@ -469,8 +469,8 @@ mod tests {
         );
 
         // Another 1v1, against someone else, is not the duel.
-        let rift_server = rift(Some(duel(serde_json::from_str(FREE).unwrap()))).await;
-        let base = rift_server.uri();
+        let crit_server = crit(Some(duel(serde_json::from_str(FREE).unwrap()))).await;
+        let base = crit_server.uri();
         let server = Server { http: &http, base_url: &base, token: "tok", region: Region::Euw1 };
         let mut stranger = won.clone();
         stranger["allPlayers"][1]["riotIdGameName"] = "Stranger".into();
@@ -491,7 +491,7 @@ mod tests {
             runes: vec![8112, 5008],
         };
         let terms = |champions: ChampionLock, runes: Option<Vec<u32>>| DuelTerms {
-            rule: rift_types::DuelRule::Classic,
+            rule: crit_types::DuelRule::Classic,
             champions,
             runes,
         };
@@ -512,19 +512,19 @@ mod tests {
 
     #[tokio::test]
     async fn the_server_refusing_is_told_in_its_own_words() {
-        let rift = MockServer::start().await;
+        let crit = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/v1/duels"))
             .respond_with(ResponseTemplate::new(409).set_body_string("there is already a duel between you two"))
-            .mount(&rift)
+            .mount(&crit)
             .await;
         Mock::given(method("POST"))
             .and(path("/v1/duels/queue"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!(null)))
-            .mount(&rift)
+            .mount(&crit)
             .await;
         let http = reqwest::Client::new();
-        let base = rift.uri();
+        let base = crit.uri();
         let server = Server { http: &http, base_url: &base, token: "tok", region: Region::Euw1 };
         let challenge = DuelChallenge { opponent: "them".into(), terms: DuelTerms::queue() };
         let refused = server.challenge(&challenge).await.unwrap_err();

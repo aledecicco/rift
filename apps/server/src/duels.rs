@@ -1,4 +1,4 @@
-//! Duels between two players on Rift: a challenge, its answer, the result both apps report, each
+//! Duels between two players on Crit: a challenge, its answer, the result both apps report, each
 //! player's record, and the monthly season the duel queue plays in.
 //!
 //! A season is one month's tournament in one region. Players join it, the queue opens once enough
@@ -8,7 +8,7 @@
 //! counts when both apps report the same game and winner. That is as far as the apps can be
 //! trusted; Riot's own record of the game is to replace it once the server can ask for one.
 
-use rift_types::{
+use crit_types::{
     Account, ChampionLock, Duel, DuelChallenge, DuelHome, DuelPlacement, DuelPlayer, DuelPresence, DuelRecord,
     DuelReport, DuelSeason, DuelSeasonState, DuelStanding, DuelStandings, DuelState, DuelTerms, DuelVersus,
 };
@@ -85,8 +85,8 @@ const QUEUE_WIDENS_EVERY: i64 = 5;
 /// Why the server will not do what was asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Refused {
-    #[error("this player is not on Rift")]
-    NotOnRift,
+    #[error("this player is not on Crit")]
+    NotOnCrit,
     #[error("a duel takes two")]
     Yourself,
     #[error("there is already a duel between you two")]
@@ -266,7 +266,7 @@ pub fn season(conn: &Connection, region: &str, me: Option<&str>, now: i64) -> ru
 pub fn join(conn: &Connection, me: &str, now: i64) -> rusqlite::Result<Result<DuelSeason, Refused>> {
     let region: Option<String> =
         conn.query_row("SELECT region FROM duel_players WHERE puuid = ?1", [me], |row| row.get(0)).optional()?;
-    let Some(region) = region else { return Ok(Err(Refused::NotOnRift)) };
+    let Some(region) = region else { return Ok(Err(Refused::NotOnCrit)) };
     conn.execute(
         "INSERT OR IGNORE INTO duel_entries (season, puuid, region, joined_at) VALUES (?1, ?2, ?3, ?4)",
         params![season_at(now).0, me, region, now],
@@ -429,7 +429,7 @@ pub fn challenge(
     } else if !playable(&challenge.terms) {
         Some(Refused::BadTerms)
     } else if !conn.query_row("SELECT EXISTS (SELECT 1 FROM duel_players WHERE puuid = ?1)", [other], |r| r.get(0))? {
-        Some(Refused::NotOnRift)
+        Some(Refused::NotOnCrit)
     } else if conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM duels WHERE state IN ('pending', 'accepted')
             AND ((challenger = ?1 AND opponent = ?2) OR (challenger = ?2 AND opponent = ?1)))",
@@ -586,7 +586,7 @@ pub fn report(
 pub fn queue(conn: &Connection, me: &str, wait: bool, now: i64) -> rusqlite::Result<Result<(), Refused>> {
     let region: Option<String> =
         conn.query_row("SELECT region FROM duel_players WHERE puuid = ?1", [me], |row| row.get(0)).optional()?;
-    let Some(region) = region else { return Ok(Err(Refused::NotOnRift)) };
+    let Some(region) = region else { return Ok(Err(Refused::NotOnCrit)) };
     if wait {
         if busy(conn, me)? {
             return Ok(Err(Refused::Busy));
@@ -611,7 +611,7 @@ pub fn presence(conn: &Connection, me: &str, other: &str, now: i64) -> rusqlite:
     let seen_at: Option<i64> =
         conn.query_row("SELECT seen_at FROM duel_players WHERE puuid = ?1", [other], |row| row.get(0)).optional()?;
     Ok(DuelPresence {
-        on_rift: seen_at.is_some(),
+        on_crit: seen_at.is_some(),
         online: seen_at.is_some_and(|at| at >= now - ONLINE_SECONDS),
         record: record(conn, me, Some(other))?,
     })
@@ -652,7 +652,7 @@ pub fn standings(conn: &Connection, region: &str, me: Option<&str>, now: i64) ->
 
 #[cfg(test)]
 mod tests {
-    use rift_types::{ChampionId, DuelRule, RiotId};
+    use crit_types::{ChampionId, DuelRule, RiotId};
 
     use super::*;
 
@@ -741,7 +741,7 @@ mod tests {
         let conn = conn();
         here(&conn, &["Ana", "Ben", "Cy"], 0);
         assert_eq!(challenge(&conn, "ana", &classic("ana"), 1).unwrap(), Err(Refused::Yourself));
-        assert_eq!(challenge(&conn, "ana", &classic("nobody"), 1).unwrap(), Err(Refused::NotOnRift));
+        assert_eq!(challenge(&conn, "ana", &classic("nobody"), 1).unwrap(), Err(Refused::NotOnCrit));
         let bad = DuelTerms { runes: Some(vec![]), ..DuelTerms::queue() };
         assert_eq!(
             challenge(&conn, "ana", &DuelChallenge { opponent: "ben".into(), terms: bad }, 1).unwrap(),
@@ -866,7 +866,7 @@ mod tests {
         let conn = conn();
         let early = december - DAY;
         here(&conn, &["Ana"], early);
-        assert_eq!(join(&conn, "nobody", early).unwrap(), Err(Refused::NotOnRift));
+        assert_eq!(join(&conn, "nobody", early).unwrap(), Err(Refused::NotOnCrit));
         assert_eq!(queue(&conn, "ana", true, early).unwrap(), Err(Refused::NotJoined));
         let joined = join(&conn, "ana", early).unwrap().unwrap();
         assert_eq!(
@@ -915,8 +915,8 @@ mod tests {
         let later = at_home(&conn, "Ana", 100);
         assert!(!later.queued);
         let ben = presence(&conn, "ana", "ben", 100).unwrap();
-        assert!(ben.on_rift && !ben.online);
-        assert!(!presence(&conn, "ana", "nobody", 100).unwrap().on_rift);
+        assert!(ben.on_crit && !ben.online);
+        assert!(!presence(&conn, "ana", "nobody", 100).unwrap().on_crit);
         queue(&conn, "ana", true, 101).unwrap().unwrap();
         assert_eq!(at_home(&conn, "Ana", 102).active, None, "Ben is no longer waiting");
     }

@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use rift_types::{RiotId, Tier};
+use crit_types::{RiotId, Tier};
 use serde::{Deserialize, Serialize};
 
 use crate::import::{Error, Rest};

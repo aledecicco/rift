@@ -226,7 +226,7 @@ describe("draft help", () => {
       undefined,
       select({ allies: me({ champion: 103, pick: "hovering" }), enemy_bans: [103] }),
     );
-    expect(joined, "a ban from before Rift was watching is no news").toEqual({ selected: null, banned: null });
+    expect(joined, "a ban from before Crit was watching is no news").toEqual({ selected: null, banned: null });
     const locked = followSelection(
       { selected: 103, banned: null },
       select({ allies: me({ champion: 103, pick: "locked" }) }),

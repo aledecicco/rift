@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the Data Dragon test fixtures from a live patch, trimmed to the fields Rift reads
+# Regenerates the Data Dragon test fixtures from a live patch, trimmed to the fields Crit reads
 # (of an item's description, only its stat block).
 # Usage: scripts/ddragon-fixture.sh [version]   (default: latest)
 set -euo pipefail

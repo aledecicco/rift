@@ -22,7 +22,7 @@ const SLOW_SPAN: f64 = 1.5;
 /// How high the camera starts over the spot, and how close it ends, in game units.
 const HIGH: f64 = 2200.0;
 const CLOSE: f64 = 900.0;
-/// How long a clip may take to record before Rift gives up on it.
+/// How long a clip may take to record before Crit gives up on it.
 const RECORD_TIMEOUT: Duration = Duration::from_secs(180);
 
 /// A stretch of the game worth a clip, and what the camera films.

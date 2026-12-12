@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cuts live game fixtures out of an lcu-recorder recording: loading screen, early, mid and late game, trimmed to the
-# fields crates/lcu/src/live.rs reads. Riot IDs become "Myself#RIFT" and "Player<n>#RIFT".
-# Usage: scripts/live-fixtures.sh rift-recording-*.jsonl
+# fields crates/lcu/src/live.rs reads. Riot IDs become "Myself#CRIT" and "Player<n>#CRIT".
+# Usage: scripts/live-fixtures.sh crit-recording-*.jsonl
 set -euo pipefail
 
 recording=$1
@@ -12,10 +12,10 @@ snapshots() {
   jq -c 'select(.source == "live" and .data.activePlayer != null) | .data
     | .activePlayer.riotId as $me
     | {gameData: {gameTime: .gameData.gameTime},
-       activePlayer: {riotId: "Myself#RIFT", level: .activePlayer.level,
+       activePlayer: {riotId: "Myself#CRIT", level: .activePlayer.level,
          abilities: (.activePlayer.abilities | with_entries(select(.key != "Passive")) | map_values({abilityLevel}))},
        allPlayers: [.allPlayers | to_entries[] | .key as $i | .value
-         | {riotId: (if .riotId == $me then "Myself#RIFT" else "Player\($i)#RIFT" end), isBot, rawChampionName,
+         | {riotId: (if .riotId == $me then "Myself#CRIT" else "Player\($i)#CRIT" end), isBot, rawChampionName,
             skinID, rawSkinName, position, team,
             scores: {creepScore: .scores.creepScore}, items: [.items[] | {itemID}]}]}' "$recording"
 }

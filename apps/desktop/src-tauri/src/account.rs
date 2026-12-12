@@ -1,9 +1,9 @@
-//! The player's Rift session after signing in with Riot, kept on disk so they stay signed in.
+//! The player's Crit session after signing in with Riot, kept on disk so they stay signed in.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use rift_types::{Account, Session};
+use crit_types::{Account, Session};
 
 #[derive(Debug)]
 pub struct Accounts {
@@ -62,13 +62,13 @@ pub fn account_path(data_dir: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use rift_types::RiotId;
+    use crit_types::RiotId;
 
     use super::*;
 
     #[test]
     fn keeps_the_session_across_restarts_until_sign_out() {
-        let dir = std::env::temp_dir().join(format!("rift-account-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-account-{}", std::process::id()));
         let path = account_path(&dir);
         let _ = std::fs::remove_dir_all(&dir);
         let accounts = Accounts::open(path.clone());

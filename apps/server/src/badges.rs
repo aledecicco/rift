@@ -1,10 +1,10 @@
 //! Badges: rare things a player did in a game, read from match-v5's record of it, mostly its
 //! challenges. The thresholds are where each one starts to be rare; they are tuning, not checks.
 //! Names, descriptions and the badges the desktop app also proves from the game itself live in
-//! [`rift_types::badges`].
+//! [`crit_types::badges`].
 
-use rift_types::Badge;
-use rift_types::badges::{self as kinds, Feats, Kind};
+use crit_types::Badge;
+use crit_types::badges::{self as kinds, Feats, Kind};
 use serde_json::{Map, Value};
 
 /// One player's numbers in one game, as match-v5 records them.

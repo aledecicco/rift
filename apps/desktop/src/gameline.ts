@@ -13,8 +13,8 @@ import type {
 } from "./types";
 
 /**
- * One game as every list in Rift shows it, from the player's own record or a profile's history.
- * A number Rift does not know for the game is null, and its row leaves it out.
+ * One game as every list in Crit shows it, from the player's own record or a profile's history.
+ * A number Crit does not know for the game is null, and its row leaves it out.
  */
 export interface GameLine {
   /** Riot's record of the game, which holds both teams; null when the client could not say which game it was. */
@@ -50,8 +50,8 @@ export interface GameLine {
 }
 
 /**
- * What Rift knows of the player's own games: the ones recorded on this computer, Riot's record of
- * their latest games, and from the Rift server the recorded games' timelines.
+ * What Crit knows of the player's own games: the ones recorded on this computer, Riot's record of
+ * their latest games, and from the Crit server the recorded games' timelines.
  */
 export interface Own {
   /** Where the player plays, so where Riot keeps their games. */
@@ -59,7 +59,7 @@ export interface Own {
   records: GameRecord[];
   timelines: OwnGame[];
   /**
-   * Riot's record of their latest games, from the client's match history and the Rift server,
+   * Riot's record of their latest games, from the client's match history and the Crit server,
    * the same game possibly from both; empty without either.
    */
   matches: MatchView[];

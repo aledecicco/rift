@@ -1,5 +1,5 @@
 // Drives the built app through tauri-driver, which forwards WebDriver to msedgedriver and WebView2.
-// RIFT_APP is the app binary; TAURI_DRIVER and MSEDGEDRIVER point at the two drivers.
+// CRIT_APP is the app binary; TAURI_DRIVER and MSEDGEDRIVER point at the two drivers.
 import { type ChildProcess, spawn } from "node:child_process";
 
 let driver: ChildProcess | undefined;
@@ -16,7 +16,7 @@ export const config: WebdriverIO.Config = {
   maxInstances: 1,
   hostname: "127.0.0.1",
   port: 4444,
-  capabilities: [{ "tauri:options": { application: required("RIFT_APP") } } as WebdriverIO.Capabilities],
+  capabilities: [{ "tauri:options": { application: required("CRIT_APP") } } as WebdriverIO.Capabilities],
   logLevel: "warn",
   framework: "mocha",
   reporters: ["spec"],
