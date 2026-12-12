@@ -13,14 +13,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Tag matches the app version
+      # A release has no commit of its own: the tag names the version. Every commit of main was
+      # rebased on main and passed CI as its pull request before it merged, so a release waits
+      # for this build and nothing else.
+      - name: Take the version from the tag
         shell: bash
         run: |
-          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "crit-desktop") | .version')
-          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match crit-desktop version $version"
+          version=${GITHUB_REF_NAME#v}
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH"
             exit 1
           fi
+          sed -i "0,/^version = \".*\"/s//version = \"$version\"/" apps/desktop/src-tauri/Cargo.toml
+          grep -q "^version = \"$version\"" apps/desktop/src-tauri/Cargo.toml
 
       - uses: pnpm/action-setup@v6
         with:
