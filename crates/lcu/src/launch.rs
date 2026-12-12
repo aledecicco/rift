@@ -47,7 +47,12 @@ pub fn installs_path() -> PathBuf {
 pub fn open_league(installs: &Path) -> Result<(), Error> {
     let text = std::fs::read_to_string(installs).map_err(|_| Error::NotFound)?;
     let client = riot_client(&text).ok_or(Error::NotFound)?;
-    Command::new(client).args(LAUNCH_ARGS).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    // League's own shortcut starts the Riot Client in its folder with these arguments.
+    let mut start = Command::new(&client);
+    if let Some(folder) = client.parent().filter(|folder| folder.is_dir()) {
+        start.current_dir(folder);
+    }
+    start.args(LAUNCH_ARGS).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
     Ok(())
 }
 
