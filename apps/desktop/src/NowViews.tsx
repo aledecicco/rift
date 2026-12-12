@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { championArt, fetchGoals } from "./api";
+import { BadgeRuns } from "./BadgePlates";
 import { BuildPanel } from "./BuildPanel";
 import type { Rarity } from "./badges";
 import { ChampSelectPanel } from "./ChampSelectPanel";
@@ -12,8 +13,7 @@ import { GameClock } from "./Forecast";
 import { clock, perMinute } from "./format";
 import { GameBuild } from "./GameBuild";
 import { ChampionIcon } from "./GameIcons";
-import { GameHighlights } from "./GameReview";
-import { BadgeRuns, GameReview } from "./GamesPage";
+import { GameHighlights, GameReview } from "./GameReview";
 import { FocusGoal } from "./GoalCard";
 import { Icon } from "./icons";
 import { LanePlan } from "./LanePlan";

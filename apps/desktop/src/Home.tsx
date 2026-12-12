@@ -1,5 +1,6 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championArt, fetchPatchNotes } from "./api";
+import { ChampionCards } from "./ChampionCards";
 import { championName } from "./catalog";
 import { underConstruction } from "./construction";
 import { percent, perMinute, plural } from "./format";
@@ -22,7 +23,7 @@ const POOL_SIZE = 5;
 /** Games shown in the recent strip. */
 const RECENT = 5;
 
-export type Destination = "games" | "insights" | "groups" | "duels" | "boards" | "patch-notes" | "champions";
+export type Destination = "profile" | "insights" | "groups" | "duels" | "boards" | "patch-notes" | "champions";
 
 interface Props {
   catalog: Catalog;
@@ -201,29 +202,14 @@ export function Home(props: Props) {
       <Show when={mine().length > 0}>
         <section class="pool" aria-label="Your champions">
           <h2>Your champions</h2>
-          <ul>
-            <For each={mine()}>
-              {(c) => (
-                <li>
-                  <button type="button" class="pool-card" onClick={() => props.onOpen(c.slug)}>
-                    <img src={championArt("loading", c.slug, ownSkin(favourites(), c.slug))} alt="" />
-                    <span class="pool-name">{name(c.slug)}</span>
-                    <span class="pool-games">{c.games} games</span>
-                    <span class={["pool-rate", c.wins / c.games >= 0.5 ? "good" : "bad"]}>
-                      {percent(c.wins / c.games)}
-                    </span>
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
+          <ChampionCards champions={mine()} catalog={props.catalog} favourites={favourites()} onOpen={props.onOpen} />
         </section>
       </Show>
 
       <section class="recent" aria-label="Recent games">
         <header>
           <h2>Recent games</h2>
-          <button type="button" class="link" onClick={() => props.onGo("games")}>
+          <button type="button" class="link" onClick={() => props.onGo("profile")}>
             All games
           </button>
         </header>
@@ -280,7 +266,7 @@ export function Home(props: Props) {
             <span class="dim">Under construction</span>
           </Show>
         </button>
-        <button type="button" onClick={() => props.onGo("games")}>
+        <button type="button" onClick={() => props.onGo("profile")}>
           <Icon name="film" size={20} />
           <strong>Highlights</strong>
           <Show when={underConstruction("clips")}>

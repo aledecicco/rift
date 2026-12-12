@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from "@solidjs/testing-library";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { catalog, snapshot } from "./testing/fixtures";
 import { game } from "./testing/games";
 import type { GameRecord } from "./types";
@@ -16,12 +16,16 @@ const learning = (champion: string, count: number, top: number, role: GameRecord
 describe("YourChampions", () => {
   test("draws each champion's curve, says when it clicked, and doctors the pool", () => {
     const games = [...learning("Ahri", 30, 76), ...learning("MonkeyKing", 40, 90, "TOP")].reverse();
-    render(() => <YourChampions games={games} catalog={catalog} snapshot={snapshot} />);
-    const rows = screen.getAllByRole("listitem").filter((li) => li.classList.contains("curve"));
-    expect(rows.map((li) => li.textContent)).toEqual([
-      "Wukong40 games · 50.0%Clicked around game 19",
-      "Ahri30 games · 50.0%Clicked around game 13",
+    const onOpen = vi.fn();
+    render(() => <YourChampions games={games} catalog={catalog} snapshot={snapshot} onOpen={onOpen} />);
+    // The same cards as Home's, each with where its curve stands.
+    const cards = [...document.querySelectorAll(".pool-card")];
+    expect(cards.map((card) => card.textContent)).toEqual([
+      "Wukong40 games50.0%Clicked around game 19",
+      "Ahri30 games50.0%Clicked around game 13",
     ]);
+    (cards[0] as HTMLElement).click();
+    expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
     expect(document.querySelectorAll(".sparkline polyline")).toHaveLength(2);
     expect(screen.getByText("A new champion usually clicks for you around game 13.")).toBeTruthy();
     const doctor = within(screen.getByRole("heading", { name: "Your Top pool" }).parentElement as HTMLElement);

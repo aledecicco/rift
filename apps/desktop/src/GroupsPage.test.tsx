@@ -57,6 +57,22 @@ describe("GroupsPage", () => {
     expect(getByRole("button", { name: "Rename" })).toBeTruthy();
   });
 
+  it("says so when a name cannot be saved, and keeps the name that stands", async () => {
+    const user = userEvent.setup();
+    mockIPC((cmd) => {
+      if (cmd === "groups") return found("Thursdays");
+      throw new Error("disk full");
+    });
+    const { getByRole, getByLabelText, findByRole } = render(() => <GroupsPage catalog={catalog} />);
+    await user.click(await findByRole("button", { name: "Rename" }));
+    const field = getByLabelText("Group name") as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    await user.clear(field);
+    await user.type(field, "Fridays{Enter}");
+    expect((await findByRole("alert")).textContent).toBe("Could not save the group's name.");
+    expect(getByRole("region", { name: "Thursdays" })).toBeTruthy();
+  });
+
   it("stands in plainly for a member without a name or a role and a champion it does not know", async () => {
     const bare = found(null);
     const group = bare.groups[0];

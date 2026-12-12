@@ -31,10 +31,21 @@ pub enum Widget {
 }
 
 impl Widget {
-    /// Top to bottom, as they stack until the player moves them.
+    /// Top to bottom within each column, as they stack until the player moves them.
     pub const ALL: [Self; 6] = [Self::Pace, Self::Lane, Self::Jungle, Self::Build, Self::Death, Self::Spikes];
     /// Every widget's width.
     pub const WIDTH: f64 = 220.0;
+
+    /// Which column it stands in until the player moves it, from the right: the widgets that show
+    /// all game in the first, the ones that come and go in the second, so the first ends above the
+    /// minimap.
+    #[must_use]
+    pub const fn column(self) -> u8 {
+        match self {
+            Self::Pace | Self::Lane | Self::Jungle | Self::Build => 0,
+            Self::Death | Self::Spikes => 1,
+        }
+    }
 
     /// Its window's label, by which the page knows which widget to draw.
     #[must_use]

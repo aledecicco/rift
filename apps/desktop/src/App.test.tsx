@@ -225,8 +225,8 @@ describe("App", () => {
     const user = userEvent.setup();
     render(() => <App now={() => NOW} />);
 
-    await user.click(await screen.findByRole("button", { name: "Games" }));
-    const list = within(await screen.findByRole("list", { name: "Your games" }));
+    await user.click(await screen.findByRole("button", { name: "Profile" }));
+    const list = within(await screen.findByRole("list", { name: "Match history" }));
     expect(await list.findByText("5 / 2 / 9", { selector: ".kda b" })).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "EUW1", riotId: "Fennec#EUW" });
     await user.click(list.getByRole("button", { name: "Ahri" }));
@@ -274,8 +274,8 @@ describe("App", () => {
     await within(recent).findByText("Wukong");
     expect(names(recent.querySelector(".game-rows") as HTMLElement)).toEqual(["Ahri", "Wukong"]);
 
-    await user.click(tab("Games"));
-    const list = await screen.findByRole("list", { name: "Your games" });
+    await user.click(tab("Profile"));
+    const list = await screen.findByRole("list", { name: "Match history" });
     expect(names(list)).toEqual(["Ahri", "Wukong"]);
     expect(within(list).getByText("5 / 2 / 9"), "the recorded game's score from the client's record").toBeTruthy();
     expect(within(list).getByAltText("Rabadon's Deathcap"), "and its build").toBeTruthy();
@@ -303,8 +303,8 @@ describe("App", () => {
     const user = userEvent.setup();
     render(() => <App now={() => NOW} />);
 
-    await user.click(await screen.findByRole("button", { name: "Games" }));
-    const list = await screen.findByRole("list", { name: "Your games" });
+    await user.click(await screen.findByRole("button", { name: "Profile" }));
+    const list = await screen.findByRole("list", { name: "Match history" });
     await expect.poll(() => calls.some((c) => c.cmd === "profile")).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(
@@ -320,8 +320,8 @@ describe("App", () => {
     serve({ history: () => client });
     const user = userEvent.setup();
     render(() => <App now={() => NOW} />);
-    await user.click(await screen.findByRole("button", { name: "Games" }));
-    const list = await screen.findByRole("list", { name: "Your games" });
+    await user.click(await screen.findByRole("button", { name: "Profile" }));
+    const list = await screen.findByRole("list", { name: "Match history" });
     await within(list).findByText("Wukong");
     const asked = () => calls.filter((c) => c.cmd === "match_history").length;
     const before = asked();
@@ -357,7 +357,27 @@ describe("App", () => {
     await user.click(tab("Home"));
     const recent = within(await screen.findByRole("region", { name: "Recent games" }));
     await user.click(recent.getByRole("button", { name: /Ahri/ }));
-    expect(tab("Games").getAttribute("aria-current")).toBe("page");
+    expect(tab("Profile").getAttribute("aria-current")).toBe("page");
+  });
+
+  test("shows the player's profile as the client knows them when it cannot be looked up, and none without a player", async () => {
+    serve({
+      games: [game({ ended_at: NOW - 3_600_000 })],
+      profile: () => {
+        throw new Error("the stats server did not answer");
+      },
+    });
+    const user = userEvent.setup();
+    const { unmount } = render(() => <App now={() => NOW} />);
+    await user.click(await screen.findByRole("button", { name: "Profile" }));
+    expect(await screen.findByRole("heading", { name: /Fennec/ })).toBeTruthy();
+    expect(within(await screen.findByRole("list", { name: "Match history" })).getByText("Ahri")).toBeTruthy();
+    unmount();
+
+    serve({ me: null });
+    render(() => <App now={() => NOW} />);
+    await user.click(await screen.findByRole("button", { name: "Profile" }));
+    expect(await screen.findByText("No profile yet")).toBeTruthy();
   });
 
   test("asks for the client when it cannot tell who is playing", async () => {
@@ -456,7 +476,7 @@ describe("App", () => {
     expect(championOrder()).toEqual(["Wukong"]);
 
     await user.click(screen.getByRole("button", { name: "All roles" }));
-    await user.click(tab("Games"));
+    await user.click(tab("Profile"));
     await openChampions(user);
     expect(pressed()).toEqual(["All roles"]);
     expect(championOrder()).toEqual(["Ahri", "Wukong"]);

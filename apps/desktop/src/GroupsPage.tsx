@@ -4,7 +4,7 @@ import { championById } from "./catalog";
 import { readComp } from "./comp";
 import { ChampionIcon } from "./GameIcons";
 import { aloneText, bestPicks, groupTitle, recordText, streakText } from "./groups";
-import { Empty, Skeleton } from "./States";
+import { Empty, failure, Skeleton } from "./States";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog, ChampionId, Group, Groups } from "./types";
 
@@ -21,11 +21,21 @@ export function GroupsPage(props: { catalog: Catalog }) {
     named();
     return fetchGroups().catch(() => NONE);
   });
+  /** The names just given, by a group's key, shown at once: reading the groups again takes the client a while. */
+  const [given, setGiven] = createSignal<Record<string, string | null>>({});
+  const [unsaved, setUnsaved] = createSignal<string | null>(null);
   const rename = async (key: string, name: string) => {
-    // A name the group's other members could not be sent stays this computer's; read what stands.
-    await nameGroup(key, name).catch(() => {});
+    setUnsaved(null);
+    setGiven((g) => ({ ...g, [key]: name.trim() || null }));
+    try {
+      await nameGroup(key, name);
+    } catch (e) {
+      setUnsaved(failure("Could not save the group's name.", e));
+      setGiven(({ [key]: _, ...rest }) => rest);
+    }
     setNamed((n) => n + 1);
   };
+  const nameOf = (g: Group) => (g.key in given() ? (given()[g.key] ?? null) : g.name);
   return (
     <article class="groups">
       <h2>Your groups</h2>
@@ -35,17 +45,26 @@ export function GroupsPage(props: { catalog: Catalog }) {
           fallback={<Empty title="No groups yet">Queue with the same players a few times and they show up here.</Empty>}
         >
           <Show when={aloneText(found().alone)}>{(text) => <p class="meta">{text()}</p>}</Show>
-          <For each={found().groups}>{(g) => <GroupCard group={g} catalog={props.catalog} onName={rename} />}</For>
+          <Show when={unsaved()}>{(sentence) => <p role="alert">{sentence()}</p>}</Show>
+          <For each={found().groups}>
+            {(g) => <GroupCard group={g} name={nameOf(g)} catalog={props.catalog} onName={rename} />}
+          </For>
         </Show>
       </Loading>
     </article>
   );
 }
 
-function GroupCard(props: { group: Group; catalog: Catalog; onName: (key: string, name: string) => Promise<void> }) {
+function GroupCard(props: {
+  group: Group;
+  /** The group's name as it stands, which is the one just given while the groups are read again. */
+  name: string | null;
+  catalog: Catalog;
+  onName: (key: string, name: string) => void;
+}) {
   const [naming, setNaming] = createSignal(false);
   const champion = (id: ChampionId) => championById(props.catalog, id);
-  const title = () => groupTitle(props.group);
+  const title = () => groupTitle({ ...props.group, name: props.name });
   /** "your Ahri 3–2, Mako's Wukong 3–1": each member's best champion in the group's games. */
   const best = () => {
     const picks = bestPicks(props.group);
@@ -63,11 +82,11 @@ function GroupCard(props: { group: Group; catalog: Catalog; onName: (key: string
     const all = picks.filter((c) => c != null);
     return all.length === picks.length ? readComp(all, []).lines : [];
   };
-  const submit = async (e: SubmitEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
     const name = new FormData(e.currentTarget as HTMLFormElement).get("name");
-    await props.onName(props.group.key, String(name ?? ""));
     setNaming(false);
+    props.onName(props.group.key, String(name ?? ""));
   };
   return (
     <section class="group" aria-label={title()}>
@@ -78,13 +97,26 @@ function GroupCard(props: { group: Group; catalog: Catalog; onName: (key: string
             <>
               <h3>{title()}</h3>
               <button type="button" onClick={() => setNaming(true)}>
-                {props.group.name ? "Rename" : "Name it"}
+                {props.name ? "Rename" : "Name it"}
               </button>
             </>
           }
         >
           <form onSubmit={submit}>
-            <input name="name" type="text" aria-label="Group name" maxlength={32} value={props.group.name ?? ""} />
+            <input
+              ref={(el) =>
+                // Once it is on the page, it takes the keyboard with its name selected.
+                requestAnimationFrame(() => {
+                  el.focus();
+                  el.select();
+                })
+              }
+              name="name"
+              type="text"
+              aria-label="Group name"
+              maxlength={32}
+              value={props.name ?? ""}
+            />
             <button type="submit">Save</button>
           </form>
         </Show>

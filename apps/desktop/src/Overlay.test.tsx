@@ -328,14 +328,10 @@ describe("Overlay", () => {
     expect(farm()?.textContent, "the game counts theirs in tens").toBe("Lane CS 66 +6 Kindred 60");
     expect(farm()?.querySelector(".gap")?.className).toBe("gap even");
 
-    // The game tells only part of an enemy jungler's CS: a jungler's CS stands against its target instead.
-    const pace = { cs: 110, typical: { low: 98, mid: 104.2, high: 109 }, standing: "ahead" as const };
-    await update({ ...midGame(), cs: 110, pace, opponent: { champion: "Kindred", level: 9, cs: null } });
-    expect(rival()?.textContent).toBe("Level 9 Even Kindred 9");
-    expect(farm()?.textContent).toBe("CS 110 6 target 104");
-    expect(farm()?.querySelector(".gap")?.className).toBe("gap ahead");
+    // The game tells only part of an enemy jungler's CS, so a jungler's lane widget is the level row alone.
     await update({ ...midGame(), cs: 110, opponent: { champion: "Kindred", level: 9, cs: null } });
-    expect(farm()?.textContent, "no target known").toBe("CS 110");
+    expect(rival()?.textContent).toBe("Level 9 Even Kindred 9");
+    expect(farm()).toBeNull();
 
     await update({ ...midGame(), cs: 41, opponent: { champion: "Kindred", level: 8, cs: 60 } });
     expect(rival()?.querySelector(".gap")?.className).toBe("gap ahead");

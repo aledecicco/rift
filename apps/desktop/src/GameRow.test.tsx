@@ -137,7 +137,7 @@ describe("GameRow", () => {
     expect(await tipOf(bar().querySelector(".result"))).toBe("Remake");
     expect(within(bar()).getByRole("button", { name: "Unknown" })).toBeTruthy();
     expect(bar().querySelector(".portrait .slot")).toBeTruthy();
-    expect(within(bar()).getByText("Perfect KDA")).toBeTruthy();
+    expect(within(bar()).getByText("Remake")).toBeTruthy();
     expect(within(bar()).getByText("ARAM"), "no role, no separator").toBeTruthy();
     expect(bar().querySelectorAll(".items .slot")).toHaveLength(7);
   });

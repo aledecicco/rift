@@ -1663,33 +1663,53 @@ fn overlay_windows(app: &tauri::App, browser_args: &str) -> tauri::Result<Vec<ta
 }
 
 /// Puts each overlay widget where `left` says the player left it, while a monitor still shows that
-/// corner. One never moved goes under the widget before it, the first at the top right of the main
-/// monitor: until the player drags them apart, they stand as one column.
+/// corner. One never moved goes under the one before it in its column, the columns side by side at
+/// the top right of the main monitor. No widget covers another: one that would goes under it, so a
+/// new widget never lands on one the player placed.
 fn place_overlay(
     app: &tauri::AppHandle,
     left: &std::collections::BTreeMap<String, tab::Placement>,
 ) -> tauri::Result<()> {
-    /// Between two widgets of the column.
+    /// Between two widgets, in logical pixels.
     const GAP: f64 = 8.0;
-    let mut below = None;
+    let mut placed: Vec<tab::Spot> = Vec::new();
+    let mut columns = [0.0_f64; 2];
     for widget in overlay::Widget::ALL {
         let Some(window) = app.get_webview_window(widget.label()) else { continue };
         let on_screen =
             |p: &&tab::Placement| matches!(window.monitor_from_point(f64::from(p.x), f64::from(p.y)), Ok(Some(_)));
-        let at = match (left.get(widget.label()).filter(on_screen), below, window.primary_monitor()?) {
-            (Some(p), ..) => Some((p.x, p.y)),
-            (None, Some(below), _) => Some(below),
-            (None, None, Some(monitor)) => {
+        let column = usize::from(widget.column());
+        let down = columns[column];
+        columns[column] += widget.height() + GAP;
+        let at = match (left.get(widget.label()).filter(on_screen), window.primary_monitor()?) {
+            (Some(p), _) => Some((p.x, p.y)),
+            (None, Some(monitor)) => {
                 let (corner, scale) = (monitor.position(), monitor.scale_factor());
                 let right = corner.x.saturating_add_unsigned(monitor.size().width);
-                Some((right - physical(overlay::Widget::WIDTH + 20.0, scale), corner.y + physical(120.0, scale)))
+                #[expect(clippy::cast_precision_loss, reason = "one of two columns")]
+                let across = (overlay::Widget::WIDTH + GAP) * column as f64;
+                Some((
+                    right - physical(overlay::Widget::WIDTH + 20.0 + across, scale),
+                    corner.y + physical(120.0 + down, scale),
+                ))
             }
-            (None, None, None) => None,
+            (None, None) => None,
         };
-        if let Some((x, y)) = at {
-            window.set_position(tauri::PhysicalPosition::new(x, y))?;
-            below = Some((x, y + physical(widget.height() + GAP, window.scale_factor()?)));
+        let Some((x, y)) = at else { continue };
+        let monitor = window.monitor_from_point(f64::from(x), f64::from(y))?;
+        let scale = monitor.as_ref().map_or(1.0, tauri::window::Monitor::scale_factor);
+        let screen = monitor.map_or((i32::MIN, i32::MAX), |m| {
+            (m.position().x, m.position().y.saturating_add_unsigned(m.size().height))
+        });
+        let spot = tab::Spot {
+            x,
+            y,
+            width: physical(overlay::Widget::WIDTH, scale),
+            height: physical(widget.height(), scale),
         }
+        .clear_of(&placed, physical(GAP, scale), screen);
+        window.set_position(tauri::PhysicalPosition::new(spot.x, spot.y))?;
+        placed.push(spot);
     }
     Ok(())
 }
