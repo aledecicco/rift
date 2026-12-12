@@ -17,10 +17,11 @@ describe("YourChampions", () => {
   test("draws each champion's curve, says when it clicked, and doctors the pool", () => {
     const games = [...learning("Ahri", 30, 76), ...learning("MonkeyKing", 40, 90, "TOP")].reverse();
     render(() => <YourChampions games={games} catalog={catalog} snapshot={snapshot} />);
-    const rows = screen.getAllByRole("listitem").filter((li) => li.classList.contains("curve"));
-    expect(rows.map((li) => li.textContent)).toEqual([
-      "Wukong40 games · 50.0%Clicked around game 19",
-      "Ahri30 games · 50.0%Clicked around game 13",
+    // The same cards as Home's, each with where its curve stands.
+    const cards = [...document.querySelectorAll(".pool-card")];
+    expect(cards.map((card) => card.textContent)).toEqual([
+      "Wukong40 games50.0%Clicked around game 19",
+      "Ahri30 games50.0%Clicked around game 13",
     ]);
     expect(document.querySelectorAll(".sparkline polyline")).toHaveLength(2);
     expect(screen.getByText("A new champion usually clicks for you around game 13.")).toBeTruthy();

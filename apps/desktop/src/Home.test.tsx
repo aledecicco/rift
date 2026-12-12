@@ -127,11 +127,11 @@ describe("Home", () => {
     for (const b of more.getAllByRole("button")) await user.click(b);
     expect(onGo.mock.calls.map((c) => c[0])).toEqual([
       "patch-notes",
-      "games",
+      "profile",
       "champions",
       "insights",
       "boards",
-      "games",
+      "profile",
     ]);
 
     await user.click(screen.getByRole("button", { name: /Last game/ }));

@@ -144,7 +144,8 @@ export function GameRow(props: Props) {
                 <b>
                   {s().kills} / {s().deaths} / {s().assists}
                 </b>
-                <span>{kda(s())} KDA</span>
+                {/* A remake counts for nothing: no deaths in three minutes is no perfect game. */}
+                <span>{l().remake ? "Remake" : `${kda(s())} KDA`}</span>
               </>
             )}
           </Show>

@@ -41,7 +41,6 @@ import { ChampionPage } from "./ChampionPage";
 import { underConstruction } from "./construction";
 import { DuelChallenge } from "./DuelChallenge";
 import { DuelsPage } from "./DuelsPage";
-import { GamesPage } from "./GamesPage";
 import { GroupsPage } from "./GroupsPage";
 import { type Own, ownLines } from "./gameline";
 import { type Destination, Home } from "./Home";
@@ -58,7 +57,7 @@ import { riotIdText } from "./profile";
 import { ReadyCheck } from "./ReadyCheck";
 import { SettingsPage } from "./SettingsPage";
 import { SignIn } from "./SignIn";
-import { failed } from "./States";
+import { Empty, failed } from "./States";
 import { DEFAULT_PREFS } from "./settings";
 import { favouriteSkins } from "./skins";
 import { TierList } from "./TierList";
@@ -74,6 +73,7 @@ import type {
   Me,
   OwnGame,
   Prefs,
+  ProfileView,
   QueuePhase,
   RankFilter,
   Region,
@@ -85,16 +85,16 @@ import { UpdateBanner } from "./UpdateBanner";
 type View =
   | { kind: "now" }
   | { kind: "settings" }
-  | { kind: Exclude<Destination, "games"> }
-  /** `game` is the `ended_at` of the game to show. */
-  | { kind: "games"; game?: number }
+  | { kind: Exclude<Destination, "profile"> }
+  /** The player's own profile; `game` is the `ended_at` of the game to open on it. */
+  | { kind: "profile"; game?: number }
   | { kind: "champion"; slug: string }
   | { kind: "player"; region: Region; riotId: string };
 
 /** The sections, and whether each needs real numbers to show anything. */
 const SECTIONS: { kind: Destination; label: string; needsOnline: boolean }[] = [
   { kind: "champions", label: "Champions", needsOnline: false },
-  { kind: "games", label: "Games", needsOnline: false },
+  { kind: "profile", label: "Profile", needsOnline: false },
   { kind: "insights", label: "Insights", needsOnline: false },
   { kind: "groups", label: "Groups", needsOnline: false },
   { kind: "duels", label: "Duels", needsOnline: false },
@@ -116,7 +116,7 @@ export function App(props: { now?: () => number }) {
   const [chosenRank, setRank] = createSignal<RankFilter | null>(null);
   const rank = () => chosenRank() ?? prefs().stats_rank;
 
-  // `?view=games` opens a section directly in the browser preview (src/preview).
+  // `?view=profile` opens a section directly in the browser preview (src/preview).
   const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get("view") : null;
   const [view, setView] = createSignal<View>(
     SECTIONS.some((s) => s.kind === asked) || asked === "patch-notes"
@@ -328,7 +328,22 @@ export function App(props: { now?: () => number }) {
   const goBack = () => go(back().kind === view().kind ? { kind: "now" } : back());
   const openChampion = (slug: string) => go({ kind: "champion", slug });
   /** Opens a player on the player's own region, as for the players of their game. */
-  const openPlayer = (id: string) => go({ kind: "player", region: ownRegion(), riotId: id });
+  const openPlayer = (id: string) =>
+    go(isMe(ownRegion(), id) ? { kind: "profile" } : { kind: "player", region: ownRegion(), riotId: id });
+  /** The player's own profile as the client shows them, for when it cannot be looked up. */
+  const myProfile = (): ProfileView | undefined => {
+    const m = me();
+    if (!m) return undefined;
+    return {
+      mocked: false,
+      riot_id: m.riot_id,
+      region: ownRegion(),
+      level: m.level,
+      profile_icon: m.profile_icon,
+      ranked: m.solo ? [{ queue: "RANKED_SOLO_5x5", ...m.solo }] : [],
+      matches: [],
+    };
+  };
 
   const championSlug = () => {
     const v = view();
@@ -340,8 +355,10 @@ export function App(props: { now?: () => number }) {
   };
   const selectedGame = () => {
     const v = view();
-    return v.kind === "games" ? v.game : undefined;
+    return v.kind === "profile" ? v.game : undefined;
   };
+  /** What the player's own profile opens afresh for: the account, and the game to open on it. */
+  const myPage = createMemo(() => (meId() === null ? null : `${meId()} ${selectedGame() ?? ""}`));
   const live = () => phase() !== "home";
   /** A section that needs real numbers stays shut without them; one under construction opens on its screen. */
   const closed = (s: (typeof SECTIONS)[number]) => s.needsOnline && !online() && !building(s.kind);
@@ -484,7 +501,7 @@ export function App(props: { now?: () => number }) {
                   rows={rows()}
                   online={online()}
                   onOpen={openChampion}
-                  onOpenGame={(game) => go({ kind: "games", game })}
+                  onOpenGame={(game) => go({ kind: "profile", game })}
                   onOpenPlayer={openPlayer}
                   onGo={(to) => go({ kind: to })}
                   now={props.now}
@@ -501,21 +518,35 @@ export function App(props: { now?: () => number }) {
                   onOpen={openChampion}
                 />
               </Match>
-              <Match when={view().kind === "games"}>
-                <GamesPage
-                  catalog={catalog()}
-                  games={lines()}
-                  detail={{
-                    owner: meId(),
-                    online: online(),
-                    rarity: rarity(),
-                    onChange: loadGames,
-                    onOpenPlayer: openPlayer,
-                    onOpenChampion: openChampion,
-                  }}
-                  selected={selectedGame()}
-                  now={props.now}
-                />
+              {/* Keyed: another account, or another game to open, starts the page afresh. */}
+              <Match when={view().kind === "profile"}>
+                <Show
+                  when={myPage()}
+                  keyed
+                  fallback={
+                    <Empty title="No profile yet">Open the League client once and your games show up here.</Empty>
+                  }
+                >
+                  {(_page) => (
+                    <ProfilePage
+                      region={ownRegion()}
+                      riotId={meId() ?? ""}
+                      catalog={catalog()}
+                      snapshot={stats().snapshot}
+                      detail={{
+                        online: online(),
+                        rarity: rarity(),
+                        onChange: loadGames,
+                        onOpenPlayer: openPlayer,
+                        onOpenChampion: openChampion,
+                      }}
+                      own={own()}
+                      standIn={myProfile()}
+                      selected={selectedGame()}
+                      now={props.now}
+                    />
+                  )}
+                </Show>
               </Match>
               <Match when={view().kind === "insights"}>
                 <InsightsPage catalog={catalog()} online={online()} />

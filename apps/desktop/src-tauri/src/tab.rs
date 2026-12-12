@@ -60,6 +60,43 @@ pub struct Placement {
     pub y: i32,
 }
 
+/// A widget's window on the screen, in physical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Spot {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+impl Spot {
+    fn meets(&self, other: &Self) -> bool {
+        self.x < other.x + other.width
+            && other.x < self.x + self.width
+            && self.y < other.y + other.height
+            && other.y < self.y + self.height
+    }
+
+    /// The spot nearest `self` that covers none of `taken`: under whatever is in the way, `gap`
+    /// apart, and once that passes the screen's `bottom`, a column further left from the same
+    /// height. A screen too full to find one before its `left` edge keeps `self`.
+    #[must_use]
+    pub fn clear_of(self, taken: &[Self], gap: i32, (left, bottom): (i32, i32)) -> Self {
+        let mut spot = self;
+        while spot.x >= left {
+            let Some(under) = taken.iter().filter(|t| t.meets(&spot)).map(|t| t.y + t.height + gap).max() else {
+                return spot;
+            };
+            if under + spot.height <= bottom {
+                spot.y = under;
+            } else {
+                spot = Self { x: spot.x - spot.width - gap, y: self.y, ..spot };
+            }
+        }
+        self
+    }
+}
+
 /// Where each widget was left before the player's settings kept it: one file a widget, in
 /// `data_dir`. The player's numbers have the file of the overlay that was one window.
 #[must_use]
@@ -144,6 +181,21 @@ mod tests {
         let (task, _changes, _) = start(running, vec![]);
         drop(game);
         tokio::time::timeout(Duration::from_secs(1), task).await.unwrap().unwrap();
+    }
+
+    #[test]
+    fn a_widget_goes_under_what_is_in_its_way_and_a_column_left_at_the_bottom() {
+        let spot = |x, y, height| Spot { x, y, width: 220, height };
+        let free = spot(1680, 120, 148);
+        assert_eq!(free.clear_of(&[spot(1000, 120, 90)], 8, (0, 1080)), free, "nothing in the way");
+        // Under the widget it covers, then under the one it would cover there.
+        let taken = [spot(1600, 200, 90), spot(1680, 300, 119)];
+        assert_eq!(free.clear_of(&taken, 8, (0, 1080)), spot(1680, 427, 148));
+        // No room left under it: a column to the left, from the same height, clear of what stands there.
+        assert_eq!(free.clear_of(&taken, 8, (0, 500)), spot(1452, 298, 148));
+        // A screen too full keeps the spot asked for.
+        let wall: Vec<Spot> = (0..8).map(|i| Spot { x: 1680 - i * 228, y: 0, width: 228, height: 1080 }).collect();
+        assert_eq!(free.clear_of(&wall, 8, (0, 1080)), free);
     }
 
     #[test]

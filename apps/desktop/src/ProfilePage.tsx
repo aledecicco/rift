@@ -8,7 +8,7 @@ import { type Own, profileLines } from "./gameline";
 import { Icon } from "./icons";
 import { rankLabel, winRate } from "./profile";
 import { Empty, failed, Skeleton } from "./States";
-import type { Catalog, Region, StatsSnapshot } from "./types";
+import type { Catalog, ProfileView, Region, StatsSnapshot } from "./types";
 import { YourChampions } from "./YourChampions";
 import { YourPatterns } from "./YourPatterns";
 import { YourYear } from "./YourYear";
@@ -18,7 +18,8 @@ interface Props {
   riotId: string;
   catalog: Catalog;
   snapshot: StatsSnapshot;
-  onBack: () => void;
+  /** Leaves the page; none when it is a section of its own, as the player's own profile. */
+  onBack?: () => void;
   /** What opening a game needs; its teams are asked for with this profile's Riot ID. */
   detail: Omit<Detail, "owner">;
   /**
@@ -26,13 +27,22 @@ interface Props {
    * patterns lead the page, and the history is their games as the Games page lists them.
    */
   own?: Own;
+  /** The profile to show when the lookup fails, as the player's own from the client: their games are theirs without it. */
+  standIn?: ProfileView;
+  /** The game to open, by when it ended, as when Home opens one here; none starts open without it. */
+  selected?: number;
   now?: () => number;
 }
 
 const QUEUE_NAME = { RANKED_SOLO_5x5: "Ranked Solo/Duo", RANKED_FLEX_SR: "Ranked Flex" } as const;
 
 export function ProfilePage(props: Props) {
-  const profile = createMemo(() => fetchProfile(props.region, props.riotId));
+  const profile = createMemo(() =>
+    fetchProfile(props.region, props.riotId).catch((e) => {
+      if (props.standIn) return props.standIn;
+      throw e;
+    }),
+  );
   const now = () => (props.now ?? Date.now)();
   const name = (slug: string) => championName(props.catalog, slug);
   const games = () => profileLines(profile(), props.catalog, props.own);
@@ -45,9 +55,13 @@ export function ProfilePage(props: Props) {
 
   return (
     <article class="profile">
-      <button type="button" class="back" onClick={() => props.onBack()}>
-        <Icon name="back" /> Back
-      </button>
+      <Show when={props.onBack}>
+        {(back) => (
+          <button type="button" class="back" onClick={() => back()()}>
+            <Icon name="back" /> Back
+          </button>
+        )}
+      </Show>
       <Errored fallback={failed("Could not load this player.")}>
         <Loading fallback={<Skeleton label="Loading…" rows={8} height={48} />}>
           <header class="profile-header">
@@ -95,6 +109,7 @@ export function ProfilePage(props: Props) {
                   catalog={props.catalog}
                   snapshot={props.snapshot}
                   online={props.detail.online}
+                  onOpen={props.detail.onOpenChampion}
                 />
                 <YourPatterns games={own().records} />
               </>
@@ -115,6 +130,12 @@ export function ProfilePage(props: Props) {
               <For each={games()} keyed={(g) => g.match?.id}>
                 {(g) => (
                   <GameRow
+                    ref={(el) => {
+                      // Once the page under it has its height, the game asked for is brought into view.
+                      if (g().endedAt === props.selected)
+                        requestAnimationFrame(() => el.scrollIntoView({ block: "start" }));
+                    }}
+                    open={props.selected !== undefined && g().endedAt === props.selected}
                     line={g()}
                     catalog={props.catalog}
                     now={now()}

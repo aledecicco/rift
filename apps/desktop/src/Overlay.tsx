@@ -183,8 +183,8 @@ function Death(props: { o: OverlayData }) {
 }
 
 /**
- * The lane, the same two rows all game: the player's level and CS against the lane opponent's, as
- * the Tab scoreboard shows them. Nothing else ever takes a row here.
+ * The lane, the same rows all game: the player's level and CS against the lane opponent's, as the
+ * Tab scoreboard shows them; for a jungler the level alone. Nothing else ever takes a row here.
  */
 function Lane(props: { o: OverlayData }) {
   return (
@@ -199,8 +199,8 @@ function Lane(props: { o: OverlayData }) {
                 <span>{rival().champion}</span> {rival().level}
               </span>
             </Line>
-            {/* The game tells only part of an enemy jungler's CS, so a jungler's CS stands against its target instead. */}
-            <Show when={rival().cs} fallback={<Target o={props.o} />}>
+            {/* The game tells only part of an enemy jungler's CS, so a jungler has no CS row here: their CS against the expected is in Your numbers. */}
+            <Show when={rival().cs}>
               {(theirs) => {
                 const cs = () => props.o.cs - theirs();
                 return (
@@ -434,25 +434,6 @@ type Side = "ahead" | "behind" | "even";
 
 /** The side a gap falls on by its sign alone. */
 const sideOf = (by: number): Side => (by > 0 ? "ahead" : by < 0 ? "behind" : "even");
-
-/** The player's CS against the expected CS for the champion and role at this second; their CS alone without one. */
-function Target(props: { o: OverlayData }) {
-  return (
-    <Line class="rival-cs" label="CS">
-      <Show when={props.o.pace} fallback={<b>{props.o.cs}</b>}>
-        {(pace) => {
-          const target = () => Math.round(pace().typical.mid);
-          return (
-            <>
-              <b>{pace().cs}</b> <Gap by={pace().cs - target()} side={pace().standing} />{" "}
-              <span class="dim">target {target()}</span>
-            </>
-          );
-        }}
-      </Show>
-    </Line>
-  );
-}
 
 /**
  * How far the player is from a mark, `by` above it or below: ahead with an up arrow, behind with a

@@ -572,6 +572,10 @@ footer p {
 .home .stage {
   min-height: 320px;
 }
+/* The art fades into the ground on the left, so the stage has no edge there: its text starts where the sections under it do. */
+.home .stage-body {
+  padding-left: 0;
+}
 .play {
   display: grid;
   gap: 12px;
@@ -877,7 +881,7 @@ footer p {
 .home section > header + * {
   margin-top: 10px;
 }
-.pool ul,
+.pool-cards,
 .peek ol {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -885,7 +889,7 @@ footer p {
   padding: 0;
   list-style: none;
 }
-.pool ul {
+.pool-cards {
   gap: 8px;
 }
 /* A champion card: the art, then the name over its games on the left and the win rate on the right. */
@@ -947,6 +951,29 @@ footer p {
 .pool-rate {
   font-size: 20px;
   font-weight: 700;
+}
+/* Where the player's curve on the champion stands, and the curve itself, under the numbers. */
+.pool-note {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  font-family: var(--body);
+  font-size: 12px;
+  color: var(--text);
+  opacity: 0.85;
+}
+.pool-note .sparkline {
+  flex: none;
+  width: 72px;
+}
+.your-champions .pool-card {
+  height: 168px;
+}
+.your-champions > p {
+  margin: 0;
 }
 
 .home .game-rows {
@@ -3551,19 +3578,6 @@ tbody tr:hover {
 .pace-panel .you.behind {
   color: var(--rose);
 }
-.curves {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.curve {
-  display: grid;
-  grid-template-columns: 24px 1fr auto 100px auto;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-  border-top: 1px solid var(--line);
-}
 .sparkline {
   width: 100px;
   height: 24px;
@@ -4349,7 +4363,7 @@ tbody tr:hover {
   .rundown > :first-child {
     grid-column: 1 / -1;
   }
-  .pool ul {
+  .pool-cards {
     grid-template-columns: repeat(5, minmax(150px, 1fr));
     overflow-x: auto;
   }

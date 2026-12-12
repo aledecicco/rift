@@ -1,10 +1,12 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
+import { ChampionCards } from "./ChampionCards";
 import { championName } from "./catalog";
 import { type Curve, curves, type Progress, typicalClick, WINDOW } from "./curves";
-import { percent, whole } from "./format";
+import { whole } from "./format";
 import { ChampionIcon } from "./GameIcons";
 import { LineChart } from "./LineChart";
 import { poolDoctor } from "./pool";
+import { favouriteSkins } from "./skins";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog, GameRecord, StatsSnapshot } from "./types";
 
@@ -45,8 +47,10 @@ export function YourChampions(props: {
   snapshot: StatsSnapshot;
   /** Whether the stats server answers; without it the snapshot is made up and the doctor reads games alone. */
   online?: boolean;
+  onOpen?: (slug: string) => void;
 }) {
   const all = () => curves(props.games);
+  const favourites = createMemo(() => favouriteSkins(props.games));
   const name = (slug: string) => championName(props.catalog, slug);
   const snapshot = () => (props.online ? props.snapshot : { ...props.snapshot, rows: [], bans: [], total_matches: 0 });
   const advice = () => poolDoctor(props.games, props.catalog, snapshot());
@@ -54,23 +58,24 @@ export function YourChampions(props: {
     <section class="your-champions" aria-label="Your champions">
       <h3>Your champions</h3>
       <Show when={typicalClick(all())}>{(at) => <p>A new champion usually clicks for you around game {at()}.</p>}</Show>
-      <ul class="curves">
-        <For each={all()}>
-          {(c: Curve) => (
-            <li class="curve">
-              <ChampionIcon catalog={props.catalog} slug={c.champion} size={24} decorative />
-              <span>{name(c.champion)}</span>
-              <span class="dim">
-                {c.games} games · {percent(c.wins / c.games)}
-              </span>
+      <ChampionCards
+        champions={all().map((c: Curve) => ({
+          slug: c.champion,
+          games: c.games,
+          wins: c.wins,
+          note: (c.rolling.length > 1 || progressText(c.progress)) && (
+            <>
+              <span>{progressText(c.progress)}</span>
               <Show when={c.rolling.length > 1}>
                 <Sparkline values={c.rolling} />
               </Show>
-              <Show when={progressText(c.progress)}>{(text) => <span class="progress">{text()}</span>}</Show>
-            </li>
-          )}
-        </For>
-      </ul>
+            </>
+          ),
+        }))}
+        catalog={props.catalog}
+        favourites={favourites()}
+        onOpen={props.onOpen}
+      />
       <Show when={advice()}>
         {(a) => (
           <div class="pool-doctor">
