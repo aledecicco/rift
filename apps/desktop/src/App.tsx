@@ -32,6 +32,7 @@ import {
   onLiveView,
   onSettings,
   openLogFolder,
+  profileIcon,
   queuePhase,
   saveSettings,
 } from "./api";
@@ -91,15 +92,17 @@ type View =
   | { kind: "champion"; slug: string }
   | { kind: "player"; region: Region; riotId: string };
 
-/** The sections, and whether each needs real numbers to show anything. */
+/** The sections, and whether each needs real numbers to show anything. The profile opens from the player's icon. */
 const SECTIONS: { kind: Destination; label: string; needsOnline: boolean }[] = [
   { kind: "champions", label: "Champions", needsOnline: false },
-  { kind: "profile", label: "Profile", needsOnline: false },
   { kind: "insights", label: "Insights", needsOnline: false },
   { kind: "groups", label: "Groups", needsOnline: false },
   { kind: "duels", label: "Duels", needsOnline: false },
   { kind: "boards", label: "Boards", needsOnline: true },
 ];
+
+/** The profile button's face until the player's own icon can show. */
+const noFace = () => <Icon name="user" size={18} />;
 
 /** Whether a section is under construction. */
 const building = (kind: Destination) => (kind === "duels" || kind === "boards") && underConstruction(kind);
@@ -119,7 +122,7 @@ export function App(props: { now?: () => number }) {
   // `?view=profile` opens a section directly in the browser preview (src/preview).
   const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get("view") : null;
   const [view, setView] = createSignal<View>(
-    SECTIONS.some((s) => s.kind === asked) || asked === "patch-notes"
+    SECTIONS.some((s) => s.kind === asked) || asked === "profile" || asked === "patch-notes"
       ? { kind: asked as Destination }
       : { kind: "now" },
   );
@@ -429,6 +432,26 @@ export function App(props: { now?: () => number }) {
           >
             <Icon name="settings" size={18} />
           </button>
+          <button
+            type="button"
+            class="tab profile-tab"
+            aria-label="Profile"
+            ref={tip(() => "Profile")}
+            aria-current={view().kind === "profile" ? "page" : undefined}
+            onClick={() => go({ kind: "profile" })}
+          >
+            <span class="face">
+              <Errored fallback={noFace()}>
+                <Loading fallback={noFace()}>
+                  <Show when={me()} fallback={noFace()}>
+                    {(m) => (
+                      <img src={profileIcon(catalog().version, m().profile_icon)} alt="" width="38" height="38" />
+                    )}
+                  </Show>
+                </Loading>
+              </Errored>
+            </span>
+          </button>
         </div>
       </header>
 
@@ -541,6 +564,8 @@ export function App(props: { now?: () => number }) {
                         onOpenChampion: openChampion,
                       }}
                       own={own()}
+                      onInsights={() => go({ kind: "insights" })}
+                      duels={duels()}
                       standIn={myProfile()}
                       selected={selectedGame()}
                       now={props.now}
@@ -604,6 +629,8 @@ export function App(props: { now?: () => number }) {
                           onOpenChampion: openChampion,
                         }}
                         own={isMe(v.region, v.riotId) ? own() : undefined}
+                        onInsights={() => go({ kind: "insights" })}
+                        duels={isMe(v.region, v.riotId) ? duels() : null}
                         now={props.now}
                       />
                     )}

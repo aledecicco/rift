@@ -54,7 +54,7 @@ Crit is for every League player who wants builds and imports without ads, for ra
 - **Watch from** opens the replay just before a death or a lost lead.
 - Insights from your own games: the early numbers that go with your wins, the habits that cost you, where your leads slipped, and build experiments you run on yourself.
 - Groups: the players you keep queuing with, found in your match history, with your record together.
-- Your own profile adds your year, your badges, your champions and your patterns.
+- Your own profile, opened from your icon at the right of the header, adds your year, your badges, your champions and your form, with a link to Insights.
 
 ### Under construction
 

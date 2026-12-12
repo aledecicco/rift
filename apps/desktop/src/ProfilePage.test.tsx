@@ -8,7 +8,7 @@ import { caps, capsGame, catalog, snapshot } from "./testing/fixtures";
 import { game } from "./testing/games";
 import { own } from "./testing/timelines";
 import { tipOf } from "./testing/tips";
-import type { MatchDetailView, ProfileView } from "./types";
+import type { DuelView, MatchDetailView, ProfileView } from "./types";
 
 afterEach(async () => {
   cleanup();
@@ -54,6 +54,7 @@ const page = (
     onOpenChampion: (slug: string) => void;
     own: Parameters<typeof ProfilePage>[0]["own"];
     standIn: Parameters<typeof ProfilePage>[0]["standIn"];
+    duels: Parameters<typeof ProfilePage>[0]["duels"];
   }> = {},
 ) =>
   render(() => (
@@ -72,10 +73,29 @@ const page = (
       }}
       own={more.own}
       standIn={more.standIn}
+      duels={more.duels}
     />
   ));
 
 const history = () => screen.findByRole("list", { name: "Match history" });
+
+/** The player's duels: a place in this month's season. */
+const duelView = (): DuelView => ({
+  me: "me",
+  stage: null,
+  home: {
+    incoming: [],
+    outgoing: [],
+    active: null,
+    last: null,
+    queued: false,
+    season: { id: "2026-12", starts_at: 0, ends_at: 0, state: "running", players: 40, needed: 20, joined: true },
+    standing: { player: { puuid: "me", name: "Caps" }, points: 22, record: { wins: 9, losses: 5 }, rank: 4 },
+    placements: [],
+    record: { wins: 9, losses: 5 },
+    versus: [],
+  },
+});
 
 /** Opens the details of the newest game and waits for its teams. */
 async function openFirstGame(user = userEvent.setup()) {
@@ -96,11 +116,37 @@ describe("ProfilePage", () => {
 
     expect(await screen.findByText("#EUW")).toBeTruthy();
     expect(calls.profiles).toEqual([{ region: "EUW1", riotId: "Caps#EUW" }]);
-    expect(screen.getByText("Level 412 · EUW1")).toBeTruthy();
+    const header = screen.getByRole("heading", { name: "Caps #EUW" }).closest("header") as HTMLElement;
+    expect(within(header).getByText("Level 412")).toBeTruthy();
+    expect(within(header).getByText("EUW1")).toBeTruthy();
     expect(screen.queryByText("Mock profile"), "a real profile").toBeNull();
-    const solo = within(screen.getByRole("region", { name: "Ranked Solo/Duo" }));
-    expect(solo.getByText("Gold II · 54 LP")).toBeTruthy();
-    expect(solo.getByText("120W 110L · 52.2%")).toBeTruthy();
+    const solo = screen.getByRole("region", { name: "Ranked Solo/Duo" });
+    expect(within(solo).getByRole("heading").textContent).toBe("Ranked Solo/Duo");
+    expect(within(solo).getByText("Gold II")).toBeTruthy();
+    expect(within(solo).getByText("54 LP")).toBeTruthy();
+    expect(within(solo).getByText("46 LP to Gold I")).toBeTruthy();
+    expect(solo.querySelector(".lp-track")?.getAttribute("aria-hidden"), "the label says it").toBe("true");
+    expect(within(solo).getByText("52.2%").className, "won more than lost").toBe("good");
+    expect(solo.querySelector(".rank-record")?.textContent).toBe("120W 110L · 52.2%");
+  });
+
+  test("shows a rank from Master up as its LP alone, and a losing record in rose", async () => {
+    serve({
+      ...caps(),
+      ranked: [
+        { queue: "RANKED_SOLO_5x5", tier: "MASTER", division: 1, league_points: 240, wins: 90, losses: 95 },
+        { queue: "RANKED_FLEX_SR", tier: "DIAMOND", division: 1, league_points: 80, wins: 10, losses: 10 },
+      ],
+    });
+    page();
+
+    const solo = within(await screen.findByRole("region", { name: "Ranked Solo/Duo" }));
+    expect(solo.getByText("Master")).toBeTruthy();
+    expect(solo.getByText("240 LP").parentElement?.textContent).toBe("240 LP");
+    expect(solo.getByText("48.6%").className).toBe("bad");
+    const flex = within(screen.getByRole("region", { name: "Ranked Flex" }));
+    expect(flex.getByText("20 LP to Master")).toBeTruthy();
+    expect(flex.getByText("50.0%").className, "even counts as winning").toBe("good");
   });
 
   test("lists recent games newest first as the same rows as every list", async () => {
@@ -326,11 +372,15 @@ describe("ProfilePage", () => {
     );
     const records = [recorded, ...older];
     const timelines = [own(recorded.ended_at, { badges: [penta] })];
-    page({ own: { region: "EUW1", records, timelines, matches: caps().matches } });
+    page({ own: { region: "EUW1", records, timelines, matches: caps().matches }, duels: duelView() });
 
     expect(await screen.findByRole("region", { name: "Your year" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Your badges" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Your champions" })).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole("region")
+        .map((r) => r.getAttribute("aria-label"))
+        .filter((name) => name?.startsWith("Your ")),
+    ).toEqual(["Your year", "Your badges", "Your duels", "Your champions", "Your form"]);
     // Their recorded games, then their game Crit did not record, newest first, as on the Games page.
     const rows = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
     expect(rows).toHaveLength(records.length + 1);
@@ -353,10 +403,21 @@ describe("ProfilePage", () => {
 
   test("keeps the player's own sections off someone else's profile", async () => {
     serve(caps());
-    page();
+    page({ duels: duelView() });
     await history();
     expect(screen.queryByRole("region", { name: "Your year" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your duels" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Your champions" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your form" })).toBeNull();
+  });
+
+  test("leaves Your duels off the player's own profile without their duels", async () => {
+    serve({ ...caps(), matches: [] });
+    page({
+      own: { region: "EUW1", records: [game({ ended_at: Date.now() - 1_800_000 })], timelines: [], matches: [] },
+    });
+    expect(await screen.findByRole("region", { name: "Your form" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Your duels" })).toBeNull();
   });
 
   test("names players without links when the page cannot open profiles", async () => {

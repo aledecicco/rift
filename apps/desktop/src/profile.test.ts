@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { clock } from "./format";
-import { ago, kda, queueLabel, rankLabel, winRate } from "./profile";
+import { ago, kda, queueLabel, rankLabel, rankStep, winRate } from "./profile";
 
 describe("profile labels", () => {
   test("ranks show divisions below Master only", () => {
@@ -8,6 +8,31 @@ describe("profile labels", () => {
     expect(rankLabel({ ...entry, tier: "GOLD", division: 2, league_points: 54 })).toBe("Gold II · 54 LP");
     expect(rankLabel({ ...entry, tier: "IRON", division: 4, league_points: 0 })).toBe("Iron IV · 0 LP");
     expect(rankLabel({ ...entry, tier: "GRANDMASTER", division: 1, league_points: 612 })).toBe("Grandmaster · 612 LP");
+  });
+
+  test("a rank names the next step up and the LP left to it, up to Master", () => {
+    expect(rankStep({ tier: "GOLD", division: 2, league_points: 54 })).toEqual({
+      tier: "Gold II",
+      lp: 54,
+      next: { label: "Gold I", left: 46, share: 0.54 },
+    });
+    expect(rankStep({ tier: "IRON", division: 4, league_points: 0 }).next).toEqual({
+      label: "Iron III",
+      left: 100,
+      share: 0,
+    });
+    expect(rankStep({ tier: "GOLD", division: 1, league_points: 20 }).next?.label, "the next tier").toBe("Platinum IV");
+    expect(rankStep({ tier: "DIAMOND", division: 1, league_points: 100 }).next, "Master has no division").toEqual({
+      label: "Master",
+      left: 0,
+      share: 1,
+    });
+    expect(rankStep({ tier: "MASTER", division: 1, league_points: 240 })).toEqual({
+      tier: "Master",
+      lp: 240,
+      next: null,
+    });
+    expect(rankStep({ tier: "CHALLENGER", division: 1, league_points: 1312 }).next).toBeNull();
   });
 
   test("queues, KDA, durations and win rates", () => {

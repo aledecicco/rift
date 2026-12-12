@@ -1,25 +1,16 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { acceptMatch, declineMatch, play, queuePhase, stopQueue } from "./api";
+import { FormRead } from "./FormRead";
 import { Icon, LaneIcon } from "./icons";
 import { readOwn, writeOwn } from "./own";
 import { mainRoles } from "./pool";
 import { failure } from "./States";
 import { tip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
-import { type Form, sessionForm, WORSE_FORMS } from "./tilt";
+import { sessionForm } from "./tilt";
 import { type GameRecord, type QueuePhase, ROLES, type Role } from "./types";
 
 const ROLES_KEY = "crit.roles";
-
-/** The form as a word, named for its cause. */
-const FORM_TEXT: Record<Form, string> = {
-  fresh: "Fresh",
-  cold: "Cold",
-  warm: "Warmed up",
-  steady: "Steady",
-  tilted: "Tilted",
-  tired: "Tired",
-};
 
 /** The two roles the player last queued for from Crit, if any. */
 function savedRoles(): [Role, Role] | null {
@@ -156,23 +147,7 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
           </For>
         </div>
       </div>
-      <div class={["session", form().form]}>
-        <span class="third">
-          <b>
-            <Show when={WORSE_FORMS.includes(form().form)}>
-              <Icon name="alert" size={16} />
-            </Show>
-            Form
-          </b>
-          <span class="form">{FORM_TEXT[form().form]}</span>
-        </span>
-        <span class="session-game">Game {form().played + 1} this session</span>
-      </div>
-      <Show when={form().lines.length > 0}>
-        <ul class={["form-lines", form().form]}>
-          <For each={form().lines}>{(text) => <li>{text}</li>}</For>
-        </ul>
-      </Show>
+      <FormRead form={form()} />
       <Show when={phase() === null}>
         <p class="meta">Open the League client to queue.</p>
       </Show>

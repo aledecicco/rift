@@ -8,6 +8,7 @@ import { championBySlug } from "./catalog";
 import { openConstruction } from "./construction";
 import { ahriBuild, caps, capsGame, liveView, loadingScreen, midDraft } from "./testing/fixtures";
 import { game } from "./testing/games";
+import { tipOf } from "./testing/tips";
 import type {
   Catalog,
   ChampSelect,
@@ -161,6 +162,8 @@ const art = (region: string) =>
     img.getAttribute("src")?.split("/").slice(-2).join("/"),
   );
 const tab = (name: string | RegExp) => sections().getByRole("button", { name });
+/** The way to the player's own profile, at the right of the bar. */
+const profileTab = () => screen.getByRole("button", { name: "Profile" });
 
 const championOrder = () =>
   screen
@@ -274,7 +277,7 @@ describe("App", () => {
     await within(recent).findByText("Wukong");
     expect(names(recent.querySelector(".game-rows") as HTMLElement)).toEqual(["Ahri", "Wukong"]);
 
-    await user.click(tab("Profile"));
+    await user.click(profileTab());
     const list = await screen.findByRole("list", { name: "Match history" });
     expect(names(list)).toEqual(["Ahri", "Wukong"]);
     expect(within(list).getByText("5 / 2 / 9"), "the recorded game's score from the client's record").toBeTruthy();
@@ -344,7 +347,7 @@ describe("App", () => {
     render(() => <App now={() => NOW} />);
 
     await user.click(await screen.findByRole("button", { name: /^Fennec#EUW/ }));
-    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(await screen.findByText("Level 412")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Fennec#EUW" });
     expect(screen.getByRole("region", { name: "Your champions" }), "their own profile").toBeTruthy();
     expect(
@@ -357,7 +360,7 @@ describe("App", () => {
     await user.click(tab("Home"));
     const recent = within(await screen.findByRole("region", { name: "Recent games" }));
     await user.click(recent.getByRole("button", { name: /Ahri/ }));
-    expect(tab("Profile").getAttribute("aria-current")).toBe("page");
+    expect(profileTab().getAttribute("aria-current")).toBe("page");
   });
 
   test("shows the player's profile as the client knows them when it cannot be looked up, and none without a player", async () => {
@@ -378,6 +381,60 @@ describe("App", () => {
     render(() => <App now={() => NOW} />);
     await user.click(await screen.findByRole("button", { name: "Profile" }));
     expect(await screen.findByText("No profile yet")).toBeTruthy();
+  });
+
+  test("opens the player's own profile from their icon at the right of the bar, a figure in its place without one", async () => {
+    serve({ games: [game({ ended_at: NOW - 3 * 3_600_000 })] });
+    const user = userEvent.setup();
+    const { unmount } = render(() => <App now={() => NOW} />);
+    const face = () => profileTab().querySelector("img");
+    await expect.poll(() => face()?.getAttribute("src")).toMatch(/\/16\.23\.1\/img\/profileicon\/7\.png$/);
+    expect(face()?.getAttribute("alt"), "the button is named Profile").toBe("");
+    expect(sections().queryByRole("button", { name: "Profile" }), "not one of the sections").toBeNull();
+    expect(await tipOf(profileTab())).toBe("Profile");
+    expect(profileTab().getAttribute("aria-current")).toBeNull();
+    await user.click(profileTab());
+    expect(await screen.findByText("Level 412")).toBeTruthy();
+    expect(profileTab().getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("region", { name: "Your duels" }), "duels are under construction").toBeNull();
+    await user.click(
+      within(screen.getByRole("region", { name: "Your form" })).getByRole("button", { name: "All insights" }),
+    );
+    expect(tab("Insights").getAttribute("aria-current")).toBe("page");
+    unmount();
+
+    serve({ me: null });
+    render(() => <App now={() => NOW} />);
+    await screen.findByText("Open the League client to queue.");
+    expect(face()).toBeNull();
+    expect(profileTab().querySelector("svg")).toBeTruthy();
+  });
+
+  test("shows the player's duel seasons on their own profile, wherever it opens from", async () => {
+    openConstruction();
+    serve({ games: [game({ ended_at: NOW - 3_600_000 })] });
+    const user = userEvent.setup();
+    render(() => <App now={() => NOW} />);
+    await expect.poll(() => calls.some((c) => c.cmd === "duel_view")).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const season = { id: "2026-01", starts_at: 0, ends_at: 0, state: "running", players: 40, needed: 20, joined: true };
+    const standing = { player: { puuid: "me", name: "Fennec" }, points: 22, record: { wins: 9, losses: 5 }, rank: 4 };
+    await emit("duels", {
+      me: "me",
+      stage: null,
+      home: { incoming: [], outgoing: [], active: null, last: null, queued: false, season, standing, placements: [] },
+    });
+
+    await user.click(profileTab());
+    const duels = await screen.findByRole("region", { name: "Your duels" });
+    expect(within(duels).getByText("January points")).toBeTruthy();
+
+    // Looking themself up opens the same profile.
+    await user.type(screen.getByRole("searchbox", { name: "Riot ID" }), "Fennec#EUW{Enter}");
+    await expect.poll(() => profileTab().getAttribute("aria-current")).toBeNull();
+    expect(await screen.findByRole("region", { name: "Your duels" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "All insights" }));
+    expect(tab("Insights").getAttribute("aria-current")).toBe("page");
   });
 
   test("asks for the client when it cannot tell who is playing", async () => {
@@ -476,7 +533,7 @@ describe("App", () => {
     expect(championOrder()).toEqual(["Wukong"]);
 
     await user.click(screen.getByRole("button", { name: "All roles" }));
-    await user.click(tab("Profile"));
+    await user.click(profileTab());
     await openChampions(user);
     expect(pressed()).toEqual(["All roles"]);
     expect(championOrder()).toEqual(["Ahri", "Wukong"]);
@@ -515,6 +572,8 @@ describe("App", () => {
     serve({ failCatalog: true });
     render(() => <App />);
     expect(await screen.findByText("Could not load data.")).toBeTruthy();
+    expect(profileTab().querySelector("img"), "the profile button stays, without the icon").toBeNull();
+    expect(profileTab().querySelector("svg")).toBeTruthy();
   });
 
   test("always shows the Riot legal notice", () => {
@@ -579,7 +638,7 @@ describe("App", () => {
     await user.click(search.getByRole("button", { name: "Region: EUW" }));
     await user.click(within(search.getByRole("group", { name: "Region" })).getByRole("button", { name: "KR" }));
     await user.type(search.getByRole("searchbox", { name: "Riot ID" }), " Caps#EUW {Enter}");
-    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(await screen.findByText("Level 412")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Caps#EUW" });
 
     const history = within(screen.getByRole("list", { name: "Match history" }));
@@ -588,7 +647,7 @@ describe("App", () => {
     await user.click(within(theirs as HTMLElement).getByRole("button", { name: "Wukong" }));
     expect(await screen.findByRole("heading", { name: "Wukong" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(await screen.findByText("Level 412")).toBeTruthy();
   });
 
   test("cuts to champion select, stops following once the player browses away, and takes them back", async () => {
@@ -653,7 +712,7 @@ describe("App", () => {
     expect(await panel.findAllByText("Gold II · 54 LP")).toHaveLength(2);
     expect(art("Your game")).toEqual(["splash/Ahri_14.jpg"]);
     await user.click(panel.getByRole("button", { name: "Rekkles" }));
-    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(await screen.findByText("Level 412")).toBeTruthy();
     expect(calls.filter((c) => c.cmd === "profile").at(-1)?.args).toEqual({ region: "EUW1", riotId: "Rekkles#EUW" });
 
     await emit("live-game", null);

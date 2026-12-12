@@ -2350,6 +2350,12 @@ tbody tr:hover {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Your duels: this month's season as thirds, then one third a past season. */
+.your-duels ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .next-game {
   align-self: flex-start;
   display: flex;
@@ -3299,28 +3305,105 @@ tbody tr:hover {
 .profile-header {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
 }
-.profile-header .avatar {
-  width: 64px;
-  height: 64px;
+/* The avatar with the level fused under it: a lower third stood on end, as a badge plate's title. */
+.profile-face {
+  display: grid;
+  flex: none;
+  width: 96px;
+}
+.profile-face .avatar {
+  width: 96px;
+  height: 96px;
+}
+.profile-level {
+  padding: 5px 6px 4px;
+  background: var(--text);
+  color: var(--ground);
+  font: 700 13px / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: var(--track-micro);
+  text-align: center;
+  white-space: nowrap;
 }
 .profile-header h2 {
   margin: 0;
-  font-size: 36px;
+  font-size: 44px;
 }
+.profile-header .meta {
+  margin: 6px 0 0;
+  font: 700 13px / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: var(--track-micro);
+}
+.profile-header .mock {
+  display: inline-block;
+  margin-top: 10px;
+}
+/* A rank panel: the queue as a Dim label, the tier as the hero, the LP with what is left to the
+   next step, then the record. */
 .ranks {
-  display: flex;
-  gap: 8px;
-  margin: 16px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 4px;
+  margin: 20px 0;
 }
 .rank {
-  padding: 12px 16px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px 14px 16px;
   background: var(--bar);
 }
-.rank h3,
+.rank h3 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.1;
+  letter-spacing: var(--track-micro);
+  color: var(--dim);
+}
 .rank p {
   margin: 0;
+}
+.rank-tier {
+  font: 700 40px / 0.9 var(--display);
+  text-transform: uppercase;
+  letter-spacing: var(--track-display);
+}
+.rank-lp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.rank-lp b {
+  font-size: 17px;
+  letter-spacing: var(--track-name);
+}
+.lp-track {
+  flex: 1;
+  min-width: 40px;
+  height: 6px;
+  background: var(--raise);
+}
+.lp-track > span {
+  display: block;
+  height: 100%;
+  background: var(--text);
+}
+.lp-left {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: var(--track-micro);
+  color: var(--dim);
+}
+.rank-record {
+  font: 700 15px var(--display);
+  letter-spacing: var(--track-name);
+  color: var(--dim);
 }
 .lineups {
   display: grid;
@@ -3914,6 +3997,17 @@ tbody tr:hover {
   background: var(--text);
   color: var(--ground);
   white-space: nowrap;
+}
+/* Your form: the form read as Play wears it, the player's patterns grouped by which way they go,
+   then the way to Insights. */
+.your-form .form-lines {
+  margin-top: 8px;
+}
+.your-form > .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 12px;
 }
 /* Verdicts: a finding with its win rate as the hero, called better or worse in the side colours. */
 .verdicts {
@@ -5053,9 +5147,37 @@ tbody tr:hover {
   flex: none;
   font-size: 13px;
 }
-/* The header's way in: an icon where a tab has a word. */
+/* The header's way in: an icon where a tab has a word. Tabs on the right run the bar's height, so
+   their underline sits on its foot like the sections'. */
 .icon-tab {
   padding: 0 10px;
+}
+.bug-right > .tab {
+  align-self: stretch;
+}
+.bug-right > .tab:focus-visible {
+  outline-offset: -2px;
+}
+/* The way to the player's own page, last in the bar: their icon in a Line frame that turns Paper
+   on hover and while the page is open. */
+.profile-tab {
+  padding: 0 10px;
+}
+.profile-tab .face {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  transition: border-color 150ms var(--ease);
+}
+.profile-tab .face img {
+  width: 38px;
+  height: 38px;
+}
+.profile-tab:hover .face,
+.profile-tab[aria-current="page"] .face {
+  border-color: var(--text);
 }
 /* A row with nothing due holds its place with a dash. */
 .overlay p > b.none {
