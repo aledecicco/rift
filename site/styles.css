@@ -45,7 +45,6 @@ h1,
 h2,
 h3,
 .third,
-.brand,
 .button,
 .bug a {
   font-family: var(--display);
@@ -65,14 +64,11 @@ h3,
   border-bottom: 1px solid var(--line);
 }
 .brand {
-  display: flex;
-  align-items: center;
-  padding: 0 18px;
-  background: var(--live);
-  color: #fff;
-  font-size: 24px;
-  letter-spacing: 0.04em;
-  text-decoration: none;
+  margin-right: 14px;
+}
+.brand img {
+  display: block;
+  height: 100%;
 }
 .bug nav {
   display: flex;

@@ -317,14 +317,8 @@ fieldset {
   border-bottom: 1px solid var(--line);
 }
 .brand {
-  display: flex;
-  align-items: center;
-  padding: 0 18px;
-  background: var(--live);
-  color: #fff;
-  font: 700 24px var(--display);
-  text-transform: uppercase;
-  letter-spacing: var(--track-label);
+  height: 100%;
+  margin-right: 14px;
 }
 .sections {
   display: flex;

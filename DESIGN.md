@@ -159,7 +159,8 @@ components:
   score-bug-brand:
     backgroundColor: "{colors.on-air-red}"
     textColor: "{colors.text}"
-    padding: "0 18px"
+    height: "52px"
+    margin: "0 14px 0 0"
   nav-tab:
     textColor: "{colors.dim}"
     typography: "{typography.label}"
@@ -309,7 +310,7 @@ Density is high and wordless. The system speaks in labels and numbers rather tha
 The world rejects the category default it replaced: a navy sidebar app with gold trim and every feature as a page of equal weight. Crit leads with the moment, not the menu.
 
 **Key Characteristics:**
-- A score-bug top bar with a red CRIT block and a live tally tab.
+- A score-bug top bar with the logo's red block and a live tally tab.
 - Stages: champion splash art in the player's own skin under a left-to-right ground scrim deepest in the text's corner, with a display title and lower thirds.
 - Two-tone lower thirds (light label block plus dark value block) as the signature device, also stood on end as badge plates and set as the champion kit's stat captions.
 - Standings rows: a tier block, a portrait name plate and a hero number per row, 2px apart.
@@ -325,7 +326,7 @@ The world rejects the category default it replaced: a navy sidebar app with gold
 A near-black broadcast ground, three stepped bar tones, one on-air red and a blue/rose pair for sides and outcomes.
 
 ### Primary
-- **On-Air Red** (`on-air-red`): the tally light. The CRIT brand block, the Play button, the Next game button, the Now tab's tally dot and its calling pulse, the ready-check tally, the player-acting slot in champ select, the first import action (shown only during champion select), the overlay's top rule and next-skill key, the skill glow's ring on League's own button, the loading sweep, and the one thing after a game. Hover deepens to **Hot Red** (`on-air-red-hot`), and the searching Play button stripes between the two.
+- **On-Air Red** (`on-air-red`): the tally light. The logo's block, the Play button, the Next game button, the Now tab's tally dot and its calling pulse, the ready-check tally, the player-acting slot in champ select, the first import action (shown only during champion select), the overlay's top rule and next-skill key, the skill glow's ring on League's own button, the loading sweep, and the one thing after a game. Hover deepens to **Hot Red** (`on-air-red-hot`), and the searching Play button stripes between the two.
 
 ### Secondary
 - **Ally Blue** (`ally-blue`): fills for your side and good outcomes: a win result chip, an S tier, a buff verdict, a BETTER call, a running-streak chip on a badge plate or the goal's tile, a met goal pip, a MET call, a taken skill rank, the ready-check Play (its tone stepping a shade deeper and back) and Accept, the ready-check bar's bottom rule, the update banner, sparkline strokes and the player's own line on the live screen's pace.
@@ -423,7 +424,7 @@ The system's only way to choose. No dropdowns.
 The broadcast caption. A light Paper label block in Ground caps beside a Bar value block in bold caps, both 17px Saira with no gap and no radius: RANK / EMERALD II, CS/MIN / 5.1. Values take Ally Blue Ink or Rose when they are an outcome. The form third's value is always a form word, FRESH, COLD, WARMED UP, STEADY, TILTED or TIRED: a fresh or warmed-up session's reads Ally Blue Ink; a cold, tilted or tired one turns the label block Rose with a warning sign and its value Rose. A form taken from the player's record has its reason under the third: one 13px sentence a reason on an 85% Ground backing with a 1px frame, Ally Blue when the player wins more, Rose when less. Beside it, never inside it, a Dim 13px Saira caps label names which game of the session the next one is: GAME 2 THIS SESSION. The same label follows the player's name and rank thirds on the home stage while the League client is closed, saying since when they stand: LAST SEEN 2 H AGO. Thirds group with 8px between them and sit under stage titles, atop panels, as a team's caption over a scoreboard, and as the champion page's pace: one third per minute mark (CS AT 10:00, 15:00, 20:00) with a YOU and a USUAL value block split by a 1px Ground rule. YOU, the player's own CS on the champion and role, turns Ally Blue Ink with an up arrow above the middle half of players and Rose with a down arrow below it; before the player has games there, the third carries USUAL alone.
 
 ### Score Bug and Now Tab
-- **Bar:** 52px tall, sticky, Bar fill with a 1px Line bottom. A red CRIT block at 24px opens it; player search and account sit right.
+- **Bar:** 52px tall, sticky, Bar fill with a 1px Line bottom. The logo's horizontal lockup opens it at the bar's full height, the red block flush with the bar's left edge and the wordmark in Paper on the Bar, 14px before the first tab; player search and account sit right.
 - **Tabs:** Saira 15px caps in Dim; hover lifts to Raise; the current tab turns Paper with a 3px underline.
 - **Now tab:** its label is the client's phase (HOME, CHAMP SELECT, IN GAME, AFTER GAME). During a live phase a 9px red tally dot breathes every 1.6s. If the player browses away during a live phase, the tab fills with an 18 to 34% red wash on a 2.4s pulse until they return.
 - **Player search:** a region tag (Saira 13px region code and a chevron on Ground) fused to a Ground Riot ID field and a Raise search button, square where they meet. Pressing the tag opens the region grid.
@@ -588,7 +589,7 @@ The words are part of the graphics. Labels and numbers over sentences. No statis
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep On-Air Red for what is live or what to press now: the CRIT block, Play, Next game, the tally, the acting slot, live-phase actions.
+- **Do** keep On-Air Red for what is live or what to press now: the logo's block, Play, Next game, the tally, the acting slot, live-phase actions.
 - **Do** set facts as lower thirds: a Paper label block beside a Bar value block, 17px Saira caps.
 - **Do** lead a row or tile with one hero number in Saira, coloured by the Sides Rule.
 - **Do** use Saira Condensed caps for names, numbers and labels, and Segoe UI Variable for sentences.

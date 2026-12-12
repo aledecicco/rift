@@ -90,7 +90,7 @@ def page(title: str, content: str) -> str:
   </head>
   <body>
     <header class="bug">
-      <a class="brand" href="./">Crit</a>
+      <a class="brand" href="./"><img src="logo.svg" alt="Crit" /></a>
       <nav aria-label="Site">
         <a href="privacy.html">Privacy</a>
         <a href="terms.html">Terms</a>
