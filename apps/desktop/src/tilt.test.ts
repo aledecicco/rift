@@ -123,6 +123,22 @@ describe("sessionForm", () => {
     });
   });
 
+  test("stays cold through as many opening games as go worse for the player, then warms up", () => {
+    const history = evenings([false, false, true, true]);
+    expect(tally(history, "cold_start")?.label).toBe("First 2 games of a session");
+    const one = [...session(20, 18, [true]), ...history];
+    expect(sessionForm(one, soonAfter(one))).toMatchObject({
+      form: "cold",
+      played: 1,
+      lines: ["You win less in your first 2 games: 5% against 100%."],
+    });
+    const two = [...session(20, 18, [true, true]), ...history];
+    expect(sessionForm(two, soonAfter(two))).toMatchObject({
+      form: "warm",
+      lines: ["You win more after your first 2 games: 100% against 9%."],
+    });
+  });
+
   test("is tilted on a losing streak that costs the player, with every reason that holds", () => {
     const rough = [...session(20, 18, [true, false, false]), ...evenings([true, false, false, false])];
     expect(sessionForm(rough, soonAfter(rough))).toEqual({
