@@ -11,17 +11,21 @@ export const STREAK = 2;
 /** Games into a session it can count as long from, and where it does until the player's games say. */
 export const LONG_SESSIONS = [3, 4, 5, 6];
 export const LONG_SESSION = 4;
+/** Opening games of a session that can count as the cold ones, and how many do until the player's games say. */
+export const COLD_STARTS = [1, 2, 3];
+export const COLD_START = 1;
 /** Local hours, from midnight up to this one, that count as late. */
 export const LATE_UNTIL_HOUR = 5;
 
 export type Situation = "losing_streak" | "long_session" | "late_night" | "cold_start";
 
 /**
- * Where a losing streak and a long session start for one player: the point at which their own
- * games drop the furthest, since one player tilts after a single loss and another only fades at
- * game six.
+ * Where a losing streak and a long session start for one player, and how many opening games
+ * their cold start lasts: the point at which their own games drop the furthest, since one player
+ * tilts after a single loss, another only fades at game six, and a third needs two games to warm up.
  */
 export interface Limits {
+  cold: number;
   streak: number;
   long: number;
 }
@@ -60,6 +64,10 @@ const streakFrom =
   (n: number): Test =>
   (s) =>
     s.losses >= n;
+const coldUntil =
+  (n: number): Test =>
+  (s) =>
+    s.played < n;
 const longFrom =
   (n: number): Test =>
   (s) =>
@@ -87,9 +95,9 @@ const situationsFor = (l: Limits): { situation: Situation; test: Test; label: st
   },
   {
     situation: "cold_start",
-    test: (s) => s.played === 0,
-    label: "First game of a session",
-    when: "in your first game",
+    test: coldUntil(l.cold),
+    label: l.cold === 1 ? "First game of a session" : `First ${l.cold} games of a session`,
+    when: l.cold === 1 ? "in your first game" : `in your first ${l.cold} games`,
   },
 ];
 
@@ -159,6 +167,7 @@ function read(newestFirst: GameRecord[]): { limits: Limits; tallies: Tally[] } {
     return found;
   };
   const limits = {
+    cold: sharpest(COLD_STARTS, coldUntil, COLD_START),
     streak: sharpest(STREAKS, streakFrom, STREAK),
     long: sharpest(LONG_SESSIONS, longFrom, LONG_SESSION),
   };
@@ -193,7 +202,7 @@ export function warnings(newestFirst: GameRecord[], now: number): Tally[] {
 /**
  * The player's state before the next game, named for its cause. Fresh and steady are the first
  * game and the later ones with nothing to tell. The rest come from the player's own record: cold
- * when their first games go worse and warm once past them, tilted on a losing streak that costs
+ * through the opening games that go worse for them and warm once past them, tilted on a losing streak that costs
  * them, tired deep in a session or late at night when those do.
  */
 export type Form = "fresh" | "cold" | "warm" | "steady" | "tilted" | "tired";
@@ -234,8 +243,10 @@ export function sessionForm(newestFirst: GameRecord[], now: number): SessionForm
       ...session,
       lines: first && firstGames === "better" ? [told(true, first.when, first)] : [],
     };
-  if (first && firstGames === "worse")
-    return { form: "warm", ...session, lines: [told(true, "after your first game", rest(first))] };
+  if (first && firstGames === "worse") {
+    const past = limits.cold === 1 ? "after your first game" : `after your first ${limits.cold} games`;
+    return { form: "warm", ...session, lines: [told(true, past, rest(first))] };
+  }
   return { form: "steady", ...session, lines: [] };
 }
 
