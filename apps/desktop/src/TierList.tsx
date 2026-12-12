@@ -1,7 +1,9 @@
 import { createMemo, createSignal, For } from "solid-js";
-import { championIcon } from "./api";
+import { percent } from "./format";
+import { ChampionIcon } from "./GameIcons";
 import { Icon, LaneIcon } from "./icons";
-import { nextSort, percent, ROLE_LABEL, type Sort, type SortKey, sortRows, type TierRow, titleCase } from "./tier";
+import { nextSort, type Sort, SortHeader } from "./sort";
+import { ROLE_LABEL, type SortKey, sortRows, type TierRow, titleCase } from "./tier";
 import { type Catalog, RANKS, type RankFilter, ROLES, type Role } from "./types";
 
 interface Props {
@@ -18,20 +20,14 @@ interface Props {
 /** Every champion in every role, sortable by any number either way. */
 export function TierList(props: Props) {
   const [query, setQuery] = createSignal("");
-  const [sort, setSort] = createSignal<Sort>({ key: "tier", direction: "descending" });
+  const [sort, setSort] = createSignal<Sort<SortKey>>({ key: "tier", direction: "descending" });
   const rows = createMemo(() => sortRows(props.rows, { role: props.role, query: query(), sort: sort() }));
 
-  const SortHeader = (h: { key: SortKey; label: string }) => {
-    const active = () => sort().key === h.key;
-    return (
-      <th class="num" aria-sort={active() ? sort().direction : "none"}>
-        <button type="button" class={["sort", { active: active() }]} onClick={() => setSort(nextSort(sort(), h.key))}>
-          <Icon name={active() && sort().direction === "ascending" ? "up" : "down"} size={14} />
-          {h.label}
-        </button>
-      </th>
-    );
-  };
+  const header = (column: SortKey, label: string) => (
+    <SortHeader column={column} sort={sort()} onSort={(c) => setSort(nextSort(sort(), c))}>
+      {label}
+    </SortHeader>
+  );
 
   return (
     <article class="tier-list">
@@ -74,11 +70,11 @@ export function TierList(props: Props) {
         <thead>
           <tr>
             <th class="num">#</th>
-            <SortHeader key="tier" label="Tier" />
+            {header("tier", "Tier")}
             <th>Champion</th>
-            <SortHeader key="winRate" label="Win rate" />
-            <SortHeader key="pickRate" label="Pick" />
-            <SortHeader key="banRate" label="Ban" />
+            {header("winRate", "Win rate")}
+            {header("pickRate", "Pick")}
+            {header("banRate", "Ban")}
           </tr>
         </thead>
         <tbody>
@@ -91,13 +87,7 @@ export function TierList(props: Props) {
                 </td>
                 <td>
                   <div class="name-plate">
-                    <img
-                      src={championIcon(props.catalog.version, row().champion.slug)}
-                      alt=""
-                      width="40"
-                      height="40"
-                      loading="lazy"
-                    />
+                    <ChampionIcon catalog={props.catalog} slug={row().champion.slug} size={40} decorative />
                     <button type="button" class="name" onClick={() => props.onOpen(row().champion.slug)}>
                       {row().champion.name}
                     </button>

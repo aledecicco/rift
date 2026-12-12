@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { ago, duration, kda, queueLabel, rankLabel, winRate } from "./profile";
+import { clock } from "./format";
+import { ago, kda, queueLabel, rankLabel, winRate } from "./profile";
 
 describe("profile labels", () => {
   test("ranks show divisions below Master only", () => {
@@ -13,7 +14,7 @@ describe("profile labels", () => {
     expect([queueLabel(420), queueLabel(450), queueLabel(0)]).toEqual(["Ranked Solo/Duo", "ARAM", "Other"]);
     expect(kda({ kills: 5, deaths: 2, assists: 9 })).toBe("7.0");
     expect(kda({ kills: 3, deaths: 0, assists: 1 })).toBe("Perfect");
-    expect([duration(1694), duration(900)]).toEqual(["28:14", "15:00"]);
+    expect([clock(1694), clock(900)]).toEqual(["28:14", "15:00"]);
     expect([winRate(3, 1), winRate(0, 0)]).toEqual([0.75, 0]);
   });
 

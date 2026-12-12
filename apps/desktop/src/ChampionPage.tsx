@@ -1,9 +1,12 @@
 import { createMemo, createSignal, Errored, For, flush, Loading, onCleanup, Show } from "solid-js";
 import { abilityClip, championArt, fetchChampion, passiveIcon, spellIcon } from "./api";
 import { BuildPanel } from "./BuildPanel";
+import { percent } from "./format";
 import { Icon } from "./icons";
 import { PacePanel } from "./PacePanel";
-import { percent, ROLE_LABEL, type TierRow } from "./tier";
+import { failed, Skeleton } from "./States";
+import { Tabs } from "./Tabs";
+import { ROLE_LABEL, type TierRow } from "./tier";
 import type { Ability, ChampionDetail, LengthStats, RankFilter, Role } from "./types";
 
 interface Props {
@@ -29,16 +32,16 @@ export function ChampionPage(props: Props) {
   return (
     <article class="champion">
       <Errored
-        fallback={(err) => (
+        fallback={(err, reset) => (
           <>
             <button type="button" class="back" onClick={() => props.onBack()}>
               <Icon name="back" /> Back
             </button>
-            <p class="error">Could not load this champion: {String(err())}</p>
+            {failed("Could not load this champion.")(err, reset)}
           </>
         )}
       >
-        <Loading fallback={<p class="meta">Loading…</p>}>
+        <Loading fallback={<Skeleton label="Loading…" rows={3} height={340} />}>
           <header class="stage champion-stage">
             <img class="stage-art" src={championArt("splash", props.slug)} alt="" />
             <div class="stage-body">
@@ -170,7 +173,6 @@ function Kit(props: { champion: ChampionDetail; version: string }) {
   };
   const shown = () => slots().find((slot) => slot.key === key()) as KitSlot;
   let kit: HTMLElement | undefined;
-  const tabs: Partial<Record<KitKey, HTMLButtonElement>> = {};
 
   const onKeyDown = (e: KeyboardEvent) => {
     const pressed = slots().find((slot) => slot.key === e.key.toUpperCase());
@@ -182,48 +184,29 @@ function Kit(props: { champion: ChampionDetail; version: string }) {
   document.addEventListener("keydown", onKeyDown);
   onCleanup(() => document.removeEventListener("keydown", onKeyDown));
 
-  const step = (by: number) => {
-    const all = slots();
-    const next = all[(all.findIndex((slot) => slot.key === key()) + by + all.length) % all.length] as KitSlot;
-    pick(next.key);
-    tabs[next.key]?.focus();
-  };
-
   return (
     <section ref={kit} class="kit" aria-label="Abilities">
       <h3>Abilities</h3>
-      <div
+      <Tabs
         class="kit-keys"
-        role="tablist"
-        aria-label="Abilities"
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-            e.preventDefault();
-            step(e.key === "ArrowRight" ? 1 : -1);
-          }
-        }}
+        label="Abilities"
+        tabs={slots().map((slot) => slot.key)}
+        selected={key()}
+        onSelect={pick}
+        id={(k) => `kit-${k}`}
+        controls="kit-panel"
       >
-        <For each={slots()}>
-          {(slot) => (
-            <button
-              ref={(el) => {
-                tabs[slot.key] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`kit-${slot.key}`}
-              aria-selected={key() === slot.key ? "true" : "false"}
-              aria-controls="kit-panel"
-              tabindex={key() === slot.key ? 0 : -1}
-              onClick={() => pick(slot.key)}
-            >
+        {(k) => {
+          const slot = slots().find((s) => s.key === k) as KitSlot;
+          return (
+            <>
               <img src={slot.icon} alt="" width="48" height="48" />
               <span class="letter">{slot.key}</span>
               <span class="name">{slot.name}</span>
-            </button>
-          )}
-        </For>
-      </div>
+            </>
+          );
+        }}
+      </Tabs>
       <div class="kit-panel" role="tabpanel" id="kit-panel" aria-labelledby={`kit-${key()}`}>
         <Show when={missing().includes(clip(key()))}>
           <img class="kit-icon" src={shown().icon} alt="" width="88" height="88" />

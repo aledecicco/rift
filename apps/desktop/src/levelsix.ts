@@ -1,3 +1,4 @@
+import { whole } from "./format";
 import type { ChampionId, LevelSix } from "./types";
 
 /** Champions told a team, the largest gain first. */
@@ -26,8 +27,6 @@ export function spikes(found: LevelSix[], allies: ChampionId[], enemies: Champio
     (a, b) => b.after - b.before - (a.after - a.before),
   );
 }
-
-const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /** "388 at level 5, 633 at level 6 (+63%)". */
 export const spikeText = (s: Spike) =>

@@ -1,19 +1,21 @@
+import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchBuild, fetchTimelines } from "./api";
+import { fetchBuild, fetchTimelines } from "./api";
+import { championById } from "./catalog";
 import { DEVIATION_TEXT, type Experiment, fromBuild, loadExperiments, report, saveExperiments } from "./experiments";
 import { fingerprint } from "./fingerprint";
+import { plural, whole, wholePercent } from "./format";
+import { ChampionIcon } from "./GameIcons";
 import { habits } from "./habits";
 import { watchFrom } from "./replay";
+import { failed, failure, Skeleton } from "./States";
 import { throws } from "./throws";
 import { ROLE_LABEL } from "./tier";
 import { verdict } from "./tilt";
 import type { Catalog, ChampionId, OwnGame, Role } from "./types";
 import { Call, VerdictTile } from "./VerdictTile";
-import { verdictOf, whole } from "./verdict";
+import { verdictOf } from "./verdict";
 import { whatWins } from "./wins";
-
-const count = (n: number) => Math.round(n).toLocaleString("en-US");
-const games = (n: number) => (n === 1 ? "1 game" : `${n} games`);
 
 /** The blocks this page reads from the player's games, named while they cannot be read. */
 const BLOCKS = [
@@ -54,13 +56,15 @@ function Readings(props: { catalog: Catalog; now: () => number }) {
   const data = createMemo(() => fetchTimelines());
   const owned = () => data().games;
   const timelines = () => owned().map((g) => g.timeline);
-  const champion = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id);
+  const champion = (id: ChampionId) => championById(props.catalog, id);
   const name = (id: ChampionId) => champion(id)?.name ?? `#${id}`;
-  const icon = (id: ChampionId) => championIcon(props.catalog.version, champion(id)?.slug ?? "");
+  const icon = (id: ChampionId, size: number) => (
+    <ChampionIcon catalog={props.catalog} slug={champion(id)?.slug ?? ""} size={size} decorative />
+  );
 
   return (
-    <Errored fallback={(err) => <p class="error">Could not read your games: {String(err())}</p>}>
-      <Loading fallback={<p class="meta">Reading your games…</p>}>
+    <Errored fallback={failed("Could not read your games.")}>
+      <Loading fallback={<Skeleton label="Reading your games…" rows={3} height={220} />}>
         <Show when={data().available} fallback={<OffAir />}>
           <div class="thirds">
             <span class="third">
@@ -93,7 +97,7 @@ function WhatWins(props: { timelines: OwnGame["timeline"][] }) {
               const call = verdictOf(rate, other);
               return (
                 <VerdictTile
-                  label={`${f.metric.title} over ${count(f.median)}`}
+                  label={`${f.metric.title} over ${whole(f.median)}`}
                   rate={rate}
                   other={other}
                   against="otherwise"
@@ -127,7 +131,7 @@ function Habits(props: { timelines: OwnGame["timeline"][] }) {
                 advice={h.habit.advice}
               >
                 <span class="tile-label">
-                  In {h.shown} of {games(h.games)}
+                  In {h.shown} of {plural(h.games, "game")}
                 </span>
               </VerdictTile>
             )}
@@ -188,7 +192,11 @@ function Fingerprint(props: { timelines: OwnGame["timeline"][] }) {
 }
 
 /** Lost games the player's team led, and the minutes the lead fell the most. */
-function Throws(props: { games: OwnGame[]; name: (id: ChampionId) => string; icon: (id: ChampionId) => string }) {
+function Throws(props: {
+  games: OwnGame[];
+  name: (id: ChampionId) => string;
+  icon: (id: ChampionId, size: number) => JSX.Element;
+}) {
   const found = () => throws(props.games).slice(0, 5);
   const [opened, setOpened] = createSignal<Record<string, string>>({});
   const [watching, setWatching] = createSignal(false);
@@ -206,26 +214,26 @@ function Throws(props: { games: OwnGame[]; name: (id: ChampionId) => string; ico
           <For each={found()}>
             {(t) => (
               <li>
-                <img src={props.icon(t.game.timeline.champion)} alt="" width="40" height="40" />
+                {props.icon(t.game.timeline.champion, 40)}
                 <span class="throw-name">
                   <b>{props.name(t.game.timeline.champion)}</b>
                   <span class="tile-label">{date(t.game.ended_at)}</span>
                 </span>
                 <span class="throw-drop">
-                  <strong>−{count(t.drop)}</strong>
+                  <strong>−{whole(t.drop)}</strong>
                   <span class="tile-label">
                     gold, {t.from}:00 to {t.to}:00
                   </span>
                 </span>
                 <span class="throw-facts tile-label">
                   <span>
-                    Led by {count(t.peak)} at {t.peakMinute}:00
+                    Led by {whole(t.peak)} at {t.peakMinute}:00
                   </span>
                   <Show when={t.deaths > 0}>
-                    <span>{t.deaths === 1 ? "1 death" : `${t.deaths} deaths`}</span>
+                    <span>{plural(t.deaths, "death")}</span>
                   </Show>
                   <Show when={t.objectivesLost > 0}>
-                    <span>{t.objectivesLost === 1 ? "1 objective lost" : `${t.objectivesLost} objectives lost`}</span>
+                    <span>{plural(t.objectivesLost, "objective")} lost</span>
                   </Show>
                 </span>
                 <Show when={t.gameId}>
@@ -254,7 +262,7 @@ function Experiments(props: {
   games: OwnGame[];
   catalog: Catalog;
   name: (id: ChampionId) => string;
-  icon: (id: ChampionId) => string;
+  icon: (id: ChampionId, size: number) => JSX.Element;
   now: () => number;
 }) {
   // Read again after each change, and when the client shows another account.
@@ -277,12 +285,12 @@ function Experiments(props: {
   const start = async () => {
     setError("");
     const pick = played()[choice()];
-    const slug = props.catalog.champions.find((c) => c.id === pick?.champion)?.slug;
+    const slug = championById(props.catalog, pick?.champion)?.slug;
     if (!pick || !slug) return;
     try {
       update([...all(), fromBuild(pick.champion, await fetchBuild(slug, pick.role, "ALL"), props.now())]);
     } catch (e) {
-      setError(`Could not read this patch's build: ${String(e)}`);
+      setError(failure("Could not read this patch's build.", e));
     }
   };
 
@@ -315,18 +323,18 @@ function Experiments(props: {
                 <div class="thirds">
                   <span class="third">
                     <b>Kept the plan</b>
-                    <span>{games(r().followed.games)}</span>
+                    <span>{plural(r().followed.games, "game")}</span>
                   </span>
                   <Show when={r().followed.games > 0}>
                     <span class="third">
                       <b>Won</b>
-                      <span>{whole(r().followed.wins / r().followed.games)}</span>
+                      <span>{wholePercent(r().followed.wins / r().followed.games)}</span>
                     </span>
                   </Show>
                   <Show when={r().baseline.games > 0}>
                     <span class="third">
                       <b>Before</b>
-                      <span>{whole(r().baseline.wins / r().baseline.games)}</span>
+                      <span>{wholePercent(r().baseline.wins / r().baseline.games)}</span>
                     </span>
                   </Show>
                   <Show when={call()}>{(v) => <Call verdict={v()} />}</Show>
@@ -352,7 +360,7 @@ function Experiments(props: {
             <For each={played()}>
               {(p, i) => (
                 <button type="button" aria-pressed={choice() === i() ? "true" : "false"} onClick={() => setChoice(i())}>
-                  <img src={props.icon(p.champion)} alt="" width="28" height="28" />
+                  {props.icon(p.champion, 28)}
                   {props.name(p.champion)} · {ROLE_LABEL[p.role]}
                 </button>
               )}

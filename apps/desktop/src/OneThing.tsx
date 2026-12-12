@@ -1,7 +1,8 @@
-import { createMemo, createSignal, Loading, Show } from "solid-js";
+import { createMemo, Loading, Show } from "solid-js";
 import { fetchBenchmark, setGoal } from "./api";
 import { oneThing } from "./gaps";
 import { describeGoal } from "./goals";
+import { toast, toastFailure } from "./Toast";
 import type { Benchmark, GameRecord } from "./types";
 
 /** The one thing to work on after a game, and a click that makes it the next focus goal. */
@@ -14,15 +15,14 @@ export function OneThing(props: { game: GameRecord; name: string; online?: boole
       : Promise.resolve(null);
   });
   const found = () => oneThing(props.game, benchmark(), props.name);
-  const [status, setStatus] = createSignal("");
   const adopt = async () => {
     const thing = found();
     if (!thing) return;
     try {
       await setGoal(thing.goal);
-      setStatus("Goal set.");
+      toast("Goal set.");
     } catch (e) {
-      setStatus(`Could not set the goal: ${String(e)}`);
+      toastFailure("Could not set the goal.", e);
     }
   };
   return (
@@ -35,9 +35,6 @@ export function OneThing(props: { game: GameRecord; name: string; online?: boole
             <button type="button" onClick={() => void adopt()}>
               Make “{describeGoal(thing().goal)}” my focus goal
             </button>
-            <span class="meta" role="status">
-              {status()}
-            </span>
           </section>
         )}
       </Show>

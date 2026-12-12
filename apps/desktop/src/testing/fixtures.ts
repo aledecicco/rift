@@ -64,8 +64,14 @@ function ahriMain(role: Role): BuildChoice {
     },
     shards: [rune(5008, "Adaptive Force"), rune(5008, "Adaptive Force"), rune(5011, "Health")],
     summoner_spells: [
-      { id: 4, name: "Flash", image: "SummonerFlash.png" },
-      { id: role === "TOP" ? 12 : 14, name: role === "TOP" ? "Teleport" : "Ignite", image: "SummonerDot.png" },
+      { id: 4, name: "Flash", image: "SummonerFlash.png", summary: "", cooldown: "" },
+      {
+        id: role === "TOP" ? 12 : 14,
+        name: role === "TOP" ? "Teleport" : "Ignite",
+        image: "SummonerDot.png",
+        summary: "",
+        cooldown: "",
+      },
     ],
     skill_order: ["Q", "E", "W", "Q", "Q", "R", "Q", "E", "Q", "E", "R", "E", "E", "W", "W", "R", "W", "W"],
     starting_items: [
@@ -160,7 +166,7 @@ export function midDraft(): ChampSelect {
 
 /** A ranked solo player with one win on Ahri and one loss on Wukong, an hour and a day ago. */
 export function caps(now = Date.now()): ProfileView {
-  const flash = { id: 4, name: "Flash", image: "SummonerFlash.png" };
+  const flash = { id: 4, name: "Flash", image: "SummonerFlash.png", summary: "", cooldown: "" };
   return {
     mocked: false,
     riot_id: { game_name: "Caps", tag_line: "EUW" },
@@ -184,7 +190,7 @@ export function caps(now = Date.now()): ProfileView {
         creep_score: 211,
         items: [{ id: 3089, name: "Rabadon's Deathcap", gold: 3500 }],
         trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
-        summoner_spells: [flash, { id: 14, name: "Ignite", image: "SummonerDot.png" }],
+        summoner_spells: [flash, { id: 14, name: "Ignite", image: "SummonerDot.png", summary: "", cooldown: "" }],
       },
       {
         id: "EUW1_7200000007",
@@ -212,7 +218,7 @@ export function caps(now = Date.now()): ProfileView {
  * and a bot on a champion the catalog lacks.
  */
 export function capsGame(): MatchDetailView {
-  const flash = { id: 4, name: "Flash", image: "SummonerFlash.png" };
+  const flash = { id: 4, name: "Flash", image: "SummonerFlash.png", summary: "", cooldown: "" };
   const line = (overrides: Partial<PlayerView>): PlayerView => ({
     owner: false,
     riot_id: null,
@@ -255,7 +261,10 @@ export function capsGame(): MatchDetailView {
             creep_score: 154,
             gold: 9_870,
             damage: 14_210,
-            summoner_spells: [flash, { id: 12, name: "Teleport", image: "SummonerTeleport.png" }],
+            summoner_spells: [
+              flash,
+              { id: 12, name: "Teleport", image: "SummonerTeleport.png", summary: "", cooldown: "" },
+            ],
           }),
           line({}),
         ],
@@ -281,7 +290,7 @@ export function capsGame(): MatchDetailView {
             wards_killed: 3,
             items: [{ id: 3089, name: "Rabadon's Deathcap", gold: 3500 }],
             trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
-            summoner_spells: [flash, { id: 14, name: "Ignite", image: "SummonerDot.png" }],
+            summoner_spells: [flash, { id: 14, name: "Ignite", image: "SummonerDot.png", summary: "", cooldown: "" }],
           }),
         ],
       },

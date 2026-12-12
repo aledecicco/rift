@@ -58,9 +58,11 @@ import { riotIdText } from "./profile";
 import { ReadyCheck } from "./ReadyCheck";
 import { SettingsPage } from "./SettingsPage";
 import { SignIn } from "./SignIn";
+import { failed } from "./States";
 import { DEFAULT_PREFS } from "./settings";
 import { favouriteSkins } from "./skins";
 import { TierList } from "./TierList";
+import { tip } from "./Tooltip";
 import { tierRows } from "./tier";
 import type {
   ChampSelect,
@@ -404,7 +406,7 @@ export function App(props: { now?: () => number }) {
             type="button"
             class="tab icon-tab"
             aria-label="Settings"
-            title="Settings"
+            ref={tip(() => "Settings")}
             aria-current={view().kind === "settings" ? "page" : undefined}
             onClick={() => go({ kind: "settings" })}
           >
@@ -422,7 +424,7 @@ export function App(props: { now?: () => number }) {
         </Loading>
       </Show>
       <main>
-        <Errored fallback={(err) => <p class="error">Could not load data: {String(err())}</p>}>
+        <Errored fallback={failed("Could not load data.")}>
           <Loading fallback={<div class="loading-bar" role="status" aria-label="Loading" />}>
             <Switch>
               <Match when={view().kind === "now" && phase() === "draft" && champSelect()}>

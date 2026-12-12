@@ -1,7 +1,13 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { fetchBuild, importItems, importRunes, importSpells, itemIcon, runeIcon, spellIcon } from "./api";
+import { fetchBuild, importItems, importRunes, importSpells, runeIcon } from "./api";
+import { percent, whole } from "./format";
+import { ItemIcon, RuneIcon, SpellIcon, spellTip } from "./GameIcons";
 import { Icon } from "./icons";
-import { percent, ROLE_LABEL } from "./tier";
+import { failed, Skeleton } from "./States";
+import { Tabs } from "./Tabs";
+import { toast, toastFailure } from "./Toast";
+import { itemTip, runeTip } from "./Tooltip";
+import { ROLE_LABEL } from "./tier";
 import type { Ability, BuildChoice, RankFilter, Role, RuneStyleView } from "./types";
 
 interface Props {
@@ -47,10 +53,12 @@ export function BuildPanel(props: Props) {
     done: (result: T) => string,
   ) => {
     setStatus("Importing…");
-    action(props.slug, role(), props.rank, choice()).then(
-      (result) => setStatus(done(result)),
-      (err) => setStatus(`Could not import: ${String(err)}`),
-    );
+    action(props.slug, role(), props.rank, choice())
+      .then(
+        (result) => toast(done(result)),
+        (err) => toastFailure("Could not import.", err),
+      )
+      .finally(() => setStatus(null));
   };
 
   return (
@@ -77,8 +85,8 @@ export function BuildPanel(props: Props) {
           </div>
         </Show>
       </div>
-      <Errored fallback={(err) => <p class="error">Could not load the build: {String(err())}</p>}>
-        <Loading fallback={<p class="meta">Loading build…</p>}>
+      <Errored fallback={failed("Could not load the build.")}>
+        <Loading fallback={<Skeleton label="Loading build…" rows={6} height={64} />}>
           <Choices
             builds={builds()}
             choice={choice()}
@@ -126,59 +134,37 @@ export function BuildPanel(props: Props) {
 
 /** The main build first, then its alternatives: each a keystone, a core item path, a win rate and games. */
 function Choices(props: { builds: BuildChoice[]; choice: number; version: string; onChoice: (i: number) => void }) {
-  const tabs: HTMLButtonElement[] = [];
-  const step = (by: number) => {
-    const next = (props.choice + by + props.builds.length) % props.builds.length;
-    props.onChoice(next);
-    tabs[next]?.focus();
-  };
   return (
-    <div
+    <Tabs
       class="build-choices"
-      role="tablist"
-      aria-label="Builds"
-      onKeyDown={(e) => {
-        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-          e.preventDefault();
-          step(e.key === "ArrowRight" ? 1 : -1);
-        }
-      }}
+      label="Builds"
+      tabs={props.builds.map((_, i) => i)}
+      selected={props.choice}
+      onSelect={props.onChoice}
+      id={(i) => `build-${i}`}
+      controls="build-choice"
     >
-      <For each={props.builds}>
-        {(build, i) => (
-          <button
-            ref={(el) => {
-              tabs[i()] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`build-${i()}`}
-            aria-selected={props.choice === i() ? "true" : "false"}
-            aria-controls="build-choice"
-            tabindex={props.choice === i() ? 0 : -1}
-            onClick={() => props.onChoice(i())}
-          >
+      {(i) => {
+        const build = props.builds[i] as BuildChoice;
+        return (
+          <>
             <For each={build.primary.runes.slice(0, 1)}>
-              {(keystone) => (
-                <img class="keystone" src={runeIcon(keystone.icon)} alt={keystone.name} width="36" height="36" />
-              )}
+              {(keystone) => <RuneIcon rune={keystone} size={36} class="keystone" />}
             </For>
             <span class="path">
-              <For each={build.core_items}>
-                {(item) => <img src={itemIcon(props.version, item.id)} alt={item.name} width="26" height="26" />}
-              </For>
+              <For each={build.core_items}>{(item) => <ItemIcon item={item} version={props.version} size={26} />}</For>
             </span>
             <span class="rate">{percent(build.wins / build.games)}</span>
             <span class="played">
-              <Show when={i() === 0}>
+              <Show when={i === 0}>
                 <span class="main">Main</span>
               </Show>
-              {build.games.toLocaleString()} games
+              {whole(build.games)} games
             </span>
-          </button>
-        )}
-      </For>
-    </div>
+          </>
+        );
+      }}
+    </Tabs>
   );
 }
 
@@ -202,8 +188,8 @@ function BuildBody(props: { build: BuildChoice; version: string }) {
                 <ul aria-label="Shards">
                   <For each={props.build.shards}>
                     {(shard) => (
-                      <li title={shard.summary}>
-                        <img src={runeIcon(shard.icon)} alt="" width="20" height="20" />
+                      <li ref={runeTip(shard)}>
+                        <RuneIcon rune={shard} size={20} decorative tip={false} />
                         {shard.name}
                       </li>
                     )}
@@ -218,8 +204,8 @@ function BuildBody(props: { build: BuildChoice; version: string }) {
               <ul class="tiles" aria-label="Summoner spells">
                 <For each={props.build.summoner_spells}>
                   {(spell) => (
-                    <li>
-                      <img src={spellIcon(props.version, spell.image)} alt="" width="32" height="32" />
+                    <li ref={spellTip(() => spell)}>
+                      <SpellIcon spell={spell} version={props.version} size={32} decorative tip={false} />
                       {spell.name}
                     </li>
                   )}
@@ -235,8 +221,8 @@ function BuildBody(props: { build: BuildChoice; version: string }) {
               <ul class="tiles" aria-label="Starting items">
                 <For each={props.build.starting_items}>
                   {(item) => (
-                    <li title={`${item.gold} gold`}>
-                      <img src={itemIcon(props.version, item.id)} alt="" width="32" height="32" />
+                    <li ref={itemTip(item)}>
+                      <ItemIcon item={item} version={props.version} size={32} decorative tip={false} />
                       {item.name}
                     </li>
                   )}
@@ -250,11 +236,11 @@ function BuildBody(props: { build: BuildChoice; version: string }) {
               <ol class="core-path" aria-label="Core items">
                 <For each={props.build.core_items}>
                   {(item, i) => (
-                    <li title={`${item.gold} gold`}>
+                    <li ref={itemTip(item)}>
                       <Show when={i() > 0}>
                         <Icon name="right" size={14} />
                       </Show>
-                      <img src={itemIcon(props.version, item.id)} alt="" width="40" height="40" />
+                      <ItemIcon item={item} version={props.version} size={40} decorative tip={false} />
                       {item.name}
                     </li>
                   )}
@@ -301,15 +287,12 @@ function RuneTree(props: { style: RuneStyleView; primary?: boolean }) {
       <p class="tree-head">
         <img src={runeIcon(props.style.icon)} alt="" width="20" height="20" />
         {props.style.name}
-        <Show when={!props.primary}>
-          <span class="tree-tag">Secondary</span>
-        </Show>
       </p>
       <ul aria-label={props.style.name}>
         <For each={props.style.runes}>
           {(rune, i) => (
-            <li class={{ keystone: keystone(i()) }} title={rune.summary}>
-              <img src={runeIcon(rune.icon)} alt="" width={keystone(i()) ? 48 : 28} height={keystone(i()) ? 48 : 28} />
+            <li class={{ keystone: keystone(i()) }} ref={runeTip(rune)}>
+              <RuneIcon rune={rune} size={keystone(i()) ? 48 : 28} decorative tip={false} />
               {rune.name}
             </li>
           )}

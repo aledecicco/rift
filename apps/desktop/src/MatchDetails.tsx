@@ -1,6 +1,11 @@
-import { createMemo, Errored, For, Loading, Show } from "solid-js";
-import { championArt, fetchHistoryTeams, fetchMatchDetail, fetchRecordedTeams, itemIcon, spellIcon } from "./api";
+import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import { fetchHistoryTeams, fetchMatchDetail, fetchRecordedTeams } from "./api";
+import { championById } from "./catalog";
+import { ChampionIcon, ItemSlots, SpellIcon } from "./GameIcons";
 import { riotIdText } from "./profile";
+import { failed, Skeleton } from "./States";
+import { nextSort, type Sort, SortHeader, sortBy } from "./sort";
+import { tip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog, PlayerView, Region, Teams as Sides, TeamView } from "./types";
 
@@ -55,21 +60,34 @@ export const big = (n: number | null) => (n === null ? null : thousands(n));
  * The numbers a scoreboard may carry after the score and farm, in order. A column shows when the
  * game showed it for anyone: the live game shows no one's gold, damage or wards.
  */
-const COLUMNS: { label: string; title: string; value: (p: PlayerView) => string | null }[] = [
-  { label: "Gold", title: "Gold earned", value: (p) => big(p.gold) },
-  { label: "Damage", title: "Damage to champions", value: (p) => big(p.damage) },
-  { label: "Taken", title: "Damage taken", value: (p) => big(p.damage_taken) },
-  { label: "Towers", title: "Damage to towers", value: (p) => big(p.damage_turrets ?? null) },
+const COLUMNS: {
+  label: string;
+  title: string;
+  value: (p: PlayerView) => string | null;
+  /** What the column sorts by. */
+  number: (p: PlayerView) => number | null;
+}[] = [
+  { label: "Gold", title: "Gold earned", value: (p) => big(p.gold), number: (p) => p.gold },
+  { label: "Damage", title: "Damage to champions", value: (p) => big(p.damage), number: (p) => p.damage },
+  { label: "Taken", title: "Damage taken", value: (p) => big(p.damage_taken), number: (p) => p.damage_taken },
+  {
+    label: "Towers",
+    title: "Damage to towers",
+    value: (p) => big(p.damage_turrets ?? null),
+    number: (p) => p.damage_turrets ?? null,
+  },
   {
     label: "Objectives",
     title: "Damage to towers, inhibitors and epic monsters",
     value: (p) => big(p.damage_objectives ?? null),
+    number: (p) => p.damage_objectives ?? null,
   },
-  { label: "Vision", title: "Vision score", value: (p) => count(p.vision) },
+  { label: "Vision", title: "Vision score", value: (p) => count(p.vision), number: (p) => p.vision },
   {
     label: "Wards",
     title: "Wards placed / destroyed",
     value: (p) => (p.wards_placed === null ? null : `${p.wards_placed} / ${p.wards_killed ?? 0}`),
+    number: (p) => p.wards_placed,
   },
 ];
 type Column = (typeof COLUMNS)[number];
@@ -90,23 +108,26 @@ function sides(teams: Sides): { team: TeamView; side: "ally" | "enemy" | null }[
  */
 export function Teams(props: Props) {
   const teams = createMemo(() => load(props.sources));
-  const champion = (id: number) => props.catalog.champions.find((c) => c.id === id);
+  const champion = (id: number) => championById(props.catalog, id);
 
+  // Both lineups sort by the same column; unsorted, each stands in lane order.
+  const [sort, setSort] = createSignal<Sort | null>(null);
+  const by = (column: string) => setSort(nextSort(sort(), column, true));
   const Player = (p: PlayerView, shown: () => Column[]) => (
     <tr aria-current={p.owner ? "true" : undefined}>
       <th scope="row">
         <div class="lineup-player">
           <span class="portrait">
             <Show when={champion(p.champion)} fallback={<span class="slot" />}>
-              {(c) => <img src={championArt("tiles", c().slug, p.skin)} alt="" width="32" height="32" />}
+              {(c) => <ChampionIcon catalog={props.catalog} slug={c().slug} skin={p.skin} size={32} decorative />}
             </Show>
-            <span class="level" title="Champion level">
+            <span class="level" ref={tip(() => "Champion level")}>
               {p.champion_level}
             </span>
           </span>
           <span class="lineup-spells">
             <For each={p.summoner_spells}>
-              {(s) => <img src={spellIcon(props.catalog.version, s.image)} alt={s.name} width="15" height="15" />}
+              {(s) => <SpellIcon spell={s} version={props.catalog.version} size={15} />}
             </For>
           </span>
           <span class="who">
@@ -143,32 +164,14 @@ export function Teams(props: Props) {
       <td class="num">{p.creep_score}</td>
       <For each={shown()}>{(column) => <td class="num">{column.value(p) ?? ""}</td>}</For>
       <td>
-        <ul class="items" aria-label="Items">
-          <For each={p.items}>
-            {(item) => (
-              <li title={item.name}>
-                <img src={itemIcon(props.catalog.version, item.id)} alt={item.name} width="22" height="22" />
-              </li>
-            )}
-          </For>
-          <For each={Array.from({ length: 6 - p.items.length }, (_, i) => i)}>
-            {() => <li class="slot" aria-hidden="true" />}
-          </For>
-          <Show when={p.trinket} fallback={<li class="slot trinket" aria-hidden="true" />}>
-            {(t) => (
-              <li class="trinket" title={t().name}>
-                <img src={itemIcon(props.catalog.version, t().id)} alt={t().name} width="22" height="22" />
-              </li>
-            )}
-          </Show>
-        </ul>
+        <ItemSlots items={p.items} trinket={p.trinket} version={props.catalog.version} />
       </td>
     </tr>
   );
 
   return (
-    <Errored fallback={(err) => <p class="error">Could not load this game: {String(err())}</p>}>
-      <Loading fallback={<p class="meta">Loading…</p>}>
+    <Errored fallback={failed("Could not load this game.")}>
+      <Loading fallback={<Skeleton label="Loading…" rows={2} height={332} />}>
         <Show
           when={teams()}
           fallback={props.sources.at(-1)?.kind === "riot" ? <p class="meta">No record of this game.</p> : null}
@@ -177,6 +180,12 @@ export function Teams(props: Props) {
             const players = () => t().flatMap((team) => team.players);
             const shown = () => COLUMNS.filter((column) => players().some((p) => column.value(p) !== null));
             const gold = () => players().some((p) => p.gold !== null);
+            /** What a column sorts a lineup by: the score by kills and assists per death. */
+            const number = (p: PlayerView, column: string) => {
+              if (column === "K / D / A") return (p.kills + p.assists) / Math.max(1, p.deaths);
+              if (column === "CS") return p.creep_score;
+              return COLUMNS.find((c) => c.label === column)?.number(p) ?? null;
+            };
             return (
               <div class="lineups">
                 <For each={sides(t())}>
@@ -200,24 +209,29 @@ export function Teams(props: Props) {
                       <thead>
                         <tr>
                           <th scope="col">Player</th>
-                          <th scope="col" class="num">
+                          <SortHeader
+                            column="K / D / A"
+                            sort={sort()}
+                            onSort={by}
+                            ref={tip(() => "Kills and assists per death")}
+                          >
                             K / D / A
-                          </th>
-                          <th scope="col" class="num">
+                          </SortHeader>
+                          <SortHeader column="CS" sort={sort()} onSort={by}>
                             CS
-                          </th>
+                          </SortHeader>
                           <For each={shown()}>
                             {(column) => (
-                              <th scope="col" class="num" title={column.title}>
+                              <SortHeader column={column.label} sort={sort()} onSort={by} ref={tip(() => column.title)}>
                                 {column.label}
-                              </th>
+                              </SortHeader>
                             )}
                           </For>
                           <th scope="col">Items</th>
                         </tr>
                       </thead>
                       <tbody>
-                        <For each={team.players}>{(p) => Player(p, shown)}</For>
+                        <For each={sortBy(team.players, sort(), number)}>{(p) => Player(p, shown)}</For>
                       </tbody>
                     </table>
                   )}

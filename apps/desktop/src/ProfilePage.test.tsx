@@ -1,11 +1,13 @@
-import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
+import { flush } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ProfilePage } from "./ProfilePage";
 import { caps, capsGame, catalog, snapshot } from "./testing/fixtures";
 import { game } from "./testing/games";
 import { own } from "./testing/timelines";
+import { tipOf } from "./testing/tips";
 import type { MatchDetailView, ProfileView } from "./types";
 
 afterEach(async () => {
@@ -106,7 +108,7 @@ describe("ProfilePage", () => {
     const games = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
     expect(games.map((g) => g.className)).toEqual(["game-row win", "game-row loss"]);
     const [won, lost] = games.map((g) => within(g));
-    expect(won?.getByTitle("Victory")).toBeTruthy();
+    expect(await tipOf(games[0]?.querySelector(".result"))).toBe("Victory");
     expect(won?.getByText("· Ranked Solo/Duo")).toBeTruthy();
     expect(won?.getByText("5 / 2 / 9")).toBeTruthy();
     expect(won?.getByText("28:14")).toBeTruthy();
@@ -131,9 +133,8 @@ describe("ProfilePage", () => {
     serve(profile);
     page();
 
-    expect(await screen.findByTitle("Remake")).toBeTruthy();
-    expect(screen.getByTitle("Remake").closest("li")?.className).toBe("game-row remake");
-    expect(screen.getByText("1W 0L")).toBeTruthy();
+    expect(await screen.findByText("1W 0L")).toBeTruthy();
+    expect(await tipOf(document.querySelector(".game-row.remake .result"))).toBe("Remake");
   });
 
   test("labels made-up profiles", async () => {
@@ -152,7 +153,7 @@ describe("ProfilePage", () => {
   test("shows the server's reason when the lookup fails", async () => {
     serve("no player Caps#EUW in this region");
     page();
-    expect(await screen.findByText("Could not load this player: no player Caps#EUW in this region")).toBeTruthy();
+    expect(await screen.findByText("Could not load this player.")).toBeTruthy();
   });
 
   test("opens a game's two teams under its row, the player's team first and their line marked", async () => {
@@ -184,20 +185,40 @@ describe("ProfilePage", () => {
     expect(
       within(ours as HTMLElement)
         .getAllByRole("columnheader")
-        .map((h) => h.getAttribute("title") ?? h.textContent),
-    ).toEqual([
-      "Player",
-      "K / D / A",
-      "CS",
-      "Gold earned",
-      "Damage to champions",
-      "Damage taken",
-      "Vision score",
+        .map((h) => h.textContent),
+    ).toEqual(["Player", "K / D / A", "CS", "Gold", "Damage", "Taken", "Vision", "Wards", "Items"]);
+    expect(await tipOf(within(ours as HTMLElement).getByRole("columnheader", { name: "Wards" }))).toBe(
       "Wards placed / destroyed",
-      "Items",
-    ]);
+    );
+    expect(await tipOf(within(ours as HTMLElement).getByRole("columnheader", { name: "K / D / A" }))).toBe(
+      "Kills and assists per death",
+    );
+    expect(await tipOf(row.querySelector(".level"))).toBe("Champion level");
+    // Every number column sorts both lineups: high to low, low to high, then back to lane order.
+    const column = (table: HTMLElement | undefined, at: number) =>
+      within(table as HTMLElement)
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => Number.parseFloat(within(r).getAllByRole("cell")[at]?.textContent ?? ""));
+    const laneOrder = column(ours, 2);
+    for (const name of ["K / D / A", "CS", "Damage", "Taken", "Vision", "Wards", "Gold"]) {
+      const header = within(ours as HTMLElement).getByRole("columnheader", { name });
+      fireEvent.click(within(header).getByRole("button"));
+      flush();
+      expect(header.getAttribute("aria-sort"), name).toBe("descending");
+    }
+    const sorted = (xs: number[]) => xs.toSorted((a, b) => b - a);
+    expect(column(ours, 2)).toEqual(sorted(laneOrder));
+    expect(column(theirs, 2), "the other lineup sorts with it").toEqual(sorted(column(theirs, 2)));
+    const gold = within(ours as HTMLElement).getByRole("columnheader", { name: "Gold" });
+    fireEvent.click(within(gold).getByRole("button"));
+    flush();
+    expect([gold.getAttribute("aria-sort"), column(ours, 2)]).toEqual(["ascending", sorted(laneOrder).reverse()]);
+    fireEvent.click(within(gold).getByRole("button"));
+    flush();
+    expect([gold.getAttribute("aria-sort"), column(ours, 2)]).toEqual(["none", laneOrder]);
     expect(within(row).getByText("Ahri · Mid")).toBeTruthy();
-    expect(within(row).getByTitle("Champion level").textContent).toBe("16");
+    expect(row.querySelector(".level")?.textContent).toBe("16");
     expect(
       within(within(row).getByRole("list", { name: "Items" }))
         .getAllByRole("img")
@@ -322,6 +343,6 @@ describe("ProfilePage", () => {
     serve(caps(), "Riot API rate limit");
     page();
     await openFirstGame();
-    expect(await screen.findByText("Could not load this game: Riot API rate limit")).toBeTruthy();
+    expect(await screen.findByText("Could not load this game.")).toBeTruthy();
   });
 });

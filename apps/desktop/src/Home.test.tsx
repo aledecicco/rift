@@ -7,6 +7,7 @@ import { ownLines } from "./gameline";
 import { Home, pool } from "./Home";
 import { catalog, snapshot } from "./testing/fixtures";
 import { death, game } from "./testing/games";
+import { tipOf } from "./testing/tips";
 import { tierRows } from "./tier";
 import type { GameRecord, Me, PatchNotes } from "./types";
 
@@ -110,8 +111,9 @@ describe("Home", () => {
 
     expect(await screen.findByText("Unranked · level 31")).toBeTruthy();
     expect(screen.queryByText(/Last seen/), "the client shows them now").toBeNull();
-    expect(await screen.findByTitle("Ahri: buff")).toBeTruthy();
-    expect(screen.getByTitle("Wukong: nerf")).toBeTruthy();
+    await screen.findByText(/^Patch /);
+    expect(await tipOf(document.querySelector(".patch-for-you .chip.buff"))).toBe("Ahri: buff");
+    expect(await tipOf(document.querySelector(".patch-for-you .chip.nerf"))).toBe("Wukong: nerf");
     expect(screen.getByText("30 min ago")).toBeTruthy();
     expect(screen.getByText("3 d ago")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Last game/ }).textContent).toContain("1 death · ");

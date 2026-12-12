@@ -1,8 +1,9 @@
 import { createMemo, For, Loading, Show } from "solid-js";
 import { fetchLaneLevels } from "./api";
+import { championById } from "./catalog";
+import { whole } from "./format";
 import type { Catalog, ChampionId, LaneLevel } from "./types";
 
-const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 /** A row leans to a side only when its number is a twentieth above the other. */
 const LEAN = 1.05;
 
@@ -13,7 +14,7 @@ const LEAN = 1.05;
  */
 export function LaneLevels(props: { mine: ChampionId; theirs: ChampionId; catalog: Catalog }) {
   const levels = createMemo(() => fetchLaneLevels(props.mine, props.theirs).catch((): LaneLevel[] | null => null));
-  const name = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id)?.name ?? "";
+  const name = (id: ChampionId) => championById(props.catalog, id)?.name ?? "";
   return (
     <Loading fallback={null}>
       <Show when={(levels()?.length ?? 0) > 0 && levels()}>

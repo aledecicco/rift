@@ -1,5 +1,6 @@
+import { wholePercent } from "./format";
 import type { GameRecord } from "./types";
-import { type Verdict, verdictOf, whole } from "./verdict";
+import { type Verdict, verdictOf } from "./verdict";
 
 /** A longer gap between games starts a new session. */
 export const SESSION_BREAK_MS = 45 * 60_000;
@@ -220,7 +221,7 @@ export interface SessionForm {
 }
 
 const told = (more: boolean, when: string, s: Split) =>
-  `You win ${more ? "more" : "less"} ${when}: ${whole(s.wins / s.games)} against ${whole(s.otherWins / s.otherGames)}.`;
+  `You win ${more ? "more" : "less"} ${when}: ${wholePercent(s.wins / s.games)} against ${wholePercent(s.otherWins / s.otherGames)}.`;
 
 const rest = (s: Split): Split => ({ games: s.otherGames, wins: s.otherWins, otherGames: s.games, otherWins: s.wins });
 

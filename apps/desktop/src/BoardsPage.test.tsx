@@ -97,7 +97,7 @@ describe("BoardsPage", () => {
     const dragon = screen.getByRole("region", { name: "Earliest dragon takedown" });
     expect(within(dragon).getByText("5:41.2")).toBeTruthy();
     expect(within(dragon).getByText("1 player").textContent).toBe("1 player");
-    expect(within(screen.getByRole("region", { name: "Epic monsters stolen" })).getByText("Nobody yet.")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Epic monsters stolen" })).getByText("Nobody yet")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "Support" }));
     expect(await screen.findByRole("region", { name: "UTILITY CS at 10 minutes" })).toBeTruthy();
@@ -131,7 +131,7 @@ describe("BoardsPage", () => {
         .map((li) => li.textContent),
     ).toEqual(["#1 Caps#EUW 4 games", "#2 A player 1 game"]);
     expect(within(penta).getByText(/3 players/).textContent).toBe("3 players · You: #2, 1 game");
-    expect(within(screen.getByRole("region", { name: "Dance Partner" })).getByText("Nobody yet.")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Dance Partner" })).getByText("Nobody yet")).toBeTruthy();
     expect(asked.at(-1)).toBe("BADGES null");
   });
 
@@ -152,12 +152,12 @@ describe("BoardsPage", () => {
   test("says when there are no boards yet, and when they fail", async () => {
     serve(() => [], new Error("client closed"));
     const { unmount } = render(() => <BoardsPage catalog={catalog} online />);
-    expect(await screen.findByText("No boards yet.")).toBeTruthy();
+    expect(await screen.findByText("No boards yet")).toBeTruthy();
     expect(within(screen.getByRole("group", { name: "Champion" })).getAllByRole("button")).toHaveLength(1);
     unmount();
 
     serve(() => new Error("network down"));
     render(() => <BoardsPage catalog={catalog} online />);
-    expect(await screen.findByText("Could not load the boards: network down")).toBeTruthy();
+    expect(await screen.findByText("Could not load the boards.")).toBeTruthy();
   });
 });

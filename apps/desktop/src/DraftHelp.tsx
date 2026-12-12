@@ -1,13 +1,18 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
-import { championIcon, fetchGames, fetchMatchups, fetchMyBans, fetchMyChampions, hoverChampion } from "./api";
+import { fetchGames, fetchMatchups, fetchMyBans, fetchMyChampions, hoverChampion } from "./api";
+import { championById, championBySlug, championName } from "./catalog";
 import { champions, type Damage, damageOf, readComp } from "./comp";
 import { type Ban, banSuggestions, likelyOpponent, MIN_ROLE_GAMES, myRole, type Suggestion, suggest } from "./draft";
 import { Forecast } from "./Forecast";
+import { percent } from "./format";
+import { ChampionIcon } from "./GameIcons";
 import { LaneLevels } from "./LaneLevels";
 import { LevelSixPanel } from "./LevelSixPanel";
 import type { Drafted } from "./lengths";
 import { OpponentNotes } from "./OpponentNotes";
-import { percent, ROLE_LABEL } from "./tier";
+import { Empty, Skeleton } from "./States";
+import { tip } from "./Tooltip";
+import { ROLE_LABEL } from "./tier";
 import type {
   Catalog,
   ChampionId,
@@ -51,7 +56,7 @@ const hover = (kind: "ban" | "pick", id: ChampionId, open: () => void) =>
 export function DraftHelp(props: Props) {
   const role = () => myRole(props.select);
   const locked = () => props.select.allies.find((p) => p.is_me)?.pick === "locked";
-  const champion = (id: ChampionId | null) => props.catalog.champions.find((c) => c.id === id);
+  const champion = (id: ChampionId | null) => championById(props.catalog, id);
   const opponent = () => {
     const r = role();
     return r ? champion(likelyOpponent(props.select, r, props.snapshot)) : undefined;
@@ -76,7 +81,7 @@ export function DraftHelp(props: Props) {
   /** Their finished games in this lane, by the lane opponent. */
   const against = () =>
     games().flatMap((g) => {
-      const theirs = props.catalog.champions.find((c) => c.slug === g.opponent);
+      const theirs = championBySlug(props.catalog, g.opponent);
       return g.role === role() && g.won !== null && theirs ? [{ champion: theirs.id, won: g.won }] : [];
     });
   const bans = () =>
@@ -107,10 +112,10 @@ export function DraftHelp(props: Props) {
                         <li>
                           <button
                             type="button"
-                            title={`Hover ${c().name} as your ban`}
+                            ref={tip(() => `Hover ${c().name} as your ban`)}
                             onClick={() => hover("ban", c().id, () => props.onOpen(c().slug))}
                           >
-                            <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
+                            <ChampionIcon catalog={props.catalog} slug={c().slug} size={32} decorative tip={false} />
                             <span class="name">{c().name}</span>
                             <span class="dim">{why(ban)}</span>
                           </button>
@@ -126,12 +131,7 @@ export function DraftHelp(props: Props) {
             <Picks {...props} role={r()} missing={comp().missing} />
           </Show>
           <Show when={opponent()}>
-            {(o) => (
-              <OpponentNotes
-                opponent={o().slug}
-                name={(slug) => props.catalog.champions.find((c) => c.slug === slug)?.name ?? slug}
-              />
-            )}
+            {(o) => <OpponentNotes opponent={o().slug} name={(slug) => championName(props.catalog, slug)} />}
           </Show>
           <Forecast
             allies={drafted(props.select.allies)}
@@ -180,11 +180,11 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
     new Set(
       games()
         .filter((g) => g.role === props.role)
-        .flatMap((g) => props.catalog.champions.find((c) => c.slug === g.champion)?.id ?? []),
+        .flatMap((g) => championBySlug(props.catalog, g.champion)?.id ?? []),
     );
   const picks = () =>
     suggest(props.select, pool(), props.snapshot, new Map(table().map((m) => [m.champion, m])), played());
-  const champion = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id);
+  const champion = (id: ChampionId) => championById(props.catalog, id);
   const why = (s: Suggestion): { label: string; rate: number | null } => {
     if (s.estimate === null) return { label: "No win rate yet this patch", rate: null };
     return s.matchup
@@ -199,8 +199,11 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
         <span class="label">{ROLE_LABEL[props.role]}</span>
       </header>
       <Errored fallback={<p class="meta">Could not read your champions.</p>}>
-        <Loading fallback={<p class="meta">Reading your champions…</p>}>
-          <Show when={pool().length > 0} fallback={<p class="meta">No champions of yours to pick from yet.</p>}>
+        <Loading fallback={<Skeleton label="Reading your champions…" rows={3} height={48} />}>
+          <Show
+            when={pool().length > 0}
+            fallback={<Empty title="No champions of yours yet">Play a few games and your picks show up here.</Empty>}
+          >
             <Show
               when={picks().length > 0}
               fallback={
@@ -213,11 +216,11 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
                     <Show when={champion(s.champion)}>
                       {(c) => (
                         <li>
-                          <img src={championIcon(props.catalog.version, c().slug)} alt="" width="40" height="40" />
+                          <ChampionIcon catalog={props.catalog} slug={c().slug} size={40} decorative />
                           <button
                             type="button"
                             class="name"
-                            title={`Hover ${c().name} as your pick`}
+                            ref={tip(() => `Hover ${c().name} as your pick`)}
                             onClick={() => hover("pick", c().id, () => props.onOpen(c().slug))}
                           >
                             {c().name}

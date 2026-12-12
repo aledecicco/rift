@@ -124,12 +124,7 @@ pub struct Screen {
     deaths: Vec<Death>,
 }
 
-/// Whole seconds from a game time.
-pub fn whole(seconds: f64) -> u32 {
-    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "game time is positive and small")]
-    let whole = seconds.max(0.0) as u32;
-    whole
-}
+pub use lcu::live::whole;
 
 /// An item the timeline counts as built: one made from a recipe that builds into nothing, or
 /// boots past the first pair, which may still upgrade.

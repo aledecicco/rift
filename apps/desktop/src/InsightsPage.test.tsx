@@ -154,7 +154,7 @@ describe("InsightsPage", () => {
       throw "network down";
     });
     page();
-    expect(await screen.findByText("Could not read your games: network down")).toBeTruthy();
+    expect(await screen.findByText("Could not read your games.")).toBeTruthy();
   });
 
   test("switches off without timelines, and leaves out blocks with too few games", async () => {
@@ -210,9 +210,9 @@ describe("InsightsPage", () => {
     fireEvent.click(
       region("Where the lead slipped").getAllByRole("button", { name: "Watch from 3:45" })[0] as HTMLElement,
     );
-    expect(await screen.findByText("Could not jump: the client is closed")).toBeTruthy();
+    expect(await screen.findByText("Could not jump.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Start from this patch's build" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Could not read this patch's build: no build yet");
+    expect((await screen.findByRole("alert")).textContent).toBe("Could not read this patch's build.");
   });
 });

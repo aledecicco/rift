@@ -1,3 +1,4 @@
+import { whole } from "./format";
 import type { Death } from "./types";
 
 /** Gold that buys a component or more, carried into a fight instead of onto the champion. */
@@ -21,7 +22,7 @@ export function causes(death: Death, name: (slug: string) => string): { cause: C
     });
   }
   if (death.unspent_gold >= UNSPENT_GOLD) {
-    found.push({ cause: "unspent", text: `${death.unspent_gold.toLocaleString("en-US")} gold unspent` });
+    found.push({ cause: "unspent", text: `${whole(death.unspent_gold)} gold unspent` });
   }
   if (death.enemies === 1 && death.killer) found.push({ cause: "duel", text: `Lost a duel to ${name(death.killer)}` });
   if (!death.killer && death.enemies === 0) found.push({ cause: "structure", text: "Killed by a turret or monster" });
@@ -40,8 +41,7 @@ export function pattern(deaths: Death[]): { cause: Cause; count: number } | null
 
 export const PATTERN_TEXT: Record<Cause, (count: number) => string> = {
   outnumbered: (n) => `${n} deaths came against two or more enemies. Check the map before you commit.`,
-  unspent: (n) =>
-    `${n} deaths came with ${UNSPENT_GOLD.toLocaleString("en-US")}+ gold in your pocket. Back and spend it.`,
+  unspent: (n) => `${n} deaths came with ${whole(UNSPENT_GOLD)}+ gold in your pocket. Back and spend it.`,
   levels: (n) => `${n} deaths came against a killer ${LEVEL_GAP}+ levels up. Avoid fights while behind in levels.`,
   duel: (n) => `${n} deaths were lost duels. Learn when your champion wins one.`,
   structure: (n) => `${n} deaths came from turrets or monsters.`,

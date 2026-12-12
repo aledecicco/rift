@@ -1,7 +1,11 @@
 //! Crit's calls for a patch: which way each changed champion's win rate goes and by how much,
 //! made from the patch's own numbers before anyone has played it, then set beside the win rate
 //! the patch's games show. The size of a call is learned from how earlier patches' changes moved
-//! win rates; until enough of those are known, a call is a direction only.
+//! win rates; until enough of those are known, and until sized calls do better on patches they
+//! were not learned from than calling no change at all, a call is a direction only.
+//!
+//! A win rate also moves when nothing about the champion changed: its games are a sample, and
+//! the patch moves everyone around it. A call is only judged when the move is larger than that.
 
 use crit_types::{ChampionId, DayStats, Patch, Role, StatsSnapshot};
 use serde::Serialize;
@@ -26,6 +30,8 @@ pub const HISTORY: usize = 3;
 const RIDGE: f64 = 1e-4;
 /// A call smaller than this, in points of win rate, is not counted as a call either way.
 pub const CALLED: f64 = 0.1;
+/// Untouched champions the patch needs before their moves measure its drift.
+const MIN_UNTOUCHED: usize = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -56,6 +62,10 @@ pub struct Call {
     pub predicted: Option<f64>,
     /// On the patch itself, once it has the games.
     pub now: Option<Rate>,
+    /// How far the win rate moves with nothing behind it, in points: what its games leave to
+    /// chance, and how far the patch moved champions it did not touch. A smaller move says
+    /// nothing either way. `None` until the patch has the games.
+    pub margin: Option<f64>,
     /// The patch's win rate as its days went by, oldest first, from the day it had the games.
     pub track: Vec<Tracked>,
 }
@@ -75,7 +85,7 @@ pub struct Tracked {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Record {
     pub patch: Patch,
-    /// Calls made with a direction, on champions the patch then had the games for.
+    /// Calls made with a direction, on champions whose win rate then moved by more than its margin.
     pub calls: u32,
     /// Those whose win rate moved the way called.
     pub right: u32,
@@ -89,6 +99,19 @@ pub struct PatchCalls {
     pub champions: Vec<Call>,
     /// Newest first.
     pub record: Vec<Record>,
+    /// How far a sized call usually is from the win rate that follows, in points, measured on
+    /// patches the sizes were not learned from. `None` while calls carry no size.
+    pub miss: Option<f64>,
+}
+
+/// One earlier call with its outcome: what the fit learns from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sample {
+    pub features: Features,
+    /// The points the win rate then moved.
+    pub moved: f64,
+    /// The move's margin, in points: a move known less exactly teaches less.
+    pub margin: f64,
 }
 
 /// The numbers of a change as the patch notes write them, `17/16.5/16`, one per rank.
@@ -140,21 +163,22 @@ fn direction(changes: &[Change]) -> Option<Direction> {
     }
 }
 
-/// The weights that best explain `samples`, each a champion's features and the points its win
-/// rate then moved: least squares through the origin, held steady by a small ridge. `None` with
-/// fewer than `MIN_SAMPLES`.
-pub fn fit(samples: &[(Features, f64)]) -> Option<Weights> {
+/// The weights that best explain `samples`: least squares through the origin, each sample counted
+/// by how exactly its move is known (one over its margin squared), held steady by a small ridge.
+/// `None` with fewer than `MIN_SAMPLES`.
+pub fn fit(samples: &[Sample]) -> Option<Weights> {
     if samples.len() < MIN_SAMPLES {
         return None;
     }
     // The normal equations, (XᵀX + λI) w = Xᵀy, solved by elimination.
     let mut a = [[0.0; KINDS + 1]; KINDS];
-    for (x, y) in samples {
+    for Sample { features: x, moved, margin } in samples {
+        let known = 1.0 / margin.max(CALLED).powi(2);
         for i in 0..KINDS {
             for j in 0..KINDS {
-                a[i][j] += x[i] * x[j];
+                a[i][j] += known * x[i] * x[j];
             }
-            a[i][KINDS] += x[i] * y;
+            a[i][KINDS] += known * x[i] * moved;
         }
     }
     for (i, row) in a.iter_mut().enumerate() {
@@ -184,6 +208,59 @@ pub fn predict(weights: &Weights, features: &Features) -> f64 {
     weights.iter().zip(features).map(|(w, x)| w * x).sum()
 }
 
+/// How sized calls do on patches they were not learned from. Each of `patches` holds one earlier
+/// patch's samples; each in turn is called from the others. The usual distance between call and
+/// outcome, in points, when that is closer than calling no change at all; `None` when it is not,
+/// or with fewer than two patches to hold one out.
+pub fn held_out(patches: &[Vec<Sample>]) -> Option<f64> {
+    if patches.len() < 2 {
+        return None;
+    }
+    let (mut off, mut still, mut count) = (0.0, 0.0, 0.0);
+    for (i, held) in patches.iter().enumerate() {
+        let others: Vec<Sample> =
+            patches.iter().enumerate().filter(|(j, _)| *j != i).flat_map(|(_, p)| p.iter().copied()).collect();
+        let weights = fit(&others)?;
+        for sample in held {
+            off += (predict(&weights, &sample.features) - sample.moved).powi(2);
+            still += sample.moved.powi(2);
+            count += 1.0;
+        }
+    }
+    (count > 0.0 && off < still).then(|| (off / count).sqrt())
+}
+
+/// What the games alone leave to chance in the move between two win rates, in points: the
+/// standard error of the difference of two shares.
+fn chance(before: Rate, now: Rate) -> f64 {
+    let (b, n) = (f64::from(before.games), f64::from(now.games));
+    let share = (before.rate * b + now.rate * n) / (b + n) / 100.0;
+    100.0 * (share * (1.0 - share) * (1.0 / b + 1.0 / n)).sqrt()
+}
+
+/// How far the patch moved the win rates of champions it did not touch, beyond what their games
+/// leave to chance, in points. Nothing with fewer than `MIN_UNTOUCHED` of them to measure it on.
+fn drift(notes: &PatchNotes, before: &StatsSnapshot, now: &StatsSnapshot) -> f64 {
+    let mut ids: Vec<ChampionId> = before.rows.iter().map(|r| r.champion).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let moves: Vec<(f64, f64)> = ids
+        .into_iter()
+        .filter(|id| notes.champions.iter().all(|c| c.id != *id))
+        .filter_map(|id| {
+            let (role, was) = rate(before, id, None)?;
+            let (_, is) = rate(now, id, Some(role))?;
+            Some((is.rate - was.rate, chance(was, is)))
+        })
+        .collect();
+    if moves.len() < MIN_UNTOUCHED {
+        return 0.0;
+    }
+    #[expect(clippy::cast_precision_loss, reason = "a few hundred champions")]
+    let mean = |of: fn(&(f64, f64)) -> f64| moves.iter().map(of).sum::<f64>() / moves.len() as f64;
+    (mean(|(moved, _)| moved * moved) - mean(|(_, chance)| chance * chance)).max(0.0).sqrt()
+}
+
 /// A champion's most played role on a patch with its win rate there; `None` under `MIN_GAMES`.
 fn rate(snapshot: &StatsSnapshot, champion: ChampionId, role: Option<Role>) -> Option<(Role, Rate)> {
     let row = snapshot
@@ -198,6 +275,7 @@ fn rate(snapshot: &StatsSnapshot, champion: ChampionId, role: Option<Role>) -> O
 /// The calls for `notes`' patch: every champion whose numbers changed and that had the games on
 /// the patch before, with the win rate the patch itself shows once it has the games.
 pub fn calls(notes: &PatchNotes, before: &StatsSnapshot, now: &StatsSnapshot, weights: Option<&Weights>) -> Vec<Call> {
+    let drift = drift(notes, before, now);
     let mut found: Vec<Call> = notes
         .champions
         .iter()
@@ -205,6 +283,7 @@ pub fn calls(notes: &PatchNotes, before: &StatsSnapshot, now: &StatsSnapshot, we
         .filter_map(|c| {
             let (role, was) = rate(before, c.id, None)?;
             let predicted = weights.map(|w| predict(w, &features(&c.changes)));
+            let is = rate(now, c.id, Some(role)).map(|(_, rate)| rate);
             let direction = match predicted {
                 Some(p) if p >= CALLED => Some(Direction::Up),
                 Some(p) if p <= -CALLED => Some(Direction::Down),
@@ -219,7 +298,8 @@ pub fn calls(notes: &PatchNotes, before: &StatsSnapshot, now: &StatsSnapshot, we
                 before: was,
                 direction,
                 predicted,
-                now: rate(now, c.id, Some(role)).map(|(_, rate)| rate),
+                now: is,
+                margin: is.map(|is| chance(was, is).hypot(drift)),
                 track: vec![],
             })
         })
@@ -253,22 +333,26 @@ pub fn follow(calls: &mut [Call], days: &[DayStats]) {
 }
 
 /// What earlier calls teach: each call with an outcome, as its features and the points it moved.
-pub fn samples(notes: &PatchNotes, calls: &[Call]) -> Vec<(Features, f64)> {
+pub fn samples(notes: &PatchNotes, calls: &[Call]) -> Vec<Sample> {
     calls
         .iter()
         .filter_map(|call| {
             let changes = &notes.champions.iter().find(|c| c.id == call.id)?.changes;
-            Some((features(changes), call.now?.rate - call.before.rate))
+            Some(Sample { features: features(changes), moved: call.now?.rate - call.before.rate, margin: call.margin? })
         })
         .collect()
 }
 
-/// How a patch's calls went, over the calls that had a direction and then the games.
+/// How a patch's calls went, over the calls that had a direction and whose win rate then moved by
+/// more than its margin: a smaller move would count as right or wrong by chance.
 pub fn record(patch: &Patch, calls: &[Call]) -> Record {
     let judged: Vec<bool> = calls
         .iter()
         .filter_map(|call| {
             let moved = call.now?.rate - call.before.rate;
+            if moved.abs() <= call.margin? {
+                return None;
+            }
             Some(match call.direction? {
                 Direction::Up => moved > 0.0,
                 Direction::Down => moved < 0.0,
@@ -331,6 +415,22 @@ mod tests {
         }
     }
 
+    /// A 10% base stat change moves win rates 2 points, a 10% cooldown change 1 point; every
+    /// other sample is off by `noise` points, one way then the other.
+    fn learnable(count: i32, noise: f64) -> Vec<Sample> {
+        (0..count)
+            .map(|i| {
+                let (base, cooldown) = (f64::from(i % 5 - 2) * 0.05, f64::from(i % 3 - 1) * 0.1);
+                let off = if i % 2 == 0 { noise } else { -noise };
+                Sample {
+                    features: [base, cooldown, 0.0, 0.0, 0.0],
+                    moved: 20.0 * base + 10.0 * cooldown + off,
+                    margin: 1.0,
+                }
+            })
+            .collect()
+    }
+
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-6
     }
@@ -354,12 +454,7 @@ mod tests {
     #[test]
     fn learns_the_size_of_a_call_from_how_earlier_changes_moved_win_rates() {
         // A 10% base stat change moved win rates 2 points, a 10% cooldown change 1 point.
-        let samples: Vec<(Features, f64)> = (0..24)
-            .map(|i| {
-                let (base, cooldown) = (f64::from(i % 5 - 2) * 0.05, f64::from(i % 3 - 1) * 0.1);
-                ([base, cooldown, 0.0, 0.0, 0.0], 20.0 * base + 10.0 * cooldown)
-            })
-            .collect();
+        let samples = learnable(24, 0.0);
         let weights = fit(&samples).unwrap();
         assert!((weights[0] - 20.0).abs() < 0.1 && (weights[1] - 10.0).abs() < 0.1, "{weights:?}");
         assert!(weights[2].abs() < 1e-6 && weights[3].abs() < 1e-6, "kinds never seen stay at nothing");
@@ -416,11 +511,73 @@ mod tests {
         let before = snapshot(&[(1, Role::Top, 1_000, 500), (2, Role::Middle, 1_000, 500), (3, Role::Top, 1_000, 500)]);
         let now = snapshot(&[(1, Role::Top, 1_000, 520), (2, Role::Middle, 1_000, 510), (3, Role::Top, 100, 60)]);
         let made = calls(&notes, &before, &now, None);
-        assert_eq!(record(&patch("16.23.1"), &made), Record { patch: patch("16.23.1"), calls: 2, right: 1 });
+        // 1,000 games on each side leave about 2.2 points to chance: neither move says anything.
+        assert!((made[0].margin.unwrap() - 2.235).abs() < 0.01, "{:?}", made[0].margin);
+        assert_eq!(record(&patch("16.23.1"), &made), Record { patch: patch("16.23.1"), calls: 0, right: 0 });
         let learned = samples(&notes, &made);
         assert_eq!(learned.len(), 2);
-        assert!(close(learned[0].0[0], 0.1) && close(learned[0].1, 2.0));
-        assert!(close(learned[1].0[1], -0.2) && close(learned[1].1, 1.0));
+        assert!(close(learned[0].features[0], 0.1) && close(learned[0].moved, 2.0));
+        assert!(close(learned[1].features[1], -0.2) && close(learned[1].moved, 1.0));
+
+        // With the games to tell, the buff that went up is right and the nerf that went up is wrong.
+        let before =
+            snapshot(&[(1, Role::Top, 40_000, 20_000), (2, Role::Middle, 40_000, 20_000), (3, Role::Top, 1_000, 500)]);
+        let now =
+            snapshot(&[(1, Role::Top, 40_000, 20_800), (2, Role::Middle, 40_000, 20_400), (3, Role::Top, 100, 60)]);
+        let made = calls(&notes, &before, &now, None);
+        assert_eq!(record(&patch("16.23.1"), &made), Record { patch: patch("16.23.1"), calls: 2, right: 1 });
+    }
+
+    #[test]
+    fn a_move_no_larger_than_the_patchs_own_drift_is_not_judged() {
+        let notes = notes(vec![(1, vec![change("Base armor", "30", "33", Verdict::Buff)])]);
+        let row = |id: u32, wins: u32| (id, Role::Top, 100_000, wins);
+        // Twelve untouched champions each moved a point, one way or the other.
+        let untouched =
+            |by: i32| (2..14).map(move |id| row(id, (50_000 + if id % 2 == 0 { by } else { -by }).cast_unsigned()));
+        let before: Vec<_> = std::iter::once(row(1, 50_000)).chain(untouched(0)).collect();
+        let now: Vec<_> = std::iter::once(row(1, 50_800)).chain(untouched(1_000)).collect();
+        let made = calls(&notes, &snapshot(&before), &snapshot(&now), None);
+        assert!((made[0].margin.unwrap() - 1.0).abs() < 0.05, "{:?}", made[0].margin);
+        assert_eq!(record(&patch("16.23.1"), &made).calls, 0, "0.8 points up, inside a point of drift");
+
+        // The same move with the others standing still is far outside what the games leave to chance.
+        let now: Vec<_> = std::iter::once(row(1, 50_800)).chain(untouched(0)).collect();
+        let made = calls(&notes, &snapshot(&before), &snapshot(&now), None);
+        assert_eq!(record(&patch("16.23.1"), &made), Record { patch: patch("16.23.1"), calls: 1, right: 1 });
+    }
+
+    #[test]
+    fn sizes_are_kept_only_when_they_beat_calling_no_change_on_patches_held_out() {
+        let patches = |noise: f64| vec![learnable(24, noise), learnable(24, noise), learnable(24, noise)];
+        let miss = held_out(&patches(0.2)).unwrap();
+        assert!((miss - 0.2).abs() < 0.05, "off by about the noise: {miss}");
+        assert_eq!(held_out(&patches(0.2)[..1]), None, "nothing to hold out");
+
+        // Moves that have nothing to do with the changes, different on every patch: the sizes teach nothing.
+        let unrelated = |every: usize| -> Vec<Sample> {
+            learnable(24, 0.0)
+                .into_iter()
+                .enumerate()
+                .map(|(i, s)| Sample { moved: if (i / every).is_multiple_of(2) { 1.5 } else { -1.5 }, ..s })
+                .collect()
+        };
+        assert_eq!(held_out(&[unrelated(1), unrelated(2), unrelated(3)]), None);
+    }
+
+    #[test]
+    fn a_move_known_less_exactly_teaches_less() {
+        // Half the samples say a 10% base stat change moves 2 points, half say 4; the second half
+        // comes from few games.
+        let samples: Vec<Sample> = (0..40)
+            .map(|i| {
+                let base = f64::from(i % 5 - 2) * 0.05;
+                let (per, margin) = if i < 20 { (20.0, 0.5) } else { (40.0, 5.0) };
+                Sample { features: [base, 0.0, 0.0, 0.0, 0.0], moved: per * base, margin }
+            })
+            .collect();
+        let weights = fit(&samples).unwrap();
+        assert!((weights[0] - 20.0).abs() < 0.5, "{weights:?}");
     }
 
     #[test]

@@ -1,6 +1,8 @@
 import { For, Show } from "solid-js";
-import { championArt, championIcon } from "./api";
+import { championById } from "./catalog";
+import { ChampionIcon } from "./GameIcons";
 import { LaneMark } from "./icons";
+import { tip } from "./Tooltip";
 import type { Catalog, ChampionId, ChampSelect, ChampSelectPhase, ChampSelectPlayer, PickState } from "./types";
 
 interface Props {
@@ -26,7 +28,7 @@ const PICK_LABEL: Record<PickState, string> = {
 };
 
 export function ChampSelectPanel(props: Props) {
-  const champion = (id: ChampionId | null) => props.catalog.champions.find((c) => c.id === id);
+  const champion = (id: ChampionId | null) => championById(props.catalog, id);
   const me = () => props.select.allies.find((p) => p.is_me);
   const mine = () => champion(me()?.champion ?? null);
 
@@ -45,12 +47,12 @@ export function ChampSelectPanel(props: Props) {
         {(ban) => (
           <li
             class={{ hovered: ban.hovered }}
-            title={`${champion(ban.id)?.name ?? "?"}${ban.hovered ? " (hovered)" : ""}`}
+            ref={tip(() => `${champion(ban.id)?.name ?? "?"}${ban.hovered ? " (hovered)" : ""}`)}
           >
             <Show when={champion(ban.id)} fallback={<span class="dim">?</span>}>
               {(c) => (
                 <button type="button" class="link" onClick={() => props.onOpen(c().slug)}>
-                  <img src={championIcon(props.catalog.version, c().slug)} alt={c().name} width="24" height="24" />
+                  <ChampionIcon catalog={props.catalog} slug={c().slug} size={24} tip={false} />
                 </button>
               )}
             </Show>
@@ -75,7 +77,7 @@ export function ChampSelectPanel(props: Props) {
             <Show when={champion(player.champion)} fallback={<span class="slot" />}>
               {(c) => (
                 <button type="button" class="link pick" onClick={() => props.onOpen(c().slug)}>
-                  <img src={championArt("tiles", c().slug, player.skin)} alt="" width="32" height="32" />
+                  <ChampionIcon catalog={props.catalog} slug={c().slug} skin={player.skin} size={32} decorative />
                   {c().name}
                 </button>
               )}

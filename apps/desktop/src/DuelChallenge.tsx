@@ -1,6 +1,9 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { championIcon, duelAnswer } from "./api";
+import { duelAnswer } from "./api";
+import { championById } from "./catalog";
 import { CHALLENGE_SECONDS, recordText, ruleLabel, secondsLeft, termsLines } from "./duels";
+import { ChampionIcon } from "./GameIcons";
+import { failure } from "./States";
 import type { Catalog, ChampionId, Duel, DuelView } from "./types";
 
 /**
@@ -22,7 +25,7 @@ function Card(props: { duel: Duel; view: DuelView; catalog: Catalog; now: () => 
   onCleanup(() => clearInterval(tick));
   const [answered, setAnswered] = createSignal(false);
   const [error, setError] = createSignal("");
-  const champion = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id);
+  const champion = (id: ChampionId) => championById(props.catalog, id);
   const name = (id: ChampionId) => champion(id)?.name ?? `#${id}`;
   const left = () => secondsLeft(props.duel, now());
   const versus = () => props.view.home.versus.find((v) => v.opponent.puuid === props.duel.challenger.puuid);
@@ -38,13 +41,13 @@ function Card(props: { duel: Duel; view: DuelView; catalog: Catalog; now: () => 
     try {
       await duelAnswer(props.duel.id, what);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(failure("That did not go through.", e));
       setAnswered(false);
     }
   };
   const portrait = (id: ChampionId | undefined) => (
     <Show when={id !== undefined && champion(id)}>
-      {(c) => <img src={championIcon(props.catalog.version, c().slug)} alt={c().name} width="72" height="72" />}
+      {(c) => <ChampionIcon catalog={props.catalog} slug={c().slug} size={72} />}
     </Show>
   );
   return (

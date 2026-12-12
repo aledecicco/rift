@@ -1,3 +1,4 @@
+import { MINUTE_MS } from "./format";
 import type { PlayerTimeline } from "./types";
 import { before } from "./wins";
 
@@ -7,8 +8,6 @@ export const MIN_GAMES = 15;
 export const FREQUENT = 0.3;
 /** How much lower the win rate must be in games with the habit for it to be worth a word. */
 export const COSTLY = 0.05;
-
-const MINUTE = 60_000;
 
 /**
  * A known mistake, checked game by game. Each comes from common coaching advice and is read from
@@ -49,7 +48,7 @@ export const HABITS: Habit[] = [
     id: "no_early_ward",
     title: "No ward before 4:00",
     advice: "Ward the river before the enemy jungler's first clear ends, around 3:15.",
-    shows: (t) => (t.duration >= 5 * 60 ? !t.events.some((e) => e.kind === "ward" && e.at < 4 * MINUTE) : null),
+    shows: (t) => (t.duration >= 5 * 60 ? !t.events.some((e) => e.kind === "ward" && e.at < 4 * MINUTE_MS) : null),
   },
   {
     id: "late_ultimate",

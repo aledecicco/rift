@@ -1,3 +1,5 @@
+import { MINUTE_MS } from "./format";
+import { median } from "./math";
 import { winInterval } from "./tier";
 import type { PlayerTimeline, TimelineEvent } from "./types";
 
@@ -6,11 +8,9 @@ export const MIN_GAMES = 30;
 /** Win-rate gap between the two halves that is worth a line. */
 export const MIN_GAP = 0.08;
 
-const MINUTE = 60_000;
-
 /** Events of one kind before `minutes` into the game. */
 export const before = (t: PlayerTimeline, kind: TimelineEvent["kind"], minutes: number) =>
-  t.events.filter((e) => e.kind === kind && e.at < minutes * MINUTE).length;
+  t.events.filter((e) => e.kind === kind && e.at < minutes * MINUTE_MS).length;
 
 /**
  * Something early in a game that the player controls, read from their timeline. Every metric is
@@ -86,12 +86,6 @@ export interface Finding {
   /** Whether the two halves' 95% intervals do not overlap. */
   clear: boolean;
 }
-
-const median = (values: number[]) => {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? (sorted[mid] as number) : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
-};
 
 /**
  * Which early metrics go with the player's wins: for each, their win rate above their own median

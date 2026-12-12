@@ -1,7 +1,8 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { fetchStats } from "./api";
+import { championById, championBySlug } from "./catalog";
+import { percent } from "./format";
 import { type Drafted, forecast, gamesOf, headline, phaseAt, phaseLabel } from "./lengths";
-import { percent } from "./tier";
 import type { Catalog, LivePlayer, RankFilter, StatsSnapshot } from "./types";
 
 interface Props {
@@ -21,7 +22,7 @@ interface Props {
  */
 export function Forecast(props: Props) {
   const found = createMemo(() => forecast(props.allies, props.enemies, props.snapshot));
-  const name = (id: number) => props.catalog.champions.find((c) => c.id === id)?.name ?? "";
+  const name = (id: number) => championById(props.catalog, id)?.name ?? "";
   const now = () => (props.at === null || props.at === undefined ? null : phaseAt(props.at));
   return (
     <Show when={found()}>
@@ -82,7 +83,7 @@ export function GameClock(props: { players: LivePlayer[]; catalog: Catalog; rank
     props.players
       .filter((p) => p.ally === ally)
       .flatMap((p) => {
-        const champion = props.catalog.champions.find((c) => c.slug === p.champion);
+        const champion = championBySlug(props.catalog, p.champion);
         return champion ? [{ champion: champion.id, role: p.position }] : [];
       });
   return (

@@ -12,4 +12,4 @@ pub use against::{
     through,
 };
 pub use kit::Kit;
-pub use stats::{Base, Stats, item_stats};
+pub use stats::{Base, Stats, item_stats, plain_text};

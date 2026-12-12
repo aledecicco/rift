@@ -1,4 +1,5 @@
 import { Show } from "solid-js";
+import { tip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
 import type { Role } from "./types";
 
@@ -130,7 +131,7 @@ export function LaneIcon(props: { lane: Role; size?: number; label?: string }) {
 /** A player's lane in a lineup: its icon, named for the role. Empty where the game hides it. */
 export function LaneMark(props: { lane: Role | null }) {
   return (
-    <span class="position" title={props.lane ? ROLE_LABEL[props.lane] : undefined}>
+    <span class="position" ref={tip(() => (props.lane ? ROLE_LABEL[props.lane] : undefined))}>
       <Show when={props.lane}>{(r) => <LaneIcon lane={r()} size={20} label={ROLE_LABEL[r()]} />}</Show>
     </span>
   );

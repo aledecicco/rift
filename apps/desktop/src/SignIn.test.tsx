@@ -59,7 +59,7 @@ describe("SignIn", () => {
     });
     const { unmount } = render(() => <SignIn />);
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
-    expect((await screen.findByRole("alert")).textContent?.trim()).toBe("Could not sign out: the server is down");
+    expect((await screen.findByRole("alert")).textContent?.trim()).toBe("Could not sign out.");
     unmount();
 
     serve({
@@ -72,9 +72,7 @@ describe("SignIn", () => {
     });
     render(() => <SignIn />);
     fireEvent.click(await screen.findByRole("button", { name: "Sign in with Riot" }));
-    expect((await screen.findByRole("alert")).textContent?.trim()).toBe(
-      "Could not sign in: Sign in with Riot is not available yet",
-    );
+    expect((await screen.findByRole("alert")).textContent?.trim()).toBe("Could not sign in.");
     expect(screen.getByRole("button", { name: "Sign in with Riot" })).toBeTruthy();
   });
 });

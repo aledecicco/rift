@@ -1,5 +1,6 @@
 import { createMemo, For, Loading, Show } from "solid-js";
 import { fetchLevelSix } from "./api";
+import { championById } from "./catalog";
 import { spikes, spikeText } from "./levelsix";
 import type { Catalog, ChampionId, LevelSix } from "./types";
 
@@ -14,7 +15,7 @@ export function LevelSixPanel(props: { allies: ChampionId[]; enemies: ChampionId
     const champions = key().split(",").filter(Boolean).map(Number);
     return champions.length === 0 ? [] : fetchLevelSix(champions).catch((): LevelSix[] => []);
   });
-  const name = (id: ChampionId) => props.catalog.champions.find((c) => c.id === id)?.name ?? "";
+  const name = (id: ChampionId) => championById(props.catalog, id)?.name ?? "";
   return (
     <Loading fallback={null}>
       <Show when={spikes(found(), props.allies, props.enemies).length > 0}>

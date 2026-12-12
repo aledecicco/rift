@@ -807,8 +807,9 @@ fn feats(events: &[RawEvent], players: &[RawPlayer], me: &RawPlayer, won: Option
     feats
 }
 
-/// Whole seconds since the game started, from an event's time.
-fn whole(time: f64) -> u32 {
+/// Whole seconds from a game time.
+#[must_use]
+pub fn whole(time: f64) -> u32 {
     #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "game time is positive and small")]
     let at = time.max(0.0) as u32;
     at

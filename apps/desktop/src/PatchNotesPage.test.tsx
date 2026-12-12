@@ -181,9 +181,7 @@ describe("PatchNotesPage", () => {
 
     await user.click(heads[1] as HTMLElement);
     expect(
-      await within(await screen.findByRole("region", { name: "Patch 16.21" })).findByText(
-        "Could not compare patches: Data Dragon did not answer",
-      ),
+      await within(await screen.findByRole("region", { name: "Patch 16.21" })).findByText("Could not compare patches."),
     ).toBeTruthy();
 
     await user.click(heads[0] as HTMLElement);

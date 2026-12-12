@@ -1,5 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { fetchAccount, signIn, signOut } from "./api";
+import { failure } from "./States";
 import type { Account } from "./types";
 
 /** Signing in with Riot, for the player's places on the boards. Off while the boards are not open. */
@@ -17,7 +18,7 @@ export function SignIn(props: { online?: boolean }) {
     try {
       setAccount(await signIn());
     } catch (e) {
-      setError(`Could not sign in: ${String(e)}`);
+      setError(failure("Could not sign in.", e));
     } finally {
       setWaiting(false);
     }
@@ -27,7 +28,7 @@ export function SignIn(props: { online?: boolean }) {
       await signOut();
       setAccount(null);
     } catch (e) {
-      setError(`Could not sign out: ${String(e)}`);
+      setError(failure("Could not sign out.", e));
     }
   };
 

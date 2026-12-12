@@ -1,4 +1,4 @@
-import { render, waitFor } from "@solidjs/testing-library";
+import { render, screen, waitFor } from "@solidjs/testing-library";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -162,9 +162,7 @@ describe("duels", () => {
       }
       throw new Error(`unexpected ${cmd}`);
     });
-    const { findByRole, getByRole, getByLabelText, findByText } = render(() => (
-      <DuelButton gameId={7} catalog={catalog} />
-    ));
+    const { findByRole, getByRole, getByLabelText } = render(() => <DuelButton gameId={7} catalog={catalog} />);
     await user.click(await findByRole("button", { name: "Duel Mako" }));
     await user.click(getByRole("button", { name: "100 CS" }));
     await user.click(getByRole("button", { name: "Both Ahri" }));
@@ -178,7 +176,7 @@ describe("duels", () => {
         },
       ]),
     );
-    expect(await findByText("Challenge sent.")).toBeTruthy();
+    expect(await screen.findByText("Challenge sent.")).toBeTruthy();
   });
 
   it("offers no duel when the lane opponent is not on Crit", async () => {

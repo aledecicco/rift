@@ -1,5 +1,5 @@
 import { preciseClock } from "./clear";
-import { percent } from "./tier";
+import { percent, whole } from "./format";
 import type { Board, BoardUnit, Submitted } from "./types";
 
 /** A board's number as it reads: 7, 71.5, 2.41, 950, 62%, 5:41.2. */
@@ -10,9 +10,9 @@ export const boardValue = (unit: BoardUnit, value: number) => {
     case "seconds":
       return preciseClock(value);
     case "per_minute":
-      return value < 10 ? value.toFixed(2) : Math.round(value).toLocaleString("en-US");
+      return value < 10 ? value.toFixed(2) : whole(Math.round(value));
     case "count":
-      return Number.isInteger(value) ? value.toLocaleString("en-US") : value.toFixed(1);
+      return Number.isInteger(value) ? whole(value) : value.toFixed(1);
   }
 };
 

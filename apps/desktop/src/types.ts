@@ -124,10 +124,30 @@ export interface Item {
   gold: number;
 }
 
+/** One passive or active of an item, as the store words it. */
+export interface ItemPassive {
+  /** Empty where the store gives it no name. */
+  name: string;
+  active: boolean;
+  text: string;
+}
+
+/** An item as the store describes it. */
+export interface ItemDetail extends Item {
+  blurb: string;
+  /** Its stat lines: "130 Ability Power". */
+  stats: string[];
+  passives: ItemPassive[];
+}
+
 export interface SummonerSpell {
   id: number;
   name: string;
   image: string;
+  /** What it does, in plain text. */
+  summary: string;
+  /** Its cooldown in seconds, as the game writes it: "300". */
+  cooldown: string;
 }
 
 /** A champion's builds in a role: the main build, whose fields sit at the top, and its alternatives, most played first. */
@@ -805,6 +825,8 @@ export interface PatchCall {
   predicted: number | null;
   /** On the patch itself, once it has the games. */
   now: PatchRate | null;
+  /** How far the win rate moves with nothing behind it, in points; a smaller move says nothing. Null until the patch has the games. */
+  margin: number | null;
   /** The patch's win rate so far at the end of each of its days, oldest first; day 1 is the patch's first. */
   track: { day: number; games: number; rate: number }[];
 }
@@ -815,6 +837,8 @@ export interface PatchCalls {
   to: string;
   champions: PatchCall[];
   record: { patch: string; calls: number; right: number }[];
+  /** How far a sized call usually lands from the win rate that follows, in points; null while calls carry no size. */
+  miss: number | null;
 }
 
 export interface Matchup {

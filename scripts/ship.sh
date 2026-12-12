@@ -31,6 +31,8 @@ for attempt in 1 2 3 4; do
     checks=$(GH_TOKEN=$(tok) gh pr checks "$pr" -R $R --json name,bucket 2>/dev/null)
     pending=$(echo "$checks" | jq '[.[] | select(.bucket=="pending")] | length')
     if [ -n "$checks" ] && [ "$checks" != "[]" ] && [ "$pending" = 0 ]; then break; fi
+    # A PR closed under us never gets checks: stop instead of holding the queue for 45 minutes.
+    [ "$(GH_TOKEN=$(tok) gh pr view "$pr" -R $R --json state --jq .state)" = OPEN ] || { echo "#$pr is no longer open"; exit 1; }
     sleep 30
   done
   failed=$(echo "$checks" | jq -r '[.[] | select(.bucket=="fail" or .bucket=="cancel") | .name] | join(", ")')

@@ -1,3 +1,4 @@
+import { whole } from "./format";
 import type { Against, ItemEffect, Moved } from "./types";
 
 /** One thing an item changes, as a label and its numbers. */
@@ -8,7 +9,6 @@ export interface EffectLine {
   kind: "dealt" | "taken" | "health";
 }
 
-const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 /** A change as a signed whole percent: "+16%", "−12%". */
 const percent = (c: Moved) => {
   const by = Math.round((c.after / c.before - 1) * 100);

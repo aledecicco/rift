@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { fetchTimelines } from "./api";
-import { clock } from "./PacePanel";
+import { clock, whole } from "./format";
 import { LEAD, watchFrom } from "./replay";
 import { happenedText, laneText, type Story, story, summary, swingText } from "./story";
 import type { GameRecord, Timelines } from "./types";
@@ -30,8 +30,6 @@ function moments(s: Story): Moment[] {
     });
   return [...turning, ...deaths].sort((a, b) => a.at - b.at);
 }
-
-const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /**
  * How one of the player's games went, from Riot's record of it: the game in a sentence, the lane at

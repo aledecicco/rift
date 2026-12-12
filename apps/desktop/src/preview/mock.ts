@@ -1,3 +1,4 @@
+import { championById, championBySlug } from "../catalog";
 // A browser preview of the app with made-up data, for working on the UI without the Tauri shell or
 // League. Loaded only by `pnpm dev` in a plain browser (see main.tsx); it never ships.
 //
@@ -36,6 +37,7 @@ import type {
   GoalSummary,
   Groups,
   Item,
+  ItemDetail,
   LivePlayer,
   LiveTrack,
   LiveView,
@@ -54,6 +56,7 @@ import type {
   ScoreTeam,
   Spread,
   StatsSnapshot,
+  SummonerSpell,
   Teams,
   WornRunes,
 } from "../types";
@@ -240,6 +243,69 @@ async function loadCatalog(): Promise<{ catalog: Catalog; raw: Record<string, { 
   return { catalog: { version, patch: version.split(".").slice(0, 2).join("."), champions }, raw: data.data };
 }
 
+const plain = (markup: string) =>
+  markup
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const SHARDS: Record<number, string> = {
+  5001: "+10-180 Health (based on level)",
+  5005: "+10% Attack Speed",
+  5007: "+8 Ability Haste",
+  5008: "+9 Adaptive Force",
+  5010: "+2.5% Move Speed",
+  5011: "+65 Health",
+  5013: "+15% Tenacity and Slow Resist",
+};
+
+/** A build with each rune saying what it does, as the app reads it from Data Dragon, and each shard what it gives. */
+async function described(view: BuildView, version: string): Promise<BuildView> {
+  const styles: { slots: { runes: { id: number; shortDesc: string }[] }[] }[] = await fetch(
+    `${DDRAGON}/cdn/${version}/data/en_US/runesReforged.json`,
+  ).then((r) => r.json());
+  const says = new Map(
+    styles.flatMap((s) => s.slots.flatMap((slot) => slot.runes.map((r) => [r.id, plain(r.shortDesc)]))),
+  );
+  const rune = (r: BuildChoice["shards"][number]) => ({ ...r, summary: says.get(r.id) ?? SHARDS[r.id] ?? "" });
+  const choice = <T extends BuildChoice>(b: T): T => ({
+    ...b,
+    primary: { ...b.primary, runes: b.primary.runes.map(rune) },
+    secondary: { ...b.secondary, runes: b.secondary.runes.map(rune) },
+    shards: b.shards.map(rune),
+  });
+  return { ...choice(view), alternatives: view.alternatives.map(choice) };
+}
+
+/** The store's items as the app's `items` command describes them, read from Data Dragon the same way. */
+async function loadItems(version: string): Promise<ItemDetail[]> {
+  const file = await fetch(`${DDRAGON}/cdn/${version}/data/en_US/item.json`).then((r) => r.json());
+  const raw = file.data as Record<
+    string,
+    { name: string; plaintext?: string; description: string; gold: { total: number } }
+  >;
+  return Object.entries(raw).map(([id, item]) => {
+    const [, stats = "", rest = item.description] = item.description.match(/<stats>(.*?)<\/stats>(.*)/s) ?? [];
+    const passives: ItemDetail["passives"] = [];
+    for (const line of rest.replaceAll("<li>", "<br>").split("<br>")) {
+      const named = line.trim().match(/^<(passive|active)>(.*?)<\/\1>(.*)$/s);
+      const text = plain(named?.[3] ?? line);
+      const last = passives.at(-1);
+      if (named) passives.push({ name: plain(named[2] ?? ""), active: named[1] === "active", text });
+      else if (text && last) last.text = last.text ? `${last.text} ${text}` : text;
+      else if (text) passives.push({ name: "", active: false, text });
+    }
+    return {
+      id: Number(id),
+      name: item.name,
+      gold: item.gold.total,
+      blurb: plain(item.plaintext ?? ""),
+      stats: stats.split("<br>").map(plain).filter(Boolean),
+      passives,
+    };
+  });
+}
+
 const MAIN_ROLE: Record<string, Role> = {
   Fighter: "TOP",
   Tank: "TOP",
@@ -279,7 +345,7 @@ function snapshot(catalog: Catalog, rank: string): StatsSnapshot {
   return { patch: catalog.patch, rank: rank as StatsSnapshot["rank"], total_matches: 120_000, bans, rows, lengths };
 }
 
-const id = (slug: string, catalog: Catalog) => catalog.champions.find((c) => c.slug === slug)?.id ?? 0;
+const id = (slug: string, catalog: Catalog) => championBySlug(catalog, slug)?.id ?? 0;
 
 const POOL = ["LeeSin", "Ahri", "Viego", "Sylas", "Jinx"];
 /** The skin the preview player wears most on each pool champion, then one they wear now and then. */
@@ -683,10 +749,28 @@ function mainBuild(role: Role): BuildChoice {
       rune(5001, "Health Scaling", "perk-images/StatMods/StatModsHealthPlusIcon.png"),
     ],
     summoner_spells: [
-      { id: 4, name: "Flash", image: "SummonerFlash.png" },
+      {
+        id: 4,
+        name: "Flash",
+        image: "SummonerFlash.png",
+        summary: "Teleports your champion a short distance toward your cursor.",
+        cooldown: "300",
+      },
       role === "JUNGLE"
-        ? { id: 11, name: "Smite", image: "SummonerSmite.png" }
-        : { id: 14, name: "Ignite", image: "SummonerDot.png" },
+        ? {
+            id: 11,
+            name: "Smite",
+            image: "SummonerSmite.png",
+            summary: "Deals true damage to a monster or minion.",
+            cooldown: "15",
+          }
+        : {
+            id: 14,
+            name: "Ignite",
+            image: "SummonerDot.png",
+            summary: "Sets an enemy champion on fire, dealing true damage over 5 seconds and reducing their healing.",
+            cooldown: "180",
+          },
     ],
     skill_order: ["Q", "W", "E", "Q", "Q", "R", "Q", "W", "Q", "W", "R", "W", "W", "E", "E", "R", "E", "E"],
     starting_items: [
@@ -1038,13 +1122,49 @@ const DETAIL_ITEMS = [
   { id: 3157, name: "Zhonya's Hourglass", gold: 3250 },
   { id: 3047, name: "Plated Steelcaps", gold: 1200 },
 ];
-const FLASH = { id: 4, name: "Flash", image: "SummonerFlash.png" };
-const ROLE_SPELL: Record<Role, { id: number; name: string; image: string }> = {
-  TOP: { id: 12, name: "Teleport", image: "SummonerTeleport.png" },
-  JUNGLE: { id: 11, name: "Smite", image: "SummonerSmite.png" },
-  MIDDLE: { id: 14, name: "Ignite", image: "SummonerDot.png" },
-  BOTTOM: { id: 7, name: "Heal", image: "SummonerHeal.png" },
-  UTILITY: { id: 3, name: "Exhaust", image: "SummonerExhaust.png" },
+const FLASH = {
+  id: 4,
+  name: "Flash",
+  image: "SummonerFlash.png",
+  summary: "Teleports your champion a short distance toward your cursor.",
+  cooldown: "300",
+};
+const ROLE_SPELL: Record<Role, SummonerSpell> = {
+  TOP: {
+    id: 12,
+    name: "Teleport",
+    image: "SummonerTeleport.png",
+    summary: "After channeling, teleports your champion to an allied tower, minion or ward.",
+    cooldown: "300",
+  },
+  JUNGLE: {
+    id: 11,
+    name: "Smite",
+    image: "SummonerSmite.png",
+    summary: "Deals true damage to a monster or minion.",
+    cooldown: "15",
+  },
+  MIDDLE: {
+    id: 14,
+    name: "Ignite",
+    image: "SummonerDot.png",
+    summary: "Sets an enemy champion on fire, dealing true damage over 5 seconds and reducing their healing.",
+    cooldown: "180",
+  },
+  BOTTOM: {
+    id: 7,
+    name: "Heal",
+    image: "SummonerHeal.png",
+    summary: "Restores health and grants move speed to you and an allied champion.",
+    cooldown: "240",
+  },
+  UTILITY: {
+    id: 3,
+    name: "Exhaust",
+    image: "SummonerExhaust.png",
+    summary: "Slows an enemy champion and reduces their damage.",
+    cooldown: "240",
+  },
 };
 /** Made-up names for the other nine players of a game. */
 const DETAIL_NAMES = [
@@ -1100,7 +1220,16 @@ function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: num
       wards_killed: Math.round(minutes * (role === "UTILITY" ? 0.25 : 0.1) + noise(seed + 11) * 3),
       items,
       trinket: { id: 3340, name: "Stealth Ward", gold: 0 },
-      summoner_spells: [{ id: 4, name: "Flash", image: "SummonerFlash.png" }, ROLE_SPELL[role]],
+      summoner_spells: [
+        {
+          id: 4,
+          name: "Flash",
+          image: "SummonerFlash.png",
+          summary: "Teleports your champion a short distance toward your cursor.",
+          cooldown: "300",
+        },
+        ROLE_SPELL[role],
+      ],
     };
   };
   const team = (side: number) => ({
@@ -1172,7 +1301,7 @@ function kept(teams: Teams, catalog: Catalog): [ScoreTeam, ScoreTeam] {
       const [one, two] = p.summoner_spells;
       return {
         riot_id: p.riot_id,
-        champion: catalog.champions.find((c) => c.id === p.champion)?.slug ?? "",
+        champion: championById(catalog, p.champion)?.slug ?? "",
         role: p.role,
         level: p.champion_level,
         kills: p.kills,
@@ -1204,7 +1333,7 @@ const patchBefore = (patch: string) => {
 };
 
 function notes(catalog: Catalog, patch: string): PatchNotes {
-  const c = (slug: string) => catalog.champions.find((x) => x.slug === slug);
+  const c = (slug: string) => championBySlug(catalog, slug);
   const entry = (slug: string, changes: PatchNotes["champions"][number]["changes"]) => {
     const ch = c(slug);
     return { id: ch?.id ?? 0, slug, name: ch?.name ?? slug, new: false, changes };
@@ -1346,7 +1475,7 @@ export async function installPreview() {
           return detail;
         }
         case "build":
-          return build(a.role as Role);
+          return described(build(a.role as Role), catalog.version);
         case "benchmark":
           return benchmark(a.role as Role, String(a.rank), catalog.patch);
         case "matchups":
@@ -1372,6 +1501,8 @@ export async function installPreview() {
           return profile(String(a.riotId), catalog, now);
         case "match_detail":
           return matchDetail(String(a.riotId), String(a.matchId), catalog, now);
+        case "items":
+          return loadItems(catalog.version);
         case "patch_notes":
           return notes(catalog, typeof a.patch === "string" ? a.patch : catalog.patch);
         case "lane_levels": {
@@ -1410,11 +1541,13 @@ export async function installPreview() {
                 id: c.id,
                 slug: c.slug,
                 name: c.name,
-                role: MAIN_ROLE[catalog.champions.find((x) => x.id === c.id)?.tags[0] ?? ""] ?? "TOP",
+                role: MAIN_ROLE[championById(catalog, c.id)?.tags[0] ?? ""] ?? "TOP",
                 before: { games: games * 4, rate: before },
                 direction: up ? "up" : "down",
                 predicted,
                 now: i % 3 === 2 ? null : { games, rate: now },
+                // What the games leave to chance, with 0.3 points of the patch's own drift.
+                margin: i % 3 === 2 ? null : Math.hypot(100 * Math.sqrt(0.25 * (1 / (games * 4) + 1 / games)), 0.3),
                 // Early days swing wide, then settle on the patch's win rate.
                 track:
                   i % 3 === 2
@@ -1430,6 +1563,7 @@ export async function installPreview() {
               { patch: patch.from, calls: 14, right: 11 },
               { patch: patchBefore(patch.from), calls: 9, right: 6 },
             ],
+            miss: 0.6,
           };
         }
         case "champ_select":

@@ -126,7 +126,7 @@ describe("DraftHelp", () => {
   test("explains itself when the client has not said which champions the player plays", async () => {
     serve([]);
     help();
-    expect(await screen.findByText("No champions of yours to pick from yet.")).toBeTruthy();
+    expect(await screen.findByText("No champions of yours yet")).toBeTruthy();
   });
 
   test("suggests bans for the player's lane while they ban, leaving out champions too rare to meet", async () => {

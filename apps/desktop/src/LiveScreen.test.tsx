@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Rarity } from "./badges";
@@ -36,14 +36,26 @@ describe("LiveThirds", () => {
 });
 
 describe("LivePace", () => {
-  test("puts CS and gold now against the expected, with a gap only outside the middle half, over both lines", () => {
+  test("puts CS and gold now against the expected, with a gap only outside the middle half, over both lines", async () => {
     render(() => <LivePace pace={liveView().pace} />);
     const [cs, gold] = screen.getAllByRole("figure");
     expect(cs?.querySelector("figcaption")?.textContent).toBe("CS7211Expected 61");
     expect(within(cs as HTMLElement).getByRole("img", { name: "ahead" })).toBeTruthy();
     expect(gold?.querySelector("figcaption")?.textContent).toBe("Gold4,630−170Expected 4,800");
     expect(cs?.querySelectorAll("polyline")).toHaveLength(2);
-    expect(cs?.querySelector(".you")?.getAttribute("points")).toBe("29.5,64.0 59.0,57.0 300.0,0.0");
+    expect(cs?.querySelector(".you")?.getAttribute("points")).toBe("29.5,64 59,57 300,0");
+    // The pointer reads the minute under it: the player's number, and the expected where there is one.
+    const chart = cs?.querySelector("svg.line-chart") as SVGSVGElement;
+    chart.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect;
+    fireEvent.pointerEnter(chart, { clientX: 30 });
+    await new Promise((shown) => setTimeout(shown, 200));
+    flush();
+    const first = screen.getByRole("tooltip").textContent ?? "";
+    expect(first).toMatch(/^1:00 · \d+( · expected \d+)?$/);
+    fireEvent.pointerMove(chart, { clientX: 299 });
+    flush();
+    expect(screen.getByRole("tooltip").textContent).toMatch(/^10:10 · 72/);
+    fireEvent.pointerLeave(chart);
   });
 
   test("holds the line and the expected until there is something to draw and compare", () => {

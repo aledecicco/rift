@@ -57,9 +57,36 @@ describe("GroupsPage", () => {
     expect(getByRole("button", { name: "Rename" })).toBeTruthy();
   });
 
+  it("stands in plainly for a member without a name or a role and a champion it does not know", async () => {
+    const bare = found(null);
+    const group = bare.groups[0];
+    if (!group) throw new Error("no group");
+    group.members = [
+      { name: "", me: false, role: null, champions: [{ champion: 9999, games: 4, wins: 1 }] },
+      { name: "Mako", me: false, role: "TOP", champions: [] },
+    ];
+    group.lineups = [{ picks: [9999, 62], games: 3, wins: 1 }];
+    group.streak = 0;
+    mockIPC(() => bare);
+    const { findAllByRole, container } = render(() => <GroupsPage catalog={catalog} />);
+    const rows = (await findAllByRole("row")).map((r) => [...r.children].map((cell) => cell.textContent?.trim()));
+    expect(rows.slice(1)).toEqual([
+      ["A player", "", "#9999 1–3"],
+      ["Mako", "Top", ""],
+    ]);
+    expect(container.textContent).toContain("#9999, Wukong 1–2");
+  });
+
+  it("shows no groups when the match history cannot be read", async () => {
+    mockIPC(() => Promise.reject(new Error("client closed")));
+    const { findByText, container } = render(() => <GroupsPage catalog={catalog} />);
+    expect(await findByText("No groups yet")).toBeTruthy();
+    expect(container.textContent).not.toContain("client closed");
+  });
+
   it("says when there are no groups", async () => {
     mockIPC(() => ({ groups: [], alone: { games: 0, wins: 0 } }));
     const { findByText } = render(() => <GroupsPage catalog={catalog} />);
-    expect(await findByText("No groups yet.")).toBeTruthy();
+    expect(await findByText("No groups yet")).toBeTruthy();
   });
 });

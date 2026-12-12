@@ -3,13 +3,14 @@ import { effectLines, mostForGold } from "./against";
 import { championArt, itemIcon } from "./api";
 import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
+import { clock, whole } from "./format";
+import { ItemIcon } from "./GameIcons";
 import { Icon, type IconName } from "./icons";
-import { type Against, against, type Entry, lines, OBJECTIVE_ICON, timeline } from "./liveMoments";
-import { clock } from "./PacePanel";
+import { LineChart } from "./LineChart";
+import { type Against, against, type Entry, OBJECTIVE_ICON, timeline } from "./liveMoments";
 import { causes } from "./review";
+import { itemTip } from "./Tooltip";
 import type { LiveTrack, LiveView } from "./types";
-
-const whole = (n: number) => n.toLocaleString("en-US");
 
 /**
  * The player's numbers now, as lower thirds on the in-game stage: the respawn countdown first while
@@ -73,7 +74,12 @@ const CHART = { width: 300, height: 72 };
 /** One number over the game so far: yours now against the usual now, then both as lines from the first minute. */
 function PaceTrack(props: { label: string; track: LiveTrack }) {
   const now = (): Against | null => against(props.track);
-  const drawn = () => lines(props.track, CHART.width, CHART.height);
+  const says = (i: number) => {
+    const you = props.track.you[i];
+    if (!you) return "";
+    const usual = props.track.usual.find((p) => p.at === you.at);
+    return `${clock(you.at)} · ${whole(you.value)}${usual ? ` · expected ${whole(usual.value)}` : ""}`;
+  };
   return (
     <figure class="pace-track">
       <figcaption class="pace-now">
@@ -87,15 +93,19 @@ function PaceTrack(props: { label: string; track: LiveTrack }) {
         <Show when={now()?.usual}>{(usual) => <span class="dim expected">Expected {whole(usual())}</span>}</Show>
       </figcaption>
       <Show when={props.track.you.length > 1}>
-        <svg
+        <LineChart
           class="pace-lines"
-          viewBox={`0 0 ${CHART.width} ${CHART.height}`}
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <polyline class="usual" points={drawn().usual} />
-          <polyline class="you" points={drawn().you} />
-        </svg>
+          width={CHART.width}
+          height={CHART.height}
+          stretch
+          xFromZero
+          yFromZero
+          lines={[
+            { class: "you", points: props.track.you.map((p) => [p.at, p.value] as const) },
+            { class: "usual", points: props.track.usual.map((p) => [p.at, p.value] as const) },
+          ]}
+          says={says}
+        />
       </Show>
     </figure>
   );
@@ -173,9 +183,9 @@ export function LiveItems(props: { view: LiveView; version: string }) {
         <ol class="live-path" aria-label="Build path">
           <For each={props.view.path} keyed={(s) => s.item.id}>
             {(step, i) => (
-              <li class={state(step())}>
+              <li class={state(step())} ref={itemTip(() => step().item)}>
                 <span class="step">{i() + 1}</span>
-                <img src={itemIcon(props.version, step().item.id)} alt="" width="40" height="40" />
+                <ItemIcon item={step().item} version={props.version} size={40} decorative tip={false} />
                 <span class="name">{step().item.name}</span>
                 <span class="when">{step().at === null ? (step().owned ? "Held" : "–") : clock(step().at ?? 0)}</span>
               </li>
@@ -193,8 +203,8 @@ export function LiveItems(props: { view: LiveView; version: string }) {
               <ul class="live-parts" aria-label="Its parts">
                 <For each={priced().parts}>
                   {(part) => (
-                    <li class={{ affordable: part.affordable, held: part.price === null }} title={part.item.name}>
-                      <img src={itemIcon(props.version, part.item.id)} alt={part.item.name} width="28" height="28" />
+                    <li class={{ affordable: part.affordable, held: part.price === null }} ref={itemTip(part.item)}>
+                      <ItemIcon item={part.item} version={props.version} size={28} tip={false} />
                       {part.price === null ? "Held" : whole(part.price)}
                     </li>
                   )}
@@ -270,8 +280,8 @@ export function LiveAgainst(props: { view: LiveView; version: string }) {
           <ul class="against-options">
             <For each={against().options} keyed={(o) => o.item.id}>
               {(option) => (
-                <li>
-                  <img src={itemIcon(props.version, option().item.id)} alt="" width="40" height="40" />
+                <li ref={itemTip(() => option().item)}>
+                  <ItemIcon item={option().item} version={props.version} size={40} decorative tip={false} />
                   <span class="name">{option().item.name}</span>
                   <span class="dim">{whole(option().item.gold)} gold</span>
                   <For each={mostForGold(against().options).get(option().item.id) ?? []}>
