@@ -51,6 +51,12 @@ const PATHS = {
       <rect x="5" y="14.5" width="5" height="5" />
     </>
   ),
+  user: () => (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+    </>
+  ),
   alert: () => <path d="M12 3 2 20h20zM12 10v4M12 17v1" />,
   tower: () => <path d="M6 21h12M8 21V10h8v11M6 10h12V4h-3v2h-2V4h-2v2H9V4H6z" />,
   inhibitor: () => <path d="m12 3 6 9-6 9-6-9zM9 12h6" />,

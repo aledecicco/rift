@@ -8,6 +8,7 @@ import { championBySlug } from "./catalog";
 import { openConstruction } from "./construction";
 import { ahriBuild, caps, capsGame, liveView, loadingScreen, midDraft } from "./testing/fixtures";
 import { game } from "./testing/games";
+import { tipOf } from "./testing/tips";
 import type {
   Catalog,
   ChampSelect,
@@ -161,6 +162,8 @@ const art = (region: string) =>
     img.getAttribute("src")?.split("/").slice(-2).join("/"),
   );
 const tab = (name: string | RegExp) => sections().getByRole("button", { name });
+/** The way to the player's own profile, at the right of the bar. */
+const profileTab = () => screen.getByRole("button", { name: "Profile" });
 
 const championOrder = () =>
   screen
@@ -274,7 +277,7 @@ describe("App", () => {
     await within(recent).findByText("Wukong");
     expect(names(recent.querySelector(".game-rows") as HTMLElement)).toEqual(["Ahri", "Wukong"]);
 
-    await user.click(tab("Profile"));
+    await user.click(profileTab());
     const list = await screen.findByRole("list", { name: "Match history" });
     expect(names(list)).toEqual(["Ahri", "Wukong"]);
     expect(within(list).getByText("5 / 2 / 9"), "the recorded game's score from the client's record").toBeTruthy();
@@ -357,7 +360,7 @@ describe("App", () => {
     await user.click(tab("Home"));
     const recent = within(await screen.findByRole("region", { name: "Recent games" }));
     await user.click(recent.getByRole("button", { name: /Ahri/ }));
-    expect(tab("Profile").getAttribute("aria-current")).toBe("page");
+    expect(profileTab().getAttribute("aria-current")).toBe("page");
   });
 
   test("shows the player's profile as the client knows them when it cannot be looked up, and none without a player", async () => {
@@ -378,6 +381,28 @@ describe("App", () => {
     render(() => <App now={() => NOW} />);
     await user.click(await screen.findByRole("button", { name: "Profile" }));
     expect(await screen.findByText("No profile yet")).toBeTruthy();
+  });
+
+  test("opens the player's own profile from their icon at the right of the bar, a figure in its place without one", async () => {
+    serve();
+    const user = userEvent.setup();
+    const { unmount } = render(() => <App now={() => NOW} />);
+    const face = () => profileTab().querySelector("img");
+    await expect.poll(() => face()?.getAttribute("src")).toMatch(/\/16\.23\.1\/img\/profileicon\/7\.png$/);
+    expect(face()?.getAttribute("alt"), "the button is named Profile").toBe("");
+    expect(sections().queryByRole("button", { name: "Profile" }), "not one of the sections").toBeNull();
+    expect(await tipOf(profileTab())).toBe("Profile");
+    expect(profileTab().getAttribute("aria-current")).toBeNull();
+    await user.click(profileTab());
+    expect(await screen.findByText("Level 412")).toBeTruthy();
+    expect(profileTab().getAttribute("aria-current")).toBe("page");
+    unmount();
+
+    serve({ me: null });
+    render(() => <App now={() => NOW} />);
+    await screen.findByText("Open the League client to queue.");
+    expect(face()).toBeNull();
+    expect(profileTab().querySelector("svg")).toBeTruthy();
   });
 
   test("asks for the client when it cannot tell who is playing", async () => {
@@ -476,7 +501,7 @@ describe("App", () => {
     expect(championOrder()).toEqual(["Wukong"]);
 
     await user.click(screen.getByRole("button", { name: "All roles" }));
-    await user.click(tab("Profile"));
+    await user.click(profileTab());
     await openChampions(user);
     expect(pressed()).toEqual(["All roles"]);
     expect(championOrder()).toEqual(["Ahri", "Wukong"]);
@@ -515,6 +540,8 @@ describe("App", () => {
     serve({ failCatalog: true });
     render(() => <App />);
     expect(await screen.findByText("Could not load data.")).toBeTruthy();
+    expect(profileTab().querySelector("img"), "the profile button stays, without the icon").toBeNull();
+    expect(profileTab().querySelector("svg")).toBeTruthy();
   });
 
   test("always shows the Riot legal notice", () => {
