@@ -596,7 +596,7 @@ Power spikes, empty until one comes, then two rows a spike for 20 seconds:
 - SPIKE in Rose, then the lane opponent's name: SPIKE DIANA.
 - What it is, labelled: FINISHED, the item's 20px icon and its name (NASHOR'S TOOTH) for a legendary item; REACHED LEVEL 6 with a Dim ULTIMATE (ULTIMATE UP at 11 and 16) when their ultimate comes or grows. Only what the Tab scoreboard shows.
 - LEVEL 5, a Rose down arrow and 1, KINDRED 6: the player's level against the lane opponent's on the Tab scoreboard, all game, a blue up arrow when ahead and EVEN when level; the name gives way before the level does.
-- LANE CS 21, a Rose down arrow and 39, KINDRED 60: the player's CS against the lane opponent's. The game tells CS in tens and Crit counts on between them, so a gap under ten is signed and uncoloured.
+- LANE CS 21, a Rose down arrow and 39, KINDRED 60: the player's CS against the lane opponent's. The game tells CS in tens and Crit counts on between them, so a gap under ten is signed and uncoloured. For a jungler the row has no gap and the opponent's number ends in a plus, KINDRED 30+: the least they have.
 
 
 
