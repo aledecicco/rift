@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { DraftHelp } from "./DraftHelp";
+import { BanHelp, DraftHelp } from "./DraftHelp";
 import { catalog, midDraft } from "./testing/fixtures";
 import { game } from "./testing/games";
 import type { ChampionId, GameRecord, Matchups, StatsSnapshot } from "./types";
@@ -141,7 +141,7 @@ describe("DraftHelp", () => {
       enemy_bans: [],
     };
     const onOpen = vi.fn();
-    render(() => <DraftHelp select={select} catalog={catalog} snapshot={snapshot} rank="ALL" onOpen={onOpen} />);
+    render(() => <BanHelp select={select} catalog={catalog} snapshot={snapshot} onOpen={onOpen} />);
     const bans = await screen.findByRole("list", { name: "Bans to consider" });
     expect(
       within(bans)
@@ -185,7 +185,12 @@ describe("DraftHelp", () => {
       ally_bans: [],
       enemy_bans: [],
     };
-    render(() => <DraftHelp select={select} catalog={catalog} snapshot={thin} rank="ALL" onOpen={() => {}} />);
+    render(() => (
+      <>
+        <BanHelp select={select} catalog={catalog} snapshot={thin} onOpen={() => {}} />
+        <DraftHelp select={select} catalog={catalog} snapshot={thin} rank="ALL" onOpen={() => {}} />
+      </>
+    ));
     const picks = await screen.findByRole("region", { name: "Picks for you" });
     expect((await within(picks).findAllByRole("listitem")).map((i) => i.textContent)).toEqual([
       "WukongNo win rate yet this patch",

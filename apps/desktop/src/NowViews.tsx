@@ -5,7 +5,7 @@ import type { Rarity } from "./badges";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { championById, championName } from "./catalog";
 import { underConstruction } from "./construction";
-import { DraftHelp } from "./DraftHelp";
+import { BanHelp, DraftHelp } from "./DraftHelp";
 import { DuelButton } from "./DuelButton";
 import { followSelection, type Selection } from "./draft";
 import { GameClock } from "./Forecast";
@@ -136,6 +136,7 @@ export function DraftNow(props: {
     <article class="now draft-now">
       <ChampSelectPanel select={props.select} catalog={props.catalog} onOpen={props.onOpen} />
       <div class="draft-center">
+        <BanHelp select={props.select} catalog={props.catalog} snapshot={props.snapshot} onOpen={props.onOpen} />
         <Show when={banned()}>
           {(c) => (
             <section class="my-pick struck" aria-label="Your pick was banned">

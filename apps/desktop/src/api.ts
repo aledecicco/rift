@@ -23,7 +23,6 @@ import type {
   Groups,
   ItemDetail,
   LaneLevel,
-  LevelSix,
   LivePlayer,
   LiveView,
   MatchDetailView,
@@ -76,7 +75,6 @@ export const fetchItems = () => invoke<ItemDetail[]>("items");
 
 export const fetchPatchNotes = (patch?: string) => invoke<PatchNotes>("patch_notes", { patch: patch ?? null });
 /** What each champion gains the level its ultimate comes; champions that cannot be worked out are left out. */
-export const fetchLevelSix = (champions: ChampionId[]) => invoke<LevelSix[]>("level_six", { champions });
 /** What the app last saw of the player's duels; null when signed out or without the Crit server. */
 export const fetchDuelView = () => invoke<DuelView | null>("duel_view");
 /** Each look the app takes at the player's duels, every few seconds. */
