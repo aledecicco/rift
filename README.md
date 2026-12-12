@@ -1,4 +1,7 @@
-<!-- logo -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/crit-horizontal-on-dark.svg" />
+  <img src="docs/brand/crit-horizontal.svg" alt="Crit" height="64" />
+</picture>
 
 # Crit
 
