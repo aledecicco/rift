@@ -360,6 +360,26 @@ describe("App", () => {
     expect(tab("Profile").getAttribute("aria-current")).toBe("page");
   });
 
+  test("shows the player's profile as the client knows them when it cannot be looked up, and none without a player", async () => {
+    serve({
+      games: [game({ ended_at: NOW - 3_600_000 })],
+      profile: () => {
+        throw new Error("the stats server did not answer");
+      },
+    });
+    const user = userEvent.setup();
+    const { unmount } = render(() => <App now={() => NOW} />);
+    await user.click(await screen.findByRole("button", { name: "Profile" }));
+    expect(await screen.findByRole("heading", { name: /Fennec/ })).toBeTruthy();
+    expect(within(await screen.findByRole("list", { name: "Match history" })).getByText("Ahri")).toBeTruthy();
+    unmount();
+
+    serve({ me: null });
+    render(() => <App now={() => NOW} />);
+    await user.click(await screen.findByRole("button", { name: "Profile" }));
+    expect(await screen.findByText("No profile yet")).toBeTruthy();
+  });
+
   test("asks for the client when it cannot tell who is playing", async () => {
     serve({ me: null });
     render(() => <App now={() => NOW} />);

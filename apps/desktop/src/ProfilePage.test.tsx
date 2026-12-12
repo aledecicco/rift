@@ -53,6 +53,7 @@ const page = (
     onOpenPlayer: (riotId: string) => void;
     onOpenChampion: (slug: string) => void;
     own: Parameters<typeof ProfilePage>[0]["own"];
+    standIn: Parameters<typeof ProfilePage>[0]["standIn"];
   }> = {},
 ) =>
   render(() => (
@@ -70,6 +71,7 @@ const page = (
         onOpenChampion: more.onOpenChampion,
       }}
       own={more.own}
+      standIn={more.standIn}
     />
   ));
 
@@ -148,6 +150,13 @@ describe("ProfilePage", () => {
     page();
     expect(await screen.findByText("Unranked this season")).toBeTruthy();
     expect(screen.getByText("No recent games")).toBeTruthy();
+  });
+
+  test("shows the player as the client knows them when the lookup fails on their own profile", async () => {
+    serve("the stats server did not answer");
+    page({ standIn: { ...caps(), matches: [] } });
+    expect(await screen.findByRole("heading", { name: /Caps/ })).toBeTruthy();
+    expect(screen.queryByText("Could not load this player.")).toBeNull();
   });
 
   test("shows the server's reason when the lookup fails", async () => {

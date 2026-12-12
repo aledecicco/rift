@@ -104,7 +104,13 @@ function GroupCard(props: {
         >
           <form onSubmit={submit}>
             <input
-              ref={(el) => queueMicrotask(() => el.select())}
+              ref={(el) =>
+                // Once it is on the page, it takes the keyboard with its name selected.
+                requestAnimationFrame(() => {
+                  el.focus();
+                  el.select();
+                })
+              }
               name="name"
               type="text"
               aria-label="Group name"
