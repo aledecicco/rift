@@ -6,7 +6,7 @@ set -euo pipefail
 
 app_id="${RIFT_BOT_APP_ID:-6061919}"
 key="${RIFT_BOT_KEY:-$HOME/.config/lol-rift-bot/app.pem}"
-repo="${RIFT_BOT_REPO:-aledecicco/rift}"
+repo="${RIFT_BOT_REPO:-aledecicco/crit}"
 api="${GITHUB_API_URL:-https://api.github.com}"
 
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }

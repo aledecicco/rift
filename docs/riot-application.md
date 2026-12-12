@@ -12,9 +12,9 @@ Riot asks two things of an application: is the use case approved, and does the d
 | What it is | A free, open-source League of Legends companion app for Windows |
 | Key requested | Production, Standard APIs. No Tournaments API. Riot Sign On later (section 4) |
 | Price | Free. No ads, no paid tier, no in-app purchases |
-| Website | https://aledecicco.github.io/rift/ |
-| Source | [github.com/aledecicco/rift](https://github.com/aledecicco/rift), AGPL-3.0 |
-| Download | [github.com/aledecicco/rift/releases](https://github.com/aledecicco/rift/releases) |
+| Website | https://aledecicco.github.io/crit/ |
+| Source | [github.com/aledecicco/crit](https://github.com/aledecicco/crit), AGPL-3.0 |
+| Download | [github.com/aledecicco/crit/releases](https://github.com/aledecicco/crit/releases) |
 | Region at launch | [one region, such as EUW1] |
 | Contact | [your email] |
 
@@ -141,7 +141,7 @@ Duels, which are not in this application, would add `/lol-lobby/v2/lobby/invitat
 - **Never:** MMR or Elo estimates, lookups of players the game hides, custom-game data, or data sold or passed to a third party.
 - The Riot API key stays on the server. `scripts/check-policy.sh` runs in CI and fails any desktop build that contains a Riot API host or key.
 - Until a production key is granted, the server runs only on the developer's own PC, on a development key that is typed in at each start and never saved. Public releases do not include the server, and show clearly labelled mock stats in its place.
-- Privacy policy: https://aledecicco.github.io/rift/privacy.html.
+- Privacy policy: https://aledecicco.github.io/crit/privacy.html.
 
 ## 8. Policy points
 
@@ -161,7 +161,7 @@ Duels, which are not in this application, would add `/lol-lobby/v2/lobby/invitat
 
 ## 9. Working prototype
 
-- **Install:** the latest installer from [Releases](https://github.com/aledecicco/rift/releases). [It is not code-signed yet, so Windows SmartScreen asks before it runs; signing through SignPath Foundation is in progress.]
+- **Install:** the latest installer from [Releases](https://github.com/aledecicco/crit/releases). [It is not code-signed yet, so Windows SmartScreen asks before it runs; signing through SignPath Foundation is in progress.]
 - **What a reviewer sees:** every feature of section 5 that reads the League client or the game works as described. Stats, builds and profiles show made-up numbers under a "Mock stats" label, because the server is not hosted until there is a key to host it with.
 - **With real numbers:** [a hosted test server's address, once there is one], or the README's "Run Crit with your development key", which runs the server on the reviewer's own PC.
 - **Tests:** unit and component tests at 90% line coverage and end-to-end tests against a Windows build run on every pull request.

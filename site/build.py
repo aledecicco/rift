@@ -18,8 +18,8 @@ PAGES = {"privacy.html": "PRIVACY.md", "terms.html": "TERMS.md"}
 LINKS = {
     "PRIVACY.md": "privacy.html",
     "TERMS.md": "terms.html",
-    "SECURITY.md": "https://github.com/aledecicco/rift/blob/main/SECURITY.md",
-    "LICENSE": "https://github.com/aledecicco/rift/blob/main/LICENSE",
+    "SECURITY.md": "https://github.com/aledecicco/crit/blob/main/SECURITY.md",
+    "LICENSE": "https://github.com/aledecicco/crit/blob/main/LICENSE",
 }
 NOTICE = (
     "Crit isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially "
@@ -91,7 +91,7 @@ def page(title: str, content: str) -> str:
       <nav aria-label="Site">
         <a href="privacy.html">Privacy</a>
         <a href="terms.html">Terms</a>
-        <a href="https://github.com/aledecicco/rift">Source</a>
+        <a href="https://github.com/aledecicco/crit">Source</a>
       </nav>
     </header>
     <main class="doc wrap">
