@@ -1744,7 +1744,7 @@ export async function installPreview() {
           level,
           vision: { score: 9, usual: { typical: { low: 8, mid: 11.4, high: 14 }, standing: "even" } },
           // The enemy jungler a level up; Kraken Slayer just finished and their ultimate just come.
-          opponent: { champion: "Kindred", level: level + (dead ? 2 : 1), cs: 60 },
+          opponent: { champion: "Kindred", level: level + (dead ? 2 : 1), cs: 60, cs_at_least: true },
           spikes: [
             { kind: "item", champion: "Kindred", item: { id: 6672, name: "Kraken Slayer", gold: 3000 } },
             { kind: "ultimate", champion: "Kindred", level: 6 },

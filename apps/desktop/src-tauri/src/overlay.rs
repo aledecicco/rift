@@ -202,6 +202,10 @@ pub struct Opponent {
     pub level: u8,
     /// Their minions and monsters. The game counts them in tens; `CsCount` counts on between.
     pub cs: u32,
+    /// The game tells only part of their CS, so `cs` is the least they have. It leaves out the
+    /// camps an enemy jungler clears out of the player's team's sight: it told 30 for a Kha'Zix
+    /// the Tab scoreboard showed at 106.
+    pub cs_at_least: bool,
 }
 
 /// Something the Tab scoreboard just showed that makes the lane opponent stronger.
@@ -245,7 +249,8 @@ fn legendary(item: &Item) -> bool {
 /// The lane opponent, as the Tab scoreboard shows them.
 fn opponent(game: &LiveGame, name: impl Fn(&str) -> String) -> Option<Opponent> {
     let line = game.lane_opponent()?;
-    Some(Opponent { champion: name(&line.champion), level: line.level, cs: line.cs })
+    let cs_at_least = game.position == Some(Role::Jungle);
+    Some(Opponent { champion: name(&line.champion), level: line.level, cs: line.cs, cs_at_least })
 }
 
 /// The lane opponent's power spikes of the last `FINISHED_FOR` seconds: the latest item of `got`
@@ -787,6 +792,7 @@ mod tests {
         };
         let (quiet, spikes) = seen(vec![], None).await;
         assert_eq!((quiet.champion.as_str(), quiet.level, spikes), ("Jarvan IV", 8, vec![]));
+        assert!(quiet.cs_at_least, "the game tells only part of an enemy jungler's CS");
         // Profane Hydra, then a Long Sword: the latest legendary is named, then the ultimate.
         let (_, spikes) = seen(vec![1036, 6698], Some(6)).await;
         assert!(
