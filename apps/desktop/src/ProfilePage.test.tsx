@@ -371,6 +371,8 @@ describe("ProfilePage", () => {
   test("keeps Riot's order without tints when the player is not found in the game", async () => {
     const game = capsGame();
     for (const team of game.teams) for (const p of team.players) p.owner = false;
+    const bot = game.teams[1].players[0] as (typeof game.teams)[1]["players"][number];
+    Object.assign(bot, { riot_id: null, champion: 0, wards_killed: null });
     serve(caps(), game);
     page();
 
@@ -378,6 +380,19 @@ describe("ProfilePage", () => {
 
     expect((await teams()).map((t) => t.className)).toEqual(["lineup", "lineup"]);
     expect(within((await teams())[0] as HTMLElement).getByText("Someone")).toBeTruthy();
+
+    // The charts follow: no team colours, and a bot on a champion this patch lacks still has its bars.
+    fireEvent.click(screen.getByRole("tab", { name: "Charts" }));
+    flush();
+    const charts = screen.getByRole("tabpanel");
+    expect([...charts.querySelectorAll(".lineup-key > span, ol")].map((el) => el.className).join("")).toBe("");
+    const cleared = within(charts).getByRole("heading", { name: "Wards destroyed" }).parentElement as HTMLElement;
+    const line = [...cleared.querySelectorAll("li")].find((li) => li.textContent === "") as HTMLElement;
+    expect([!!line.querySelector(".slot"), (line.querySelector(".track > span") as HTMLElement).style.width]).toEqual([
+      true,
+      "0%",
+    ]);
+    expect(await tipOf(line)).toBe("Bot");
   });
 
   test("says when there is no record of the game", async () => {
