@@ -17,7 +17,7 @@ Responsibilities:
 - Every change has to fit Riot's [developer policies](https://developer.riotgames.com/policies/general): nothing that reads game memory, identifies players the game hides, estimates MMR, shows what a player could not see in game, or acts in the League client without a click.
 - Never commit a Riot API key, a recording of a real game, or another player's name.
 - Create issues for any major changes and enhancements that you wish to make. Discuss things transparently and get community feedback.
-- A change to behaviour or to the interface updates [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) in the same pull request.
+- A change to behaviour or to the interface updates [PRODUCT.md](PRODUCT.md) and the design system in the same pull request: [DESIGN.md](DESIGN.md) holds its tokens and a map, and [.impeccable/design-full.md](.impeccable/design-full.md) the full text.
 - Be welcoming to newcomers and encourage diverse new contributors from all backgrounds. See the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Your First Contribution
