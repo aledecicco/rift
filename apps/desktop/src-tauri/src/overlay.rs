@@ -76,7 +76,7 @@ pub struct Overlay {
     pub role: Role,
     /// Whole seconds since the game started, for the countdowns to `respawns`.
     pub time: u32,
-    /// The player's minions and monsters, for the lane opponent's.
+    /// The player's minions and monsters. The game counts them in tens; `CsCount` counts on between.
     pub cs: u32,
     pub cs_per_minute: f64,
     pub next_skill: Option<NextSkill>,
@@ -119,6 +119,45 @@ pub struct Seen {
     pub opponent_ultimate: Option<u8>,
     /// The player's own vision score by this moment in their games in the role, once enough say.
     pub usual_vision: Option<Spread>,
+    /// The player's CS and the lane opponent's, counted on between the game's tens.
+    pub cs: Option<u32>,
+    pub opponent_cs: Option<u32>,
+}
+
+/// The most a player's CS is counted on past the ten the game last showed.
+const PAST_A_TEN: u32 = 9;
+
+/// A player's CS between the tens the game counts it in: the ten it last showed, and on from
+/// there at the pace the ten before took. It never passes the next ten before the game shows it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CsCount {
+    shown: u32,
+    /// When the game first showed `shown`; `None` when it already stood there as the count began.
+    since: Option<f64>,
+    /// CS a second over the latest ten.
+    pace: Option<f64>,
+    started: bool,
+}
+
+impl CsCount {
+    pub fn update(&mut self, shown: u32, at: f64) {
+        if !self.started {
+            // A count that begins at nothing knows when that was: the game's start.
+            *self = Self { shown, since: (shown == 0).then_some(0.0), pace: None, started: true };
+        } else if shown > self.shown {
+            self.pace =
+                self.since.filter(|&since| at > since).map(|since| f64::from(shown - self.shown) / (at - since));
+            (self.shown, self.since) = (shown, Some(at));
+        }
+    }
+
+    #[must_use]
+    pub fn at(&self, at: f64) -> u32 {
+        let (Some(since), Some(pace)) = (self.since, self.pace) else { return self.shown };
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "clamped to nine")]
+        let past = (pace * (at - since)).clamp(0.0, f64::from(PAST_A_TEN)) as u32;
+        self.shown + past
+    }
 }
 
 impl Overlay {
@@ -126,11 +165,15 @@ impl Overlay {
     /// its Data Dragon id.
     #[must_use]
     pub fn seen(self, game: &LiveGame, seen: Seen, store: &BTreeMap<u32, Item>, name: impl Fn(&str) -> String) -> Self {
+        let cs = seen.cs.unwrap_or(self.cs);
         Self {
+            cs,
+            cs_per_minute: if game.game_time < 60.0 { 0.0 } else { f64::from(cs) / (game.game_time / 60.0) },
+            pace: self.pace.map(|pace| Pace { cs, standing: Standing::of(f64::from(cs), pace.typical), ..pace }),
             clear: seen.clear,
             respawns: seen.respawns,
             vision: Some(vision(game, seen.usual_vision)),
-            opponent: opponent(game, &name),
+            opponent: opponent(game, &name).map(|o| Opponent { cs: seen.opponent_cs.unwrap_or(o.cs), ..o }),
             spikes: spikes(game, &seen.opponent_got, seen.opponent_ultimate, store, &name),
             dead: dead(game, &seen.deaths, &name),
             ..self
@@ -157,7 +200,7 @@ pub struct Opponent {
     /// Their champion's name.
     pub champion: String,
     pub level: u8,
-    /// Their minions and monsters, which the game counts in tens.
+    /// Their minions and monsters. The game counts them in tens; `CsCount` counts on between.
     pub cs: u32,
 }
 
@@ -702,6 +745,37 @@ mod tests {
 
         let alive = LiveGame { respawn: None, ..live("dead") };
         assert_eq!(super::dead(&alive, &[], name), None);
+    }
+
+    #[test]
+    fn cs_counts_on_between_the_games_tens_at_the_pace_of_the_last_ten() {
+        let mut count = CsCount::default();
+        count.update(0, 5.0);
+        assert_eq!(count.at(80.0), 0, "no ten yet, no pace");
+        // The first ten at 1:40: ten CS in a hundred seconds.
+        count.update(10, 100.0);
+        assert_eq!((count.at(100.0), count.at(130.0), count.at(175.0)), (10, 13, 17));
+        assert_eq!(count.at(400.0), 19, "never past the next ten before the game shows it");
+        // The next ten came faster: ten in fifty seconds.
+        count.update(20, 150.0);
+        assert_eq!(count.at(170.0), 24);
+
+        // Crit opened mid-game: the ten already stood, so its pace is unknown until one more passes.
+        let mut late = CsCount::default();
+        late.update(80, 600.0);
+        late.update(90, 630.0);
+        assert_eq!(late.at(645.0), 90);
+        late.update(100, 690.0);
+        assert_eq!(late.at(720.0), 105);
+    }
+
+    #[tokio::test]
+    async fn the_overlay_takes_the_counted_cs_for_the_player_and_the_lane_opponent() {
+        let shown = recorded_death(|_| Seen::default()).await;
+        let overlay = recorded_death(|_| Seen { cs: Some(86), opponent_cs: Some(33), ..Seen::default() }).await;
+        assert_eq!((shown.cs, shown.opponent.unwrap().cs), (80, 30), "the game's tens, without a count");
+        assert_eq!((overlay.cs, overlay.opponent.unwrap().cs), (86, 33));
+        assert!(overlay.cs_per_minute > shown.cs_per_minute);
     }
 
     #[tokio::test]

@@ -200,7 +200,7 @@ function Lane(props: { o: OverlayData }) {
                 <span>{rival().champion}</span> {rival().level}
               </span>
             </Line>
-            {/* The game counts the opponent's CS in tens: a gap under ten says neither is ahead. */}
+            {/* The game counts CS in tens and Crit counts on between them: a gap under ten says neither is ahead. */}
             <Line class="rival-cs" label="Lane CS">
               <b>{props.o.cs}</b> <Gap by={cs()} side={Math.abs(cs()) < 10 ? "even" : sideOf(cs())} />{" "}
               <span class="dim">
