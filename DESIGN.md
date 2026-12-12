@@ -536,22 +536,30 @@ The Now tab in game, read on a second monitor beside the game and sent once a ga
 - **Deaths:** DEATHS with the count in Dim, then each death newest first on Raise as the after-game review reads it: the time, KILLED BY or EXECUTED, and its causes as a Dim list in Segoe.
 
 ### Overlay
-Four compact score bugs over the game, each a window of its own that the player drags where they look for it: YOUR NUMBERS, LANE AND JUNGLE, BUILD, and DEATH RECAP. None shows over the loading screen, nor does the skill glow: they come with the game's first second. Each is an 86% Ground panel under a 3px red top rule, 220px wide, built from one line shape. Until the player moves them they stand as one column at the top right, 8px apart, in that order; a widget never moved opens under the one above it. Each line is a 12px Saira caps label in Dim at a fixed 72px, a 15px Saira caps hero (22px for CS/MIN and RESPAWN), then at most a gap and a 12px Saira caps detail in Dim. No line outgrows the panel: its trailing detail, or a long name, gives way with an ellipsis. A gap to a mark is an arrow and a number: Ally Blue Ink with an up arrow when ahead, Rose with a down arrow when behind, signed and uncoloured when even, "Even" when level. A widget with no line to show is not there at all; while Tab is held its name alone stands in, in the label's style, so it can still be placed.
+Six compact score bugs over the game, each a window of its own that the player drags where they look for it: YOUR NUMBERS, LANE, JUNGLE, BUILD, DEATH RECAP and POWER SPIKES. Each is predictable: it always shows the same kind of thing in the same rows, and a row with nothing to say holds its place with a Dim dash; no widget ever swaps one kind of line for another mid-game. None shows over the loading screen, nor does the skill glow: they come with the game's first second. Each is an 86% Ground panel under a 3px red top rule, 220px wide, built from one line shape. Until the player moves them they stand as one column at the top right, 8px apart, in that order; a widget never moved opens under the one above it. Each line is a 12px Saira caps label in Dim at a fixed 72px, a 15px Saira caps hero (22px for CS/MIN and RESPAWN), then at most a gap and a 12px Saira caps detail in Dim. No line outgrows the panel: its trailing detail, or a long name, gives way with an ellipsis. A gap to a mark is an arrow and a number: Ally Blue Ink with an up arrow when ahead, Rose with a down arrow when behind, signed and uncoloured when even, "Even" when level. A widget with no line to show is not there at all; while Tab is held its name alone stands in, in the label's style, so it can still be placed.
 
 Your numbers, top to bottom:
 
 - CS/MIN 5.8.
 - The focus goal, its state as the label in the side colours: BEHIND 68 / 70 CS BY 10:00.
 - CS 50, a Rose down arrow and 8, EXPECTED 58: the player's CS against the middle of players on the champion and role at this second, from the player's first CS or the first players usually have by then; the arrow and colour come only outside the middle half.
-- VISION 9 from 3:00, with its gap to USUAL 11 once five of the player's own recorded games in the role reach this moment: the middle of their latest ten there, the arrow and colour only outside their middle half.
+- VISION 9 all game, with its gap to USUAL 11 from 3:00 once five of the player's own recorded games in the role reach this moment: the middle of their latest ten there, the arrow and colour only outside their middle half. The CS row likewise stays when there is no usual to stand against, as the number alone.
 
-Lane and jungle, there all game:
+Lane, the same two rows all game:
 
-- FIRST CLEAR from the jungler's first second: 0/6 with a Dim BEST 3:25.1 (their fastest full clear) before the first camp; then the latest camp's time, 2:50.5, a blue up arrow and 1.6 s against the same camp of their fastest full clear, and a Dim 4/6; then FIRST CLEAR 3:23.4 with its gap for 20 seconds after the sixth camp. A clear that ends short leaves the line.
+Jungle, for junglers only (the widget is absent in other roles), the same three rows all game:
+
+- FIRST CLEAR from the first second: 0/6 with a Dim BEST 3:25.1 (their fastest full clear) before the first camp; then the latest camp's time, 2:50.5, a blue up arrow and 1.6 s against the same camp of their fastest full clear, and a Dim 4/6; then the clear's own time, 3:23.4, with its gap, which stays for the rest of the game. A clear that ends short keeps its last camp's time and count.
+- NEXT CAMP IN 0:40 and NEXT BUFF IN 2:58: each row counts down to the soonest one back, with a Dim THEN 3 MORE while others follow, and holds a dash while none is due. One number a row, never a list of clock times.
+
+Power spikes, empty until one comes, then two rows a spike for 20 seconds:
+
+- SPIKE in Rose, then the lane opponent's name: SPIKE DIANA.
+- What it is, labelled: FINISHED, the item's 20px icon and its name (NASHOR'S TOOTH) for a legendary item; REACHED LEVEL 6 with a Dim ULTIMATE (ULTIMATE UP at 11 and 16) when their ultimate comes or grows. Only what the Tab scoreboard shows.
 - LEVEL 5, a Rose down arrow and 1, KINDRED 6: the player's level against the lane opponent's on the Tab scoreboard, all game, a blue up arrow when ahead and EVEN when level; the name gives way before the level does.
 - LANE CS 21, a Rose down arrow and 39, KINDRED 60: the player's CS against the lane opponent's. The game counts theirs in tens, so a gap under ten is signed and uncoloured.
-- For 20 seconds after the lane opponent finishes a legendary item, their name in Rose as the label, then the item's 20px icon and its name: KINDRED, the icon, KRAKEN SLAYER.
-- NEXT CAMP IN 0:40 and NEXT BUFF IN 2:58 once the first clear is over: each line counts down to the soonest one back, with a Dim THEN 3 MORE while others follow. One number a line, never a list of clock times.
+
+
 
 Build:
 
@@ -559,7 +567,7 @@ Build:
 - NEXT ITEM with the item's 24px icon in a Paper outline and its name at 17px, the build line read first; under it GOLD 1,050 TO GO, or IN HAND in Ally Blue ink once the gold covers it; then the item's recipe parts as 20px icons with their price, missing ones cheapest first, then held ones at 35%; every part the gold in hand covers takes a Paper outline and Paper price.
 - The build path as 28px squares where owned items fade to 35% and the next one gets a Paper outline.
 
-Death recap, a widget of its own that is only there while the player is dead (the other three stay as they are): RESPAWN 0:24 counting down in 22px, KILLED BY KINDRED (or TURRET OR MONSTER), then only what the after-game review's reading of the death finds, ENEMIES 2, LEVEL 6 with a Rose down arrow and 2, KILLER 8, UNSPENT 1,450 GOLD, then the focus goal when it is about deaths. Nothing celebrates and nothing animates.
+Death recap, a widget of its own that is only there while the player is dead (the others stay as they are): RESPAWN 0:24 counting down in 22px, KILLED BY KINDRED (or TURRET OR MONSTER), then only what the after-game review's reading of the death finds, ENEMIES 2, LEVEL 6 with a Rose down arrow and 2, KILLER 8, UNSPENT 1,450 GOLD, then the focus goal when it is about deaths. Nothing celebrates and nothing animates.
 
 Each widget sits at 55% opacity and lets the mouse through until Tab is held; then all three come to full opacity, show a move cursor and can be dragged, each on its own. Each keeps its own place between sessions.
 

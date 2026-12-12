@@ -1568,7 +1568,7 @@ export async function installPreview() {
     }, 3000);
   }
 
-  // `?window=overlay-pace`, `overlay-lane`, `overlay-build` or `overlay-death`: one widget of the overlay.
+  // `?window=overlay-pace`, `-lane`, `-jungle`, `-build`, `-death` or `-spikes`: one widget of the overlay.
   if (params.get("window")?.startsWith("overlay-")) {
     const item = (id: number, name: string, owned: boolean) => ({ item: { id, name, gold: 0 }, owned });
     const camp = Number(params.get("camp") ?? 6);
@@ -1609,13 +1609,12 @@ export async function installPreview() {
           pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
           level,
           vision: { score: 9, usual: { typical: { low: 8, mid: 11.4, high: 14 }, standing: "even" } },
-          // The enemy jungler a level up, and Kraken Slayer just finished.
-          opponent: {
-            champion: "Kindred",
-            level: level + (dead ? 2 : 1),
-            cs: 60,
-            finished: { id: 6672, name: "Kraken Slayer", gold: 3000 },
-          },
+          // The enemy jungler a level up; Kraken Slayer just finished and their ultimate just come.
+          opponent: { champion: "Kindred", level: level + (dead ? 2 : 1), cs: 60 },
+          spikes: [
+            { kind: "item", champion: "Kindred", item: { id: 6672, name: "Kraken Slayer", gold: 3000 } },
+            { kind: "ultimate", champion: "Kindred", level: 6 },
+          ],
           dead: dead
             ? {
                 respawn: 23.7,
@@ -1632,11 +1631,12 @@ export async function installPreview() {
                   at: [91, 118, 145, 169.4, 190.7][camp - 1] ?? 0,
                   best: camp ? 168.9 : null,
                   goal: 205.1,
+                  over: false,
                 },
                 respawns: [],
               }
             : {
-                clear: { camp: 6, at: 203.4, best: 205.1, goal: 205.1 },
+                clear: { camp: 6, at: 203.4, best: 205.1, goal: 205.1, over: true },
                 respawns: [
                   { at: 253, buff: false },
                   { at: 280, buff: false },

@@ -13,13 +13,16 @@ import type { GoalProgress, Overlay as OverlayData } from "./types";
 
 /**
  * The overlay's widgets, each a window of its own over the game (`overlay-pace`, `overlay-lane`,
- * `overlay-build`, `overlay-death`), so the player puts each where they look for it.
+ * `overlay-jungle`, `overlay-build`, `overlay-death`, `overlay-spikes`), so the player puts each
+ * where they look for it. Each always shows the same kind of thing, in the same rows.
  */
 export const WIDGETS = {
   pace: "Your numbers",
-  lane: "Lane and jungle",
+  lane: "Lane",
+  jungle: "Jungle",
   build: "Build",
   death: "Death recap",
+  spikes: "Power spikes",
 } as const;
 export type Widget = keyof typeof WIDGETS;
 
@@ -47,7 +50,9 @@ export function Overlay(props: { widget: Widget }) {
   const Lines = {
     pace: Pace,
     lane: Lane,
+    jungle: Jungle,
     build: Build,
+    spikes: Spikes,
     // The recap is the player's to turn off.
     death: (p: { o: OverlayData }) => (
       <Show when={prefs().death_recap}>
@@ -72,7 +77,11 @@ export function Overlay(props: { widget: Widget }) {
   );
 }
 
-/** The player's own numbers: CS a minute, the focus goal, CS against the usual, vision. */
+/**
+ * The player's own numbers, the same rows all game: CS a minute, the focus goal when one is set,
+ * CS (against the usual while there is one to stand against) and vision (against their own usual
+ * once lanes settle).
+ */
 function Pace(props: { o: OverlayData }) {
   return (
     <>
@@ -80,7 +89,14 @@ function Pace(props: { o: OverlayData }) {
         <b>{props.o.cs_per_minute.toFixed(1)}</b>
       </Line>
       <Show when={props.o.goal}>{(goal) => <GoalLine goal={goal()} />}</Show>
-      <Show when={props.o.pace}>
+      <Show
+        when={props.o.pace}
+        fallback={
+          <Line class="pace" label="CS">
+            <b>{props.o.cs}</b>
+          </Line>
+        }
+      >
         {(pace) => {
           const expected = () => Math.round(pace().typical.mid);
           return (
@@ -166,20 +182,52 @@ function Death(props: { o: OverlayData }) {
 }
 
 /**
- * What is around the player, all game: the jungler's first clear from its first second, each camp's
- * time as it falls, and when its camps are back; the lane opponent's level and CS against the
- * player's, as the Tab scoreboard shows them, and the legendary item they just finished.
+ * The lane, the same two rows all game: the player's level and CS against the lane opponent's, as
+ * the Tab scoreboard shows them. Nothing else ever takes a row here.
  */
 function Lane(props: { o: OverlayData }) {
   return (
-    <>
-      <Show when={props.o.clear}>
-        {(split) => (
+    <Show when={props.o.opponent}>
+      {(rival) => {
+        const levels = () => props.o.level - rival().level;
+        const cs = () => props.o.cs - rival().cs;
+        return (
+          <>
+            <Line class="rival" label="Level">
+              <b>{props.o.level}</b> <Gap by={levels()} side={sideOf(levels())} />{" "}
+              <span class="dim">
+                <span>{rival().champion}</span> {rival().level}
+              </span>
+            </Line>
+            {/* The game counts the opponent's CS in tens: a gap under ten says neither is ahead. */}
+            <Line class="rival-cs" label="Lane CS">
+              <b>{props.o.cs}</b> <Gap by={cs()} side={Math.abs(cs()) < 10 ? "even" : sideOf(cs())} />{" "}
+              <span class="dim">
+                <span>{rival().champion}</span> {rival().cs}
+              </span>
+            </Line>
+          </>
+        );
+      }}
+    </Show>
+  );
+}
+
+/**
+ * The jungle, for junglers only, the same three rows all game: the first clear (each camp's time
+ * as it falls, then the clear's own time, which stays), the next camp back and the next buff back,
+ * a dash while none is due.
+ */
+function Jungle(props: { o: OverlayData }) {
+  return (
+    <Show when={props.o.clear}>
+      {(split) => (
+        <>
           <Line class="clear" label="First clear">
             <Show
               when={split().camp > 0}
               fallback={
-                <>
+                <Show when={!split().over} fallback={<b class="none">–</b>}>
                   <b>0/{FULL_CLEAR}</b>
                   <Show when={split().goal}>
                     {(goal) => (
@@ -189,7 +237,7 @@ function Lane(props: { o: OverlayData }) {
                       </>
                     )}
                   </Show>
-                </>
+                </Show>
               }
             >
               <b>{preciseClock(split().at)}</b>
@@ -212,58 +260,58 @@ function Lane(props: { o: OverlayData }) {
               </Show>
             </Show>
           </Line>
-        )}
-      </Show>
-      <Show when={props.o.opponent}>
-        {(rival) => {
-          const levels = () => props.o.level - rival().level;
-          const cs = () => props.o.cs - rival().cs;
-          return (
-            <>
-              <Line class="rival" label="Level">
-                <b>{props.o.level}</b> <Gap by={levels()} side={sideOf(levels())} />{" "}
-                <span class="dim">
-                  <span>{rival().champion}</span> {rival().level}
-                </span>
-              </Line>
-              {/* The game counts the opponent's CS in tens: a gap under ten says neither is ahead. */}
-              <Line class="rival-cs" label="Lane CS">
-                <b>{props.o.cs}</b> <Gap by={cs()} side={Math.abs(cs()) < 10 ? "even" : sideOf(cs())} />{" "}
-                <span class="dim">
-                  <span>{rival().champion}</span> {rival().cs}
-                </span>
-              </Line>
-              <Show when={rival().finished}>
-                {(item) => (
-                  <Line class="finished" label={rival().champion}>
-                    <img src={itemIcon(props.o.version, item().id)} alt="" width="20" height="20" />
-                    <b>{item().name}</b>
-                  </Line>
-                )}
-              </Show>
-            </>
-          );
-        }}
-      </Show>
-      <For each={RESPAWN_LINES}>
-        {(line) => {
-          const due = () => props.o.respawns.filter((r) => r.buff === line.buff);
-          return (
-            <Show when={due()[0]}>
-              {(soonest) => (
+          <For each={RESPAWN_LINES}>
+            {(line) => {
+              const due = () => props.o.respawns.filter((r) => r.buff === line.buff);
+              return (
                 <Line class="respawns" label={line.label}>
-                  <b>in {clock(Math.max(0, soonest().at - props.o.time))}</b>
-                  <Show when={due().length > 1}>
-                    {" "}
-                    <span class="dim">then {due().length - 1} more</span>
+                  <Show when={due()[0]} fallback={<b class="none">–</b>}>
+                    {(soonest) => (
+                      <>
+                        <b>in {clock(Math.max(0, soonest().at - props.o.time))}</b>
+                        <Show when={due().length > 1}>
+                          {" "}
+                          <span class="dim">then {due().length - 1} more</span>
+                        </Show>
+                      </>
+                    )}
                   </Show>
                 </Line>
-              )}
-            </Show>
-          );
-        }}
-      </For>
-    </>
+              );
+            }}
+          </For>
+        </>
+      )}
+    </Show>
+  );
+}
+
+/**
+ * Power spikes, and only those: for a few seconds after the lane opponent finishes a legendary
+ * item or reaches a level their ultimate comes or grows at, who, then what, each on a labelled
+ * line. Empty the rest of the game.
+ */
+function Spikes(props: { o: OverlayData }) {
+  return (
+    <For each={props.o.spikes}>
+      {(spike) => (
+        <>
+          <Line class="spike" label="Spike">
+            <b>{spike.champion}</b>
+          </Line>
+          {spike.kind === "item" ? (
+            <Line class="spike-what" label="Finished">
+              <img src={itemIcon(props.o.version, spike.item.id)} alt="" width="20" height="20" />
+              <b>{spike.item.name}</b>
+            </Line>
+          ) : (
+            <Line class="spike-what" label="Reached">
+              <b>Level {spike.level}</b> <span class="dim">{spike.level === 6 ? "ultimate" : "ultimate up"}</span>
+            </Line>
+          )}
+        </>
+      )}
+    </For>
   );
 }
 

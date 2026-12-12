@@ -205,7 +205,7 @@ export interface Overlay {
   respawns: Respawn[];
   /** The player's level, against the lane opponent's. */
   level: number;
-  /** From 3:00, the player's vision score, against their own usual by now once enough of their games say. */
+  /** The player's vision score, and from 3:00 their own usual by now once enough of their games say. */
   vision: { score: number; usual: { typical: Spread; standing: Pace["standing"] } | null } | null;
   /** The enemy in the player's role, as the Tab scoreboard shows them. */
   opponent: {
@@ -214,9 +214,9 @@ export interface Overlay {
     level: number;
     /** Their minions and monsters, which the game counts in tens. */
     cs: number;
-    /** The legendary item they finished in the last 20 seconds, the latest. */
-    finished: Item | null;
   } | null;
+  /** What made the lane opponent stronger in the last 20 seconds: a legendary item finished, their ultimate come or grown. */
+  spikes: Spike[];
   /** While the player is dead. */
   dead: {
     /** Seconds until the player is back. */
@@ -263,7 +263,14 @@ export interface ClearSplit {
   best: number | null;
   /** The player's fastest full clear, the time to beat. */
   goal: number | null;
+  /** No more camps count: the sixth is done, or the clear ended before it. */
+  over: boolean;
 }
+
+/** Something the Tab scoreboard just showed that makes the lane opponent stronger, with their champion's name. */
+export type Spike =
+  | { kind: "item"; champion: string; item: Item }
+  | { kind: "ultimate"; champion: string; level: number };
 
 export type Goal =
   | { kind: "cs_at_ten"; target: number }
@@ -1047,7 +1054,9 @@ export interface Prefs {
   /** Whether each overlay widget shows in game. */
   overlay_pace: boolean;
   overlay_lane: boolean;
+  overlay_jungle: boolean;
   overlay_build: boolean;
+  overlay_spikes: boolean;
   /** Whether the death recap takes the place of the player's numbers while they are dead. */
   death_recap: boolean;
   overlay_rest: OverlayRest;

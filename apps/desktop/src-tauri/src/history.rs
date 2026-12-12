@@ -150,6 +150,9 @@ impl Death {
     }
 }
 
+/// The levels at which a champion's ultimate comes and grows.
+const ULTIMATE_LEVELS: [u8; 3] = [6, 11, 16];
+
 /// One game as it is being played.
 #[derive(Debug, Clone, Default)]
 pub struct Tape {
@@ -164,6 +167,10 @@ pub struct Tape {
     /// Each item the lane opponent has held, with when it first showed on the scoreboard: `None`
     /// for those they held when the tape began, as when Rift opens mid-game.
     opponent_items: Vec<(u32, Option<f64>)>,
+    /// The lane opponent's level as the scoreboard last showed it, and each level they reached
+    /// while the tape ran, with when.
+    opponent_level: u8,
+    opponent_levels: Vec<(u8, f64)>,
     won: Option<bool>,
     clear: ClearTimer,
     teams: Option<Teams>,
@@ -174,14 +181,19 @@ pub struct Tape {
 impl Tape {
     /// The camps the overlay races at the latest snapshot, as `ClearTimer::on_overlay` says.
     #[must_use]
-    pub fn clear_on_overlay(&self) -> Vec<f64> {
-        self.clear.on_overlay(self.seconds)
+    pub fn clear_on_overlay(&self) -> Option<(Vec<f64>, bool)> {
+        self.clear.jungling().then(|| (self.clear.camps(), self.clear.over()))
     }
 
-    /// Whether a jungler's first clear is still to start, as `ClearTimer::waiting` says.
+    /// The level at which the lane opponent's ultimate came or grew (6, 11 or 16), when they
+    /// reached it from `since` seconds into the game on.
     #[must_use]
-    pub fn clear_waiting(&self) -> bool {
-        self.clear.waiting()
+    pub fn opponent_ultimate_since(&self, since: f64) -> Option<u8> {
+        self.opponent_levels
+            .iter()
+            .rev()
+            .find(|&&(level, at)| at >= since && ULTIMATE_LEVELS.contains(&level))
+            .map(|&(level, _)| level)
     }
 
     /// When the first clear's camps come back after the latest snapshot, as `ClearTimer::respawns` says.
@@ -225,6 +237,12 @@ impl Tape {
             if item != 0 && !self.opponent_items.iter().any(|&(held, _)| held == item) {
                 self.opponent_items.push((item, (!first).then_some(game.game_time)));
             }
+        }
+        if let Some(level) = game.lane_opponent().map(|o| o.level) {
+            if !first && level > self.opponent_level {
+                self.opponent_levels.extend((self.opponent_level + 1..=level).map(|l| (l, game.game_time)));
+            }
+            self.opponent_level = level;
         }
         for death in game.my_deaths.iter().skip(self.deaths.len()) {
             self.deaths.push(Death::seen(death, game));
@@ -390,8 +408,8 @@ impl History {
 
     /// Where the overlay's `camps` stand against `owner`'s fastest full clear on `champion`.
     #[must_use]
-    pub fn split(&self, owner: Option<&str>, champion: &str, camps: &[f64], waiting: bool) -> Option<Split> {
-        Split::of(camps, self.fastest_clear(owner, champion).map(|g| g.first_clear.as_slice()), waiting)
+    pub fn split(&self, owner: Option<&str>, champion: &str, camps: &[f64], over: bool) -> Split {
+        Split::of(camps, self.fastest_clear(owner, champion).map(|g| g.first_clear.as_slice()), over)
     }
 }
 
@@ -532,6 +550,28 @@ pub mod tests {
         assert_eq!(tape.opponent_items_since(0.0), [4645, 1058], "the latest first");
         assert_eq!(tape.opponent_items_since(650.0), [4645]);
         assert_eq!(tape.opponent_items_since(700.5), [] as [u32; 0]);
+    }
+
+    #[test]
+    fn a_tape_notes_when_the_lane_opponents_ultimate_comes_or_grows_but_not_a_level_held_when_it_began() {
+        let at = |seconds: f64, level: u8| LiveGame {
+            teams: [
+                Team { won: None, players: vec![Line { me: true, ..line("Ahri", 0) }] },
+                Team { won: None, players: vec![Line { level, ..line("Syndra", 0) }] },
+            ],
+            ..snapshot(seconds, 0, vec![])
+        };
+        let mut tape = Tape::default();
+        // Rift opened mid-game, with level 6 already reached.
+        tape.update(&at(400.0, 6));
+        assert_eq!(tape.opponent_ultimate_since(0.0), None);
+        tape.update(&at(500.0, 7));
+        assert_eq!(tape.opponent_ultimate_since(0.0), None, "level 7 is no spike");
+        // Two levels between readings: 11 is not missed.
+        tape.update(&at(800.0, 10));
+        tape.update(&at(801.0, 12));
+        assert_eq!(tape.opponent_ultimate_since(781.0), Some(11));
+        assert_eq!(tape.opponent_ultimate_since(801.5), None, "the warning ends");
     }
 
     #[test]
@@ -763,9 +803,8 @@ pub mod tests {
 
         assert_eq!(
             history.split(None, "LeeSin", &[108.0, 128.5], false),
-            Some(Split { camp: 2, at: 128.5, best: Some(127.0), goal: Some(207.0) })
+            Split { camp: 2, at: 128.5, best: Some(127.0), goal: Some(207.0), over: false }
         );
-        assert_eq!(history.split(None, "LeeSin", &[], false), None, "nothing on the overlay");
     }
 
     #[test]

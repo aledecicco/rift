@@ -18,17 +18,21 @@ use crate::history::Death;
 pub enum Widget {
     /// The player's own numbers.
     Pace,
-    /// The jungler's first clear and its camps' respawns, and the lane opponent.
+    /// The player's level and CS against the lane opponent's.
     Lane,
+    /// A jungler's first clear and when its camps come back.
+    Jungle,
     /// The skill to level, the next item and the build path.
     Build,
     /// The death recap, while the player is dead.
     Death,
+    /// The lane opponent's power spikes, for a few seconds after each.
+    Spikes,
 }
 
 impl Widget {
     /// Top to bottom, as they stack until the player moves them.
-    pub const ALL: [Self; 4] = [Self::Pace, Self::Lane, Self::Build, Self::Death];
+    pub const ALL: [Self; 6] = [Self::Pace, Self::Lane, Self::Jungle, Self::Build, Self::Death, Self::Spikes];
     /// Every widget's width.
     pub const WIDTH: f64 = 220.0;
 
@@ -40,6 +44,8 @@ impl Widget {
             Self::Lane => "overlay-lane",
             Self::Build => "overlay-build",
             Self::Death => "overlay-death",
+            Self::Jungle => "overlay-jungle",
+            Self::Spikes => "overlay-spikes",
         }
     }
 
@@ -47,11 +53,15 @@ impl Widget {
     #[must_use]
     pub const fn height(self) -> f64 {
         match self {
-            // CS a minute, the goal, CS and vision: four lines (145px).
-            Self::Pace => 148.0,
-            // Six lines each (203px): the first clear, the opponent's level, CS and finished item and
-            // both respawn lines; the respawn, the killer, three causes and the goal.
-            Self::Lane | Self::Death => 206.0,
+            // Four lines each (145px): CS a minute, the goal, CS and vision; a finished item and an
+            // ultimate at once, two lines each.
+            Self::Pace | Self::Spikes => 148.0,
+            // Level and CS against the lane opponent's: two lines (87px).
+            Self::Lane => 90.0,
+            // The first clear, the next camp and the next buff: three lines (116px).
+            Self::Jungle => 119.0,
+            // The respawn, the killer, three causes and the goal: six lines (203px).
+            Self::Death => 206.0,
             // Skill, max, next item, gold, its parts on two rows, and path (225px).
             Self::Build => 228.0,
         }
@@ -90,6 +100,8 @@ pub struct Overlay {
     pub vision: Option<Vision>,
     /// The enemy in the player's role, filled in by the caller.
     pub opponent: Option<Opponent>,
+    /// What just made the lane opponent stronger, filled in by the caller.
+    pub spikes: Vec<Spike>,
     /// While the player is dead, filled in by the caller.
     pub dead: Option<Dead>,
 }
@@ -103,6 +115,8 @@ pub struct Seen {
     pub deaths: Vec<Death>,
     /// The items the lane opponent got in the last `FINISHED_FOR` seconds, the latest first.
     pub opponent_got: Vec<u32>,
+    /// The level (6, 11 or 16) the lane opponent reached in the last `FINISHED_FOR` seconds.
+    pub opponent_ultimate: Option<u8>,
     /// The player's own vision score by this moment in their games in the role, once enough say.
     pub usual_vision: Option<Spread>,
 }
@@ -115,8 +129,9 @@ impl Overlay {
         Self {
             clear: seen.clear,
             respawns: seen.respawns,
-            vision: vision(game, seen.usual_vision),
-            opponent: opponent(game, &seen.opponent_got, store, &name),
+            vision: Some(vision(game, seen.usual_vision)),
+            opponent: opponent(game, &name),
+            spikes: spikes(game, &seen.opponent_got, seen.opponent_ultimate, store, &name),
             dead: dead(game, &seen.deaths, &name),
             ..self
         }
@@ -144,8 +159,20 @@ pub struct Opponent {
     pub level: u8,
     /// Their minions and monsters, which the game counts in tens.
     pub cs: u32,
-    /// The legendary item they finished in the last `FINISHED_FOR` seconds, the latest.
-    pub finished: Option<Item>,
+}
+
+/// Something the Tab scoreboard just showed that makes the lane opponent stronger.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Spike {
+    /// They finished a legendary item.
+    Item {
+        /// Their champion's name.
+        champion: String,
+        item: Item,
+    },
+    /// Their ultimate came, or grew a rank.
+    Ultimate { champion: String, level: u8 },
 }
 
 /// The player waiting to respawn, and the death they are waiting out.
@@ -159,9 +186,8 @@ pub struct Dead {
     pub killer: Option<String>,
 }
 
-/// Seconds the overlay names a legendary item the lane opponent finished, as long as it keeps a
-/// full clear's time.
-pub const FINISHED_FOR: f64 = crate::clear::RESULT_FOR;
+/// Seconds the overlay warns of a power spike of the lane opponent's.
+pub const FINISHED_FOR: f64 = 20.0;
 /// Gold from which an item that builds into nothing is a legendary. Data Dragon marks no rarity.
 /// Every legendary costs 2,200 or more (support items are the cheapest), and no other finished
 /// item more than 1,500 (Mejai's Soulstealer). Recipe depth would not do: Infinity Edge and
@@ -173,21 +199,28 @@ fn legendary(item: &Item) -> bool {
     item.finished && item.gold >= LEGENDARY_GOLD
 }
 
-/// The lane opponent, with the latest item of `got` that is a legendary they still hold.
-fn opponent(
+/// The lane opponent, as the Tab scoreboard shows them.
+fn opponent(game: &LiveGame, name: impl Fn(&str) -> String) -> Option<Opponent> {
+    let line = game.lane_opponent()?;
+    Some(Opponent { champion: name(&line.champion), level: line.level, cs: line.cs })
+}
+
+/// The lane opponent's power spikes of the last `FINISHED_FOR` seconds: the latest item of `got`
+/// that is a legendary they still hold, then the level `ultimate` at which their ultimate came or
+/// grew.
+fn spikes(
     game: &LiveGame,
     got: &[u32],
+    ultimate: Option<u8>,
     store: &BTreeMap<u32, Item>,
     name: impl Fn(&str) -> String,
-) -> Option<Opponent> {
-    let line = game.lane_opponent()?;
-    let finished = got
-        .iter()
-        .filter(|id| line.items.contains(id))
-        .filter_map(|id| store.get(id))
-        .find(|item| legendary(item))
-        .cloned();
-    Some(Opponent { champion: name(&line.champion), level: line.level, cs: line.cs, finished })
+) -> Vec<Spike> {
+    let Some(line) = game.lane_opponent() else { return Vec::new() };
+    let finished =
+        got.iter().filter(|id| line.items.contains(id)).filter_map(|id| store.get(id)).find(|i| legendary(i));
+    let item = finished.map(|item| Spike::Item { champion: name(&line.champion), item: item.clone() });
+    let level = ultimate.map(|level| Spike::Ultimate { champion: name(&line.champion), level });
+    item.into_iter().chain(level).collect()
 }
 
 /// While the player is dead: the countdown, and the latest of `deaths` once the game has announced
@@ -199,12 +232,14 @@ fn dead(game: &LiveGame, deaths: &[Death], name: impl Fn(&str) -> String) -> Opt
     Some(Dead { respawn, death, killer })
 }
 
-/// From when lanes settle, the player's vision score against `usual`, their own by this moment.
-fn vision(game: &LiveGame, usual: Option<Spread>) -> Option<Vision> {
-    (game.game_time >= SETTLED_MINUTE * 60.0).then(|| Vision {
+/// The player's vision score, and from when lanes settle where it stands against `usual`, their
+/// own by this moment.
+fn vision(game: &LiveGame, usual: Option<Spread>) -> Vision {
+    let usual = usual.filter(|_| game.game_time >= SETTLED_MINUTE * 60.0);
+    Vision {
         score: game.vision_score,
         usual: usual.map(|typical| Usual { typical, standing: Standing::of(f64::from(game.vision_score), typical) }),
-    })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -238,7 +273,7 @@ impl Standing {
     }
 }
 
-/// Vision is quiet until lanes settle.
+/// Vision has no usual to stand against until lanes settle.
 const SETTLED_MINUTE: f64 = 3.0;
 
 /// The benchmark at `time` seconds, between its minute marks. Minute 0 is no CS at all.
@@ -333,6 +368,7 @@ pub fn derive(
         level: game.level,
         vision: None,
         opponent: None,
+        spikes: Vec::new(),
         dead: None,
     }
 }
@@ -669,16 +705,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn names_the_lane_opponent_and_a_legendary_item_they_just_finished() {
-        let opponent = |got: Vec<u32>| async move {
-            recorded_death(|_| Seen { opponent_got: got, ..Seen::default() }).await.opponent.unwrap()
+    async fn names_the_lane_opponent_and_their_power_spikes() {
+        let seen = |got: Vec<u32>, ultimate: Option<u8>| async move {
+            let overlay =
+                recorded_death(|_| Seen { opponent_got: got, opponent_ultimate: ultimate, ..Seen::default() }).await;
+            (overlay.opponent.unwrap(), overlay.spikes)
         };
-        let quiet = opponent(vec![]).await;
-        assert_eq!((quiet.champion.as_str(), quiet.level, quiet.finished), ("Jarvan IV", 8, None));
-        // Profane Hydra, then a Long Sword: the latest legendary is named.
-        assert_eq!(opponent(vec![1036, 6698]).await.finished.map(|i| i.name), Some("Profane Hydra".into()));
-        assert_eq!(opponent(vec![1036]).await.finished, None, "a component is no legendary");
-        assert_eq!(opponent(vec![3031]).await.finished, None, "no longer on the scoreboard");
+        let (quiet, spikes) = seen(vec![], None).await;
+        assert_eq!((quiet.champion.as_str(), quiet.level, spikes), ("Jarvan IV", 8, vec![]));
+        // Profane Hydra, then a Long Sword: the latest legendary is named, then the ultimate.
+        let (_, spikes) = seen(vec![1036, 6698], Some(6)).await;
+        assert!(
+            matches!(&spikes[..], [Spike::Item { champion, item }, Spike::Ultimate { level: 6, .. }]
+                if champion == "Jarvan IV" && item.name == "Profane Hydra"),
+            "{spikes:?}"
+        );
+        assert_eq!(seen(vec![1036], None).await.1, vec![], "a component is no legendary");
+        assert_eq!(seen(vec![3031], None).await.1, vec![], "no longer on the scoreboard");
     }
 
     #[tokio::test]
@@ -693,15 +736,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn vision_waits_for_lanes_and_stands_against_the_players_own_usual() {
+    async fn vision_stands_against_the_players_own_usual_once_lanes_settle() {
         let usual = Spread { low: 8.0, mid: 10.0, high: 12.0 };
         let vision = |minutes: f64, score: u32, usual: Option<Spread>| {
             let game = LiveGame { game_time: minutes * 60.0, vision_score: score, ..game(6, [3, 1, 1, 1], &[]) };
             super::vision(&game, usual)
         };
-        assert_eq!(vision(2.9, 1, Some(usual)), None);
-        assert_eq!(vision(12.0, 9, None), Some(Vision { score: 9, usual: None }), "the number alone");
-        let standing = |score| vision(12.0, score, Some(usual)).and_then(|v| v.usual).map(|u| u.standing);
+        assert_eq!(vision(2.9, 1, Some(usual)), Vision { score: 1, usual: None }, "no usual before 3:00");
+        assert_eq!(vision(12.0, 9, None), Vision { score: 9, usual: None }, "the number alone");
+        let standing = |score| vision(12.0, score, Some(usual)).usual.map(|u| u.standing);
         assert_eq!(
             [standing(13), standing(10), standing(7)],
             [Some(Standing::Ahead), Some(Standing::Even), Some(Standing::Behind)]

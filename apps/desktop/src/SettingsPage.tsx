@@ -58,12 +58,18 @@ export function SettingsPage(props: {
       label: WIDGETS.pace,
       hint: "CS a minute, your focus goal, and CS and vision against the usual.",
     },
+    { key: "overlay_lane", label: WIDGETS.lane, hint: "Your level and CS against your lane opponent's." },
     {
-      key: "overlay_lane",
-      label: WIDGETS.lane,
-      hint: "Your level and CS against your lane opponent, their new items, your first clear and its camps' respawns.",
+      key: "overlay_jungle",
+      label: WIDGETS.jungle,
+      hint: "When you jungle: your first clear, and when its camps and buffs are back.",
     },
     { key: "overlay_build", label: WIDGETS.build, hint: "The skill to level, your next item and the build path." },
+    {
+      key: "overlay_spikes",
+      label: WIDGETS.spikes,
+      hint: "A warning when your lane opponent finishes a big item or their ultimate comes or grows.",
+    },
     { key: "death_recap", label: WIDGETS.death, hint: "While you are dead: the respawn, who killed you and why." },
   ] as const;
 

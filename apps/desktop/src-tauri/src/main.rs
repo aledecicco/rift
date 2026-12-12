@@ -660,24 +660,25 @@ impl GameLog {
     /// stands against the fastest one and when its camps come back, the deaths so far, what the lane
     /// opponent just got, and the usual vision score by now, of the player `owner`.
     fn follow(&self, game: &LiveGame, owner: Option<&str>) -> overlay::Seen {
-        let (camps, waiting, respawns, deaths, opponent_got) = {
+        let (clear, respawns, deaths, opponent_got, opponent_ultimate) = {
             let mut tape = self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             tape.update(game);
             let since = game.game_time - overlay::FINISHED_FOR;
             (
                 tape.clear_on_overlay(),
-                tape.clear_waiting(),
                 tape.respawns(),
                 tape.deaths().to_vec(),
                 tape.opponent_items_since(since),
+                tape.opponent_ultimate_since(since),
             )
         };
         let history = self.history();
         overlay::Seen {
-            clear: history.split(owner, &game.champion, &camps, waiting),
+            clear: clear.map(|(camps, over)| history.split(owner, &game.champion, &camps, over)),
             respawns,
             deaths,
             opponent_got,
+            opponent_ultimate,
             usual_vision: game.position.and_then(|role| history.usual_vision(owner, role, game.game_time)),
         }
     }
@@ -2082,8 +2083,8 @@ mod tests {
         let log = GameLog::open(path.clone());
         for name in ["early", "mid", "late", "ended"] {
             let seen = log.follow(&read(name), None);
-            let waiting = (name == "early").then_some(clear::Split { camp: 0, at: 0.0, best: None, goal: None });
-            assert_eq!((seen.clear, seen.respawns), (waiting, vec![]), "{name}: a first clear only while one can run");
+            let clear = clear::Split { camp: 0, at: 0.0, best: None, goal: None, over: name != "early" };
+            assert_eq!((seen.clear, seen.respawns), (Some(clear), vec![]), "{name}: a jungler's clear stays all game");
             assert_eq!(seen.deaths.len(), read(name).deaths as usize, "{name}: each death, as the review keeps it");
             assert_eq!(seen.usual_vision, None, "no games kept yet");
         }

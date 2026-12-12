@@ -4092,8 +4092,8 @@ tbody tr:hover {
   letter-spacing: var(--track-micro);
   color: var(--dim);
 }
-/* The lane opponent's name labels their finished item, in Rose; the longest names give way. */
-.overlay .finished .label {
+/* A power spike's label is Rose: a warning. */
+.overlay .spike .label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4159,17 +4159,17 @@ tbody tr:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The lane opponent's finished item: its icon beside its name, which gives way inside the line. */
-.overlay .finished {
+/* What the spike is: a finished item's icon beside its name, which gives way inside the line. */
+.overlay .spike-what {
   align-items: center;
 }
-.overlay .finished img {
+.overlay .spike-what img {
   flex: none;
   background: var(--raise);
   color: transparent;
   font-size: 0;
 }
-.overlay .finished > b {
+.overlay .spike-what > b {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4870,4 +4870,8 @@ tbody tr:hover {
 /* The header's way in: an icon where a tab has a word. */
 .icon-tab {
   padding: 0 10px;
+}
+/* A row with nothing due holds its place with a dash. */
+.overlay p > b.none {
+  color: var(--dim);
 }

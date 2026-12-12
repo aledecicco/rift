@@ -62,7 +62,9 @@ Four features are built but shut in the app behind an Under construction screen.
 
 - *Your numbers:* CS per minute; the focus goal; CS against the usual for the champion and role at this second; from 3:00, vision score against the player's own usual.
 - *Build:* the pre-game build path with finished items checked off; the next item with its recipe parts, their shop price, and which the player's gold covers; the pre-game skill order with the next skill.
-- *Lane and jungle:* for junglers, the first clear timed camp by camp from the player's own gold against their fastest, then a countdown to when those camps come back, from Riot's respawn times (the game shows the same timers once a camp is seen cleared). For laners, two things the Tab scoreboard shows of the lane opponent: their level while it is above the player's, and a legendary item they just finished, for 20 seconds.
+- *Lane:* two things the Tab scoreboard shows of the lane opponent, beside the player's own: their level and their CS.
+- *Jungle:* for junglers, the first clear timed camp by camp from the player's own gold against their fastest, then a countdown to when those camps come back, from Riot's respawn times (the game shows the same timers once a camp is seen cleared).
+- *Power spikes:* for 20 seconds after the Tab scoreboard shows it, a legendary item the lane opponent just finished, or their reaching level 6, 11 or 16. No cooldowns and no timers on enemy abilities or summoner spells.
 - *While dead:* the respawn countdown, the killer's champion, how many enemies took part, the killer's level against the player's and the gold the player carried unspent, from the kill feed and the scoreboard.
 - *Skill glow:* while a skill point waits, a faint ring on League's own Q, W, E or R button for the skill the pre-game build levels next. It is a separate window placed from the game's window size and HUD scale. It shows nothing in exclusive fullscreen, and can be turned off.
 
