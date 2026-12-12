@@ -405,7 +405,7 @@ describe("App", () => {
 
     serve({ me: null });
     render(() => <App now={() => NOW} />);
-    await screen.findByText("Open the League client to queue.");
+    await screen.findByRole("button", { name: "Open League" });
     expect(face()).toBeNull();
     expect(profileTab().querySelector("svg")).toBeTruthy();
   });
@@ -440,7 +440,7 @@ describe("App", () => {
   test("asks for the client when it cannot tell who is playing", async () => {
     serve({ me: null });
     render(() => <App now={() => NOW} />);
-    expect(await screen.findByText("Open the League client to queue.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Open League" })).toBeTruthy();
     expect(screen.getByText("Play a game with Crit open to see it here.")).toBeTruthy();
   });
 
@@ -717,7 +717,7 @@ describe("App", () => {
 
     await emit("live-game", null);
     await user.click(tab("Home"));
-    expect(await screen.findByRole("button", { name: "Play" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Play" })).toBeTruthy();
   });
 
   test("reviews a game that just ended, until the player moves on to the next", async () => {
@@ -731,7 +731,7 @@ describe("App", () => {
     expect(screen.getByRole("region", { name: "Game review" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Next game" }));
-    expect(await screen.findByRole("button", { name: "Play" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Play" })).toBeTruthy();
     expect(tab("Home")).toBeTruthy();
   });
 

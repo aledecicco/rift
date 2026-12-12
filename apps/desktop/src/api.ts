@@ -191,6 +191,8 @@ export const watchMoment = (gameId: number, at: number, onStep: (step: ReplaySte
 
 /** The client's queue state; null while the client is closed. */
 export const queuePhase = () => invoke<QueuePhase | null>("queue_phase");
+/** Starts League through the Riot Client, without waiting for the client to open. */
+export const openLeague = () => invoke<void>("open_league");
 export const acceptMatch = () => invoke<void>("accept_match");
 export const declineMatch = () => invoke<void>("decline_match");
 /** Queues the player, in their lobby or a new Ranked Solo/Duo one with these roles. */

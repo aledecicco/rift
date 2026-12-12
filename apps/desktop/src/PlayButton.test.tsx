@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { PlayButton } from "./PlayButton";
 import { game } from "./testing/games";
 import type { GameRecord, QueuePhase } from "./types";
@@ -47,7 +47,23 @@ function serve(start: QueuePhase | null) {
   return calls;
 }
 
-const button = () => screen.findByRole("button", { name: /^(Play|Stop|In game|Accept|Accepted)$/ });
+/** A closed client, which answers once the test sets its phase. Opening it fails with `failure`, if given. */
+function closedClient(failure?: string) {
+  const client = { phase: null as QueuePhase | null, opened: 0 };
+  mockIPC((cmd) => {
+    if (cmd === "queue_phase") return client.phase;
+    if (cmd === "open_league") {
+      client.opened++;
+      if (failure) throw failure;
+      return null;
+    }
+    throw new Error(`unexpected ${cmd}`);
+  });
+  return client;
+}
+
+const button = () =>
+  screen.findByRole("button", { name: /^(Play|Stop|In game|Accept|Accepted|Open League|Opening League)$/ });
 const label = async () => (await button()).textContent?.trim();
 
 describe("PlayButton", () => {
@@ -142,16 +158,59 @@ describe("PlayButton", () => {
     expect(((await button()) as HTMLButtonElement).disabled, "a warning, never a block").toBe(false);
   });
 
-  test("waits for the client, and is idle during a game", async () => {
-    serve(null);
-    render(() => <PlayButton games={[]} pollMs={60_000} />);
-    expect(await screen.findByText("Open the League client to queue.")).toBeTruthy();
-    expect(((await button()) as HTMLButtonElement).disabled).toBe(true);
-    cleanup();
-
+  test("is idle during a game", async () => {
     serve("playing");
     render(() => <PlayButton games={[]} pollMs={60_000} />);
     await waitFor(async () => expect(await label()).toBe("In game"));
+    expect(((await button()) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test("opens League while the client is closed, and waits for the client to answer", async () => {
+    const client = closedClient();
+    render(() => <PlayButton games={[]} pollMs={10} />);
+    await waitFor(async () => expect(await label()).toBe("Open League"));
+    const open = (await button()) as HTMLButtonElement;
+    expect(open.disabled).toBe(false);
+    expect(open.className, "Play's red, without the session's form").toBe("play-button closed");
+    expect(open.querySelector("svg"), "no play icon").toBeNull();
+    expect(screen.queryByText("Open the League client to queue."), "the button says it").toBeNull();
+
+    fireEvent.click(open);
+    await waitFor(async () => expect(await label()).toBe("Opening League"));
+    expect(((await button()) as HTMLButtonElement).disabled).toBe(true);
+    expect(client.opened).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await label(), "still waiting through the client's start").toBe("Opening League");
+
+    client.phase = "idle";
+    await waitFor(async () => expect(await label()).toBe("Play"));
+    expect(((await button()) as HTMLButtonElement).disabled).toBe(false);
+
+    client.phase = null;
+    await waitFor(async () => expect(await label(), "a client closed again can be opened again").toBe("Open League"));
+  });
+
+  test("stops waiting for League after 90 seconds, and says when it could not open", async () => {
+    let clock = 0;
+    closedClient();
+    render(() => <PlayButton games={[]} now={() => clock} pollMs={10} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open League" }));
+    await screen.findByRole("button", { name: "Opening League" });
+    clock = 89_999;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await label()).toBe("Opening League");
+    clock = 90_000;
+    expect(await screen.findByRole("button", { name: "Open League" })).toBeTruthy();
+    expect(screen.queryByRole("alert"), "a client slow to open is no failure").toBeNull();
+    cleanup();
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    closedClient("the Riot Client was not found");
+    render(() => <PlayButton games={[]} pollMs={60_000} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open League" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Could not open League.");
+    expect(((await button()) as HTMLButtonElement).disabled, "the player can try again").toBe(false);
+    expect(await label()).toBe("Open League");
   });
 
   test("accepts a match found from Crit, or declines it", async () => {

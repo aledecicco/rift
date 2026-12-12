@@ -5,7 +5,8 @@ import { championById, championBySlug } from "../catalog";
 // `?phase=home|draft|game|after` picks where the client is. `window.crit.phase(...)` moves it live.
 // It answers as the Crit server would, so every screen has its numbers; `?online=0` shows Crit
 // without its server. `?client=closed` closes the League client two hours ago, leaving the player
-// it last showed. `?form=steady|tilted|tired|cold|warm` sets the session the Play button reads. In the draft,
+// it last showed; Open League brings it up six seconds after the click.
+// `?form=steady|tilted|tired|cold|warm` sets the session the Play button reads. In the draft,
 // `?stage=bans|declared|pick|locked` shows the ban phase, the ban phase with the player's champion
 // declared, the player still to pick, or their pick locked in;
 // `?stage=banned` has a ban take the champion they hover, three seconds in.
@@ -1404,7 +1405,7 @@ export async function installPreview() {
   const { catalog } = await loadCatalog();
   // The Crit server answers, with stats, boards and the games put on them, unless `?online=0`.
   const online = params.get("online") !== "0";
-  const closed = params.get("client") === "closed";
+  let closed = params.get("client") === "closed";
   const loading = params.get("phase") === "loading";
   let prefs: Prefs = DEFAULT_PREFS;
   const duels = mockDuels(params.get("duel"), () => Date.now());
@@ -1641,6 +1642,12 @@ export async function installPreview() {
           return goals;
         case "queue_phase":
           return closed ? null : (params.get("queue") ?? (phase === "game" || loading ? "in_game" : "idle"));
+        case "open_league":
+          // The client takes a while to start, as League's does.
+          setTimeout(() => {
+            closed = false;
+          }, 6000);
+          return null;
         case "play":
           return "searching";
         case "stop_queue":

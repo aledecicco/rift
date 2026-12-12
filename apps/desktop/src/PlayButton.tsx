@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { acceptMatch, declineMatch, play, queuePhase, stopQueue } from "./api";
+import { acceptMatch, declineMatch, openLeague, play, queuePhase, stopQueue } from "./api";
 import { FormRead } from "./FormRead";
 import { Icon, LaneIcon } from "./icons";
 import { readOwn, writeOwn } from "./own";
@@ -11,6 +11,8 @@ import { sessionForm } from "./tilt";
 import { type GameRecord, type QueuePhase, ROLES, type Role } from "./types";
 
 const ROLES_KEY = "crit.roles";
+/** How long a click on Open League waits for the client to answer before it can be clicked again. */
+const OPENING_MS = 90_000;
 
 /** The two roles the player last queued for from Crit, if any. */
 function savedRoles(): [Role, Role] | null {
@@ -40,8 +42,14 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
   const form = () => sessionForm(props.games, now());
 
   const [phase, setPhase] = createSignal<QueuePhase | null | undefined>(undefined);
+  /** Until when the button waits for the client after a click on Open League; 0 when it does not. */
+  const [openingUntil, setOpeningUntil] = createSignal(0);
   const [error, setError] = createSignal("");
-  const refresh = async () => setPhase(await queuePhase().catch(() => null));
+  const refresh = async () => {
+    const next = await queuePhase().catch(() => null);
+    setPhase(next);
+    if (next !== null || now() >= openingUntil()) setOpeningUntil(0);
+  };
   void refresh();
   const timer = setInterval(() => void refresh(), props.pollMs ?? 2000);
   onCleanup(() => clearInterval(timer));
@@ -61,6 +69,21 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
     setPicks((n) => n + 1);
   };
 
+  /** What the button is for: unknown until the first read, then the queue phase, or opening a closed client. */
+  const state = (): QueuePhase | "closed" | "opening" | undefined => {
+    const p = phase();
+    if (p !== null) return p;
+    return openingUntil() ? "opening" : "closed";
+  };
+  /** Opens League, then waits for the client to answer, a while at most. */
+  const open = () => {
+    setError("");
+    setOpeningUntil(now() + OPENING_MS);
+    openLeague().catch((e) => {
+      setOpeningUntil(0);
+      setError(failure("Could not open League.", e));
+    });
+  };
   const act = async () => {
     setError("");
     try {
@@ -78,7 +101,11 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
     }
   };
   const label = () => {
-    switch (phase()) {
+    switch (state()) {
+      case "closed":
+        return "Open League";
+      case "opening":
+        return "Opening League";
       case "searching":
         return "Stop";
       case "ready_check":
@@ -93,8 +120,8 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
     }
   };
   /** Ready to queue: the only time the button wears the session's form. */
-  const ready = () => phase() === "idle" || phase() === "lobby";
-  const usable = () => ready() || phase() === "searching" || phase() === "ready_check";
+  const ready = () => state() === "idle" || state() === "lobby";
+  const usable = () => ready() || state() === "searching" || state() === "ready_check" || state() === "closed";
   const decline = () => {
     setError("");
     declineMatch().then(
@@ -108,9 +135,9 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
       <div class="play-row">
         <button
           type="button"
-          class={["play-button", phase() ?? "offline", { [form().form]: ready() }]}
+          class={["play-button", state() ?? "offline", { [form().form]: ready() }]}
           disabled={!usable()}
-          onClick={() => void act()}
+          onClick={() => (state() === "closed" ? open() : void act())}
         >
           <Show when={ready()}>
             <Icon name="play" size={28} />
@@ -148,9 +175,6 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
         </div>
       </div>
       <FormRead form={form()} />
-      <Show when={phase() === null}>
-        <p class="meta">Open the League client to queue.</p>
-      </Show>
       <Show when={error()}>
         <p class="error" role="alert">
           {error()}

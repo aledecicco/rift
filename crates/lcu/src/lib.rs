@@ -9,6 +9,7 @@ pub mod duel;
 pub mod end_of_game;
 pub mod identity;
 pub mod import;
+pub mod launch;
 pub mod live;
 pub mod lobby;
 pub mod lockfile;
