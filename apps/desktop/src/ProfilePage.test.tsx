@@ -190,14 +190,14 @@ describe("ProfilePage", () => {
       within(row)
         .getAllByRole("cell")
         .map((c) => c.textContent),
-    ).toEqual(["5 / 2 / 9", "211", "12.0K", "23.9K", "18.2K", "21", "11 / 3", ""]);
+    ).toEqual(["5 / 2 / 9", "211", "12.0K", "23.9K", ""]);
     expect(
       within(ours as HTMLElement)
         .getAllByRole("columnheader")
         .map((h) => h.textContent),
-    ).toEqual(["Player", "K / D / A", "CS", "Gold", "Damage", "Taken", "Vision", "Wards", "Items"]);
-    expect(await tipOf(within(ours as HTMLElement).getByRole("columnheader", { name: "Wards" }))).toBe(
-      "Wards placed / destroyed",
+    ).toEqual(["Player", "K / D / A", "CS", "Gold", "Damage", "Items"]);
+    expect(await tipOf(within(ours as HTMLElement).getByRole("columnheader", { name: "Damage" }))).toBe(
+      "Damage to champions",
     );
     expect(await tipOf(within(ours as HTMLElement).getByRole("columnheader", { name: "K / D / A" }))).toBe(
       "Kills and assists per death",
@@ -210,7 +210,7 @@ describe("ProfilePage", () => {
         .slice(1)
         .map((r) => Number.parseFloat(within(r).getAllByRole("cell")[at]?.textContent ?? ""));
     const laneOrder = column(ours, 2);
-    for (const name of ["K / D / A", "CS", "Damage", "Taken", "Vision", "Wards", "Gold"]) {
+    for (const name of ["K / D / A", "CS", "Damage", "Gold"]) {
       const header = within(ours as HTMLElement).getByRole("columnheader", { name });
       fireEvent.click(within(header).getByRole("button"));
       flush();
@@ -228,6 +228,38 @@ describe("ProfilePage", () => {
     expect([gold.getAttribute("aria-sort"), column(ours, 2)]).toEqual(["none", laneOrder]);
     expect(within(row).getByText("Ahri · Mid")).toBeTruthy();
     expect(row.querySelector(".level")?.textContent).toBe("16");
+
+    // The numbers the scoreboard leaves out are charts on their own tab, all ten players on one scale.
+    const views = screen.getByRole("tablist", { name: "Game numbers" });
+    expect(within(views).getByRole("tab", { name: "Scoreboard" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(within(views).getByRole("tab", { name: "Charts" }));
+    flush();
+    expect(screen.queryAllByRole("table"), "the charts stand in the scoreboards' place").toEqual([]);
+    const charts = screen.getByRole("tabpanel");
+    expect(
+      within(charts)
+        .getAllByRole("heading")
+        .map((h) => h.textContent),
+    ).toEqual([
+      "Damage to champions",
+      "Gold earned",
+      "Damage taken",
+      "Vision score",
+      "Wards placed",
+      "Wards destroyed",
+    ]);
+    const chart = within(charts).getByRole("heading", { name: "Damage to champions" }).parentElement as HTMLElement;
+    expect([...chart.querySelectorAll("ol")].map((ol) => ol.className)).toEqual(["ally", "enemy"]);
+    const bars = within(chart).getAllByRole("listitem");
+    expect(bars.length, "every player of the game").toBe(3);
+    const myBar = bars.find((li) => li.getAttribute("aria-current") === "true") as HTMLElement;
+    expect([within(myBar).getByRole("img").getAttribute("alt"), myBar.textContent]).toEqual(["Ahri", "23.9K"]);
+    expect(await tipOf(myBar)).toBe("Caps");
+    const widths = bars.map((li) => Number.parseFloat((li.querySelector(".track > span") as HTMLElement).style.width));
+    expect(Math.max(...widths), "the most fills its track").toBe(100);
+    fireEvent.click(within(views).getByRole("tab", { name: "Scoreboard" }));
+    flush();
+    expect(screen.getAllByRole("table").length).toBe(2);
     expect(
       within(within(row).getByRole("list", { name: "Items" }))
         .getAllByRole("img")

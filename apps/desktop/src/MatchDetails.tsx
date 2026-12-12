@@ -1,10 +1,11 @@
-import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, Errored, For, Loading, Show } from "solid-js";
 import { fetchHistoryTeams, fetchMatchDetail, fetchRecordedTeams } from "./api";
 import { championById } from "./catalog";
 import { ChampionIcon, ItemSlots, SpellIcon } from "./GameIcons";
 import { riotIdText } from "./profile";
 import { failed, Skeleton } from "./States";
 import { nextSort, type Sort, SortHeader, sortBy } from "./sort";
+import { Tabs } from "./Tabs";
 import { tip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog, PlayerView, Region, Teams as Sides, TeamView } from "./types";
@@ -56,19 +57,25 @@ const RESULT = { true: "Victory", false: "Defeat", null: "Score" } as const;
 const count = (n: number | null) => (n === null ? null : String(n));
 export const big = (n: number | null) => (n === null ? null : thousands(n));
 
-/**
- * The numbers a scoreboard may carry after the score and farm, in order. A column shows when the
- * game showed it for anyone: the live game shows no one's gold, damage or wards.
- */
-const COLUMNS: {
+/** One number of a player's game: a column of the scoreboard, a chart beside it, or both. */
+interface Stat {
   label: string;
   title: string;
+  /** What the title leaves unsaid. */
+  note?: string;
   value: (p: PlayerView) => string | null;
-  /** What the column sorts by. */
+  /** What it sorts and charts by; null when the game did not show it. */
   number: (p: PlayerView) => number | null;
-}[] = [
+}
+
+/** The scoreboard's own numbers after the score and farm. */
+const COLUMNS: Stat[] = [
   { label: "Gold", title: "Gold earned", value: (p) => big(p.gold), number: (p) => p.gold },
   { label: "Damage", title: "Damage to champions", value: (p) => big(p.damage), number: (p) => p.damage },
+];
+
+/** The numbers that go to the charts, leaving the scoreboard room to read. */
+const EXTRAS: Stat[] = [
   { label: "Taken", title: "Damage taken", value: (p) => big(p.damage_taken), number: (p) => p.damage_taken },
   {
     label: "Towers",
@@ -78,19 +85,24 @@ const COLUMNS: {
   },
   {
     label: "Objectives",
-    title: "Damage to towers, inhibitors and epic monsters",
+    title: "Damage to objectives",
+    note: "Towers, inhibitors and epic monsters",
     value: (p) => big(p.damage_objectives ?? null),
     number: (p) => p.damage_objectives ?? null,
   },
   { label: "Vision", title: "Vision score", value: (p) => count(p.vision), number: (p) => p.vision },
+  { label: "Wards", title: "Wards placed", value: (p) => count(p.wards_placed), number: (p) => p.wards_placed },
   {
-    label: "Wards",
-    title: "Wards placed / destroyed",
-    value: (p) => (p.wards_placed === null ? null : `${p.wards_placed} / ${p.wards_killed ?? 0}`),
-    number: (p) => p.wards_placed,
+    label: "Cleared",
+    title: "Wards destroyed",
+    value: (p) => count(p.wards_killed),
+    number: (p) => p.wards_killed,
   },
 ];
-type Column = (typeof COLUMNS)[number];
+
+const VIEWS = ["Scoreboard", "Charts"] as const;
+type View = (typeof VIEWS)[number];
+type Column = Stat;
 
 /** The owner's team first, tinted as theirs, the other as the opponents'. */
 function sides(teams: Sides): { team: TeamView; side: "ally" | "enemy" | null }[] {
@@ -103,8 +115,10 @@ function sides(teams: Sides): { team: TeamView; side: "ally" | "enemy" | null }[
 }
 
 /**
- * Both teams of one game, as two scoreboards. A number the game did not show, such as gold in the
- * live game's last scoreboard, leaves its column out.
+ * Both teams of one game: two scoreboards with the numbers a game is read by, and every other
+ * number as a chart of all ten players on its own tab. A number the game did not show, such as gold
+ * in the live game's last scoreboard, is left out; a game with one number to chart keeps it as a
+ * column and has no tabs.
  */
 export function Teams(props: Props) {
   const teams = createMemo(() => load(props.sources));
@@ -113,6 +127,8 @@ export function Teams(props: Props) {
   // Both lineups sort by the same column; unsorted, each stands in lane order.
   const [sort, setSort] = createSignal<Sort | null>(null);
   const by = (column: string) => setSort(nextSort(sort(), column, true));
+  const [view, setView] = createSignal<View>("Scoreboard");
+  const panel = createUniqueId();
   const Player = (p: PlayerView, shown: () => Column[]) => (
     <tr aria-current={p.owner ? "true" : undefined}>
       <th scope="row">
@@ -178,17 +194,81 @@ export function Teams(props: Props) {
         >
           {(t) => {
             const players = () => t().flatMap((team) => team.players);
-            const shown = () => COLUMNS.filter((column) => players().some((p) => column.value(p) !== null));
+            const has = (stat: Stat) => players().some((p) => stat.number(p) !== null);
+            const extras = () => EXTRAS.filter(has);
+            const tabbed = () => extras().length > 1;
+            const shown = () => [...COLUMNS.filter(has), ...(tabbed() ? [] : extras())];
+            const charted = () => [...COLUMNS.filter(has).reverse(), ...extras()];
             const gold = () => players().some((p) => p.gold !== null);
             /** What a column sorts a lineup by: the score by kills and assists per death. */
             const number = (p: PlayerView, column: string) => {
               if (column === "K / D / A") return (p.kills + p.assists) / Math.max(1, p.deaths);
               if (column === "CS") return p.creep_score;
-              return COLUMNS.find((c) => c.label === column)?.number(p) ?? null;
+              return (
+                shown()
+                  .find((c) => c.label === column)
+                  ?.number(p) ?? null
+              );
+            };
+            const Chart = (stat: Stat) => {
+              const most = () => Math.max(1, ...players().map((p) => stat.number(p) ?? 0));
+              return (
+                <section class="stat-chart">
+                  <h4 ref={stat.note ? tip(() => stat.note) : undefined}>{stat.title}</h4>
+                  <For each={sides(t())}>
+                    {({ team, side }) => (
+                      <ol class={{ ally: side === "ally", enemy: side === "enemy" }}>
+                        <For each={team.players}>
+                          {(p) => (
+                            <li
+                              aria-current={p.owner ? "true" : undefined}
+                              ref={tip(() => p.riot_id?.game_name ?? "Bot")}
+                            >
+                              <Show when={champion(p.champion)} fallback={<span class="slot" />}>
+                                {(c) => (
+                                  <ChampionIcon
+                                    catalog={props.catalog}
+                                    slug={c().slug}
+                                    skin={p.skin}
+                                    size={20}
+                                    tip={false}
+                                  />
+                                )}
+                              </Show>
+                              <span class="track">
+                                <span style={{ width: `${((stat.number(p) ?? 0) / most()) * 100}%` }} />
+                              </span>
+                              <span class="num">{stat.value(p) ?? ""}</span>
+                            </li>
+                          )}
+                        </For>
+                      </ol>
+                    )}
+                  </For>
+                </section>
+              );
             };
             return (
               <div class="lineups">
-                <For each={sides(t())}>
+                <Show when={tabbed()}>
+                  <Tabs
+                    class="segmented lineup-views"
+                    label="Game numbers"
+                    tabs={VIEWS}
+                    selected={view()}
+                    onSelect={setView}
+                    id={(v) => `${panel}-${v}`}
+                    controls={panel}
+                  >
+                    {(v) => v}
+                  </Tabs>
+                </Show>
+                <Show when={tabbed() && view() === "Charts"}>
+                  <div class="stat-charts" id={panel} role="tabpanel" aria-labelledby={`${panel}-Charts`}>
+                    <For each={charted()}>{Chart}</For>
+                  </div>
+                </Show>
+                <For each={tabbed() && view() === "Charts" ? [] : sides(t())}>
                   {({ team, side }) => (
                     <table class={{ lineup: true, ally: side === "ally", enemy: side === "enemy" }}>
                       <caption>
