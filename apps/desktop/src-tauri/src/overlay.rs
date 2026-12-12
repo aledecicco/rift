@@ -13,20 +13,22 @@ use crate::ddragon::Item;
 use crate::history::Death;
 
 /// The overlay's widgets, each a window of its own over the game, so the player puts each where
-/// they look for it. All three hear the same `Overlay` and draw their own lines of it.
+/// they look for it. All hear the same `Overlay` and draw their own lines of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Widget {
-    /// The player's own numbers, and the death recap while they are dead.
+    /// The player's own numbers.
     Pace,
     /// The jungler's first clear and its camps' respawns, and the lane opponent.
     Lane,
     /// The skill to level, the next item and the build path.
     Build,
+    /// The death recap, while the player is dead.
+    Death,
 }
 
 impl Widget {
     /// Top to bottom, as they stack until the player moves them.
-    pub const ALL: [Self; 3] = [Self::Pace, Self::Lane, Self::Build];
+    pub const ALL: [Self; 4] = [Self::Pace, Self::Lane, Self::Build, Self::Death];
     /// Every widget's width.
     pub const WIDTH: f64 = 220.0;
 
@@ -37,6 +39,7 @@ impl Widget {
             Self::Pace => "overlay-pace",
             Self::Lane => "overlay-lane",
             Self::Build => "overlay-build",
+            Self::Death => "overlay-death",
         }
     }
 
@@ -44,10 +47,11 @@ impl Widget {
     #[must_use]
     pub const fn height(self) -> f64 {
         match self {
-            // The death recap with its goal, six lines (203px); alive, four lines are 145px.
-            Self::Pace => 206.0,
-            // The first clear's time, the opponent's level and finished item, both respawn lines (163px).
-            Self::Lane => 166.0,
+            // CS a minute, the goal, CS and vision: four lines (145px).
+            Self::Pace => 148.0,
+            // Six lines each (203px): the first clear, the opponent's level, CS and finished item and
+            // both respawn lines; the respawn, the killer, three causes and the goal.
+            Self::Lane | Self::Death => 206.0,
             // Skill, max, next item, gold, its parts on two rows, and path (225px).
             Self::Build => 228.0,
         }
@@ -62,6 +66,8 @@ pub struct Overlay {
     pub role: Role,
     /// Whole seconds since the game started, for the countdowns to `respawns`.
     pub time: u32,
+    /// The player's minions and monsters, for the lane opponent's.
+    pub cs: u32,
     pub cs_per_minute: f64,
     pub next_skill: Option<NextSkill>,
     /// The build's skill points, level by level.
@@ -136,6 +142,8 @@ pub struct Opponent {
     /// Their champion's name.
     pub champion: String,
     pub level: u8,
+    /// Their minions and monsters, which the game counts in tens.
+    pub cs: u32,
     /// The legendary item they finished in the last `FINISHED_FOR` seconds, the latest.
     pub finished: Option<Item>,
 }
@@ -179,7 +187,7 @@ fn opponent(
         .filter_map(|id| store.get(id))
         .find(|item| legendary(item))
         .cloned();
-    Some(Opponent { champion: name(&line.champion), level: line.level, finished })
+    Some(Opponent { champion: name(&line.champion), level: line.level, cs: line.cs, finished })
 }
 
 /// While the player is dead: the countdown, and the latest of `deaths` once the game has announced
@@ -230,7 +238,7 @@ impl Standing {
     }
 }
 
-/// Pace and vision are quiet until lanes settle; pace stops where the benchmark's data does.
+/// Vision is quiet until lanes settle.
 const SETTLED_MINUTE: f64 = 3.0;
 
 /// The benchmark at `time` seconds, between its minute marks. Minute 0 is no CS at all.
@@ -252,10 +260,12 @@ fn typical_at(spreads: &[Spread], time: f64) -> Option<Spread> {
 
 #[must_use]
 pub fn pace(game: &LiveGame, benchmark: &Benchmark) -> Option<Pace> {
-    if game.game_time < SETTLED_MINUTE * 60.0 {
+    let typical = typical_at(&benchmark.cs, game.game_time)?;
+    // Quiet until there is CS to speak of: the player's first, or the first players usually have by
+    // now. It stops where the benchmark's data does.
+    if game.creep_score == 0 && typical.mid < 1.0 {
         return None;
     }
-    let typical = typical_at(&benchmark.cs, game.game_time)?;
     Some(Pace { cs: game.creep_score, typical, standing: Standing::of(f64::from(game.creep_score), typical) })
 }
 
@@ -310,6 +320,7 @@ pub fn derive(
         champion: champion.to_owned(),
         role: build.role,
         time: crate::live_view::whole(game.game_time),
+        cs: game.creep_score,
         cs_per_minute: game.cs_per_minute(),
         next_skill: next_skill(&main.skill_order, game.ranks, game.level, free_ranks),
         skill_order: main.skill_order.clone(),
@@ -502,9 +513,11 @@ mod tests {
     }
 
     #[test]
-    fn pace_waits_for_lanes_and_stops_where_the_data_does() {
+    fn pace_waits_for_the_first_cs_and_stops_where_the_data_does() {
         let benchmark = benchmark();
-        assert_eq!(pace(&at(2.5, 10), &benchmark), None);
+        assert_eq!(pace(&at(0.1, 0), &benchmark), None, "nobody has CS yet");
+        assert!(pace(&at(0.1, 4), &benchmark).is_some(), "the player's first");
+        assert!(pace(&at(1.0, 0), &benchmark).is_some(), "players usually have some by now");
         assert!(pace(&at(3.0, 21), &benchmark).is_some());
         assert!(pace(&at(19.5, 140), &benchmark).is_some());
         assert_eq!(pace(&at(20.0, 140), &benchmark), None, "no minute 21 to reach towards");

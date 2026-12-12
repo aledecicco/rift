@@ -9,6 +9,9 @@ import type { ChampionId, GameRecord, Matchups, StatsSnapshot } from "./types";
 afterEach(() => {
   cleanup();
   clearMocks();
+  hovered.length = 0;
+  inSelect = true;
+  banned = [];
 });
 
 // In the mid-draft fixture the player is top and the enemy has locked Wukong, a top laner. Its
@@ -32,11 +35,21 @@ const ahriIntoWukong: Matchups = {
   opponents: [{ opponent: 62, games: 200, wins: 120 }],
 };
 
+/** What the client was asked to hover, and whether it is in a champion select to hover it in. */
+const hovered: unknown[] = [];
+let inSelect = true;
+let banned: ChampionId[] = [];
+
 function serve(pool: ChampionId[], games: GameRecord[] = []) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
     if (cmd === "my_champions") return pool;
     if (cmd === "games") return games;
+    if (cmd === "my_bans") return banned;
+    if (cmd === "hover_champion") {
+      hovered.push(args);
+      return inSelect;
+    }
     if (cmd === "matchups") {
       asked.push(args);
       return [ahriIntoWukong];
@@ -71,7 +84,8 @@ describe("DraftHelp", () => {
     expect(asked).toEqual([{ champions: [103, 62], role: "TOP", rank: "ALL" }]);
 
     within(section).getByRole("button", { name: "Ahri" }).click();
-    expect(onOpen).toHaveBeenCalledWith("Ahri");
+    await vi.waitFor(() => expect(hovered).toEqual([{ kind: "pick", champion: 103 }]));
+    expect(onOpen, "hovered in the client for the player to lock in").not.toHaveBeenCalled();
   });
 
   test("gives a pick's win rate in the role when no lane opponent is known", async () => {
@@ -135,7 +149,11 @@ describe("DraftHelp", () => {
         .map((li) => li.textContent),
     ).toEqual(["Wukong50.0%"]);
     within(bans).getByRole("button").click();
-    expect(onOpen).toHaveBeenCalledWith("MonkeyKing");
+    await vi.waitFor(() => expect(hovered).toEqual([{ kind: "ban", champion: 62 }]));
+    expect(onOpen, "hovered in the client, the page stays").not.toHaveBeenCalled();
+    inSelect = false;
+    within(bans).getByRole("button").click();
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("MonkeyKing"));
   });
 
   test("says so when every recent champion is taken", async () => {

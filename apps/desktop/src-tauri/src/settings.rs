@@ -40,7 +40,7 @@ pub struct Prefs {
     pub overlay_pace: bool,
     pub overlay_lane: bool,
     pub overlay_build: bool,
-    /// Whether the death recap takes the place of the player's numbers while they are dead.
+    /// Whether the death recap, a widget of its own, shows while the player is dead.
     pub death_recap: bool,
     pub overlay_rest: Rest,
     /// Whether the ring shows on the skill to level.
@@ -74,6 +74,7 @@ impl Prefs {
             "overlay-pace" => self.overlay_pace,
             "overlay-lane" => self.overlay_lane,
             "overlay-build" => self.overlay_build,
+            "overlay-death" => self.death_recap,
             _ => true,
         }
     }

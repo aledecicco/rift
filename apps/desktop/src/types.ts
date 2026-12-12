@@ -178,6 +178,8 @@ export interface ChampSelect {
   enemies: ChampSelectPlayer[];
   ally_bans: ChampionId[];
   enemy_bans: ChampionId[];
+  /** The champion the player banned, once their ban is locked. */
+  my_ban?: ChampionId | null;
 }
 
 /** What the in-game overlay shows, sent every second while a game runs. */
@@ -187,6 +189,8 @@ export interface Overlay {
   role: Role;
   /** Whole seconds since the game started. */
   time: number;
+  /** The player's minions and monsters. */
+  cs: number;
   cs_per_minute: number;
   next_skill: { ability: Ability; now: boolean } | null;
   /** The build's skill points, level by level. */
@@ -208,6 +212,8 @@ export interface Overlay {
     /** Their champion's name. */
     champion: string;
     level: number;
+    /** Their minions and monsters, which the game counts in tens. */
+    cs: number;
     /** The legendary item they finished in the last 20 seconds, the latest. */
     finished: Item | null;
   } | null;
@@ -255,6 +261,8 @@ export interface ClearSplit {
   at: number;
   /** When the same camp was done in the fastest full clear. */
   best: number | null;
+  /** The player's fastest full clear, the time to beat. */
+  goal: number | null;
 }
 
 export type Goal =
@@ -392,6 +400,9 @@ export interface PlayerView {
   /** Damage dealt to champions; null when the game did not show it, as for the ones below. */
   damage: number | null;
   damage_taken: number | null;
+  /** Damage dealt to turrets, and to objectives (turrets, inhibitors and epic monsters). */
+  damage_turrets?: number | null;
+  damage_objectives?: number | null;
   vision: number | null;
   wards_placed: number | null;
   /** Enemy wards destroyed. */
@@ -878,6 +889,9 @@ export interface ScoreLine {
   gold: number | null;
   damage: number | null;
   damage_taken: number | null;
+  /** Damage dealt to turrets, and to objectives (turrets, inhibitors and epic monsters). */
+  damage_turrets?: number | null;
+  damage_objectives?: number | null;
   /** Null for games recorded before Rift kept it. */
   vision: number | null;
   wards_placed: number | null;

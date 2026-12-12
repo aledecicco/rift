@@ -16,7 +16,7 @@ import { Icon } from "./icons";
 import { LanePlan } from "./LanePlan";
 import { LiveGamePanel } from "./LiveGamePanel";
 import { LiveBoard, LiveThirds } from "./LiveScreen";
-import { Teams } from "./MatchDetails";
+import { big, Teams } from "./MatchDetails";
 import { clock } from "./PacePanel";
 import { type Favourites, ownSkin } from "./skins";
 import type { TierRow } from "./tier";
@@ -270,6 +270,13 @@ export function GameNow(props: {
   );
 }
 
+/** The player's own damage on the result, once the client's end-of-game numbers are in. */
+const DAMAGE = [
+  { key: "damage", label: "Damage" },
+  { key: "damage_turrets", label: "To towers" },
+  { key: "damage_objectives", label: "To objectives" },
+] as const;
+
 /**
  * Just after a game: the result with the player's own line, how the focus goal went and the badges,
  * both teams' scoreboard, then the review: the one thing, clips, a note and each death.
@@ -360,6 +367,18 @@ export function AfterNow(props: {
                       </span>
                     )}
                   </Show>
+                  <For each={DAMAGE}>
+                    {(d) => (
+                      <Show when={line()[d.key]}>
+                        {(dealt) => (
+                          <span class="third">
+                            <b>{d.label}</b>
+                            <span>{big(dealt())}</span>
+                          </span>
+                        )}
+                      </Show>
+                    )}
+                  </For>
                 </>
               )}
             </Show>

@@ -8,6 +8,8 @@ use rift_types::{ChampionId, Role};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+use crate::import::{Error, Rest};
+
 pub const SESSION_URI: &str = "/lol-champ-select/v1/session";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,7 +37,7 @@ pub enum Pick {
 }
 
 /// What a player is doing on the clock.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Action {
     Ban,
@@ -70,6 +72,8 @@ pub struct ChampSelect {
     pub enemies: Vec<Player>,
     pub ally_bans: Vec<ChampionId>,
     pub enemy_bans: Vec<ChampionId>,
+    /// The champion the local player banned, once their ban is locked.
+    pub my_ban: Option<ChampionId>,
 }
 
 #[derive(Deserialize)]
@@ -113,6 +117,8 @@ struct RawMember {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawAction {
+    #[serde(default, deserialize_with = "or_default")]
+    id: i64,
     actor_cell_id: i64,
     #[serde(default, deserialize_with = "champion_or_none")]
     champion_id: u32,
@@ -162,7 +168,47 @@ pub fn parse(session: &Value) -> Result<ChampSelect, serde_json::Error> {
         enemies: players(&raw.their_team, false),
         ally_bans: bans(true),
         enemy_bans: bans(false),
+        my_ban: actions
+            .iter()
+            .find(|a| a.kind == "ban" && a.completed && a.is_ally_action && a.actor_cell_id == raw.local_player_cell_id)
+            .and_then(|a| champion(a.champion_id)),
     })
+}
+
+/// Shows `champion` as the local player's ban or pick, as clicking it in the client does: hovered,
+/// never locked in. Their action on the clock if it is of that kind, else their next one, which is
+/// how a pick is planned before its turn. `false` when they have no such action left.
+///
+/// Riot allows this only on the player's request, so callers run it from a click.
+///
+/// # Errors
+/// When the client cannot be reached, is not in champion select, or refuses the champion.
+pub async fn hover(rest: &Rest, kind: Action, champion: ChampionId) -> Result<bool, Error> {
+    use reqwest::Method;
+
+    let response = rest.request(Method::GET, SESSION_URI).send().await?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(Error::NotInChampSelect);
+    }
+    let session: Value = response.error_for_status()?.json().await?;
+    let Ok(raw) = RawSession::deserialize(&session) else { return Ok(false) };
+    let wanted = match kind {
+        Action::Ban => "ban",
+        Action::Pick => "pick",
+    };
+    let mine = || {
+        raw.actions
+            .iter()
+            .flatten()
+            .filter(|a| a.actor_cell_id == raw.local_player_cell_id && a.kind == wanted && !a.completed)
+    };
+    let Some(action) = mine().find(|a| a.is_in_progress).or_else(|| mine().next()) else { return Ok(false) };
+    rest.request(Method::PATCH, &format!("{SESSION_URI}/actions/{}", action.id))
+        .json(&serde_json::json!({ "championId": champion.0 }))
+        .send()
+        .await?
+        .error_for_status()?;
+    Ok(true)
 }
 
 fn player(member: &RawMember, actions: &[&RawAction], me: i64, ally: bool) -> Player {
@@ -378,5 +424,55 @@ mod tests {
     #[test]
     fn rejects_a_payload_that_is_not_a_session() {
         assert!(parse(&serde_json::json!({ "errorCode": "RPC_ERROR" })).is_err());
+    }
+
+    #[test]
+    fn the_players_own_ban_is_named_once_it_locks() {
+        let mut session = fixture("planning");
+        let me = session["localPlayerCellId"].clone();
+        let ban = |completed: bool| {
+            serde_json::json!([[{ "id": 7, "actorCellId": me, "championId": 238, "completed": completed,
+                "isInProgress": !completed, "isAllyAction": true, "type": "ban" }]])
+        };
+        session["actions"] = ban(false);
+        assert_eq!(parse(&session).unwrap().my_ban, None, "hovered");
+        session["actions"] = ban(true);
+        assert_eq!(parse(&session).unwrap().my_ban, Some(ChampionId(238)));
+    }
+
+    #[tokio::test]
+    async fn hovering_sets_the_champion_on_the_players_own_action_and_never_locks_it() {
+        use wiremock::matchers::{body_json, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        let rest = Rest::new(server.uri(), "Basic x".into()).unwrap();
+        assert!(matches!(hover(&rest, Action::Ban, ChampionId(238)).await, Err(Error::NotInChampSelect)));
+
+        let mut session = fixture("planning");
+        let me = session["localPlayerCellId"].clone();
+        let action = |id: u32, kind: &str, completed: bool, in_progress: bool| {
+            serde_json::json!({ "id": id, "actorCellId": me, "championId": 0, "completed": completed,
+                "isInProgress": in_progress, "isAllyAction": true, "type": kind })
+        };
+        session["actions"] = serde_json::json!([
+            [action(3, "ban", true, false), { "id": 4, "actorCellId": -9, "type": "pick" }],
+            [action(11, "pick", false, false)]
+        ]);
+        Mock::given(method("GET"))
+            .and(path(SESSION_URI))
+            .respond_with(ResponseTemplate::new(200).set_body_json(session))
+            .mount(&server)
+            .await;
+        Mock::given(method("PATCH"))
+            .and(path(format!("{SESSION_URI}/actions/11")))
+            .and(body_json(serde_json::json!({ "championId": 103 })))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        assert!(hover(&rest, Action::Pick, ChampionId(103)).await.unwrap(), "planned before its turn");
+        assert!(!hover(&rest, Action::Ban, ChampionId(238)).await.unwrap(), "their ban is locked");
     }
 }

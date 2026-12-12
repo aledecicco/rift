@@ -3,6 +3,7 @@
 
 mod account;
 mod against;
+mod bans;
 mod builds;
 mod clear;
 mod client;
@@ -659,15 +660,21 @@ impl GameLog {
     /// stands against the fastest one and when its camps come back, the deaths so far, what the lane
     /// opponent just got, and the usual vision score by now, of the player `owner`.
     fn follow(&self, game: &LiveGame, owner: Option<&str>) -> overlay::Seen {
-        let (camps, respawns, deaths, opponent_got) = {
+        let (camps, waiting, respawns, deaths, opponent_got) = {
             let mut tape = self.tape.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             tape.update(game);
             let since = game.game_time - overlay::FINISHED_FOR;
-            (tape.clear_on_overlay(), tape.respawns(), tape.deaths().to_vec(), tape.opponent_items_since(since))
+            (
+                tape.clear_on_overlay(),
+                tape.clear_waiting(),
+                tape.respawns(),
+                tape.deaths().to_vec(),
+                tape.opponent_items_since(since),
+            )
         };
         let history = self.history();
         overlay::Seen {
-            clear: history.split(owner, &game.champion, &camps),
+            clear: history.split(owner, &game.champion, &camps, waiting),
             respawns,
             deaths,
             opponent_got,
@@ -743,16 +750,19 @@ async fn keep_end_of_game(handle: tauri::AppHandle, game_id: u64) {
     let Ok(rest) = client_rest().await else { return };
     let state = handle.state::<AppState>();
     let log = handle.state::<GameLog>();
-    let kept = match state.end_of_game(&rest, game_id, END_OF_GAME_POLL, END_OF_GAME_WAIT).await {
-        Some(teams) => log.keep_teams(game_id, teams).map_err(Error::from),
-        None => fill_scoreboard_soon(&log, &state, &rest, game_id, MATCH_HISTORY_POLL, MATCH_HISTORY_WAIT).await,
+    let kept = if let Some(teams) = state.end_of_game(&rest, game_id, END_OF_GAME_POLL, END_OF_GAME_WAIT).await {
+        tracing::info!("scoreboard: from the client's end-of-game screen");
+        log.keep_teams(game_id, teams).map_err(Error::from)
+    } else {
+        tracing::info!("scoreboard: the end-of-game screen gave none; waiting for the match history");
+        fill_scoreboard_soon(&log, &state, &rest, game_id, MATCH_HISTORY_POLL, MATCH_HISTORY_WAIT).await
     };
     match kept {
         Ok(true) => {
             let _ = handle.emit_to("main", "games", ());
         }
-        Ok(false) => {}
-        Err(e) => eprintln!("could not keep the game's scoreboard: {e}"),
+        Ok(false) => tracing::warn!("scoreboard: none kept for the game"),
+        Err(e) => tracing::warn!("scoreboard: could not keep the game's: {e}"),
     }
 }
 
@@ -1501,6 +1511,20 @@ async fn me(
     Ok(Some(shown))
 }
 
+/// Shows a champion as the player's ban or pick in the client's champion select, hovered and never
+/// locked in. Only ever run from the player's click. `false` when they have no ban or pick left.
+#[tauri::command]
+async fn hover_champion(kind: lcu::champ_select::Action, champion: ChampionId) -> Result<bool, Error> {
+    Ok(lcu::champ_select::hover(&client_rest().await?, kind, champion).await?)
+}
+
+/// The champions the player the client last showed banned lately, oldest first.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
+fn my_bans(bans: tauri::State<'_, bans::Bans>, players: tauri::State<'_, player::Players>) -> Vec<ChampionId> {
+    players.puuid().map_or_default(|owner| bans.of(&owner))
+}
+
 /// The champions the signed-in player plays lately, most recent first. Empty without a client.
 #[tauri::command]
 async fn my_champions() -> Result<Vec<ChampionId>, Error> {
@@ -1770,10 +1794,24 @@ fn follow_champ_select(handle: tauri::AppHandle) {
         sessions.send_replace(select);
     }));
     tauri::async_runtime::spawn(async move {
+        let mut my_ban = None;
         while changes.changed().await.is_ok() {
             let mut select = changes.borrow_and_update().clone();
             if let Some(select) = select.as_mut() {
                 handle.state::<AppState>().show_select_skins(select).await;
+            }
+            // A champion select that ends leaves the player's ban with their account.
+            let banned = match (&select, std::mem::take(&mut my_ban)) {
+                (Some(select), _) => {
+                    my_ban = select.my_ban;
+                    None
+                }
+                (None, banned) => banned,
+            };
+            if let (Some(champion), Some(owner)) = (banned, handle.state::<player::Players>().puuid())
+                && let Err(e) = handle.state::<bans::Bans>().keep(&owner, champion)
+            {
+                eprintln!("could not keep the ban: {e}");
             }
             if let Ok(mut current) = handle.state::<LiveClient>().0.lock() {
                 current.clone_from(&select);
@@ -1833,6 +1871,9 @@ fn reset_overlay(handle: tauri::AppHandle) -> Result<(), Error> {
     Ok(place_overlay(&handle, &std::collections::BTreeMap::new()).map_err(std::io::Error::other)?)
 }
 
+/// Game time from which the game has started: the loading screen holds its clock under a second.
+const STARTED: f64 = 1.0;
+
 /// Follows each snapshot of the running game: its players for the main window, the overlay's
 /// widgets, the skill glow, and the game's record once it ends.
 async fn follow_game(
@@ -1857,12 +1898,14 @@ async fn follow_game(
             let _ = handle.emit_to("main", "live-game", players);
         }
         let champion = game.as_ref().map_or_default(|g| g.champion.clone());
+        // The loading screen answers as a game at 0:00: nothing stands over it until the game starts.
+        let started = game.as_ref().is_some_and(|g| g.game_time >= STARTED);
         let shown = overlay_for(&handle, game).await;
         // Read each time, so a change on the settings page shows within the second.
         let prefs = prefs_now(&handle);
-        let next_skill = shown.as_ref().and_then(|o| o.next_skill).filter(|_| prefs.skill_glow);
+        let next_skill = shown.as_ref().and_then(|o| o.next_skill).filter(|_| prefs.skill_glow && started);
         place_glow(&glow, &champion, next_skill).await;
-        let showing = shown.is_some();
+        let showing = shown.is_some() && started;
         game_shown.send_if_modified(|was| std::mem::replace(was, showing) != showing);
         for window in &widgets {
             let _ = if showing && prefs.shows(window.label()) { window.show() } else { window.hide() };
@@ -1877,7 +1920,6 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     if let Err(e) = diag::init(&app.path().app_log_dir()?) {
         eprintln!("could not start the log: {e}");
     }
-    follow_champ_select(app.handle().clone());
 
     let data_dir = app.path().app_data_dir()?;
     app.manage(Goals::open(goals::book_path(&data_dir)));
@@ -1887,6 +1929,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     app.manage(GameLog::open(history::history_path(&data_dir)));
     app.manage(timelines::Store::new(&data_dir));
     app.manage(account::Accounts::open(account::account_path(&data_dir)));
+    app.manage(bans::Bans::open(bans::bans_path(&data_dir)));
     app.manage(live_view::Latest::default());
     // Every store is there before a window over the game is made: making one lets the windows
     // already open run their commands, which read the stores.
@@ -1895,6 +1938,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
         overlay: tab::placements_before_settings(&data_dir),
         ..settings::Settings::default()
     }));
+    follow_champ_select(app.handle().clone());
     let widgets = overlay_windows(app, browser_args)?;
     let owner = app.state::<player::Players>().puuid();
     place_overlay(app.handle(), &app.state::<settings::Store>().of(owner.as_deref()).overlay)?;
@@ -2009,6 +2053,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             patch_calls,
             patch_notes,
             my_champions,
+            my_bans,
+            hover_champion,
             me,
             check_update,
             install_update,
@@ -2036,7 +2082,8 @@ mod tests {
         let log = GameLog::open(path.clone());
         for name in ["early", "mid", "late", "ended"] {
             let seen = log.follow(&read(name), None);
-            assert_eq!((seen.clear, seen.respawns), (None, vec![]), "no first clear on the overlay");
+            let waiting = (name == "early").then_some(clear::Split { camp: 0, at: 0.0, best: None, goal: None });
+            assert_eq!((seen.clear, seen.respawns), (waiting, vec![]), "{name}: a first clear only while one can run");
             assert_eq!(seen.deaths.len(), read(name).deaths as usize, "{name}: each death, as the review keeps it");
             assert_eq!(seen.usual_vision, None, "no games kept yet");
         }

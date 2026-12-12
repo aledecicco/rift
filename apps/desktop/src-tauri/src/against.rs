@@ -167,6 +167,8 @@ mod tests {
             gold: None,
             damage: None,
             damage_taken: None,
+            damage_turrets: None,
+            damage_objectives: None,
             vision: None,
             wards_placed: None,
             wards_killed: None,

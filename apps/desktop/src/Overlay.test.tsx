@@ -20,6 +20,7 @@ function midGame(): OverlayData {
     champion: "Ahri",
     role: "MIDDLE",
     time: 213,
+    cs: 66,
     cs_per_minute: 7.46,
     next_skill: { ability: "Q", now: true },
     // Q first, then E, then W.
@@ -53,6 +54,7 @@ const show = () =>
       <Overlay widget="pace" />
       <Overlay widget="lane" />
       <Overlay widget="build" />
+      <Overlay widget="death" />
     </>
   ));
 const widget = (name: Widget) => screen.getByRole("region", { name: WIDGETS[name] });
@@ -64,24 +66,26 @@ describe("Overlay", () => {
     expect(screen.queryByRole("region")).toBeNull();
   });
 
-  test("is three widgets: the player's numbers, the lane and jungle, and the build", async () => {
+  test("is four widgets: the player's numbers, the lane and jungle, the build, and the death recap", async () => {
     show();
     await update({
       ...midGame(),
       pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
       vision: { score: 9, usual: null },
-      clear: { camp: 6, at: 203.4, best: null },
+      clear: { camp: 6, at: 203.4, best: null, goal: null },
       respawns: [{ at: 253, buff: false }],
-      opponent: { champion: "Kindred", level: 10, finished: { id: 6672, name: "Kraken Slayer", gold: 3000 } },
+      opponent: { champion: "Kindred", level: 10, cs: 60, finished: { id: 6672, name: "Kraken Slayer", gold: 3000 } },
     });
 
     expect(linesOf("pace")).toEqual(["CS/min 7.5", "CS 50 8 expected 58", "Vision 9"]);
     expect(linesOf("lane")).toEqual([
       "First clear 3:23.4",
       "Level 9 1 Kindred 10",
+      "Lane CS 66 +6 Kindred 60",
       "Kindred Kraken Slayer",
       "Next camp in 0:40",
     ]);
+    expect(linesOf("death"), "nothing while alive").toEqual([]);
     expect(linesOf("build").slice(0, 4)).toEqual([
       "Level up Q",
       "Max Q › E › W",
@@ -220,21 +224,26 @@ describe("Overlay", () => {
     expect(gap()?.textContent).toBe("Even");
   });
 
-  test("counts the first clear's camps out of six against the fastest, then shows its time", async () => {
+  test("names the first clear from its first second, then times each camp against the fastest", async () => {
     show();
-    await update({ ...midGame(), clear: { camp: 3, at: 141.06, best: 142.3 } });
+    await update({ ...midGame(), clear: { camp: 0, at: 0, best: null, goal: 203.4 } });
+    expect(document.querySelector(".clear")?.textContent).toBe("First clear 0/6 best 3:23.4");
+    await update({ ...midGame(), clear: { camp: 0, at: 0, best: null, goal: null } });
+    expect(document.querySelector(".clear")?.textContent).toBe("First clear 0/6");
+
+    await update({ ...midGame(), clear: { camp: 3, at: 141.06, best: 142.3, goal: null } });
     const clear = () => document.querySelector(".clear");
-    expect(clear()?.textContent).toBe("First clear Camp 3/6 1.2 s");
+    expect(clear()?.textContent).toBe("First clear 2:21.1 1.2 s 3/6");
     expect(clear()?.querySelector(".gap")?.className).toBe("gap ahead");
 
-    await update({ ...midGame(), clear: { camp: 4, at: 170.5, best: 168 } });
-    expect(clear()?.textContent).toBe("First clear Camp 4/6 2.5 s");
+    await update({ ...midGame(), clear: { camp: 4, at: 170.5, best: 168, goal: null } });
+    expect(clear()?.textContent).toBe("First clear 2:50.5 2.5 s 4/6");
     expect(clear()?.querySelector(".gap")?.className).toBe("gap behind");
 
-    await update({ ...midGame(), clear: { camp: 1, at: 103.3, best: null } });
-    expect(clear()?.textContent).toBe("First clear Camp 1/6");
+    await update({ ...midGame(), clear: { camp: 1, at: 103.3, best: null, goal: null } });
+    expect(clear()?.textContent).toBe("First clear 1:43.3 1/6");
 
-    await update({ ...midGame(), clear: { camp: 6, at: 203.4, best: 203.4 } });
+    await update({ ...midGame(), clear: { camp: 6, at: 203.4, best: 203.4, goal: null } });
     expect(clear()?.textContent).toBe("First clear 3:23.4 Even");
 
     await update({ ...midGame(), clear: null });
@@ -308,13 +317,21 @@ describe("Overlay", () => {
     expect(vision()?.querySelector(".gap")?.className).toBe("gap ahead");
   });
 
-  test("shows the lane opponent's level only while it is above the player's", async () => {
+  test("keeps the lane opponent's level and CS beside the player's all game", async () => {
     show();
     const rival = () => document.querySelector(".rival");
-    await update({ ...midGame(), opponent: { champion: "Kindred", level: 9, finished: null } });
-    expect(rival()).toBeNull();
+    const farm = () => document.querySelector(".rival-cs");
+    await update({ ...midGame(), opponent: { champion: "Kindred", level: 9, cs: 60, finished: null } });
+    expect(rival()?.textContent).toBe("Level 9 Even Kindred 9");
+    expect(farm()?.textContent, "the game counts theirs in tens").toBe("Lane CS 66 +6 Kindred 60");
+    expect(farm()?.querySelector(".gap")?.className).toBe("gap even");
 
-    await update({ ...midGame(), opponent: { champion: "Kindred", level: 10, finished: null } });
+    await update({ ...midGame(), cs: 41, opponent: { champion: "Kindred", level: 8, cs: 60, finished: null } });
+    expect(rival()?.querySelector(".gap")?.className).toBe("gap ahead");
+    expect(farm()?.textContent).toBe("Lane CS 41 19 Kindred 60");
+    expect(farm()?.querySelector(".gap")?.className).toBe("gap behind");
+
+    await update({ ...midGame(), opponent: { champion: "Kindred", level: 10, cs: 60, finished: null } });
     expect(rival()?.textContent).toBe("Level 9 1 Kindred 10");
     expect(rival()?.querySelector(".gap")?.className).toBe("gap behind");
     expect(document.querySelector(".finished")).toBeNull();
@@ -323,14 +340,13 @@ describe("Overlay", () => {
   test("names a legendary the lane opponent just finished under their name, with its icon", async () => {
     show();
     const finished = { id: 6672, name: "Kraken Slayer", gold: 3000 };
-    await update({ ...midGame(), opponent: { champion: "Kindred", level: 8, finished } });
+    await update({ ...midGame(), opponent: { champion: "Kindred", level: 8, cs: 60, finished } });
 
     const line = document.querySelector(".finished");
     expect(line?.textContent).toBe("Kindred Kraken Slayer");
     expect(line?.querySelector("img")?.getAttribute("src")).toBe(
       "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/6672.png",
     );
-    expect(document.querySelector(".rival")).toBeNull();
   });
 
   const killed = (death: Partial<Death>, killer: string | null = "Kindred"): OverlayData["dead"] => ({
@@ -340,7 +356,7 @@ describe("Overlay", () => {
   });
   const lines = () => [...document.querySelectorAll(".overlay > p")].map((p) => p.textContent);
 
-  test("while dead, a recap of the death stands in for the lines about farming", async () => {
+  test("while dead, a recap of the death shows in its own widget and the others stay", async () => {
     show();
     const finished = { id: 6672, name: "Kraken Slayer", gold: 3000 };
     await update({
@@ -349,23 +365,25 @@ describe("Overlay", () => {
       goal: { goal: { kind: "deaths", max: 4 }, value: 3, pace: null, state: "on_track" },
       pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
       vision: { score: 9, usual: null },
-      clear: { camp: 6, at: 203.4, best: null },
-      opponent: { champion: "Kindred", level: 8, finished },
+      clear: { camp: 6, at: 203.4, best: null, goal: null },
+      opponent: { champion: "Kindred", level: 8, cs: 60, finished },
       dead: killed({}),
     });
 
-    expect(lines()).toEqual([
+    expect(linesOf("death")).toEqual([
       "Respawn 0:24",
       "Killed by Kindred",
       "Enemies 2",
       "Level 6 2 killer 8",
       "Unspent 1,450 gold",
       "On track 3 / 4 deaths",
+    ]);
+    expect(linesOf("pace")).toEqual(["CS/min 7.5", "On track 3 / 4 deaths", "CS 50 8 expected 58", "Vision 9"]);
+    expect(linesOf("lane")).toEqual([
+      "First clear 3:23.4",
+      "Level 6 2 Kindred 8",
+      "Lane CS 66 +6 Kindred 60",
       "Kindred Kraken Slayer",
-      "Level up Q",
-      "Max Q › E › W",
-      "Next item Sorcerer's Shoes",
-      "Gold 338 to go",
     ]);
     expect(document.querySelector(".levels .gap")?.className).toBe("gap behind");
   });
@@ -373,19 +391,19 @@ describe("Overlay", () => {
   test("the player's settings turn the recap off and set how faint the overlay stays", async () => {
     show();
     await update({ ...midGame(), dead: killed({}) });
-    expect(lines()[0]).toBe("Respawn 0:24");
+    expect(linesOf("death")[0]).toBe("Respawn 0:24");
     const pace = () => screen.getByRole("region", { name: WIDGETS.pace });
     expect(pace().style.getPropertyValue("--rest"), "normal until the player sets it").toBe("0.55");
 
     await emit("settings", { ...DEFAULT_PREFS, death_recap: false, overlay_rest: "faint" });
     await update({ ...midGame(), dead: killed({}) });
-    expect(lines()[0], "their numbers stay while they are dead").toBe("CS/min 7.5");
+    expect(linesOf("death"), "no recap").toEqual([]);
     expect(pace().style.getPropertyValue("--rest")).toBe("0.35");
   });
 
   test("the recap says only what the death shows, and keeps a focus goal only about deaths", async () => {
     show();
-    const recap = () => lines().slice(0, -4);
+    const recap = () => linesOf("death");
     const cs = { goal: { kind: "cs_at_ten", target: 70 }, value: 50, pace: 68, state: "behind" } as const;
 
     await update({ ...midGame(), goal: cs, dead: { respawn: 0.38, death: null, killer: null } });
@@ -402,7 +420,7 @@ describe("Overlay", () => {
     expect(recap()).toEqual(["Respawn 0:24", "Killed by Turret or monster"]);
 
     await update({ ...midGame(), dead: null });
-    expect(lines()[0]).toBe("CS/min 7.5");
+    expect(recap()).toEqual([]);
   });
 
   test("clears when the game ends", async () => {

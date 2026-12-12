@@ -8,15 +8,13 @@ import { type Me, type OverlayRest, type Prefs, RANKS } from "./types";
 
 const REST_LABEL: Record<OverlayRest, string> = { faint: "Faint", normal: "Normal", solid: "Solid" };
 
-/** One setting: what it is, what it does in a line when its name does not say, and its control. */
-function Setting(props: { label: string; hint?: string; wide?: boolean; children: JSX.Element }) {
+/** One setting: what it is, what it does in a line, and its control. */
+function Setting(props: { label: string; hint: string; wide?: boolean; children: JSX.Element }) {
   return (
     <div class={["setting", { wide: props.wide }]}>
       <div class="setting-text">
         <strong>{props.label}</strong>
-        <Show when={props.hint}>
-          <span class="dim">{props.hint}</span>
-        </Show>
+        <span class="dim">{props.hint}</span>
       </div>
       {props.children}
     </div>
@@ -55,9 +53,18 @@ export function SettingsPage(props: {
       () => setReset("failed"),
     );
   const widgets = [
-    { key: "overlay_pace", label: WIDGETS.pace },
-    { key: "overlay_lane", label: WIDGETS.lane },
-    { key: "overlay_build", label: WIDGETS.build },
+    {
+      key: "overlay_pace",
+      label: WIDGETS.pace,
+      hint: "CS a minute, your focus goal, and CS and vision against the usual.",
+    },
+    {
+      key: "overlay_lane",
+      label: WIDGETS.lane,
+      hint: "Your level and CS against your lane opponent, their new items, your first clear and its camps' respawns.",
+    },
+    { key: "overlay_build", label: WIDGETS.build, hint: "The skill to level, your next item and the build path." },
+    { key: "death_recap", label: WIDGETS.death, hint: "While you are dead: the respawn, who killed you and why." },
   ] as const;
 
   return (
@@ -78,14 +85,11 @@ export function SettingsPage(props: {
         <h3>Overlay</h3>
         <For each={widgets}>
           {(w) => (
-            <Setting label={w.label}>
+            <Setting label={w.label} hint={w.hint}>
               <Switch label={w.label} on={props.prefs[w.key]} onChange={(on) => set(w.key, on)} />
             </Setting>
           )}
         </For>
-        <Setting label="Death recap" hint="Takes the place of your numbers while you are dead.">
-          <Switch label="Death recap" on={props.prefs.death_recap} onChange={(on) => set("death_recap", on)} />
-        </Setting>
         <Setting label="Skill glow" hint="A ring on the skill to level, on League's own button.">
           <Switch label="Skill glow" on={props.prefs.skill_glow} onChange={(on) => set("skill_glow", on)} />
         </Setting>

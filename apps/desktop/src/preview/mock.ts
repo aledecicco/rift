@@ -1093,6 +1093,8 @@ function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: num
       gold: Math.round(minutes * 390 + kills * 300),
       damage: Math.round(minutes * (500 + noise(seed + 5) * 700)),
       damage_taken: Math.round(minutes * (550 + noise(seed + 8) * 500)),
+      damage_turrets: Math.round(minutes * (60 + noise(seed + 9) * 220)),
+      damage_objectives: Math.round(minutes * (150 + noise(seed + 10) * 500)),
       vision: Math.round(minutes * (role === "UTILITY" ? 2.1 : role === "JUNGLE" ? 1.2 : 0.7) + noise(seed + 9) * 8),
       wards_placed: Math.round(minutes * (role === "UTILITY" ? 0.8 : 0.3) + noise(seed + 10) * 4),
       wards_killed: Math.round(minutes * (role === "UTILITY" ? 0.25 : 0.1) + noise(seed + 11) * 3),
@@ -1146,7 +1148,16 @@ function recordedTeams(r: GameRecord, catalog: Catalog, now: number): Teams | nu
       ...p,
       skin: p.owner ? r.skin : null,
       ...(live
-        ? { gold: null, damage: null, damage_taken: null, wards_placed: null, wards_killed: null, summoner_spells: [] }
+        ? {
+            gold: null,
+            damage: null,
+            damage_taken: null,
+            damage_turrets: null,
+            damage_objectives: null,
+            wards_placed: null,
+            wards_killed: null,
+            summoner_spells: [],
+          }
         : {}),
     })),
   });
@@ -1171,6 +1182,8 @@ function kept(teams: Teams, catalog: Catalog): [ScoreTeam, ScoreTeam] {
         gold: p.gold,
         damage: p.damage,
         damage_taken: p.damage_taken,
+        damage_turrets: p.damage_turrets,
+        damage_objectives: p.damage_objectives,
         vision: p.vision,
         wards_placed: p.wards_placed,
         wards_killed: p.wards_killed,
@@ -1349,6 +1362,10 @@ export async function installPreview() {
           }));
         case "my_champions":
           return POOL.map((s) => id(s, catalog));
+        case "my_bans":
+          return ["Zed", "Yasuo", "Zed"].map((s) => id(s, catalog));
+        case "hover_champion":
+          return false;
         case "me":
           return closed ? { ...me, seen_at: Date.now() - 2 * 3_600_000 } : me;
         case "profile":
@@ -1551,7 +1568,7 @@ export async function installPreview() {
     }, 3000);
   }
 
-  // `?window=overlay-pace`, `overlay-lane` or `overlay-build`: one widget of the overlay.
+  // `?window=overlay-pace`, `overlay-lane`, `overlay-build` or `overlay-death`: one widget of the overlay.
   if (params.get("window")?.startsWith("overlay-")) {
     const item = (id: number, name: string, owned: boolean) => ({ item: { id, name, gold: 0 }, owned });
     const camp = Number(params.get("camp") ?? 6);
@@ -1567,6 +1584,7 @@ export async function installPreview() {
           role: "JUNGLE",
           // 3:33, ten seconds after the first clear: the first camp is back in 40 seconds.
           time: 213,
+          cs: 21,
           cs_per_minute: 5.8,
           next_skill: { ability: "Q", now: true },
           skill_order: ["Q", "W", "E", "Q", "Q", "R", "Q", "W", "Q", "W", "R", "W", "W", "E", "E", "R", "E", "E"],
@@ -1595,6 +1613,7 @@ export async function installPreview() {
           opponent: {
             champion: "Kindred",
             level: level + (dead ? 2 : 1),
+            cs: 60,
             finished: { id: 6672, name: "Kraken Slayer", gold: 3000 },
           },
           dead: dead
@@ -1604,12 +1623,20 @@ export async function installPreview() {
                 killer: "Kindred",
               }
             : null,
-          // `?camp=1` to `?camp=5` shows the first clear running; by default it is done, at 3:23.4,
+          // `?camp=0` to `?camp=5` shows the first clear running; by default it is done, at 3:23.4,
           // and its camps' respawns show, as they do from eight seconds after the sixth camp.
           ...(camp < 6
-            ? { clear: { camp, at: [91, 118, 145, 169.4, 190.7][camp - 1] ?? 0, best: 168.9 }, respawns: [] }
+            ? {
+                clear: {
+                  camp,
+                  at: [91, 118, 145, 169.4, 190.7][camp - 1] ?? 0,
+                  best: camp ? 168.9 : null,
+                  goal: 205.1,
+                },
+                respawns: [],
+              }
             : {
-                clear: { camp: 6, at: 203.4, best: 205.1 },
+                clear: { camp: 6, at: 203.4, best: 205.1, goal: 205.1 },
                 respawns: [
                   { at: 253, buff: false },
                   { at: 280, buff: false },
