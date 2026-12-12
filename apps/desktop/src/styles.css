@@ -338,7 +338,8 @@ fieldset {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.tab {
+.tab,
+.lineup-views > button {
   position: relative;
   display: flex;
   align-items: center;
@@ -353,14 +354,17 @@ fieldset {
   white-space: nowrap;
   color: var(--dim);
 }
-.tab:hover:not(:disabled) {
+.tab:hover:not(:disabled),
+.lineup-views > button:hover {
   background: var(--raise);
   color: var(--text);
 }
-.tab[aria-current="page"] {
+.tab[aria-current="page"],
+.lineup-views > [aria-selected="true"] {
   color: var(--text);
 }
-.tab[aria-current="page"]::after {
+.tab[aria-current="page"]::after,
+.lineup-views > [aria-selected="true"]::after {
   content: "";
   position: absolute;
   inset: auto 10px 0;
@@ -3314,6 +3318,111 @@ tbody tr:hover {
 }
 .lineup.enemy {
   background: color-mix(in srgb, var(--rose) 9%, var(--bar));
+}
+/* Scoreboard or charts: the top bar's tabs, on the line of the first team's lower thirds, at its
+   right end. */
+.lineups {
+  position: relative;
+}
+.lineup-views {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  height: 31px;
+}
+.lineup-views + .lineup caption {
+  padding-right: 220px;
+}
+/* Over the charts, both teams' lower thirds on one line, each led by the colour of its bars. */
+.lineup-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  max-width: none;
+  margin: 0 0 4px;
+  padding-right: 220px;
+}
+.lineup-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lineup-key > span::before {
+  content: "";
+  width: 8px;
+  height: 31px;
+  background: var(--dim);
+}
+.lineup-key > .ally::before {
+  background: var(--blue);
+}
+.lineup-key > .enemy::before {
+  background: var(--rose);
+}
+/* The numbers the scoreboard leaves out: one chart a number, all ten players on one scale from
+   zero, the player's team over the other, in lane order so a player sits in the same place in
+   every chart. */
+.stat-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.stat-chart {
+  padding: 10px 12px 12px;
+  background: var(--bar);
+}
+.stat-chart h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  letter-spacing: var(--track-micro);
+}
+.stat-chart ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  --fill: var(--dim);
+}
+.stat-chart ol + ol {
+  margin-top: 8px;
+}
+.stat-chart ol.ally {
+  --fill: var(--blue);
+}
+.stat-chart ol.enemy {
+  --fill: var(--rose);
+}
+.stat-chart li {
+  display: grid;
+  grid-template-columns: 20px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 4px 1px 1px;
+  color: var(--dim);
+}
+.stat-chart li[aria-current="true"] {
+  outline: 1px solid var(--text);
+  outline-offset: 1px;
+  color: var(--text);
+}
+.stat-chart .slot {
+  width: 20px;
+  height: 20px;
+}
+.stat-chart .track {
+  height: 8px;
+  background: var(--raise);
+}
+.stat-chart .track > span {
+  display: block;
+  height: 100%;
+  background: var(--fill);
+}
+.stat-chart .num {
+  font: 700 14px var(--display);
+  text-align: right;
 }
 .lineup caption {
   text-align: left;

@@ -226,6 +226,7 @@ describe("GameRow", () => {
       "Vision",
       "Items",
     ]);
+    expect(screen.queryByRole("tablist", { name: "Game numbers" }), "one number is a column, not a tab").toBeNull();
   });
 
   test("opens on what the game earned, then both teams, then the review", async () => {
