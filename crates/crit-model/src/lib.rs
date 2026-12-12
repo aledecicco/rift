@@ -8,8 +8,8 @@ pub mod kit;
 pub mod stats;
 
 pub use against::{
-    Casting, Change, Effect, Foe, Output, Standing, combo_at, effect, level_six, output, ranks_at, standing, taken,
-    through,
+    Casting, Change, Effect, Foe, Output, Standing, combo_at, effect, importance, level_six, output, ranks_at,
+    standing, taken, through,
 };
 pub use kit::Kit;
 pub use stats::{Base, Stats, item_stats, plain_text};

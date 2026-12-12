@@ -518,9 +518,24 @@ impl AppState {
             };
             learned.push((old, before, now));
         }
+        // How much each changed champion's abilities matter, from its kit as it stands now.
+        let mut importance = patch_calls::Importance::new();
+        let catalog = self.catalog().await?;
+        for changed in learned.iter().map(|(old, ..)| old).chain([&notes]).flat_map(|n| &n.champions) {
+            if importance.contains_key(&changed.id) {
+                continue;
+            }
+            let Some(champion) = catalog.champions.iter().find(|c| c.id == changed.id) else { continue };
+            if let Some(kit) = self.kit(&champion.slug).await {
+                importance.insert(changed.id, crit_model::importance(&kit, &champion.base));
+            }
+        }
+        let importance = &importance;
         let patches: Vec<Vec<patch_calls::Sample>> = learned
             .iter()
-            .map(|(old, before, now)| patch_calls::samples(old, &patch_calls::calls(old, before, now, None)))
+            .map(|(old, before, now)| {
+                patch_calls::samples(old, &patch_calls::calls(old, before, now, None, importance), importance)
+            })
             .collect();
         let without = |skip: Option<usize>| -> Vec<patch_calls::Sample> {
             patches.iter().enumerate().filter(|(i, _)| Some(*i) != skip).flat_map(|(_, p)| p.iter().copied()).collect()
@@ -535,13 +550,13 @@ impl AppState {
             .enumerate()
             .map(|(i, (old, before, now))| {
                 let weights = sized(&without(Some(i)));
-                patch_calls::record(&old.to, &patch_calls::calls(old, before, now, weights.as_ref()))
+                patch_calls::record(&old.to, &patch_calls::calls(old, before, now, weights.as_ref(), importance))
             })
             .filter(|record| record.calls > 0)
             .collect();
         let weights = sized(&without(None));
         let (before, now) = (snapshot(notes.from.clone()).await?, snapshot(notes.to.clone()).await?);
-        let mut champions = patch_calls::calls(&notes, &before, &now, weights.as_ref());
+        let mut champions = patch_calls::calls(&notes, &before, &now, weights.as_ref(), importance);
         // A server from before days were kept answers with an error: the calls stand without a track.
         if let Ok(days) = self.stats.days(&self.http, &notes.to).await {
             patch_calls::follow(&mut champions, &days);

@@ -1,7 +1,7 @@
 //! One fighter against a team: how much of their damage gets through the other side's armor and
 //! magic resist, and what one more item changes about it.
 
-use crate::kit::{Caster, Kind, Kit};
+use crate::kit::{Ability, Caster, Kind, Kit};
 use crate::stats::{Base, Stats};
 
 /// The share of damage that gets through `resist`, after penetration in the game's order: the
@@ -155,6 +155,41 @@ pub fn ranks_at(kit: &Kit, own: &Base, level: u8) -> [u8; 4] {
 #[must_use]
 pub fn combo_at(kit: &Kit, own: &Base, level: u8) -> f64 {
     bare_combo(kit, own, level, ranks_at(kit, own, level))
+}
+
+/// The level abilities are weighed at: every ability has ranks and the ultimate has two.
+const WEIGHED_AT: u8 = 11;
+/// No ability counts for less than a quarter or more than three times an even share: the model
+/// reads only damage, and an ability is more than its damage.
+const WEIGHT_RANGE: (f64, f64) = (0.25, 3.0);
+
+/// How much each of Q, W, E and R matters to what a champion deals, before items: the share of
+/// its damage that goes when the ability does, halfway between one of each (where an ultimate
+/// weighs most) and damage a second (where a short cooldown does), against an even share of
+/// five (the four abilities and attacks), so an ability of average weight is 1. An ability on a
+/// toggle or a charge is weighed by one of each alone. An ability whose damage the model cannot
+/// work out is 1: nothing says it matters more or less than another.
+#[must_use]
+pub fn importance(kit: &Kit, own: &Base) -> [f64; 4] {
+    let stats = own.at(WEIGHED_AT);
+    let ranks = ranks_at(kit, own, WEIGHED_AT);
+    let deals = |kit: &Kit| {
+        let casting = Casting { kit, base: stats, level: WEIGHED_AT, ranks, attack_speed: own.attack_speed };
+        output(&stats, &casting, &[])
+    };
+    let whole = deals(kit);
+    std::array::from_fn(|slot| {
+        if kit.abilities[slot].hit.is_none() || whole.per_second <= 0.0 || whole.combo <= 0.0 {
+            return 1.0;
+        }
+        let mut rest = kit.clone();
+        rest.abilities[slot] = Ability::default();
+        let rest = deals(&rest);
+        let at_once = (whole.combo - rest.combo) / whole.combo;
+        let by_second = (whole.per_second - rest.per_second) / whole.per_second;
+        let share = if by_second > 0.0 { f64::midpoint(at_once, by_second) } else { at_once };
+        (share * 5.0).clamp(WEIGHT_RANGE.0, WEIGHT_RANGE.1)
+    })
 }
 
 /// What a champion's ultimate adds the level it comes: one of each ability and an attack at
@@ -336,6 +371,28 @@ mod tests {
         let edge = Stats { crit_damage: 0.3, attack_speed: 9.0, ..Stats::default() };
         let capped = output(&(me + edge), &casting, &[]);
         assert!(close(capped.per_second, 100.0 * (1.0 + 0.5 * 1.05) * 2.5), "{capped:?}");
+    }
+
+    #[test]
+    fn an_ability_matters_by_the_share_of_the_damage_it_carries() {
+        use crate::kit::Part;
+        let own = Base { attack_damage: 60.0, attack_damage_per_level: 3.0, attack_speed: 0.65, ..Base::default() };
+        let hits = |damage: f64, cooldown: f64| Ability {
+            hit: Some((Kind::Magic, Part::Number(damage))),
+            cooldown: vec![cooldown],
+            ..Ability::default()
+        };
+        // A big Q on a short cooldown, a small W, an E with no damage worked out, a slow ultimate.
+        let kit = Kit { abilities: [hits(300.0, 4.0), hits(30.0, 10.0), Ability::default(), hits(400.0, 100.0)] };
+        let [q, w, e, r] = importance(&kit, &own);
+        assert!(q > 1.5 && q > r && r > w, "{q} {w} {r}");
+        assert!(close(w, 0.25), "never under a quarter of an even share: {w}");
+        assert!(close(e, 1.0), "nothing says it matters more or less");
+
+        // A toggle, with a cooldown under a second, is weighed by one of each instead.
+        let toggle = Kit { abilities: [hits(300.0, 0.5), hits(30.0, 10.0), Ability::default(), Ability::default()] };
+        assert!(importance(&toggle, &own)[0] > 1.5);
+        assert_eq!(importance(&Kit::default(), &own), [1.0; 4]);
     }
 
     #[test]
