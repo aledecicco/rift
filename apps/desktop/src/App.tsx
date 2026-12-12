@@ -445,7 +445,7 @@ export function App(props: { now?: () => number }) {
                 <Loading fallback={noFace()}>
                   <Show when={me()} fallback={noFace()}>
                     {(m) => (
-                      <img src={profileIcon(catalog().version, m().profile_icon)} alt="" width="32" height="32" />
+                      <img src={profileIcon(catalog().version, m().profile_icon)} alt="" width="38" height="38" />
                     )}
                   </Show>
                 </Loading>
