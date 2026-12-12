@@ -428,7 +428,13 @@ mod tests {
             bans: vec![],
             rows: rows
                 .iter()
-                .map(|&(id, role, games, wins)| ChampionRoleStats { champion: ChampionId(id), role, games, wins })
+                .map(|&(id, role, games, wins)| ChampionRoleStats {
+                    champion: ChampionId(id),
+                    role,
+                    games,
+                    wins,
+                    damage: [0; 3],
+                })
                 .collect(),
             lengths: vec![],
         }

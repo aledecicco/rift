@@ -3,6 +3,8 @@ import { effectLines, mostForGold } from "./against";
 import { championArt, itemIcon } from "./api";
 import { BadgePlate } from "./BadgePlates";
 import type { Rarity } from "./badges";
+import type { Split } from "./comp";
+import { DamageSplit } from "./DamageSplit";
 import { clock, whole } from "./format";
 import { ItemIcon } from "./GameIcons";
 import { Icon, type IconName } from "./icons";
@@ -267,8 +269,10 @@ export function LiveBadges(props: { view: LiveView; rarity: Map<string, Rarity> 
  * it stands: the player's attack damage and ability power after their armor and magic resist, theirs
  * after the player's, and health. Worked out from every player's level and items as the Tab
  * scoreboard shows them. Facts beside each choice, in the build's order; never one to buy.
+ * `theirs` is how their five champions' damage splits by type in ranked games this patch, told
+ * above the items when it is known.
  */
-export function LiveAgainst(props: { view: LiveView; version: string }) {
+export function LiveAgainst(props: { view: LiveView; version: string; theirs?: Split | null }) {
   return (
     <Show when={props.view.against}>
       {(against) => (
@@ -277,6 +281,7 @@ export function LiveAgainst(props: { view: LiveView; version: string }) {
           <p class="dim">
             Their five have {against().armor} armor and {against().magic_resist} magic resist each.
           </p>
+          <Show when={props.theirs}>{(s) => <DamageSplit label="Their damage in ranked games" split={s()} />}</Show>
           <ul class="against-options">
             <For each={against().options} keyed={(o) => o.item.id}>
               {(option) => (
@@ -284,7 +289,7 @@ export function LiveAgainst(props: { view: LiveView; version: string }) {
                   <ItemIcon item={option().item} version={props.version} size={40} decorative tip={false} />
                   <span class="name">{option().item.name}</span>
                   <span class="dim">{whole(option().item.gold)} gold</span>
-                  <For each={mostForGold(against().options).get(option().item.id) ?? []}>
+                  <For each={mostForGold(against().options, props.theirs ?? null).get(option().item.id) ?? []}>
                     {(mark) => <span class="mark">{mark}</span>}
                   </For>
                   <dl>
@@ -313,6 +318,8 @@ export function LiveBoard(props: {
   rarity: Map<string, Rarity>;
   name: (slug: string) => string;
   skin: (slug: string) => number | null;
+  /** How the enemy five's damage splits by type; null when it is not known. */
+  theirs?: Split | null;
 }) {
   return (
     <div class="live-board">
@@ -321,7 +328,7 @@ export function LiveBoard(props: {
       <div class="live-side">
         <LiveBadges view={props.view} rarity={props.rarity} />
         <LiveItems view={props.view} version={props.version} />
-        <LiveAgainst view={props.view} version={props.version} />
+        <LiveAgainst view={props.view} version={props.version} theirs={props.theirs} />
         <LiveDeaths view={props.view} name={props.name} />
       </div>
     </div>

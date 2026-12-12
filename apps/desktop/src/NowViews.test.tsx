@@ -106,6 +106,70 @@ describe("GameNow", () => {
     expect(wukong?.getAttribute("src")).toContain("tiles/MonkeyKing_0.jpg");
   });
 
+  test("tells how the enemy five's damage splits above the items, from this patch's games", async () => {
+    const annie = {
+      ...(catalog.champions[0] as (typeof catalog.champions)[number]),
+      id: 1,
+      slug: "Annie",
+      name: "Annie",
+    };
+    const row = (champion: number, damage: [number, number, number]) => ({
+      champion,
+      role: "MIDDLE" as const,
+      games: 1_000,
+      wins: 500,
+      damage,
+    });
+    const rows = [row(103, [2_000, 16_000, 2_000]), row(62, [18_000, 1_000, 1_000]), row(1, [0, 20_000, 0])];
+    mockIPC((cmd) => {
+      if (cmd === "stats") return { mocked: false, snapshot: { ...snapshot, rows } };
+      if (cmd === "goals") return { goal: { kind: "deaths", max: 4 }, results: [], streak: 0 };
+      if (cmd === "build") return ahriBuild("MIDDLE");
+      if (cmd === "timelines") return { available: true, missing: 0, games: [] };
+      return cmd === "benchmark" ? null : [];
+    });
+    const enemy = (champion: string): LivePlayer => ({
+      riot_id: null,
+      champion,
+      position: null,
+      ally: false,
+      is_me: false,
+      skin: null,
+    });
+    const against = {
+      armor: 60,
+      magic_resist: 40,
+      options: [
+        {
+          item: { id: 3075, name: "Thornmail", gold: 2_450 },
+          effect: {
+            physical_dealt: null,
+            magic_dealt: null,
+            physical_taken: { before: 500, after: 440 },
+            magic_taken: null,
+            health: null,
+          },
+        },
+      ],
+    };
+    render(() => (
+      <GameNow
+        players={[...players, enemy("Ahri"), enemy("Annie"), enemy("Nobody")]}
+        live={liveView({ against })}
+        catalog={{ ...catalog, champions: [...catalog.champions, annie] }}
+        rank="ALL"
+        region="EUW1"
+        favourites={new Map()}
+        rarity={new Map()}
+        onOpen={() => {}}
+        onOpenPlayer={() => {}}
+      />
+    ));
+    // 20,000 physical, 37,000 magic and 3,000 true of the 60,000 the three on record deal.
+    const label = await screen.findByText("Their damage in ranked games");
+    expect(label.parentElement?.textContent).toBe("Their damage in ranked games33% physical62% magic5% true");
+  });
+
   test("shows only the teams when the player is not among them", () => {
     serve();
     render(() => (

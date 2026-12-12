@@ -7,8 +7,8 @@ use std::sync::Mutex;
 
 use crit_types::{
     Ability, Account, BadgeBoard, BadgeRarity, BadgeRow, Benchmark, Better, Board, BoardRow, Build, ChampionBuild,
-    ChampionId, ChampionRoleStats, DayStats, LENGTHS, LengthStats, Matchup, Matchups, Patch, RankFilter, RiotId, Role,
-    Spread, StatsSnapshot, length_of,
+    ChampionId, ChampionRoleStats, DayStats, LENGTHS, LengthStats, Matchup, Matchups, Pairing, Patch, RankFilter,
+    RiotId, Role, Spread, StatsSnapshot, length_of,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -79,6 +79,12 @@ pub struct Store(Mutex<Connection>);
 
 fn account(row: &rusqlite::Row<'_>) -> rusqlite::Result<Account> {
     Ok(Account { puuid: row.get(0)?, riot_id: RiotId { game_name: row.get(1)?, tag_line: row.get(2)? } })
+}
+
+/// An average as a whole number, zero for none.
+#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "damage in a game, far below u32::MAX")]
+fn whole(average: Option<f64>) -> u32 {
+    average.map_or(0, |a| a.round().max(0.0) as u32)
 }
 
 /// `GOLD`, or `ALL` for every rank, as the desktop app sends it.
@@ -341,7 +347,10 @@ impl Store {
             )?;
             let mut rows = Vec::new();
             let mut stmt = c.prepare(&format!(
-                "SELECT p.champion, p.role, COUNT(*), SUM(p.win) FROM picks p JOIN matches m ON m.id = p.match_id
+                "SELECT p.champion, p.role, COUNT(*), SUM(p.win),
+                    AVG(json_extract(p.pick, '$.damage[0]')), AVG(json_extract(p.pick, '$.damage[1]')),
+                    AVG(json_extract(p.pick, '$.damage[2]'))
+                 FROM picks p JOIN matches m ON m.id = p.match_id
                  WHERE {filter} GROUP BY p.champion, p.role ORDER BY p.champion, p.role"
             ))?;
             let mut query = stmt.query(params![patch_text, rank_text])?;
@@ -353,6 +362,8 @@ impl Store {
                     role,
                     games: row.get(2)?,
                     wins: row.get(3)?,
+                    // The average skips the games that kept no damage; none of them, and it is zero.
+                    damage: [whole(row.get(4)?), whole(row.get(5)?), whole(row.get(6)?)],
                 });
             }
             let mut bans = Vec::new();
@@ -502,7 +513,8 @@ impl Store {
         Some(ChampionBuild { champion, role, patch: patch.clone(), rank, main, alternatives })
     }
 
-    /// Results against each lane opponent, most played first.
+    /// Results against each lane opponent, and with and against every other champion in the game,
+    /// most played first. Teammates are the picks of the game with the same result.
     pub fn matchups(&self, champion: ChampionId, role: Role, patch: &Patch, rank: RankFilter) -> Matchups {
         let picks: Vec<Pick> = self.with(|c| {
             let mut stmt = c.prepare(
@@ -523,7 +535,23 @@ impl Store {
         let mut opponents: Vec<Matchup> =
             tally.into_iter().map(|(opponent, (games, wins))| Matchup { opponent, games, wins }).collect();
         opponents.sort_by_key(|m| (std::cmp::Reverse(m.games), m.opponent.0));
-        Matchups { champion, role, patch: patch.clone(), rank, opponents }
+        let (allies, enemies) = self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT o.champion, o.win = p.win, COUNT(*), SUM(p.win)
+                 FROM picks p JOIN matches m ON m.id = p.match_id
+                 JOIN picks o ON o.match_id = p.match_id AND o.champion != p.champion
+                 WHERE p.champion = ?1 AND p.role = ?2 AND m.counted = 1 AND m.patch = ?3 AND (?4 = 'ALL' OR m.rank = ?4)
+                 GROUP BY o.champion, o.win = p.win ORDER BY COUNT(*) DESC, o.champion",
+            )?;
+            let mut query = stmt.query(params![champion.0, text(role), patch.as_str(), text(rank)])?;
+            let (mut allies, mut enemies) = (Vec::new(), Vec::new());
+            while let Some(row) = query.next()? {
+                let pairing = Pairing { champion: ChampionId(row.get(0)?), games: row.get(2)?, wins: row.get(3)? };
+                if row.get(1)? { allies.push(pairing) } else { enemies.push(pairing) }
+            }
+            Ok((allies, enemies))
+        });
+        Matchups { champion, role, patch: patch.clone(), rank, opponents, allies, enemies }
     }
 }
 
@@ -740,6 +768,35 @@ pub mod tests {
         let orianna = store.matchups(ChampionId(61), Role::Middle, &patch(), RankFilter::All);
         assert_eq!(orianna.opponents, [Matchup { opponent: ChampionId(103), games: 3, wins: 1 }]);
         assert_eq!(store.matchups(ChampionId(103), Role::Top, &patch(), RankFilter::All).opponents, []);
+    }
+
+    #[tokio::test]
+    async fn tallies_results_with_each_teammate_and_against_each_enemy() {
+        let store = crawled().await;
+        let ahri = store.matchups(ChampionId(103), Role::Middle, &patch(), RankFilter::All);
+        assert_eq!((ahri.allies.len(), ahri.enemies.len()), (4, 5), "the same ten champions in all three");
+        assert!(ahri.allies.iter().chain(&ahri.enemies).all(|p| (p.games, p.wins) == (3, 2)), "{ahri:?}");
+        assert!(ahri.enemies.iter().any(|p| p.champion == ChampionId(61)), "the lane opponent is an enemy too");
+        assert!(ahri.allies.iter().all(|p| p.champion != ChampionId(103) && p.champion != ChampionId(61)));
+        let gold = store.matchups(ChampionId(103), Role::Middle, &patch(), RankFilter::Gold);
+        assert!(gold.enemies.iter().all(|p| (p.games, p.wins) == (2, 2)), "{gold:?}");
+    }
+
+    #[tokio::test]
+    async fn averages_each_champions_damage_by_kind_over_the_games_that_kept_it() {
+        let store = Store::in_memory();
+        let with = |n: u8, damage: Option<[u32; 3]>| async move {
+            let mut game = game_fixture(n).await.unwrap();
+            game.picks[0].damage = damage;
+            game
+        };
+        store.insert_game(&with(1, Some([1_000, 20_000, 500])).await, RankFilter::Gold);
+        store.insert_game(&with(2, Some([3_000, 10_000, 1_500])).await, RankFilter::Gold);
+        store.insert_game(&with(3, None).await, RankFilter::Gold);
+        let all = store.snapshot(&patch(), RankFilter::All);
+        let row = |champion: u32| all.rows.iter().find(|r| r.champion == ChampionId(champion)).unwrap();
+        assert_eq!(row(103).damage, [2_000, 15_000, 1_000]);
+        assert_eq!(row(61).damage, [0; 3], "none kept, none told");
     }
 
     #[tokio::test]

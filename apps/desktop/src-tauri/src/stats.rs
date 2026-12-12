@@ -3,8 +3,8 @@
 
 use crit_types::{
     AbilityChange, BadgeBoard, BadgeRarity, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, DayStats,
-    GameClaim, LENGTHS, LengthStats, MatchDetail, Matchup, Matchups, Patch, PatchPair, PlayerTimeline, Profile,
-    RankFilter, Region, RiotId, Role, Session, SignInFinish, SignInStart, Spread, StatsSnapshot, routes,
+    GameClaim, LENGTHS, LengthStats, MatchDetail, Matchup, Matchups, Pairing, Patch, PatchPair, PlayerTimeline,
+    Profile, RankFilter, Region, RiotId, Role, Session, SignInFinish, SignInStart, Spread, StatsSnapshot, routes,
 };
 use serde::Serialize;
 
@@ -214,7 +214,8 @@ fn mock_benchmark(champion: ChampionId, role: Role, patch: &Patch, rank: RankFil
     }
 }
 
-/// Records between 44% and 56%, on 30 to 430 games, the same for a pair across runs.
+/// Records between 44% and 56%, on 30 to 430 games, the same for a pair across runs. Each champion
+/// has a record with and against every other, on 100 to 900 games.
 fn mock_matchups(
     champion: ChampionId,
     role: Role,
@@ -233,7 +234,21 @@ fn mock_matchups(
         })
         .collect();
     opponents.sort_by_key(|m| (std::cmp::Reverse(m.games), m.opponent.0));
-    Matchups { champion, role, patch: patch.clone(), rank, opponents }
+    let pairings = |salt: u64| {
+        let mut all: Vec<Pairing> = champions
+            .iter()
+            .filter(|&&other| other != champion)
+            .map(|&other| {
+                let seed = splitmix64((u64::from(champion.0) << 32) ^ u64::from(other.0) ^ (salt << 60));
+                let games = 100 + u32::try_from(seed % 800).unwrap_or(0);
+                let basis_points = 4_400 + u32::try_from((seed >> 20) % 1_200).unwrap_or(0);
+                Pairing { champion: other, games, wins: games * basis_points / 10_000 }
+            })
+            .collect();
+        all.sort_by_key(|p| (std::cmp::Reverse(p.games), p.champion.0));
+        all
+    };
+    Matchups { champion, role, patch: patch.clone(), rank, opponents, allies: pairings(1), enemies: pairings(2) }
 }
 
 impl StatsSource {
@@ -512,7 +527,10 @@ fn mock_row(champion: ChampionId, role: Role, seed: u64, min_games: u32, spread:
     // Win rate between 45.5% and 54.5%.
     let basis_points = 4_550 + ((seed >> 24) % 900) as u32;
     let wins = (u64::from(games) * u64::from(basis_points) / 10_000) as u32;
-    ChampionRoleStats { champion, role, games, wins }
+    // Most champions lean one way: 15% to 85% of about 20,000 damage physical, a little of it true.
+    let physical = 3_000 + ((seed >> 44) % 14_000) as u32;
+    let damage = [physical, 19_000 - physical, 400 + ((seed >> 52) % 1_200) as u32];
+    ChampionRoleStats { champion, role, games, wins, damage }
 }
 
 pub fn splitmix64(x: u64) -> u64 {

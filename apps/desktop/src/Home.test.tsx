@@ -169,7 +169,7 @@ describe("Home", () => {
         now={() => NOW}
       />
     ));
-    expect(await screen.findByText("Last seen 2 h ago")).toBeTruthy();
+    expect((await screen.findByText("Last seen")).parentElement?.textContent).toBe("Last seen2 h ago");
     await userEvent.setup().click(screen.getByRole("button", { name: /^Fennec#EUW/ }));
     expect(onOpenPlayer.mock.calls).toEqual([["Fennec#EUW"]]);
   });

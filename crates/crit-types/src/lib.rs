@@ -88,6 +88,10 @@ pub struct ChampionRoleStats {
     pub role: Role,
     pub games: u32,
     pub wins: u32,
+    /// The damage to champions the champion deals in a game there, on average: physical, magic
+    /// and true. Zeros from a server that does not keep it.
+    #[serde(default)]
+    pub damage: [u32; 3],
 }
 
 /// Every champion's stats for one patch and rank bucket.
@@ -517,7 +521,8 @@ pub struct Benchmark {
     pub core_item_times: Vec<Spread>,
 }
 
-/// How a champion in one role fares against each lane opponent.
+/// How a champion in one role fares against each lane opponent, and beside and against every
+/// other champion in the game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Matchups {
     pub champion: ChampionId,
@@ -526,6 +531,22 @@ pub struct Matchups {
     pub rank: RankFilter,
     /// Most played opponents first.
     pub opponents: Vec<Matchup>,
+    /// Its results with each champion on its team, in any lane, most played first. Empty from a
+    /// server that does not keep them.
+    #[serde(default)]
+    pub allies: Vec<Pairing>,
+    /// Its results against each champion on the other team, in any lane, most played first.
+    #[serde(default)]
+    pub enemies: Vec<Pairing>,
+}
+
+/// A champion's games in the same game as another, on its team or against it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pairing {
+    pub champion: ChampionId,
+    pub games: u32,
+    /// Wins for the champion the pairing is told for, not the other.
+    pub wins: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
