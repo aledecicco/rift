@@ -6,9 +6,9 @@ import { percent } from "./format";
 import { type Detail, GameRow } from "./GameRow";
 import { type Own, profileLines } from "./gameline";
 import { Icon } from "./icons";
-import { rankLabel, winRate } from "./profile";
+import { rankStep, winRate } from "./profile";
 import { Empty, failed, Skeleton } from "./States";
-import type { Catalog, ProfileView, Region, StatsSnapshot } from "./types";
+import type { Catalog, ProfileView, RankedEntry, Region, StatsSnapshot } from "./types";
 import { YourChampions } from "./YourChampions";
 import { YourPatterns } from "./YourPatterns";
 import { YourYear } from "./YourYear";
@@ -65,37 +65,30 @@ export function ProfilePage(props: Props) {
       <Errored fallback={failed("Could not load this player.")}>
         <Loading fallback={<Skeleton label="Loading…" rows={8} height={48} />}>
           <header class="profile-header">
-            <img
-              class="avatar"
-              src={profileIcon(props.catalog.version, profile().profile_icon)}
-              alt=""
-              width="72"
-              height="72"
-            />
+            <div class="profile-face">
+              <img
+                class="avatar"
+                src={profileIcon(props.catalog.version, profile().profile_icon)}
+                alt=""
+                width="96"
+                height="96"
+              />
+              <span class="profile-level">Level {profile().level}</span>
+            </div>
             <div>
               <h2>
                 {profile().riot_id.game_name} <span class="dim">#{profile().riot_id.tag_line}</span>
               </h2>
-              <p class="meta">
-                Level {profile().level} · {profile().region}
-              </p>
+              <p class="meta">{profile().region}</p>
               <Show when={profile().mocked}>
-                <span class="badge">Mock profile</span>
+                <span class="mock">Mock profile</span>
               </Show>
             </div>
           </header>
 
           <div class="ranks">
             <For each={profile().ranked} fallback={<p class="meta">Unranked this season</p>}>
-              {(entry) => (
-                <section class="rank" aria-label={QUEUE_NAME[entry.queue]}>
-                  <h3>{QUEUE_NAME[entry.queue]}</h3>
-                  <p>{rankLabel(entry)}</p>
-                  <p class="dim">
-                    {entry.wins}W {entry.losses}L · {percent(winRate(entry.wins, entry.losses))}
-                  </p>
-                </section>
-              )}
+              {(entry) => <RankPanel entry={entry} />}
             </For>
           </div>
 
@@ -148,5 +141,36 @@ export function ProfilePage(props: Props) {
         </Loading>
       </Errored>
     </article>
+  );
+}
+
+/** One queue's rank: the tier as the hero, the LP and what is left to the next step, then the record. */
+function RankPanel(props: { entry: RankedEntry }) {
+  const step = () => rankStep(props.entry);
+  const rate = () => winRate(props.entry.wins, props.entry.losses);
+  return (
+    <section class="rank" aria-label={QUEUE_NAME[props.entry.queue]}>
+      <h3>{QUEUE_NAME[props.entry.queue]}</h3>
+      <p class="rank-tier">{step().tier}</p>
+      <p class="rank-lp">
+        <b>{step().lp} LP</b>
+        <Show when={step().next}>
+          {(next) => (
+            <>
+              <span class="lp-track" aria-hidden="true">
+                <span style={{ width: `${next().share * 100}%` }} />
+              </span>
+              <span class="lp-left">
+                {next().left} LP to {next().label}
+              </span>
+            </>
+          )}
+        </Show>
+      </p>
+      <p class="rank-record">
+        {props.entry.wins}W {props.entry.losses}L ·{" "}
+        <span class={rate() >= 0.5 ? "good" : "bad"}>{percent(rate())}</span>
+      </p>
+    </section>
   );
 }

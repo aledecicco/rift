@@ -1,5 +1,5 @@
 import { titleCase } from "./tier";
-import type { MatchView, RankedEntry, RiotId } from "./types";
+import type { MatchView, RankedEntry, RiotId, Tier } from "./types";
 
 const QUEUE_LABEL: Record<number, string> = {
   400: "Normal Draft",
@@ -18,13 +18,53 @@ export const queueLabel = (id: number) => QUEUE_LABEL[id] ?? "Other";
 /** "Caps#EUW". */
 export const riotIdText = (id: RiotId) => `${id.game_name}#${id.tag_line}`;
 
+/** The tiers, lowest first. */
+const LADDER: readonly Tier[] = [
+  "IRON",
+  "BRONZE",
+  "SILVER",
+  "GOLD",
+  "PLATINUM",
+  "EMERALD",
+  "DIAMOND",
+  "MASTER",
+  "GRANDMASTER",
+  "CHALLENGER",
+];
+/** From Master up a tier has no divisions, and its LP no ceiling. */
+const APEX = LADDER.indexOf("MASTER");
 const DIVISIONS = ["I", "II", "III", "IV"];
 
+type Ranked = Pick<RankedEntry, "tier" | "division" | "league_points">;
+
+/** Where a player stands on the ladder, and how far the next step up is. */
+export interface RankStep {
+  /** "Gold II", or "Master" from Master up. */
+  tier: string;
+  lp: number;
+  /** The next step, the LP still to win and the share of the division won; none from Master up. */
+  next: { label: string; left: number; share: number } | null;
+}
+
+/** A tier by its place on the ladder, with its division below Master. */
+const stepName = (at: number, tier: Tier, division: number) =>
+  at >= APEX ? titleCase(tier) : `${titleCase(tier)} ${DIVISIONS[division - 1]}`;
+
+export function rankStep(entry: Ranked): RankStep {
+  const at = LADDER.indexOf(entry.tier);
+  const lp = entry.league_points;
+  const tier = stepName(at, entry.tier, entry.division);
+  if (at >= APEX) return { tier, lp, next: null };
+  const up = LADDER[at + 1] ?? entry.tier;
+  const label =
+    entry.division > 1 ? stepName(at, entry.tier, entry.division - 1) : stepName(at + 1, up, DIVISIONS.length);
+  return { tier, lp, next: { label, left: Math.max(0, 100 - lp), share: Math.min(1, Math.max(0, lp / 100)) } };
+}
+
 /** "Gold II · 54 LP", or "Master · 240 LP" from Master up, which has no divisions. */
-export function rankLabel(entry: Pick<RankedEntry, "tier" | "division" | "league_points">) {
-  const apex = ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(entry.tier);
-  const division = apex ? "" : ` ${DIVISIONS[entry.division - 1]}`;
-  return `${titleCase(entry.tier)}${division} · ${entry.league_points} LP`;
+export function rankLabel(entry: Ranked) {
+  const { tier, lp } = rankStep(entry);
+  return `${tier} · ${lp} LP`;
 }
 
 export const winRate = (wins: number, losses: number) => (wins + losses === 0 ? 0 : wins / (wins + losses));

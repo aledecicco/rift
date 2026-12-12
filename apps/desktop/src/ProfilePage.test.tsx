@@ -96,11 +96,37 @@ describe("ProfilePage", () => {
 
     expect(await screen.findByText("#EUW")).toBeTruthy();
     expect(calls.profiles).toEqual([{ region: "EUW1", riotId: "Caps#EUW" }]);
-    expect(screen.getByText("Level 412 · EUW1")).toBeTruthy();
+    const header = screen.getByRole("heading", { name: "Caps #EUW" }).closest("header") as HTMLElement;
+    expect(within(header).getByText("Level 412")).toBeTruthy();
+    expect(within(header).getByText("EUW1")).toBeTruthy();
     expect(screen.queryByText("Mock profile"), "a real profile").toBeNull();
-    const solo = within(screen.getByRole("region", { name: "Ranked Solo/Duo" }));
-    expect(solo.getByText("Gold II · 54 LP")).toBeTruthy();
-    expect(solo.getByText("120W 110L · 52.2%")).toBeTruthy();
+    const solo = screen.getByRole("region", { name: "Ranked Solo/Duo" });
+    expect(within(solo).getByRole("heading").textContent).toBe("Ranked Solo/Duo");
+    expect(within(solo).getByText("Gold II")).toBeTruthy();
+    expect(within(solo).getByText("54 LP")).toBeTruthy();
+    expect(within(solo).getByText("46 LP to Gold I")).toBeTruthy();
+    expect(solo.querySelector(".lp-track")?.getAttribute("aria-hidden"), "the label says it").toBe("true");
+    expect(within(solo).getByText("52.2%").className, "won more than lost").toBe("good");
+    expect(solo.querySelector(".rank-record")?.textContent).toBe("120W 110L · 52.2%");
+  });
+
+  test("shows a rank from Master up as its LP alone, and a losing record in rose", async () => {
+    serve({
+      ...caps(),
+      ranked: [
+        { queue: "RANKED_SOLO_5x5", tier: "MASTER", division: 1, league_points: 240, wins: 90, losses: 95 },
+        { queue: "RANKED_FLEX_SR", tier: "DIAMOND", division: 1, league_points: 80, wins: 10, losses: 10 },
+      ],
+    });
+    page();
+
+    const solo = within(await screen.findByRole("region", { name: "Ranked Solo/Duo" }));
+    expect(solo.getByText("Master")).toBeTruthy();
+    expect(solo.getByText("240 LP").parentElement?.textContent).toBe("240 LP");
+    expect(solo.getByText("48.6%").className).toBe("bad");
+    const flex = within(screen.getByRole("region", { name: "Ranked Flex" }));
+    expect(flex.getByText("20 LP to Master")).toBeTruthy();
+    expect(flex.getByText("50.0%").className, "even counts as winning").toBe("good");
   });
 
   test("lists recent games newest first as the same rows as every list", async () => {

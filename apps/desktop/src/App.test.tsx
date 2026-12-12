@@ -344,7 +344,7 @@ describe("App", () => {
     render(() => <App now={() => NOW} />);
 
     await user.click(await screen.findByRole("button", { name: /^Fennec#EUW/ }));
-    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(await screen.findByText("Level 412")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Fennec#EUW" });
     expect(screen.getByRole("region", { name: "Your champions" }), "their own profile").toBeTruthy();
     expect(
@@ -579,7 +579,7 @@ describe("App", () => {
     await user.click(search.getByRole("button", { name: "Region: EUW" }));
     await user.click(within(search.getByRole("group", { name: "Region" })).getByRole("button", { name: "KR" }));
     await user.type(search.getByRole("searchbox", { name: "Riot ID" }), " Caps#EUW {Enter}");
-    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(await screen.findByText("Level 412")).toBeTruthy();
     expect(calls.find((c) => c.cmd === "profile")?.args).toEqual({ region: "KR", riotId: "Caps#EUW" });
 
     const history = within(screen.getByRole("list", { name: "Match history" }));
@@ -588,7 +588,7 @@ describe("App", () => {
     await user.click(within(theirs as HTMLElement).getByRole("button", { name: "Wukong" }));
     expect(await screen.findByRole("heading", { name: "Wukong" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(await screen.findByText("Level 412")).toBeTruthy();
   });
 
   test("cuts to champion select, stops following once the player browses away, and takes them back", async () => {
@@ -653,7 +653,7 @@ describe("App", () => {
     expect(await panel.findAllByText("Gold II · 54 LP")).toHaveLength(2);
     expect(art("Your game")).toEqual(["splash/Ahri_14.jpg"]);
     await user.click(panel.getByRole("button", { name: "Rekkles" }));
-    expect(await screen.findByText("Level 412 · EUW1")).toBeTruthy();
+    expect(await screen.findByText("Level 412")).toBeTruthy();
     expect(calls.filter((c) => c.cmd === "profile").at(-1)?.args).toEqual({ region: "EUW1", riotId: "Rekkles#EUW" });
 
     await emit("live-game", null);
