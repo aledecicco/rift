@@ -395,6 +395,15 @@ Square. Bars, panels, lower thirds, plates, tiles, the Play button, stages and c
 
 ## Components
 
+### Logo
+A Paper C and an exclamation mark on a red block: the strike that cuts the C's mouth leaves the exclamation standing beside it. The cut, the exclamation and the block's trailing edge all lean 15 degrees; the block's left edge stays vertical with the C's spine. The slant is the logo's alone and no surface in the app takes it. The files are in `docs/brand/`, drawn by `docs/brand/build.py`, which also writes the app's icons and the site's favicons; change the script, never a file by hand.
+- **Symbol** (`crit-symbol.svg`): the block with 28 units of red around the mark on a 256-unit height. Red and Paper on any ground. One-colour versions (`-black`, `-white`) cut the mark out of the block.
+- **Icon** (`crit-icon.svg`): the same block in a square, for the app icon. At 48px and under the small cut (`crit-icon-small.svg`) takes over: heavier strokes and a wider gap between the C and the exclamation, so the two stay apart at 16px.
+- **Wordmark:** CRIT in drawn caps as tall as the C, the corners cut 14 units and the R's leg on the same lean. Ground on light, Paper on dark (`-on-dark`).
+- **Lockups:** horizontal, the wordmark 44 units right of the block and level with the C; stacked, the wordmark as wide as the block and 32 units under it.
+- **Clear space:** the width of the exclamation's stem on every side. Smallest sizes: 16px for the icon, 20px tall for the symbol, 24px tall for the horizontal lockup.
+- **Never** redraw the mark in another colour than red, Paper, black or white, set the block upright or leaning the other way, round its corners, show the mark without its block, or set the name beside it in a font.
+
 ### Buttons
 Blunt and loud when live, quiet otherwise.
 - **Shape:** square for broadcast actions (0px); default controls at 2px.
