@@ -28,8 +28,8 @@ Crit is for every League player who wants builds and imports without ads, for ra
 
 - Picks and bans as the client shows them, with your teammates' hovered bans.
 - Rune, summoner spell and item set import from the main build or an alternative, each on a click.
-- Picks from your own champions and bans for your lane, each with the win rate behind it.
-- Two panels on the draft: each team's win rate in games of each length this patch, and your lane against your opponent's level by level.
+- Picks from your own champions and bans for your lane, each with the reason and the win rate behind it: who it beats, who it wins with.
+- On the draft: each team's win rate in games of each length this patch, and how each team's damage splits into physical and magic.
 - Your notes and your record against your lane opponent.
 
 ### In game

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { BanHelp, DraftHelp } from "./DraftHelp";
 import { catalog, midDraft } from "./testing/fixtures";
 import { game } from "./testing/games";
-import type { ChampionId, GameRecord, Matchups, StatsSnapshot } from "./types";
+import type { ChampionId, GameRecord, Matchups, Role, StatsSnapshot } from "./types";
 
 afterEach(() => {
   cleanup();
@@ -40,7 +40,7 @@ const hovered: unknown[] = [];
 let inSelect = true;
 let banned: ChampionId[] = [];
 
-function serve(pool: ChampionId[], games: GameRecord[] = []) {
+function serve(pool: ChampionId[], games: GameRecord[] = [], records: Matchups = ahriIntoWukong) {
   const asked: unknown[] = [];
   mockIPC((cmd, args) => {
     if (cmd === "my_champions") return pool;
@@ -52,7 +52,7 @@ function serve(pool: ChampionId[], games: GameRecord[] = []) {
     }
     if (cmd === "matchups") {
       asked.push(args);
-      return [ahriIntoWukong];
+      return [records];
     }
     throw new Error(`unexpected ${cmd}`);
   });
@@ -86,6 +86,77 @@ describe("DraftHelp", () => {
     within(section).getByRole("button", { name: "Ahri" }).click();
     await vi.waitFor(() => expect(hovered).toEqual([{ kind: "pick", champion: 103 }]));
     expect(onOpen, "hovered in the client for the player to lock in").not.toHaveBeenCalled();
+  });
+
+  test("names the teammate a pick wins with when that lifts it more than the lane does", async () => {
+    // Ahri is even into Wukong in lane, and wins 58% of 1,000 games with the Wukong her team shows.
+    serve([103], [], {
+      ...ahriIntoWukong,
+      opponents: [{ opponent: 62, games: 200, wins: 100 }],
+      allies: [{ champion: 62, games: 1000, wins: 580 }],
+    });
+    help();
+    const picks = await screen.findByRole("region", { name: "Picks for you" });
+    expect((await within(picks).findAllByRole("listitem")).map((i) => i.textContent)).toEqual([
+      "AhriWin rate with Wukong58.0%",
+    ]);
+  });
+
+  test("suggests banning the lane opponent the planned champion wins the least against", async () => {
+    serve([], [], { ...ahriIntoWukong, opponents: [{ opponent: 62, games: 200, wins: 80 }] });
+    const draft = midDraft();
+    const select = {
+      ...draft,
+      allies: draft.allies.map((p) => (p.is_me ? { ...p, acting: "ban" as const } : { ...p, champion: null })),
+      enemies: draft.enemies.map((p) => ({ ...p, champion: null, pick: "none" as const })),
+      ally_bans: [],
+      enemy_bans: [],
+    };
+    render(() => <BanHelp select={select} catalog={catalog} snapshot={snapshot} rank="ALL" onOpen={() => {}} />);
+    expect(await screen.findByText("Ahri wins 40.0% against")).toBeTruthy();
+    const bans = screen.getByRole("list", { name: "Bans to consider" });
+    expect(within(bans).getAllByRole("listitem")[0]?.textContent).toBe("WukongAhri wins 40.0% against");
+  });
+
+  test("shows how each team's damage splits, and marks the pick that deals what the team lacks", async () => {
+    serve([103]);
+    const draft = midDraft();
+    // The player's three teammates deal mostly physical damage; Ahri deals magic.
+    const mates = [11, 12, 13];
+    const select = {
+      ...draft,
+      allies: draft.allies.map((p, i) => (p.is_me ? p : { ...p, champion: mates[i - 1] ?? null })),
+      ally_bans: [],
+      enemy_bans: [],
+    };
+    const dealing = (champion: number, role: Role, damage: [number, number, number]) => ({
+      champion,
+      role,
+      games: 1_000,
+      wins: 500,
+      damage,
+    });
+    const rows = [
+      dealing(103, "TOP", [2_000, 17_000, 1_000]),
+      ...mates.map((id, i) =>
+        dealing(id, (["JUNGLE", "MIDDLE", "BOTTOM"] as const)[i] ?? "TOP", [16_000, 3_000, 1_000]),
+      ),
+      ...snapshot.rows.filter((r) => r.champion !== 103),
+    ];
+    render(() => (
+      <DraftHelp select={select} catalog={catalog} snapshot={{ ...snapshot, rows }} rank="ALL" onOpen={() => {}} />
+    ));
+    const picks = await screen.findByRole("region", { name: "Picks for you" });
+    expect((await within(picks).findAllByRole("listitem")).map((i) => i.textContent)).toEqual([
+      "AhriWin rate vs WukongBalances your damage60.0%",
+    ]);
+    expect(screen.getByText("Your team's damage").parentElement?.textContent).toBe(
+      "Your team's damage80% physical15% magic5% true",
+    );
+    expect(screen.queryByText("Their damage"), "one enemy shown: no split yet").toBeNull();
+    expect(screen.getByRole("list", { name: "Team shapes" }).textContent).toContain(
+      "Your team so far deals 80% physical damage.",
+    );
   });
 
   test("gives a pick's win rate in the role when no lane opponent is known", async () => {
@@ -141,7 +212,7 @@ describe("DraftHelp", () => {
       enemy_bans: [],
     };
     const onOpen = vi.fn();
-    render(() => <BanHelp select={select} catalog={catalog} snapshot={snapshot} onOpen={onOpen} />);
+    render(() => <BanHelp select={select} catalog={catalog} snapshot={snapshot} rank="ALL" onOpen={onOpen} />);
     const bans = await screen.findByRole("list", { name: "Bans to consider" });
     expect(
       within(bans)
@@ -187,7 +258,7 @@ describe("DraftHelp", () => {
     };
     render(() => (
       <>
-        <BanHelp select={select} catalog={catalog} snapshot={thin} onOpen={() => {}} />
+        <BanHelp select={select} catalog={catalog} snapshot={thin} rank="ALL" onOpen={() => {}} />
         <DraftHelp select={select} catalog={catalog} snapshot={thin} rank="ALL" onOpen={() => {}} />
       </>
     ));

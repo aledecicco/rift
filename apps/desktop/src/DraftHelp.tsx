@@ -1,12 +1,12 @@
-import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { fetchGames, fetchMatchups, fetchMyBans, fetchMyChampions, hoverChampion } from "./api";
 import { championById, championBySlug, championName } from "./catalog";
-import { champions, type Damage, damageOf, readComp } from "./comp";
+import { championSplit, champions, type Damage, damageOf, mostly, readComp, teamSplit } from "./comp";
+import { DamageSplit } from "./DamageSplit";
 import { type Ban, banSuggestions, likelyOpponent, MIN_ROLE_GAMES, myRole, type Suggestion, suggest } from "./draft";
 import { Forecast } from "./Forecast";
 import { percent } from "./format";
 import { ChampionIcon } from "./GameIcons";
-import { LaneLevels } from "./LaneLevels";
 import type { Drafted } from "./lengths";
 import { OpponentNotes } from "./OpponentNotes";
 import { Empty, Skeleton } from "./States";
@@ -15,9 +15,11 @@ import { ROLE_LABEL } from "./tier";
 import type {
   Catalog,
   ChampionId,
+  ChampionSummary,
   ChampSelect,
   ChampSelectPlayer,
   GameRecord,
+  Matchups,
   RankFilter,
   Role,
   StatsSnapshot,
@@ -46,10 +48,11 @@ const hover = (kind: "ban" | "pick", id: ChampionId, open: () => void) =>
   );
 
 /**
- * Bans while the player bans: their usual ones, the lane opponents they lose to, then the lane's
- * strongest. A click hovers the ban in the client; locking it in stays the player's.
+ * Bans while the player bans: their usual ones, the lane opponents they lose to, the ones the
+ * champion they plan to play wins the least against, then the lane's strongest. A click hovers the
+ * ban in the client; locking it in stays the player's.
  */
-export function BanHelp(props: Omit<Props, "rank">) {
+export function BanHelp(props: Props) {
   const role = () => myRole(props.select);
   const champion = (id: ChampionId | null) => championById(props.catalog, id);
   const banning = () => props.select.phase === "PLANNING" || props.select.allies.find((p) => p.is_me)?.acting === "ban";
@@ -58,6 +61,18 @@ export function BanHelp(props: Omit<Props, "rank">) {
   const [games, setGames] = createSignal<GameRecord[]>([]);
   fetchMyBans().then(setBanned, () => {});
   fetchGames().then(setGames, () => {});
+  // The lane records of the champion they show as their plan, asked again when the plan changes.
+  const [planned, setPlanned] = createSignal<Matchups | null>(null);
+  createEffect(
+    () => ({ mine: props.select.allies.find((p) => p.is_me)?.champion ?? null, role: role(), rank: props.rank }),
+    ({ mine, role, rank }) => {
+      if (mine === null || role === null) return void setPlanned(null);
+      fetchMatchups([mine], role, rank).then(
+        (all) => setPlanned(all[0] ?? null),
+        () => setPlanned(null),
+      );
+    },
+  );
   /** Their finished games in this lane, by the lane opponent. */
   const against = () =>
     games().flatMap((g) => {
@@ -65,10 +80,13 @@ export function BanHelp(props: Omit<Props, "rank">) {
       return g.role === role() && g.won !== null && theirs ? [{ champion: theirs.id, won: g.won }] : [];
     });
   const bans = () =>
-    banning() ? banSuggestions(props.select, props.snapshot, { banned: banned(), against: against() }) : [];
+    banning() ? banSuggestions(props.select, props.snapshot, { banned: banned(), against: against() }, planned()) : [];
   const why = (ban: Ban) => {
     if (ban.reason.kind === "usual") return "Your usual ban";
     if (ban.reason.kind === "record") return `You are ${ban.reason.wins}–${ban.reason.losses} against`;
+    if (ban.reason.kind === "counter") {
+      return `${champion(ban.reason.mine)?.name ?? "Your pick"} wins ${percent(ban.reason.wins / ban.reason.games)} against`;
+    }
     const row = props.snapshot.rows.find((r) => r.champion === ban.champion && r.role === role());
     // A ban that is there for how often the lane bans it has no win rate worth showing.
     return row && row.games >= MIN_ROLE_GAMES ? percent(row.wins / row.games) : "";
@@ -125,16 +143,23 @@ export function DraftHelp(props: Props) {
     const r = role();
     return r ? champion(likelyOpponent(props.select, r, props.snapshot)) : undefined;
   };
+  // The team without the player's own pick, so a pick can be told to balance it.
+  const mates = () => props.select.allies.filter((p) => !p.is_me);
+  const splits = () => ({
+    mine: teamSplit(drafted(mates()), props.snapshot),
+    theirs: teamSplit(drafted(props.select.enemies), props.snapshot),
+  });
   const comp = () =>
     readComp(
       champions(
-        props.select.allies.filter((p) => !p.is_me).map((p) => p.champion),
+        mates().map((p) => p.champion),
         props.catalog.champions,
       ),
       champions(
         props.select.enemies.map((p) => p.champion),
         props.catalog.champions,
       ),
+      splits(),
     );
   return (
     <Show when={role()}>
@@ -152,19 +177,16 @@ export function DraftHelp(props: Props) {
             snapshot={props.snapshot}
             catalog={props.catalog}
           />
-          <Show when={opponent()}>
-            {(o) => (
-              <Show when={props.select.allies.find((p) => p.is_me)?.champion ?? null}>
-                {(mine) => <LaneLevels mine={mine()} theirs={o().id} catalog={props.catalog} />}
-              </Show>
-            )}
-          </Show>
-          <Show when={comp().lines.length > 0}>
+          <Show when={comp().lines.length > 0 || splits().mine || splits().theirs}>
             <section class="draft-help">
               <h3>Team shapes</h3>
-              <ul class="comp-read" aria-label="Team shapes">
-                <For each={comp().lines}>{(line) => <li>{line}</li>}</For>
-              </ul>
+              <Show when={splits().mine}>{(s) => <DamageSplit label="Your team's damage" split={s()} />}</Show>
+              <Show when={splits().theirs}>{(s) => <DamageSplit label="Their damage" split={s()} />}</Show>
+              <Show when={comp().lines.length > 0}>
+                <ul class="comp-read" aria-label="Team shapes">
+                  <For each={comp().lines}>{(line) => <li>{line}</li>}</For>
+                </ul>
+              </Show>
             </section>
           </Show>
         </>
@@ -174,8 +196,9 @@ export function DraftHelp(props: Props) {
 }
 
 /**
- * Up to three champions the player plays, best for this game first, each with the win rate behind
- * it: against the likely lane opponent when there is one, else in the player's role.
+ * Up to three champions the player plays, best for this game first, each with the reason it stands
+ * there and the win rate behind it: against an enemy the draft shows, with a teammate, against the
+ * likely lane opponent, else in the player's role.
  */
 function Picks(props: Props & { role: Role; missing: Damage | null }) {
   const pool = createMemo(() => fetchMyChampions().catch((): ChampionId[] => []));
@@ -193,11 +216,22 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
   const picks = () =>
     suggest(props.select, pool(), props.snapshot, new Map(table().map((m) => [m.champion, m])), played());
   const champion = (id: ChampionId) => championById(props.catalog, id);
+  /** Whether the champion deals mostly the damage the team lacks: by its damage in ranked games, else its type. */
+  const balances = (c: ChampionSummary) => {
+    if (props.missing === null) return false;
+    const dealt = championSplit({ champion: c.id, role: props.role }, props.snapshot);
+    return (dealt ? mostly(dealt) : damageOf(c)) === props.missing;
+  };
   const why = (s: Suggestion): { label: string; rate: number | null } => {
     if (s.estimate === null) return { label: "No win rate yet this patch", rate: null };
-    return s.matchup
-      ? { label: `Win rate vs ${champion(s.matchup.opponent)?.name ?? "them"}`, rate: s.matchup.wins / s.matchup.games }
-      : { label: `Win rate as ${ROLE_LABEL[props.role]}`, rate: s.wins / s.games };
+    const r = s.reason;
+    if (r === null) return { label: "No win rate yet this patch", rate: null };
+    if (r.kind === "role") return { label: `Win rate as ${ROLE_LABEL[props.role]}`, rate: r.wins / r.games };
+    const other = champion(r.champion)?.name;
+    return {
+      label: r.kind === "synergy" ? `Win rate with ${other ?? "them"}` : `Win rate vs ${other ?? "them"}`,
+      rate: r.wins / r.games,
+    };
   };
 
   return (
@@ -235,7 +269,7 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
                           </button>
                           <span class="why">
                             {why(s).label}
-                            <Show when={props.missing !== null && damageOf(c()) === props.missing}>
+                            <Show when={balances(c())}>
                               <span class="tag">Balances your damage</span>
                             </Show>
                           </span>

@@ -92,7 +92,14 @@ function Rank(props: { me: Me | null; now: number; onOpenPlayer: (riotId: string
               </span>
             )}
           </Show>
-          <Show when={me().seen_at}>{(at) => <span class="seen">Last seen {ago(at(), props.now)}</span>}</Show>
+          <Show when={me().seen_at}>
+            {(at) => (
+              <span class="third seen">
+                <b>Last seen</b>
+                <span>{ago(at(), props.now)}</span>
+              </span>
+            )}
+          </Show>
         </div>
       )}
     </Show>

@@ -22,7 +22,6 @@ import type {
   GoalSummary,
   Groups,
   ItemDetail,
-  LaneLevel,
   LivePlayer,
   LiveView,
   MatchDetailView,
@@ -97,9 +96,6 @@ export const fetchDuelRunes = () => invoke<number[]>("duel_runes");
 export const fetchGroups = () => invoke<Groups>("groups");
 /** Names a group; an empty name takes it away. */
 export const nameGroup = (key: string, name: string) => invoke<void>("name_group", { key, name });
-/** The player's champion against the lane opponent, level by level; null when it cannot be worked out. */
-export const fetchLaneLevels = (mine: ChampionId, theirs: ChampionId) =>
-  invoke<LaneLevel[] | null>("lane_levels", { mine, theirs });
 /** Crit's calls for `patch`, the current one when absent; null without the stats server. */
 export const fetchPatchCalls = (patch?: string) => invoke<PatchCalls | null>("patch_calls", { patch: patch ?? null });
 /** Records against lane opponents for each champion, in one role. */

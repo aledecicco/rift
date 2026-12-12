@@ -60,6 +60,10 @@ pub struct Pick {
     /// The ids of the badges earned. `None` for picks crawled before badges existed.
     #[serde(default)]
     pub badges: Option<Vec<String>>,
+    /// Damage dealt to champions: physical, magic and true. `None` for picks crawled before it
+    /// was kept.
+    #[serde(default)]
+    pub damage: Option<[u32; 3]>,
 }
 
 #[derive(Deserialize)]
@@ -306,7 +310,15 @@ fn pick(p: &Participant, events: &[&Event], kinds: &ItemKinds) -> Option<Pick> {
                 .map(|rule| rule.id.to_owned())
                 .collect(),
         ),
+        damage: damage(&p.fields),
     })
+}
+
+/// Damage to champions by kind, as match-v5 names it. `None` unless all three are there.
+fn damage(fields: &serde_json::Map<String, serde_json::Value>) -> Option<[u32; 3]> {
+    let of =
+        |kind: &str| fields.get(&format!("{kind}DamageDealtToChampions"))?.as_u64().and_then(|n| u32::try_from(n).ok());
+    Some([of("physical")?, of("magic")?, of("true")?])
 }
 
 /// Pace is followed through the laning phase and mid game, where it says the most.
@@ -403,6 +415,7 @@ pub mod tests {
                 cs: ahri.cs.clone(),
                 gold: ahri.gold.clone(),
                 badges: Some(vec!["penta".into(), "dance".into()]),
+                damage: None,
             }
         );
         assert_eq!(ahri.cs.len(), 30, "a minute at a time, up to 30");

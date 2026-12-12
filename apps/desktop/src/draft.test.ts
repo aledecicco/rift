@@ -91,10 +91,54 @@ describe("draft help", () => {
     const picks = suggest(select(), [103, 61, 134, 99, 238, 1], snapshot, table);
 
     expect(picks.map((p) => p.champion)).toEqual([61, 134, 103]);
-    expect(picks[0]?.matchup).toEqual({ opponent: 238, games: 600, wins: 336 });
+    expect(picks[0]?.reason).toEqual({ kind: "lane", champion: 238, games: 600, wins: 336 });
     expect(picks[0]?.estimate).toBeCloseTo((336 + 40 * 0.5) / 640, 6);
-    expect(picks[1]?.matchup, "no games into Zed: its overall record stands").toBeNull();
+    expect(picks[1]?.reason, "no games into Zed: its overall record stands").toEqual({
+      kind: "role",
+      games: 3000,
+      wins: 1560,
+    });
     expect(picks.map((p) => p.recency)).toEqual([1, 2, 0]);
+  });
+
+  test("a record against an enemy in another lane or with a teammate moves a pick, and is told as its reason", () => {
+    const draft = select({
+      allies: [player(0, { position: "TOP", champion: 99 }), player(1, { position: "MIDDLE", is_me: true })],
+    });
+    const records = (champion: number, more: Partial<Matchups>): [number, Matchups] => [
+      champion,
+      { champion, role: "MIDDLE", patch: "16.23", rank: "ALL", opponents: [], ...more },
+    ];
+    const table = new Map([
+      // Ahri is even into Zed in lane, and wins 58% of 1,000 games against Wukong.
+      records(103, {
+        opponents: [{ opponent: 238, games: 400, wins: 204 }],
+        enemies: [
+          { champion: 62, games: 1000, wins: 580 },
+          { champion: 238, games: 400, wins: 204 },
+        ],
+      }),
+      // Orianna wins 57% of 800 games beside Lux, and 60% of 20 against Wukong: too few to tell.
+      records(61, {
+        allies: [{ champion: 99, games: 800, wins: 456 }],
+        enemies: [{ champion: 62, games: 20, wins: 12 }],
+      }),
+      // Syndra has nothing above her usual.
+      records(134, { enemies: [{ champion: 62, games: 500, wins: 255 }] }),
+    ]);
+    const picks = suggest(draft, [134, 61, 103], snapshot, table);
+
+    expect(picks.map((p) => p.champion)).toEqual([103, 61, 134]);
+    expect(picks.map((p) => p.reason)).toEqual([
+      { kind: "counter", champion: 62, games: 1000, wins: 580 },
+      { kind: "synergy", champion: 99, games: 800, wins: 456 },
+      { kind: "role", games: 3000, wins: 1560 },
+    ]);
+    // 51% in the role; the lane record leaves it there, Wukong lifts it by 1,200 games' worth of 58%.
+    expect(picks[0]?.estimate).toBeCloseTo(0.51 + ((580 + 200 * 0.51) / 1200 - 0.51), 6);
+    // The enemy in lane counts once: Zed is not counted again among the enemies.
+    const twice = suggest(draft, [103], snapshot, new Map([table.entries().next().value as [number, Matchups]]));
+    expect(twice[0]?.estimate).toBeCloseTo(picks[0]?.estimate ?? 0, 6);
   });
 
   test("leaves out the taken, the rarely played in this role, and modes without roles", () => {
@@ -162,6 +206,19 @@ describe("draft help", () => {
   test("suggests the lane's proven bans, then its most banned champions when too few are proven", () => {
     const banning = select({ enemies: [] });
     const banSuggestions = (...args: Parameters<typeof suggestBans>) => suggestBans(...args).map((b) => b.champion);
+    // With Ahri shown as the plan: Yasuo, whom she wins 44% against, then the lane's own; an opponent
+    // on few games, one she does as well against as usual, and another champion's records say nothing.
+    const planning = { ...banning, allies: [player(0, { position: "MIDDLE", is_me: true, champion: 103 })] };
+    const lane = matchups(103, [
+      { opponent: 157, games: 300, wins: 132 },
+      { opponent: 61, games: 40, wins: 10 },
+      { opponent: 238, games: 900, wins: 455 },
+    ])[1];
+    expect(suggestBans(planning, snapshot, undefined, lane).slice(0, 2)).toEqual([
+      { champion: 157, reason: { kind: "counter", mine: 103, games: 300, wins: 132 } },
+      { champion: 134, reason: { kind: "lane" } },
+    ]);
+    expect(banSuggestions(planning, snapshot, undefined, { ...lane, champion: 61 })).not.toContain(157);
     expect(banSuggestions(banning, snapshot), "best proven win rate first").toEqual([134, 103, 238]);
     expect(banSuggestions(banning, thin), "Yasuo is a top laner here, Syndra is never banned").toEqual([238, 61]);
     const hovered = select({

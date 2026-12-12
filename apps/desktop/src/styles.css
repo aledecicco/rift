@@ -698,10 +698,8 @@ footer p {
 .session:is(.cold, .tilted, .tired) .third .form {
   color: var(--rose);
 }
-/* Which game of the session the next one is: a fact beside the form, never its value. Since when
-   the player's thirds stand while the client is closed reads the same. */
-.session-game,
-.seen {
+/* Which game of the session the next one is: a fact beside the form, never its value. */
+.session-game {
   font: 700 13px / 1 var(--display);
   text-transform: uppercase;
   letter-spacing: var(--track-micro);
@@ -2142,36 +2140,6 @@ tbody tr:hover {
 .forecast-swings b {
   color: var(--text);
 }
-/* The lane, level by level: a three-column table as the clock's, the larger number of a row in Paper bold. */
-.lane-levels table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-.lane-levels th,
-.lane-levels td {
-  padding: 6px 12px 6px 0;
-  text-align: right;
-  border-bottom: 1px solid var(--line);
-  color: var(--dim);
-  font-weight: 400;
-}
-.lane-levels th:first-child {
-  text-align: left;
-}
-.lane-levels thead th {
-  font-family: var(--display);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.lane-levels td.more {
-  color: var(--text);
-  font-weight: 700;
-}
-.lane-levels .meta {
-  margin: 0 0 12px;
-}
 /* Draft help, each part its own panel. The picks are a short standings list: a portrait, the name
    over what its win rate is measured against, then the win rate, which stays Paper as a choice. */
 .draft-help h3 {
@@ -2306,6 +2274,54 @@ tbody tr:hover {
 }
 .item-times .them th {
   color: var(--rose);
+}
+/* How a team's damage splits by type: a label, one bar in three parts, and the shares in words
+   under it. Physical is Paper, magic Ally Blue, true damage dim; the words carry it without colour. */
+.damage-split {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.damage-split .label {
+  font: 700 12px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.damage-split .bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+.damage-split .bar i {
+  min-width: 2px;
+}
+.damage-split .bar .physical {
+  background: var(--text);
+}
+.damage-split .bar .magic {
+  background: var(--blue);
+}
+.damage-split .bar .pure {
+  background: var(--dim);
+}
+.damage-split .shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 13px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.damage-split .shares b {
+  margin-left: 6px;
+  color: var(--text);
+}
+.damage-split .shares b:first-child {
+  margin-left: 0;
+}
+.damage-split .shares .magic {
+  color: var(--blue-ink);
 }
 .comp-read {
   display: grid;

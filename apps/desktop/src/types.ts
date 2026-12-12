@@ -42,6 +42,11 @@ export interface ChampionRoleStats {
   role: Role;
   games: number;
   wins: number;
+  /**
+   * The damage to champions the champion deals in a game there, on average: physical, magic and
+   * true. Absent or zeros when it is not kept.
+   */
+  damage?: [number, number, number];
 }
 
 export interface StatsSnapshot {
@@ -568,12 +573,6 @@ export interface Moved {
 
 /** What one more item changes for the player against the enemy team; null where it changes nothing. */
 export interface ItemEffect {
-  /** Each ranked ability once and one attack, as they land; null too without the champion's abilities. */
-  combo: Moved | null;
-  /** Damage a second, with abilities cast as they come up and attacks in between, as it lands. */
-  per_second: Moved | null;
-  /** One of each ability and an attack from each of the enemy team, as it lands on the player. */
-  combo_taken: Moved | null;
   /** The player's attack damage as it lands after each enemy's armor, averaged over their team. */
   physical_dealt: Moved | null;
   /** The player's ability power as it lands after each enemy's magic resist, averaged. */
@@ -792,13 +791,6 @@ export interface Groups {
   alone: GroupRecord;
 }
 
-/** One of each ability and an attack from both laners at one level, before items and resists. */
-export interface LaneLevel {
-  level: number;
-  yours: number;
-  theirs: number;
-}
-
 /** A champion's win rate in its most played role on one patch, in points, with the games behind it. */
 export interface PatchRate {
   games: number;
@@ -848,6 +840,18 @@ export interface Matchups {
   patch: string;
   rank: RankFilter;
   opponents: Matchup[];
+  /** Its results with each champion on its team, in any lane; absent when they are not kept. */
+  allies?: Pairing[];
+  /** Its results against each champion on the other team, in any lane. */
+  enemies?: Pairing[];
+}
+
+/** A champion's games in the same game as another, on its team or against it. */
+export interface Pairing {
+  champion: ChampionId;
+  games: number;
+  /** Wins for the champion the pairing is told for, not the other. */
+  wins: number;
 }
 
 /** One of the player's own games, recorded on this computer. */
