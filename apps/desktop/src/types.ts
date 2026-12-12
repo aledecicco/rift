@@ -232,10 +232,8 @@ export interface Overlay {
     /** Their champion's name. */
     champion: string;
     level: number;
-    /** Their minions and monsters, which the game counts in tens. */
-    cs: number;
-    /** The game tells only part of an enemy jungler's CS: `cs` is the least they have. */
-    cs_at_least: boolean;
+    /** Their minions and monsters, which the game counts in tens. Null for an enemy jungler, whose CS the game tells only in part. */
+    cs: number | null;
   } | null;
   /** What made the lane opponent stronger in the last 20 seconds: a legendary item finished, their ultimate come or grown. */
   spikes: Spike[];

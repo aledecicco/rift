@@ -77,7 +77,7 @@ describe("Overlay", () => {
       vision: { score: 9, usual: null },
       clear: { camp: 6, at: 203.4, best: null, goal: null, over: false },
       respawns: [{ at: 253, buff: false }],
-      opponent: { champion: "Kindred", level: 10, cs: 60, cs_at_least: false },
+      opponent: { champion: "Kindred", level: 10, cs: 60 },
     });
 
     expect(linesOf("pace")).toEqual(["CS/min 7.5", "CS 50 8 expected 58", "Vision 9"]);
@@ -323,22 +323,26 @@ describe("Overlay", () => {
     show();
     const rival = () => document.querySelector(".rival");
     const farm = () => document.querySelector(".rival-cs");
-    await update({ ...midGame(), opponent: { champion: "Kindred", level: 9, cs: 60, cs_at_least: false } });
+    await update({ ...midGame(), opponent: { champion: "Kindred", level: 9, cs: 60 } });
     expect(rival()?.textContent).toBe("Level 9 Even Kindred 9");
     expect(farm()?.textContent, "the game counts theirs in tens").toBe("Lane CS 66 +6 Kindred 60");
     expect(farm()?.querySelector(".gap")?.className).toBe("gap even");
 
-    // The game tells only part of an enemy jungler's CS: the least they have, and no gap to it.
-    await update({ ...midGame(), cs: 110, opponent: { champion: "Kindred", level: 9, cs: 30, cs_at_least: true } });
-    expect(farm()?.textContent).toBe("Lane CS 110 Kindred 30+");
-    expect(farm()?.querySelector(".gap")).toBeNull();
+    // The game tells only part of an enemy jungler's CS: a jungler's CS stands against its target instead.
+    const pace = { cs: 110, typical: { low: 98, mid: 104.2, high: 109 }, standing: "ahead" as const };
+    await update({ ...midGame(), cs: 110, pace, opponent: { champion: "Kindred", level: 9, cs: null } });
+    expect(rival()?.textContent).toBe("Level 9 Even Kindred 9");
+    expect(farm()?.textContent).toBe("CS 110 6 target 104");
+    expect(farm()?.querySelector(".gap")?.className).toBe("gap ahead");
+    await update({ ...midGame(), cs: 110, opponent: { champion: "Kindred", level: 9, cs: null } });
+    expect(farm()?.textContent, "no target known").toBe("CS 110");
 
-    await update({ ...midGame(), cs: 41, opponent: { champion: "Kindred", level: 8, cs: 60, cs_at_least: false } });
+    await update({ ...midGame(), cs: 41, opponent: { champion: "Kindred", level: 8, cs: 60 } });
     expect(rival()?.querySelector(".gap")?.className).toBe("gap ahead");
     expect(farm()?.textContent).toBe("Lane CS 41 19 Kindred 60");
     expect(farm()?.querySelector(".gap")?.className).toBe("gap behind");
 
-    await update({ ...midGame(), opponent: { champion: "Kindred", level: 10, cs: 60, cs_at_least: false } });
+    await update({ ...midGame(), opponent: { champion: "Kindred", level: 10, cs: 60 } });
     expect(rival()?.textContent).toBe("Level 9 1 Kindred 10");
     expect(rival()?.querySelector(".gap")?.className).toBe("gap behind");
     expect(document.querySelector(".finished")).toBeNull();
@@ -346,7 +350,7 @@ describe("Overlay", () => {
 
   test("warns of the lane opponent's power spikes in their own widget, each named and labelled", async () => {
     show();
-    const opponent = { champion: "Diana", level: 6, cs: 60, cs_at_least: false };
+    const opponent = { champion: "Diana", level: 6, cs: 60 };
     await update({
       ...midGame(),
       opponent,
@@ -386,7 +390,7 @@ describe("Overlay", () => {
       pace: { cs: 50, typical: { low: 52, mid: 57.6, high: 63 }, standing: "behind" },
       vision: { score: 9, usual: null },
       clear: { camp: 6, at: 203.4, best: null, goal: null, over: false },
-      opponent: { champion: "Kindred", level: 8, cs: 60, cs_at_least: false },
+      opponent: { champion: "Kindred", level: 8, cs: 60 },
       dead: killed({}),
     });
 

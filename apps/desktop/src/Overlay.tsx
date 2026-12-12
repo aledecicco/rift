@@ -191,7 +191,6 @@ function Lane(props: { o: OverlayData }) {
     <Show when={props.o.opponent}>
       {(rival) => {
         const levels = () => props.o.level - rival().level;
-        const cs = () => props.o.cs - rival().cs;
         return (
           <>
             <Line class="rival" label="Level">
@@ -200,18 +199,21 @@ function Lane(props: { o: OverlayData }) {
                 <span>{rival().champion}</span> {rival().level}
               </span>
             </Line>
-            {/* The game counts CS in tens and Crit counts on between them: a gap under ten says neither is ahead. */}
-            <Line class="rival-cs" label="Lane CS">
-              <b>{props.o.cs}</b>{" "}
-              {/* The game tells only part of an enemy jungler's CS: the least they have, and no gap to it. */}
-              <Show when={!rival().cs_at_least}>
-                <Gap by={cs()} side={Math.abs(cs()) < 10 ? "even" : sideOf(cs())} />{" "}
-              </Show>
-              <span class="dim">
-                <span>{rival().champion}</span> {rival().cs}
-                {rival().cs_at_least ? "+" : ""}
-              </span>
-            </Line>
+            {/* The game tells only part of an enemy jungler's CS, so a jungler's CS stands against its target instead. */}
+            <Show when={rival().cs} fallback={<Target o={props.o} />}>
+              {(theirs) => {
+                const cs = () => props.o.cs - theirs();
+                return (
+                  <Line class="rival-cs" label="Lane CS">
+                    {/* The game counts CS in tens and Crit counts on between them: a gap under ten says neither is ahead. */}
+                    <b>{props.o.cs}</b> <Gap by={cs()} side={Math.abs(cs()) < 10 ? "even" : sideOf(cs())} />{" "}
+                    <span class="dim">
+                      <span>{rival().champion}</span> {theirs()}
+                    </span>
+                  </Line>
+                );
+              }}
+            </Show>
           </>
         );
       }}
@@ -432,6 +434,25 @@ type Side = "ahead" | "behind" | "even";
 
 /** The side a gap falls on by its sign alone. */
 const sideOf = (by: number): Side => (by > 0 ? "ahead" : by < 0 ? "behind" : "even");
+
+/** The player's CS against the expected CS for the champion and role at this second; their CS alone without one. */
+function Target(props: { o: OverlayData }) {
+  return (
+    <Line class="rival-cs" label="CS">
+      <Show when={props.o.pace} fallback={<b>{props.o.cs}</b>}>
+        {(pace) => {
+          const target = () => Math.round(pace().typical.mid);
+          return (
+            <>
+              <b>{pace().cs}</b> <Gap by={pace().cs - target()} side={pace().standing} />{" "}
+              <span class="dim">target {target()}</span>
+            </>
+          );
+        }}
+      </Show>
+    </Line>
+  );
+}
 
 /**
  * How far the player is from a mark, `by` above it or below: ahead with an up arrow, behind with a
