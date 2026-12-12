@@ -99,6 +99,8 @@ pub enum Error {
     SignInTimedOut,
     #[error("could not open the browser: {0}")]
     Browser(#[from] tauri_plugin_opener::Error),
+    #[error("{0}")]
+    Launch(#[from] lcu::launch::Error),
 }
 
 impl Serialize for Error {
@@ -971,6 +973,14 @@ fn set_note(log: tauri::State<'_, GameLog>, ended_at: i64, note: String) -> Resu
 #[tauri::command]
 async fn queue_phase() -> Option<lcu::lobby::Phase> {
     lcu::lobby::phase(&client_rest().await.ok()?).await.ok()
+}
+
+/// Opens League through the Riot Client, on the player's click.
+#[tauri::command]
+fn open_league() -> Result<(), Error> {
+    lcu::launch::open_league(&lcu::launch::installs_path())
+        .inspect_err(|e| tracing::warn!("launch: could not open League: {e}"))?;
+    Ok(())
 }
 
 /// Queues the player, in the lobby they are in or a new Ranked Solo/Duo one with `roles`.
@@ -1979,6 +1989,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             save_story,
             play,
             queue_phase,
+            open_league,
             accept_match,
             decline_match,
             set_note,
