@@ -6,6 +6,7 @@ import { ProfilePage } from "./ProfilePage";
 import { caps, capsGame, catalog, snapshot } from "./testing/fixtures";
 import { game } from "./testing/games";
 import { own } from "./testing/timelines";
+import { tipOf } from "./testing/tips";
 import type { MatchDetailView, ProfileView } from "./types";
 
 afterEach(async () => {
@@ -106,7 +107,7 @@ describe("ProfilePage", () => {
     const games = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
     expect(games.map((g) => g.className)).toEqual(["game-row win", "game-row loss"]);
     const [won, lost] = games.map((g) => within(g));
-    expect(won?.getByTitle("Victory")).toBeTruthy();
+    expect(await tipOf(games[0]?.querySelector(".result"))).toBe("Victory");
     expect(won?.getByText("· Ranked Solo/Duo")).toBeTruthy();
     expect(won?.getByText("5 / 2 / 9")).toBeTruthy();
     expect(won?.getByText("28:14")).toBeTruthy();
@@ -131,9 +132,8 @@ describe("ProfilePage", () => {
     serve(profile);
     page();
 
-    expect(await screen.findByTitle("Remake")).toBeTruthy();
-    expect(screen.getByTitle("Remake").closest("li")?.className).toBe("game-row remake");
-    expect(screen.getByText("1W 0L")).toBeTruthy();
+    expect(await screen.findByText("1W 0L")).toBeTruthy();
+    expect(await tipOf(document.querySelector(".game-row.remake .result"))).toBe("Remake");
   });
 
   test("labels made-up profiles", async () => {
@@ -184,20 +184,13 @@ describe("ProfilePage", () => {
     expect(
       within(ours as HTMLElement)
         .getAllByRole("columnheader")
-        .map((h) => h.getAttribute("title") ?? h.textContent),
-    ).toEqual([
-      "Player",
-      "K / D / A",
-      "CS",
-      "Gold earned",
-      "Damage to champions",
-      "Damage taken",
-      "Vision score",
+        .map((h) => h.textContent),
+    ).toEqual(["Player", "K / D / A", "CS", "Gold", "Damage", "Taken", "Vision", "Wards", "Items"]);
+    expect(await tipOf(within(ours as HTMLElement).getByRole("columnheader", { name: "Wards" }))).toBe(
       "Wards placed / destroyed",
-      "Items",
-    ]);
+    );
     expect(within(row).getByText("Ahri · Mid")).toBeTruthy();
-    expect(within(row).getByTitle("Champion level").textContent).toBe("16");
+    expect(row.querySelector(".level")?.textContent).toBe("16");
     expect(
       within(within(row).getByRole("list", { name: "Items" }))
         .getAllByRole("img")

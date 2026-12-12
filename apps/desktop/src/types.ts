@@ -124,6 +124,22 @@ export interface Item {
   gold: number;
 }
 
+/** One passive or active of an item, as the store words it. */
+export interface ItemPassive {
+  /** Empty where the store gives it no name. */
+  name: string;
+  active: boolean;
+  text: string;
+}
+
+/** An item as the store describes it. */
+export interface ItemDetail extends Item {
+  blurb: string;
+  /** Its stat lines: "130 Ability Power". */
+  stats: string[];
+  passives: ItemPassive[];
+}
+
 export interface SummonerSpell {
   id: number;
   name: string;

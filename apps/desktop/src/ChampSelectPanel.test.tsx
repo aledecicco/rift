@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { catalog, midDraft } from "./testing/fixtures";
+import { tipOf } from "./testing/tips";
 
 afterEach(cleanup);
 
@@ -32,7 +33,7 @@ describe("ChampSelectPanel", () => {
     expect(rows("Enemy team")).toEqual(["Wukong Locked", "", "", "", ""]);
   });
 
-  test("says who is banning, and shows a teammate's hovered ban before it locks", () => {
+  test("says who is banning, and shows a teammate's hovered ban before it locks", async () => {
     const draft = midDraft();
     const select = {
       ...draft,
@@ -43,8 +44,8 @@ describe("ChampSelectPanel", () => {
 
     expect(rows("Your team").slice(0, 2)).toEqual(["Top Ahri Banning… · You", "Jungle Banning Wukong"]);
     expect(rows("Enemy team")[1]).toBe("Banning…");
-    const hovered = within(screen.getByRole("list", { name: "Your bans" })).getByTitle("Wukong (hovered)");
-    expect(hovered.className).toBe("hovered");
+    const hovered = screen.getByRole("list", { name: "Your bans" }).querySelector(".hovered");
+    expect(await tipOf(hovered)).toBe("Wukong (hovered)");
   });
 
   test("shows bans for each team, with a placeholder for unknown champions", () => {

@@ -306,6 +306,8 @@ pub async fn fetch_catalog(http: &reqwest::Client, base_url: &str) -> Result<Cat
 pub struct GameData {
     pub rune_styles: Vec<RuneStyle>,
     pub items: BTreeMap<u32, Item>,
+    /// The same items as the store describes them, by ID.
+    pub item_details: Vec<ItemDetail>,
     pub summoner_spells: BTreeMap<u32, SummonerSpell>,
 }
 
@@ -347,6 +349,72 @@ pub struct Item {
     /// What the item adds, from its stat block.
     #[serde(skip)]
     pub stats: crit_model::Stats,
+}
+
+/// An item as the store describes it, in plain text.
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+pub struct ItemText {
+    /// One line on what the item is for.
+    pub blurb: String,
+    /// Its stat lines as the store words them: "130 Ability Power".
+    pub stats: Vec<String>,
+    pub passives: Vec<ItemPassive>,
+}
+
+/// One passive or active of an item.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ItemPassive {
+    /// Empty where the store gives the effect no name.
+    pub name: String,
+    /// The player triggers it.
+    pub active: bool,
+    pub text: String,
+}
+
+/// An item with the store's description, for a tooltip.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ItemDetail {
+    pub id: u32,
+    pub name: String,
+    pub gold: u32,
+    #[serde(flatten)]
+    pub text: ItemText,
+}
+
+/// Reads the store's markup for an item: a stat block, then each passive or active under its name.
+fn item_text(blurb: &str, description: &str) -> ItemText {
+    let (stats, rest) = description
+        .split_once("<stats>")
+        .and_then(|(_, rest)| rest.split_once("</stats>"))
+        .unwrap_or(("", description));
+    let stats = plain_text(stats).lines().filter(|line| !line.is_empty()).map(str::to_owned).collect();
+    let mut passives: Vec<ItemPassive> = Vec::new();
+    for line in rest.replace("<li>", "<br>").split("<br>") {
+        let line = line.trim();
+        let named = [("<passive>", "</passive>", false), ("<active>", "</active>", true)].into_iter().find_map(
+            |(open, close, active)| {
+                let (name, text) = line.strip_prefix(open)?.split_once(close)?;
+                Some(ItemPassive { name: plain_text(name), active, text: plain_text(text) })
+            },
+        );
+        if let Some(passive) = named {
+            passives.push(passive);
+            continue;
+        }
+        let text = plain_text(line);
+        if text.is_empty() {
+            continue;
+        }
+        match passives.last_mut() {
+            Some(last) if last.text.is_empty() => last.text = text,
+            Some(last) => {
+                last.text.push(' ');
+                last.text.push_str(&text);
+            }
+            None => passives.push(ItemPassive { name: String::new(), active: false, text }),
+        }
+    }
+    ItemText { blurb: plain_text(blurb), stats, passives }
 }
 
 impl Item {
@@ -423,6 +491,8 @@ struct ItemFile {
 #[serde(rename_all = "camelCase")]
 struct RawItem {
     name: String,
+    #[serde(default)]
+    plaintext: String,
     #[serde(default)]
     description: String,
     gold: RawGold,
@@ -503,25 +573,34 @@ pub async fn fetch_game_data(http: &reqwest::Client, base_url: &str, version: &s
         })
         .collect();
 
-    let items = items
+    let (items, mut item_details): (BTreeMap<u32, Item>, Vec<ItemDetail>) = items
         .data
         .into_iter()
         .filter_map(|(id, raw)| {
             let id: u32 = id.parse().ok().filter(|&id| id <= LAST_BASE_ITEM_ID)?;
             let from = raw.from.iter().map(|part| part.parse().ok()).collect::<Option<_>>()?;
-            raw.in_rift_store().then(|| Item {
-                id,
-                name: raw.name,
-                gold: raw.gold.total,
-                tags: raw.tags,
-                finished: raw.into.is_none_or(|into| into.is_empty()),
-                depth: raw.depth.unwrap_or(1),
-                from,
-                stats: crit_model::item_stats(&raw.description),
+            raw.in_rift_store().then(|| {
+                let detail = ItemDetail {
+                    id,
+                    name: raw.name.clone(),
+                    gold: raw.gold.total,
+                    text: item_text(&raw.plaintext, &raw.description),
+                };
+                let item = Item {
+                    id,
+                    name: raw.name,
+                    gold: raw.gold.total,
+                    tags: raw.tags,
+                    finished: raw.into.is_none_or(|into| into.is_empty()),
+                    depth: raw.depth.unwrap_or(1),
+                    from,
+                    stats: crit_model::item_stats(&raw.description),
+                };
+                ((id, item), detail)
             })
         })
-        .map(|item| (item.id, item))
-        .collect();
+        .unzip();
+    item_details.sort_by_key(|item| item.id);
 
     let summoner_spells = summoners
         .data
@@ -533,7 +612,7 @@ pub async fn fetch_game_data(http: &reqwest::Client, base_url: &str, version: &s
         })
         .collect::<Result<_, Error>>()?;
 
-    Ok(GameData { rune_styles, items, summoner_spells })
+    Ok(GameData { rune_styles, items, item_details, summoner_spells })
 }
 
 #[cfg(test)]
@@ -748,6 +827,35 @@ pub mod tests {
         assert_eq!(plain_text("  spaced   out  "), "spaced out");
     }
 
+    #[test]
+    fn item_text_reads_stats_and_named_effects() {
+        let text = item_text(
+            "Dealing physical damage to enemy champions reduces their Armor",
+            "<mainText><stats><attention>45</attention> Attack Damage<br><attention>400</attention> Health</stats>\
+             <br><br><passive>Carve</passive><br>Dealing <physicalDamage>physical damage</physicalDamage> to champions \
+             reduces the target's <scaleArmor>Armor by 6%</scaleArmor>.<br><br><active>Time Stop</active> (120s)<br>Enter \
+             <keyword>Stasis</keyword>.<br></mainText>",
+        );
+        assert_eq!(text.blurb, "Dealing physical damage to enemy champions reduces their Armor");
+        assert_eq!(text.stats, ["45 Attack Damage", "400 Health"]);
+        let passive = |name: &str, active, text: &str| ItemPassive { name: name.into(), active, text: text.into() };
+        assert_eq!(
+            text.passives,
+            [
+                passive("Carve", false, "Dealing physical damage to champions reduces the target's Armor by 6%."),
+                passive("Time Stop", true, "(120s) Enter Stasis."),
+            ]
+        );
+    }
+
+    #[test]
+    fn item_text_keeps_an_unnamed_effect_and_survives_no_markup() {
+        assert_eq!(item_text("", ""), ItemText::default());
+        let text = item_text("", "<mainText><stats></stats><br><br>Grants vision.</mainText>");
+        assert_eq!(text.stats, [] as [&str; 0]);
+        assert_eq!(text.passives, [ItemPassive { name: String::new(), active: false, text: "Grants vision.".into() }]);
+    }
+
     #[tokio::test]
     async fn surfaces_http_errors() {
         let server = MockServer::start().await;
@@ -784,6 +892,9 @@ pub mod tests {
         assert!(precision.slots.iter().flatten().all(|r| !r.summary.contains('<')));
 
         assert_eq!(data.items[&3089].name, "Rabadon's Deathcap");
+        let deathcap = data.item_details.iter().find(|item| item.id == 3089).unwrap();
+        assert_eq!((deathcap.name.as_str(), deathcap.gold), ("Rabadon's Deathcap", data.items[&3089].gold));
+        assert_eq!(deathcap.text.stats, ["130 Ability Power"]);
         assert!(data.items[&3089].finished);
         assert!(!data.items[&1001].finished, "Boots build into other boots");
         assert_eq!(data.items[&3089].from, [1058, 1058], "two Needlessly Large Rods");
@@ -800,6 +911,7 @@ pub mod tests {
     fn rift_store_filter() {
         let item = |maps: bool, champion: Option<&str>, in_store: Option<bool>| RawItem {
             name: String::new(),
+            plaintext: String::new(),
             description: String::new(),
             gold: RawGold { total: 0, purchasable: true },
             tags: vec![],

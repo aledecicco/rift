@@ -61,6 +61,7 @@ import { SignIn } from "./SignIn";
 import { DEFAULT_PREFS } from "./settings";
 import { favouriteSkins } from "./skins";
 import { TierList } from "./TierList";
+import { tip } from "./Tooltip";
 import { tierRows } from "./tier";
 import type {
   ChampSelect,
@@ -404,7 +405,7 @@ export function App(props: { now?: () => number }) {
             type="button"
             class="tab icon-tab"
             aria-label="Settings"
-            title="Settings"
+            ref={tip(() => "Settings")}
             aria-current={view().kind === "settings" ? "page" : undefined}
             onClick={() => go({ kind: "settings" })}
           >

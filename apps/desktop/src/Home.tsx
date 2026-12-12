@@ -9,6 +9,7 @@ import { PlayButton } from "./PlayButton";
 import { mainRoles } from "./pool";
 import { ago, rankLabel, riotIdText, winRate } from "./profile";
 import { favouriteSkins, ownSkin } from "./skins";
+import { tip } from "./Tooltip";
 import { percent, ROLE_LABEL, type TierRow } from "./tier";
 import type { Catalog, GameRecord, Me, Role, Verdict } from "./types";
 
@@ -141,7 +142,7 @@ function PatchForYou(props: { catalog: Catalog; mine: string[]; onGo: (to: Desti
               <span class="changed">
                 <For each={changed()}>
                   {(c) => (
-                    <span class={["chip", c.verdict]} title={`${c.name}: ${c.verdict}`}>
+                    <span class={["chip", c.verdict]} ref={tip(() => `${c.name}: ${c.verdict}`)}>
                       <img src={championIcon(props.catalog.version, c.slug)} alt={c.name} width="32" height="32" />
                       <Show when={VERDICT_ICON[c.verdict]}>{(i) => <Icon name={i()} size={18} />}</Show>
                     </span>

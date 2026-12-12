@@ -3,6 +3,7 @@ import { championIcon, fetchGames, fetchMyChampions, fetchPatchNotes, itemIcon }
 import { Icon } from "./icons";
 import { PatchCalls } from "./PatchCalls";
 import { type Effect, patchEffect, type Side, told } from "./patcheffect";
+import { itemTip } from "./Tooltip";
 import { percent } from "./tier";
 import type { Catalog, ChampionId, ChampionNotes, Change, PatchNotes } from "./types";
 
@@ -107,7 +108,7 @@ function Notes(props: { notes: PatchNotes; mine: ChampionId[]; catalog: Catalog;
           <For each={props.notes.items}>
             {(item) => (
               <section class="note">
-                <span class="note-head item">
+                <span class="note-head item" ref={itemTip(item)}>
                   <img src={itemIcon(props.catalog.version, item.id)} alt="" width="40" height="40" />
                   {item.name}
                 </span>

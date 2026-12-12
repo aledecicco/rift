@@ -3,6 +3,7 @@ import { acceptMatch, declineMatch, play, queuePhase, stopQueue } from "./api";
 import { Icon, LaneIcon } from "./icons";
 import { readOwn, writeOwn } from "./own";
 import { mainRoles } from "./pool";
+import { tip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
 import { type Form, sessionForm, WORSE_FORMS } from "./tilt";
 import { type GameRecord, type QueuePhase, ROLES, type Role } from "./types";
@@ -141,7 +142,7 @@ export function PlayButton(props: { games: GameRecord[]; now?: () => number; pol
                     <button
                       type="button"
                       aria-label={ROLE_LABEL[r]}
-                      title={ROLE_LABEL[r]}
+                      ref={tip(() => ROLE_LABEL[r])}
                       aria-pressed={roles()[i] === r ? "true" : "false"}
                       onClick={() => pick(i, r)}
                     >

@@ -1,6 +1,7 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { championArt, fetchHistoryTeams, fetchMatchDetail, fetchRecordedTeams, itemIcon, spellIcon } from "./api";
 import { riotIdText } from "./profile";
+import { itemTip, tip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog, PlayerView, Region, Teams as Sides, TeamView } from "./types";
 
@@ -100,13 +101,21 @@ export function Teams(props: Props) {
             <Show when={champion(p.champion)} fallback={<span class="slot" />}>
               {(c) => <img src={championArt("tiles", c().slug, p.skin)} alt="" width="32" height="32" />}
             </Show>
-            <span class="level" title="Champion level">
+            <span class="level" ref={tip(() => "Champion level")}>
               {p.champion_level}
             </span>
           </span>
           <span class="lineup-spells">
             <For each={p.summoner_spells}>
-              {(s) => <img src={spellIcon(props.catalog.version, s.image)} alt={s.name} width="15" height="15" />}
+              {(s) => (
+                <img
+                  ref={tip(() => s.name)}
+                  src={spellIcon(props.catalog.version, s.image)}
+                  alt={s.name}
+                  width="15"
+                  height="15"
+                />
+              )}
             </For>
           </span>
           <span class="who">
@@ -146,7 +155,7 @@ export function Teams(props: Props) {
         <ul class="items" aria-label="Items">
           <For each={p.items}>
             {(item) => (
-              <li title={item.name}>
+              <li ref={itemTip(item)}>
                 <img src={itemIcon(props.catalog.version, item.id)} alt={item.name} width="22" height="22" />
               </li>
             )}
@@ -156,7 +165,7 @@ export function Teams(props: Props) {
           </For>
           <Show when={p.trinket} fallback={<li class="slot trinket" aria-hidden="true" />}>
             {(t) => (
-              <li class="trinket" title={t().name}>
+              <li class="trinket" ref={itemTip(t)}>
                 <img src={itemIcon(props.catalog.version, t().id)} alt={t().name} width="22" height="22" />
               </li>
             )}
@@ -208,7 +217,7 @@ export function Teams(props: Props) {
                           </th>
                           <For each={shown()}>
                             {(column) => (
-                              <th scope="col" class="num" title={column.title}>
+                              <th scope="col" class="num" ref={tip(() => column.title)}>
                                 {column.label}
                               </th>
                             )}

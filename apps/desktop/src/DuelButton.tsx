@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { duelChallenge, fetchDuelRunes, fetchDuelTarget } from "./api";
 import { composeTerms, RULES, recordText } from "./duels";
+import { tip } from "./Tooltip";
 import type { Catalog, ChampionId, DuelRule, DuelTarget } from "./types";
 
 type Champions = "free" | "played" | "mirror";
@@ -80,7 +81,7 @@ function Composer(props: { target: DuelTarget; catalog: Catalog }) {
                 <button
                   type="button"
                   aria-pressed={rule() === r.rule ? "true" : "false"}
-                  title={r.told}
+                  ref={tip(() => r.told)}
                   onClick={() => setRule(r.rule)}
                 >
                   {r.label}

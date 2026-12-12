@@ -1,6 +1,7 @@
 import { For, Show } from "solid-js";
 import { championArt, championIcon } from "./api";
 import { LaneMark } from "./icons";
+import { tip } from "./Tooltip";
 import type { Catalog, ChampionId, ChampSelect, ChampSelectPhase, ChampSelectPlayer, PickState } from "./types";
 
 interface Props {
@@ -45,7 +46,7 @@ export function ChampSelectPanel(props: Props) {
         {(ban) => (
           <li
             class={{ hovered: ban.hovered }}
-            title={`${champion(ban.id)?.name ?? "?"}${ban.hovered ? " (hovered)" : ""}`}
+            ref={tip(() => `${champion(ban.id)?.name ?? "?"}${ban.hovered ? " (hovered)" : ""}`)}
           >
             <Show when={champion(ban.id)} fallback={<span class="dim">?</span>}>
               {(c) => (

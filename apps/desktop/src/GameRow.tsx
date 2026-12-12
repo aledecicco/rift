@@ -7,6 +7,7 @@ import type { GameLine } from "./gameline";
 import { Icon, LaneIcon } from "./icons";
 import { Teams, type TeamsSource } from "./MatchDetails";
 import { ago, duration, kda, queueLabel } from "./profile";
+import { itemTip, tip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
 import type { Catalog } from "./types";
 
@@ -80,7 +81,7 @@ export function GameRow(props: Props) {
   return (
     <li ref={props.ref} class={["game-row", outcome(l()), { open: open() }]}>
       <div class="game-line">
-        <span class="result" title={result()?.[1]}>
+        <span class="result" ref={tip(() => result()?.[1])}>
           {result()?.[0] ?? "–"}
         </span>
         <span class="portrait">
@@ -89,7 +90,7 @@ export function GameRow(props: Props) {
           </Show>
           <Show when={l().level}>
             {(level) => (
-              <span class="level" title="Champion level">
+              <span class="level" ref={tip(() => "Champion level")}>
                 {level()}
               </span>
             )}
@@ -161,7 +162,7 @@ export function GameRow(props: Props) {
             <ul class="items" aria-label="Items">
               <For each={items()}>
                 {(item) => (
-                  <li>
+                  <li ref={itemTip(item)}>
                     <img src={itemIcon(props.catalog.version, item.id)} alt={item.name} width="22" height="22" />
                   </li>
                 )}
@@ -171,7 +172,7 @@ export function GameRow(props: Props) {
               </For>
               <Show when={l().trinket} fallback={<li class="slot trinket" aria-hidden="true" />}>
                 {(t) => (
-                  <li class="trinket">
+                  <li class="trinket" ref={itemTip(t)}>
                     <img src={itemIcon(props.catalog.version, t().id)} alt={t().name} width="22" height="22" />
                   </li>
                 )}

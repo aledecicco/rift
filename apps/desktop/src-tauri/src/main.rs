@@ -1759,6 +1759,12 @@ async fn match_detail(
     Ok(detail.map(|d| profiles::resolve_detail(d, &owner, data)))
 }
 
+/// Every store item with the store's description, for the item tooltip.
+#[tauri::command]
+async fn items(state: tauri::State<'_, AppState>) -> Result<Vec<ddragon::ItemDetail>, Error> {
+    Ok(state.game_data().await?.item_details.clone())
+}
+
 #[tauri::command]
 async fn check_update(
     app: tauri::AppHandle,
@@ -2036,6 +2042,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             import_items,
             profile,
             match_detail,
+            items,
             recorded_teams,
             match_history,
             history_teams,

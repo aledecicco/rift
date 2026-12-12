@@ -356,7 +356,7 @@ function Build(props: { o: OverlayData }) {
               <ol class="parts" aria-label="Its parts">
                 <For each={next().parts}>
                   {(part) => (
-                    <li class={{ held: part.price === null, affordable: part.affordable }} title={part.item.name}>
+                    <li class={{ held: part.price === null, affordable: part.affordable }}>
                       <img src={itemIcon(props.o.version, part.item.id)} alt={part.item.name} width="20" height="20" />
                       <Show when={part.price}>{(price) => <b>{gold(price())}</b>}</Show>
                     </li>
@@ -370,7 +370,7 @@ function Build(props: { o: OverlayData }) {
       <ol class="path" aria-label="Build path">
         <For each={props.o.items}>
           {(entry) => (
-            <li class={{ owned: entry.owned, next: entry.item.id === nextItem() }} title={entry.item.name}>
+            <li class={{ owned: entry.owned, next: entry.item.id === nextItem() }}>
               <img src={itemIcon(props.o.version, entry.item.id)} alt={entry.item.name} width="28" height="28" />
             </li>
           )}

@@ -7,6 +7,7 @@ import { LaneLevels } from "./LaneLevels";
 import { LevelSixPanel } from "./LevelSixPanel";
 import type { Drafted } from "./lengths";
 import { OpponentNotes } from "./OpponentNotes";
+import { tip } from "./Tooltip";
 import { percent, ROLE_LABEL } from "./tier";
 import type {
   Catalog,
@@ -107,7 +108,7 @@ export function DraftHelp(props: Props) {
                         <li>
                           <button
                             type="button"
-                            title={`Hover ${c().name} as your ban`}
+                            ref={tip(() => `Hover ${c().name} as your ban`)}
                             onClick={() => hover("ban", c().id, () => props.onOpen(c().slug))}
                           >
                             <img src={championIcon(props.catalog.version, c().slug)} alt="" width="32" height="32" />
@@ -217,7 +218,7 @@ function Picks(props: Props & { role: Role; missing: Damage | null }) {
                           <button
                             type="button"
                             class="name"
-                            title={`Hover ${c().name} as your pick`}
+                            ref={tip(() => `Hover ${c().name} as your pick`)}
                             onClick={() => hover("pick", c().id, () => props.onOpen(c().slug))}
                           >
                             {c().name}

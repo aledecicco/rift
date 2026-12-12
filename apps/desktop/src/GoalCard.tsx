@@ -1,6 +1,7 @@
 import { createMemo, createSignal, Errored, For, Loading, onCleanup, Show } from "solid-js";
 import { fetchGoals, onGoals, setGoal } from "./api";
 import { describeGoal, GOAL_KINDS, type GoalKind, goalNumber, makeGoal, reached } from "./goals";
+import { tip } from "./Tooltip";
 import type { GoalResult, GoalSummary } from "./types";
 
 /** Results shown as dots, newest last. */
@@ -124,7 +125,7 @@ function GoalResults(props: { results: GoalResult[] }) {
           {(result) => (
             <li
               class={["result-dot", result.met ? "met" : "missed"]}
-              title={`${describeGoal(result.goal)}: ${result.value}`}
+              ref={tip(() => `${describeGoal(result.goal)}: ${result.value}`)}
             >
               {result.met ? "Met" : "Missed"}
             </li>

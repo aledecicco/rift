@@ -1,6 +1,7 @@
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { fetchTimelines } from "./api";
 import { type Rarity, type Tally, type Tier, tally, toEarn } from "./badges";
+import { noteTip } from "./Tooltip";
 import type { Badge, OwnGame } from "./types";
 
 /** A game's badges, shortened to `max` and a count of the rest. */
@@ -11,7 +12,7 @@ export function BadgeChips(props: { badges: Badge[]; max: number }) {
       <span class="badge-chips">
         <For each={props.badges.slice(0, props.max)}>
           {(b) => (
-            <span class="badge-chip" title={b.description}>
+            <span class="badge-chip" ref={noteTip(() => ({ name: b.title, text: b.description }))}>
               {b.title}
             </span>
           )}
@@ -101,7 +102,7 @@ function BadgesToEarn(props: { tiers: [Tier, Rarity[]][] }) {
               <ul class="to-earn-badges">
                 <For each={badges}>
                   {(r) => (
-                    <li class="to-earn-badge" title={r.badge.description}>
+                    <li class="to-earn-badge" ref={noteTip(() => ({ name: r.badge.title, text: r.badge.description }))}>
                       {r.badge.title} <span class="to-earn-share">{r.text}</span>
                     </li>
                   )}
@@ -131,7 +132,7 @@ export function BadgeRuns() {
             <span class="label">Badge runs</span>
             <For each={runs()}>
               {(t) => (
-                <span class="third" title={t.badge.description}>
+                <span class="third" ref={noteTip(() => ({ name: t.badge.title, text: t.badge.description }))}>
                   <b>{t.badge.title}</b>
                   <span>{t.streak} in a row</span>
                 </span>

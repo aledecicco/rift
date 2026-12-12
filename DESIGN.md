@@ -520,6 +520,12 @@ A challenge is the one thing in Crit that takes the whole window: a scrim over t
 - **Patch chip:** Raise with a portrait and an up or down arrow, Ally Blue Ink for a buff, Rose for a nerf.
 - **Mock badge:** Mock Amber, Ground Saira 13px caps.
 
+### Tooltips
+One panel for every hover, and the only one: nothing carries a native `title`. Raise fill in a 1px Line Hover frame, square, 8px by 10px padding, at most 320px wide, no shadow. It sits 4px under what it describes, centred on it, goes above when there is no room below, and stays 8px inside the window. It shows after the pointer rests 150ms, at once when moving on from another tooltip within 400ms, and on keyboard focus; it leaves with the pointer or the focus, on Escape, a press or a scroll. It fades in over 120ms, not under reduced motion, and never takes the pointer.
+- **Text:** a plain fact (Victory for a W, Champion level, a column's full name) is one line of 13px Segoe.
+- **Card:** a head of the name in 17px bold Saira caps with a Dim 14px fact on the right (an item's price), then 13px Segoe sentences, 6px apart. Runes and badges are a name over one sentence.
+- **Item card:** 280px wide so it holds its shape while the store's text arrives under the name. The purpose in Dim, then the stats in 15px Saira caps, Dim, each number in Paper right-aligned in its own 5ch column, then each passive under a 1px Line rule: its name in 14px bold Saira caps, a Dim 12px ACTIVE beside one the player triggers, and its sentence in Segoe.
+
 ### Inputs / Fields
 - **Style:** Raise fill (Ground inside the score bug and for notes), 1px Line, 2px corner, 34px tall.
 - **Focus:** a 2px Paper outline offset 2px on every focusable element; caret and native accents are red.

@@ -7,6 +7,7 @@ import { Icon, type IconName } from "./icons";
 import { type Against, against, type Entry, lines, OBJECTIVE_ICON, timeline } from "./liveMoments";
 import { clock } from "./PacePanel";
 import { causes } from "./review";
+import { itemTip } from "./Tooltip";
 import type { LiveTrack, LiveView } from "./types";
 
 const whole = (n: number) => n.toLocaleString("en-US");
@@ -173,7 +174,7 @@ export function LiveItems(props: { view: LiveView; version: string }) {
         <ol class="live-path" aria-label="Build path">
           <For each={props.view.path} keyed={(s) => s.item.id}>
             {(step, i) => (
-              <li class={state(step())}>
+              <li class={state(step())} ref={itemTip(() => step().item)}>
                 <span class="step">{i() + 1}</span>
                 <img src={itemIcon(props.version, step().item.id)} alt="" width="40" height="40" />
                 <span class="name">{step().item.name}</span>
@@ -193,7 +194,7 @@ export function LiveItems(props: { view: LiveView; version: string }) {
               <ul class="live-parts" aria-label="Its parts">
                 <For each={priced().parts}>
                   {(part) => (
-                    <li class={{ affordable: part.affordable, held: part.price === null }} title={part.item.name}>
+                    <li class={{ affordable: part.affordable, held: part.price === null }} ref={itemTip(part.item)}>
                       <img src={itemIcon(props.version, part.item.id)} alt={part.item.name} width="28" height="28" />
                       {part.price === null ? "Held" : whole(part.price)}
                     </li>
@@ -270,7 +271,7 @@ export function LiveAgainst(props: { view: LiveView; version: string }) {
           <ul class="against-options">
             <For each={against().options} keyed={(o) => o.item.id}>
               {(option) => (
-                <li>
+                <li ref={itemTip(() => option().item)}>
                   <img src={itemIcon(props.version, option().item.id)} alt="" width="40" height="40" />
                   <span class="name">{option().item.name}</span>
                   <span class="dim">{whole(option().item.gold)} gold</span>

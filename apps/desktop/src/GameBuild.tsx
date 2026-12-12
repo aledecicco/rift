@@ -1,6 +1,7 @@
 import { createMemo, Errored, For, Loading } from "solid-js";
 import { fetchBuild, runeIcon } from "./api";
 import { maxOrder } from "./BuildPanel";
+import { runeTip } from "./Tooltip";
 import { ROLE_LABEL } from "./tier";
 import type { RankFilter, Role, Rune, WornRunes } from "./types";
 
@@ -31,8 +32,10 @@ export function GameBuild(props: { slug: string; position: Role; rank: RankFilte
               <For each={runes().primary.runes.slice(0, 1)}>
                 {(keystone) => (
                   <>
-                    <img src={runeIcon(keystone.icon)} alt="" width="32" height="32" />
-                    <span class="keystone">{keystone.name}</span>
+                    <img ref={runeTip(keystone)} src={runeIcon(keystone.icon)} alt="" width="32" height="32" />
+                    <span class="keystone" ref={runeTip(keystone)}>
+                      {keystone.name}
+                    </span>
                   </>
                 )}
               </For>
@@ -53,7 +56,7 @@ function Runes(props: { runes: Rune[]; size: number }) {
   return (
     <For each={props.runes}>
       {(rune) => (
-        <img src={runeIcon(rune.icon)} alt={rune.name} title={rune.name} width={props.size} height={props.size} />
+        <img ref={runeTip(rune)} src={runeIcon(rune.icon)} alt={rune.name} width={props.size} height={props.size} />
       )}
     </For>
   );

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { BadgeChips, BadgeRuns, YourBadges } from "./BadgePlates";
 import { rarities } from "./badges";
 import { own } from "./testing/timelines";
+import { tipOf } from "./testing/tips";
 
 afterEach(() => {
   cleanup();
@@ -48,7 +49,7 @@ describe("YourBadges", () => {
 });
 
 describe("YourBadges with rarity", () => {
-  test("names how rare each badge is, and the ones still to earn by tier", () => {
+  test("names how rare each badge is, and the ones still to earn by tier", async () => {
     const [penta, dance, thief, baron] = [
       badge("penta", "Penta"),
       badge("dance", "Dance Partner"),
@@ -75,7 +76,9 @@ describe("YourBadges with rarity", () => {
       "rareThief 1 in 30 games",
       "legendarySolo Baron 1 in 6,000 games",
     ]);
-    expect(toEarn.querySelector(".to-earn-badge")?.getAttribute("title")).toBe("Thief happened");
+    expect(await tipOf(toEarn.querySelector(".to-earn-badge")), "its name, then what it takes").toBe(
+      "ThiefThief happened",
+    );
   });
 
   test("shows no rarity without the stats server's counts", () => {
@@ -86,10 +89,10 @@ describe("YourBadges with rarity", () => {
   });
 });
 
-test("BadgeChips shortens a game's badges to a count of the rest", () => {
+test("BadgeChips shortens a game's badges to a count of the rest", async () => {
   const { container } = render(() => <BadgeChips badges={[badge("A"), badge("B"), badge("C")]} max={2} />);
   expect(container.textContent).toBe("AB+1");
-  expect(container.querySelector(".badge-chip")?.getAttribute("title")).toBe("A happened");
+  expect(await tipOf(container.querySelector(".badge-chip"))).toBe("AA happened");
 });
 
 describe("BadgeRuns", () => {
@@ -119,7 +122,7 @@ describe("BadgeRuns", () => {
       "Four4 in a row",
       "Three3 in a row",
     ]);
-    expect(section.querySelector(".third")?.getAttribute("title")).toBe("Five happened");
+    expect(await tipOf(section.querySelector(".third"))).toBe("FiveFive happened");
   });
 
   test("stays away without a run, or without the Crit server", async () => {

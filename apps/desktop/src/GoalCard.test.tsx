@@ -4,6 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test } from "vitest";
 import { FocusGoal, GoalCard } from "./GoalCard";
+import { tipOf } from "./testing/tips";
 import type { Goal, GoalSummary } from "./types";
 
 afterEach(async () => {
@@ -64,7 +65,7 @@ describe("GoalCard", () => {
     const dots = within(screen.getByRole("list", { name: "Recent games" })).getAllByRole("listitem");
     expect(dots).toHaveLength(10);
     expect(dots.map((d) => d.textContent).slice(-4)).toEqual(["Missed", "Met", "Met", "Met"]);
-    expect(dots.at(-1)?.title).toBe("70 CS by 10 minutes: 71");
+    expect(await tipOf(dots.at(-1))).toBe("70 CS by 10 minutes: 71");
 
     await user.click(screen.getByRole("button", { name: "Change" }));
     expect((screen.getByRole("spinbutton", { name: "Target" }) as HTMLInputElement).value).toBe("70");

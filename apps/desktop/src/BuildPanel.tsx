@@ -1,6 +1,7 @@
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { fetchBuild, importItems, importRunes, importSpells, itemIcon, runeIcon, spellIcon } from "./api";
 import { Icon } from "./icons";
+import { itemTip, runeTip } from "./Tooltip";
 import { percent, ROLE_LABEL } from "./tier";
 import type { Ability, BuildChoice, RankFilter, Role, RuneStyleView } from "./types";
 
@@ -160,12 +161,27 @@ function Choices(props: { builds: BuildChoice[]; choice: number; version: string
           >
             <For each={build.primary.runes.slice(0, 1)}>
               {(keystone) => (
-                <img class="keystone" src={runeIcon(keystone.icon)} alt={keystone.name} width="36" height="36" />
+                <img
+                  ref={runeTip(keystone)}
+                  class="keystone"
+                  src={runeIcon(keystone.icon)}
+                  alt={keystone.name}
+                  width="36"
+                  height="36"
+                />
               )}
             </For>
             <span class="path">
               <For each={build.core_items}>
-                {(item) => <img src={itemIcon(props.version, item.id)} alt={item.name} width="26" height="26" />}
+                {(item) => (
+                  <img
+                    ref={itemTip(item)}
+                    src={itemIcon(props.version, item.id)}
+                    alt={item.name}
+                    width="26"
+                    height="26"
+                  />
+                )}
               </For>
             </span>
             <span class="rate">{percent(build.wins / build.games)}</span>
@@ -202,7 +218,7 @@ function BuildBody(props: { build: BuildChoice; version: string }) {
                 <ul aria-label="Shards">
                   <For each={props.build.shards}>
                     {(shard) => (
-                      <li title={shard.summary}>
+                      <li ref={runeTip(shard)}>
                         <img src={runeIcon(shard.icon)} alt="" width="20" height="20" />
                         {shard.name}
                       </li>
@@ -235,7 +251,7 @@ function BuildBody(props: { build: BuildChoice; version: string }) {
               <ul class="tiles" aria-label="Starting items">
                 <For each={props.build.starting_items}>
                   {(item) => (
-                    <li title={`${item.gold} gold`}>
+                    <li ref={itemTip(item)}>
                       <img src={itemIcon(props.version, item.id)} alt="" width="32" height="32" />
                       {item.name}
                     </li>
@@ -250,7 +266,7 @@ function BuildBody(props: { build: BuildChoice; version: string }) {
               <ol class="core-path" aria-label="Core items">
                 <For each={props.build.core_items}>
                   {(item, i) => (
-                    <li title={`${item.gold} gold`}>
+                    <li ref={itemTip(item)}>
                       <Show when={i() > 0}>
                         <Icon name="right" size={14} />
                       </Show>
@@ -308,7 +324,7 @@ function RuneTree(props: { style: RuneStyleView; primary?: boolean }) {
       <ul aria-label={props.style.name}>
         <For each={props.style.runes}>
           {(rune, i) => (
-            <li class={{ keystone: keystone(i()) }} title={rune.summary}>
+            <li class={{ keystone: keystone(i()) }} ref={runeTip(rune)}>
               <img src={runeIcon(rune.icon)} alt="" width={keystone(i()) ? 48 : 28} height={keystone(i()) ? 48 : 28} />
               {rune.name}
             </li>

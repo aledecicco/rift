@@ -453,7 +453,12 @@ mod tests {
 
     #[test]
     fn mock_refuses_data_it_cannot_build_from() {
-        let empty = GameData { rune_styles: vec![], items: BTreeMap::default(), summoner_spells: BTreeMap::default() };
+        let empty = GameData {
+            rune_styles: vec![],
+            items: BTreeMap::default(),
+            item_details: vec![],
+            summoner_spells: BTreeMap::default(),
+        };
         let err = mock(ChampionId(1), "Mage", Role::Middle, &patch(), RankFilter::All, &empty).unwrap_err();
         assert!(matches!(err, Error::Malformed("rune styles do not have four filled rows")));
     }

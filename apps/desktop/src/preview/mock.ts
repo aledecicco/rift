@@ -36,6 +36,7 @@ import type {
   GoalSummary,
   Groups,
   Item,
+  ItemDetail,
   LivePlayer,
   LiveTrack,
   LiveView,
@@ -238,6 +239,41 @@ async function loadCatalog(): Promise<{ catalog: Catalog; raw: Record<string, { 
     ratings: { attack: c.info.attack ?? 0, magic: c.info.magic ?? 0, defense: c.info.defense ?? 0 },
   }));
   return { catalog: { version, patch: version.split(".").slice(0, 2).join("."), champions }, raw: data.data };
+}
+
+const plain = (markup: string) =>
+  markup
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** The store's items as the app's `items` command describes them, read from Data Dragon the same way. */
+async function loadItems(version: string): Promise<ItemDetail[]> {
+  const file = await fetch(`${DDRAGON}/cdn/${version}/data/en_US/item.json`).then((r) => r.json());
+  const raw = file.data as Record<
+    string,
+    { name: string; plaintext?: string; description: string; gold: { total: number } }
+  >;
+  return Object.entries(raw).map(([id, item]) => {
+    const [, stats = "", rest = item.description] = item.description.match(/<stats>(.*?)<\/stats>(.*)/s) ?? [];
+    const passives: ItemDetail["passives"] = [];
+    for (const line of rest.replaceAll("<li>", "<br>").split("<br>")) {
+      const named = line.trim().match(/^<(passive|active)>(.*?)<\/\1>(.*)$/s);
+      const text = plain(named?.[3] ?? line);
+      const last = passives.at(-1);
+      if (named) passives.push({ name: plain(named[2] ?? ""), active: named[1] === "active", text });
+      else if (text && last) last.text = last.text ? `${last.text} ${text}` : text;
+      else if (text) passives.push({ name: "", active: false, text });
+    }
+    return {
+      id: Number(id),
+      name: item.name,
+      gold: item.gold.total,
+      blurb: plain(item.plaintext ?? ""),
+      stats: stats.split("<br>").map(plain).filter(Boolean),
+      passives,
+    };
+  });
 }
 
 const MAIN_ROLE: Record<string, Role> = {
@@ -1372,6 +1408,8 @@ export async function installPreview() {
           return profile(String(a.riotId), catalog, now);
         case "match_detail":
           return matchDetail(String(a.riotId), String(a.matchId), catalog, now);
+        case "items":
+          return loadItems(catalog.version);
         case "patch_notes":
           return notes(catalog, typeof a.patch === "string" ? a.patch : catalog.patch);
         case "lane_levels": {
