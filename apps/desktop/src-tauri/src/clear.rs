@@ -31,8 +31,6 @@ const PASSIVE_GOLD: f64 = 2.1;
 const CAMP_GAP: f64 = 8.0;
 /// Camps in a full clear.
 pub const FULL_CLEAR: usize = 6;
-/// Seconds the overlay keeps a full clear's time once it is done.
-pub const RESULT_FOR: f64 = 20.0;
 /// Riot's respawn times, from the League of Legends Wiki's pages for Blue Sentinel, Red
 /// Brambleback, Gromp, the Murk Wolf camp and the Krug camp (patch history through V26.01): a buff
 /// comes back five minutes after it dies, every other camp two minutes fifteen.
@@ -160,23 +158,17 @@ impl ClearTimer {
         respawns
     }
 
-    /// The camps the overlay races at game time `now`: those so far while the clear runs, and the
-    /// full clear for `RESULT_FOR` seconds after its sixth camp. None before the first camp, once a
-    /// clear has ended short, or once the result has been shown.
+    /// Whether the game has shown the player in the jungle: the overlay then keeps their first
+    /// clear all game, from before its first camp to its result.
     #[must_use]
-    pub fn on_overlay(&self, now: f64) -> Vec<f64> {
-        let shown = match self.camps.get(FULL_CLEAR - 1) {
-            Some(done) => now < done.at + RESULT_FOR,
-            None => !self.over,
-        };
-        if shown { self.camps() } else { Vec::new() }
+    pub const fn jungling(&self) -> bool {
+        self.jungling
     }
 
-    /// Whether a jungler's first clear is still to start: the overlay names it from the first
-    /// second, before any camp is done.
+    /// Whether no more camps count: the sixth is done, or the clear ended before it.
     #[must_use]
-    pub fn waiting(&self) -> bool {
-        self.jungling && !self.over && self.camps.is_empty()
+    pub const fn over(&self) -> bool {
+        self.over
     }
 }
 
@@ -192,17 +184,18 @@ pub struct Split {
     /// The player's fastest full clear, the time to beat.
     #[serde(default)]
     pub goal: Option<f64>,
+    /// No more camps count: the sixth is done, or the clear ended before it.
+    #[serde(default)]
+    pub over: bool,
 }
 
 impl Split {
     #[must_use]
-    pub fn of(camps: &[f64], fastest: Option<&[f64]>, waiting: bool) -> Option<Self> {
+    pub fn of(camps: &[f64], fastest: Option<&[f64]>, over: bool) -> Self {
         let goal = fastest.and_then(full_clear);
-        let Some(&at) = camps.last() else {
-            return waiting.then_some(Self { camp: 0, at: 0.0, best: None, goal });
-        };
+        let Some(&at) = camps.last() else { return Self { camp: 0, at: 0.0, best: None, goal, over } };
         let camp = camps.len();
-        Some(Self { camp, at, best: fastest.and_then(|f| f.get(camp - 1)).copied(), goal })
+        Self { camp, at, best: fastest.and_then(|f| f.get(camp - 1)).copied(), goal, over }
     }
 }
 
@@ -294,10 +287,10 @@ mod tests {
         });
         for (timer, why) in [(back, "back"), (death, "death"), (takedown, "takedown")] {
             assert_eq!(timer.camps(), [103.4, 124.9], "{why}");
-            assert_eq!(timer.on_overlay(135.0), Vec::<f64>::new(), "{why}");
+            assert!(timer.over() && timer.jungling(), "{why}");
         }
         let running = clear(90.0, 135.0, &[(103.4, 90), (124.9, 83)]);
-        assert_eq!(running.on_overlay(135.0), [103.4, 124.9], "no end, still running");
+        assert!(!running.over(), "no end, still running");
     }
 
     #[test]
@@ -308,15 +301,14 @@ mod tests {
     }
 
     #[test]
-    fn the_sixth_camp_ends_the_clear_at_its_last_kill_and_shows_for_a_while() {
+    fn the_sixth_camp_ends_the_clear_at_its_last_kill() {
         let kills =
             [(95.0, 90), (115.0, 83), (135.0, 70), (155.0, 100), (175.0, 90), (192.0, 14), (195.0, 55), (230.0, 60)];
         let timer = clear(90.0, 260.0, &kills);
         let camps = timer.camps();
         assert_eq!(camps.len(), FULL_CLEAR, "{camps:?}");
         assert!((camps[5] - 195.0).abs() <= 0.2, "{camps:?}");
-        assert_eq!(timer.on_overlay(214.0), camps);
-        assert_eq!(timer.on_overlay(216.0), Vec::<f64>::new());
+        assert!(timer.over());
     }
 
     #[test]
@@ -365,19 +357,18 @@ mod tests {
     }
 
     #[test]
-    fn the_recorded_clear_shows_camp_by_camp_then_its_time_then_nothing() {
+    fn the_recorded_clear_shows_camp_by_camp_and_keeps_its_time() {
         let mut timer = ClearTimer::default();
         let mut shown: Vec<(f64, usize)> = Vec::new();
         for game in recorded("red-start") {
             timer.update(&game);
-            let camps = timer.on_overlay(game.game_time).len();
+            let camps = timer.camps().len();
             if shown.last().is_none_or(|&(_, before)| before != camps) {
                 shown.push((game.game_time, camps));
             }
         }
-        assert_eq!(shown.iter().map(|&(_, camps)| camps).collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6, 0]);
-        let gone = shown[7].0 - timer.camps()[5];
-        assert!((RESULT_FOR..RESULT_FOR + 1.1).contains(&gone), "gone {gone} s after the sixth camp");
+        assert_eq!(shown.iter().map(|&(_, camps)| camps).collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6]);
+        assert!(timer.over() && timer.jungling());
     }
 
     #[test]
@@ -413,14 +404,17 @@ mod tests {
         let goal = Some(200.0);
         assert_eq!(
             Split::of(&[101.5, 119.0], Some(&fastest), false),
-            Some(Split { camp: 2, at: 119.0, best: Some(120.0), goal })
+            Split { camp: 2, at: 119.0, best: Some(120.0), goal, over: false }
         );
-        assert_eq!(Split::of(&[101.5], None, false), Some(Split { camp: 1, at: 101.5, best: None, goal: None }));
-        assert_eq!(Split::of(&[], Some(&fastest), false), None, "no clear to race");
         assert_eq!(
-            Split::of(&[], Some(&fastest), true),
-            Some(Split { camp: 0, at: 0.0, best: None, goal }),
-            "a jungler's clear still to start"
+            Split::of(&[101.5], None, true),
+            Split { camp: 1, at: 101.5, best: None, goal: None, over: true },
+            "ended after one camp"
+        );
+        assert_eq!(
+            Split::of(&[], Some(&fastest), false),
+            Split { camp: 0, at: 0.0, best: None, goal, over: false },
+            "a clear still to start"
         );
         assert_eq!(full_clear(&fastest[..3]), None);
         assert_eq!(full_clear(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]), Some(6.0));

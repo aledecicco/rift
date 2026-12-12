@@ -35,7 +35,16 @@ const pressed = (group: string) =>
 test("says whose settings they are and opens on Rift as it is", () => {
   page();
   expect(screen.getByText("Fennec#EUW")).toBeTruthy();
-  for (const group of ["Your numbers", "Lane and jungle", "Build", "Death recap", "Skill glow", "Follow the game"])
+  for (const group of [
+    "Your numbers",
+    "Lane",
+    "Jungle",
+    "Build",
+    "Power spikes",
+    "Death recap",
+    "Skill glow",
+    "Follow the game",
+  ])
     expect(pressed(group), group).toEqual(["On"]);
   expect(pressed("Visibility")).toEqual(["Normal"]);
   expect(pressed("Champion stats rank")).toEqual(["All ranks"]);
@@ -46,16 +55,16 @@ test("keeps each choice as it is pressed, leaving the others as they were", asyn
   const press = (group: string, name: string) =>
     user.click(within(screen.getByRole("group", { name: group })).getByRole("button", { name }));
 
-  await press("Lane and jungle", "Off");
+  await press("Lane", "Off");
   expect(changes).toHaveBeenLastCalledWith({ ...DEFAULT_PREFS, overlay_lane: false });
-  expect(pressed("Lane and jungle")).toEqual(["Off"]);
+  expect(pressed("Lane")).toEqual(["Off"]);
 
   await press("Visibility", "Solid");
   await press("Skill glow", "Off");
   await press("Death recap", "Off");
   await press("Follow the game", "Off");
   await press("Champion stats rank", "Emerald");
-  await press("Lane and jungle", "On");
+  await press("Lane", "On");
   expect(prefs()).toEqual({
     ...DEFAULT_PREFS,
     overlay_rest: "solid",

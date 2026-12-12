@@ -71,8 +71,8 @@ pub fn placements_before_settings(data_dir: &Path) -> BTreeMap<String, Placement
                 Widget::Pace => "overlay.json",
                 Widget::Lane => "overlay-lane.json",
                 Widget::Build => "overlay-build.json",
-                // Newer than the files: it was never left anywhere in one.
-                Widget::Death => return None,
+                // Newer than the files: they were never left anywhere in one.
+                Widget::Jungle | Widget::Death | Widget::Spikes => return None,
             };
             let bytes = std::fs::read(data_dir.join(file)).ok()?;
             Some((widget.label().to_owned(), serde_json::from_slice(&bytes).ok()?))

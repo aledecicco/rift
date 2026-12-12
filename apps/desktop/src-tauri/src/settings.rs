@@ -36,10 +36,13 @@ pub enum Rest {
 #[serde(default)]
 #[expect(clippy::struct_excessive_bools, reason = "each is a switch on the settings page")]
 pub struct Prefs {
-    /// Whether each overlay widget shows in game: the player's numbers, the lane and jungle, the build.
+    /// Whether each overlay widget shows in game: the player's numbers, the lane, the jungle, the
+    /// build and the lane opponent's power spikes.
     pub overlay_pace: bool,
     pub overlay_lane: bool,
+    pub overlay_jungle: bool,
     pub overlay_build: bool,
+    pub overlay_spikes: bool,
     /// Whether the death recap, a widget of its own, shows while the player is dead.
     pub death_recap: bool,
     pub overlay_rest: Rest,
@@ -56,7 +59,9 @@ impl Default for Prefs {
         Self {
             overlay_pace: true,
             overlay_lane: true,
+            overlay_jungle: true,
             overlay_build: true,
+            overlay_spikes: true,
             death_recap: true,
             overlay_rest: Rest::Normal,
             skill_glow: true,
@@ -75,6 +80,8 @@ impl Prefs {
             "overlay-lane" => self.overlay_lane,
             "overlay-build" => self.overlay_build,
             "overlay-death" => self.death_recap,
+            "overlay-jungle" => self.overlay_jungle,
+            "overlay-spikes" => self.overlay_spikes,
             _ => true,
         }
     }
