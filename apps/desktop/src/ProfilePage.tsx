@@ -8,8 +8,9 @@ import { type Own, profileLines } from "./gameline";
 import { Icon } from "./icons";
 import { rankStep, winRate } from "./profile";
 import { Empty, failed, Skeleton } from "./States";
-import type { Catalog, ProfileView, RankedEntry, Region, StatsSnapshot } from "./types";
+import type { Catalog, DuelView, ProfileView, RankedEntry, Region, StatsSnapshot } from "./types";
 import { YourChampions } from "./YourChampions";
+import { YourDuels } from "./YourDuels";
 import { YourForm } from "./YourForm";
 import { YourYear } from "./YourYear";
 
@@ -23,12 +24,14 @@ interface Props {
   /** What opening a game needs; its teams are asked for with this profile's Riot ID. */
   detail: Omit<Detail, "owner">;
   /**
-   * The signed-in player's own games, when the profile is theirs: their year, badges, champions and
-   * form lead the page, and the history is their games as the Games page lists them.
+   * The signed-in player's own games, when the profile is theirs: their year, badges, duels,
+   * champions and form lead the page, and the history is their games as the Games page lists them.
    */
   own?: Own;
   /** Opens Insights, from the player's own form. */
   onInsights?: () => void;
+  /** The player's own duels, for their seasons on their own profile. */
+  duels?: DuelView | null;
   /** The profile to show when the lookup fails, as the player's own from the client: their games are theirs without it. */
   standIn?: ProfileView;
   /** The game to open, by when it ended, as when Home opens one here; none starts open without it. */
@@ -99,6 +102,7 @@ export function ProfilePage(props: Props) {
               <>
                 <YourYear games={own().records} name={name} now={now()} />
                 <YourBadges games={own().timelines} rarity={props.detail.rarity} />
+                <Show when={props.duels}>{(duels) => <YourDuels home={duels().home} />}</Show>
                 <YourChampions
                   games={own().records}
                   catalog={props.catalog}

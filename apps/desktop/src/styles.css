@@ -2350,6 +2350,12 @@ tbody tr:hover {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Your duels: this month's season as thirds, then one third a past season. */
+.your-duels ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .next-game {
   align-self: flex-start;
   display: flex;

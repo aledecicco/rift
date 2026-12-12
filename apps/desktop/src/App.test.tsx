@@ -396,6 +396,7 @@ describe("App", () => {
     await user.click(profileTab());
     expect(await screen.findByText("Level 412")).toBeTruthy();
     expect(profileTab().getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("region", { name: "Your duels" }), "duels are under construction").toBeNull();
     await user.click(
       within(screen.getByRole("region", { name: "Your form" })).getByRole("button", { name: "All insights" }),
     );
@@ -407,6 +408,33 @@ describe("App", () => {
     await screen.findByText("Open the League client to queue.");
     expect(face()).toBeNull();
     expect(profileTab().querySelector("svg")).toBeTruthy();
+  });
+
+  test("shows the player's duel seasons on their own profile, wherever it opens from", async () => {
+    openConstruction();
+    serve({ games: [game({ ended_at: NOW - 3_600_000 })] });
+    const user = userEvent.setup();
+    render(() => <App now={() => NOW} />);
+    await expect.poll(() => calls.some((c) => c.cmd === "duel_view")).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const season = { id: "2026-01", starts_at: 0, ends_at: 0, state: "running", players: 40, needed: 20, joined: true };
+    const standing = { player: { puuid: "me", name: "Fennec" }, points: 22, record: { wins: 9, losses: 5 }, rank: 4 };
+    await emit("duels", {
+      me: "me",
+      stage: null,
+      home: { incoming: [], outgoing: [], active: null, last: null, queued: false, season, standing, placements: [] },
+    });
+
+    await user.click(profileTab());
+    const duels = await screen.findByRole("region", { name: "Your duels" });
+    expect(within(duels).getByText("January points")).toBeTruthy();
+
+    // Looking themself up opens the same profile.
+    await user.type(screen.getByRole("searchbox", { name: "Riot ID" }), "Fennec#EUW{Enter}");
+    await expect.poll(() => profileTab().getAttribute("aria-current")).toBeNull();
+    expect(await screen.findByRole("region", { name: "Your duels" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "All insights" }));
+    expect(tab("Insights").getAttribute("aria-current")).toBe("page");
   });
 
   test("asks for the client when it cannot tell who is playing", async () => {

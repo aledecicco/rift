@@ -565,6 +565,7 @@ export function App(props: { now?: () => number }) {
                       }}
                       own={own()}
                       onInsights={() => go({ kind: "insights" })}
+                      duels={duels()}
                       standIn={myProfile()}
                       selected={selectedGame()}
                       now={props.now}
@@ -629,6 +630,7 @@ export function App(props: { now?: () => number }) {
                         }}
                         own={isMe(v.region, v.riotId) ? own() : undefined}
                         onInsights={() => go({ kind: "insights" })}
+                        duels={isMe(v.region, v.riotId) ? duels() : null}
                         now={props.now}
                       />
                     )}

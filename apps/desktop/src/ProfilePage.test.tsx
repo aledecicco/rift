@@ -8,7 +8,7 @@ import { caps, capsGame, catalog, snapshot } from "./testing/fixtures";
 import { game } from "./testing/games";
 import { own } from "./testing/timelines";
 import { tipOf } from "./testing/tips";
-import type { MatchDetailView, ProfileView } from "./types";
+import type { DuelView, MatchDetailView, ProfileView } from "./types";
 
 afterEach(async () => {
   cleanup();
@@ -54,6 +54,7 @@ const page = (
     onOpenChampion: (slug: string) => void;
     own: Parameters<typeof ProfilePage>[0]["own"];
     standIn: Parameters<typeof ProfilePage>[0]["standIn"];
+    duels: Parameters<typeof ProfilePage>[0]["duels"];
   }> = {},
 ) =>
   render(() => (
@@ -72,10 +73,29 @@ const page = (
       }}
       own={more.own}
       standIn={more.standIn}
+      duels={more.duels}
     />
   ));
 
 const history = () => screen.findByRole("list", { name: "Match history" });
+
+/** The player's duels: a place in this month's season. */
+const duelView = (): DuelView => ({
+  me: "me",
+  stage: null,
+  home: {
+    incoming: [],
+    outgoing: [],
+    active: null,
+    last: null,
+    queued: false,
+    season: { id: "2026-12", starts_at: 0, ends_at: 0, state: "running", players: 40, needed: 20, joined: true },
+    standing: { player: { puuid: "me", name: "Caps" }, points: 22, record: { wins: 9, losses: 5 }, rank: 4 },
+    placements: [],
+    record: { wins: 9, losses: 5 },
+    versus: [],
+  },
+});
 
 /** Opens the details of the newest game and waits for its teams. */
 async function openFirstGame(user = userEvent.setup()) {
@@ -352,7 +372,7 @@ describe("ProfilePage", () => {
     );
     const records = [recorded, ...older];
     const timelines = [own(recorded.ended_at, { badges: [penta] })];
-    page({ own: { region: "EUW1", records, timelines, matches: caps().matches } });
+    page({ own: { region: "EUW1", records, timelines, matches: caps().matches }, duels: duelView() });
 
     expect(await screen.findByRole("region", { name: "Your year" })).toBeTruthy();
     expect(
@@ -360,7 +380,7 @@ describe("ProfilePage", () => {
         .getAllByRole("region")
         .map((r) => r.getAttribute("aria-label"))
         .filter((name) => name?.startsWith("Your ")),
-    ).toEqual(["Your year", "Your badges", "Your champions", "Your form"]);
+    ).toEqual(["Your year", "Your badges", "Your duels", "Your champions", "Your form"]);
     // Their recorded games, then their game Crit did not record, newest first, as on the Games page.
     const rows = [...(await history()).querySelectorAll(":scope > .game-row")] as HTMLElement[];
     expect(rows).toHaveLength(records.length + 1);
@@ -383,11 +403,21 @@ describe("ProfilePage", () => {
 
   test("keeps the player's own sections off someone else's profile", async () => {
     serve(caps());
-    page();
+    page({ duels: duelView() });
     await history();
     expect(screen.queryByRole("region", { name: "Your year" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your duels" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Your champions" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Your form" })).toBeNull();
+  });
+
+  test("leaves Your duels off the player's own profile without their duels", async () => {
+    serve({ ...caps(), matches: [] });
+    page({
+      own: { region: "EUW1", records: [game({ ended_at: Date.now() - 1_800_000 })], timelines: [], matches: [] },
+    });
+    expect(await screen.findByRole("region", { name: "Your form" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Your duels" })).toBeNull();
   });
 
   test("names players without links when the page cannot open profiles", async () => {
