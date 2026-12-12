@@ -1806,10 +1806,13 @@ fn follow_champ_select(handle: tauri::AppHandle) {
                 }
                 (None, banned) => banned,
             };
-            if let (Some(champion), Some(owner)) = (banned, handle.state::<player::Players>().puuid())
-                && let Err(e) = handle.state::<bans::Bans>().keep(&owner, champion)
-            {
-                eprintln!("could not keep the ban: {e}");
+            match (banned, handle.state::<player::Players>().puuid()) {
+                (Some(champion), Some(owner)) => match handle.state::<bans::Bans>().keep(&owner, champion) {
+                    Ok(()) => tracing::info!("bans: kept the player's ban of this champion select"),
+                    Err(e) => tracing::warn!("bans: could not keep the ban: {e}"),
+                },
+                (Some(_), None) => tracing::warn!("bans: a ban with no account to keep it for"),
+                (None, _) => {}
             }
             if let Ok(mut current) = handle.state::<LiveClient>().0.lock() {
                 current.clone_from(&select);
