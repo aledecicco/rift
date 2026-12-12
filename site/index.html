@@ -6,7 +6,7 @@
     <title>Crit: know what to fix next game</title>
     <meta
       name="description"
-      content="Crit follows your League of Legends games and, after each one, names the one thing to work on. Free, for Windows, no ads."
+      content="Every League of Legends game has one lesson. Crit finds it and tells you what to fix next game. Free, no ads."
     />
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -15,22 +15,17 @@
       <a class="brand" href="./">Crit</a>
       <nav aria-label="Site">
         <a href="#what">What it does</a>
-        <a href="#rules">Riot's rules</a>
         <a href="https://github.com/aledecicco/crit">Source</a>
       </nav>
     </header>
 
     <main>
       <div class="hero wrap">
-        <span class="third"><b><span class="tally" aria-hidden="true"></span>For Windows</b><span>Free and open source</span></span>
+        <span class="third"><b><span class="tally" aria-hidden="true"></span>Free</b><span>Open source, no ads</span></span>
         <h1>Know what to fix<br />next game</h1>
-        <p>
-          Crit follows your League of Legends games and, after each one, names the one thing to work on. Free, with no
-          ads.
-        </p>
+        <p>Every League game has one lesson. Crit finds it.</p>
         <div class="actions">
           <a class="button" href="https://github.com/aledecicco/crit/releases/latest">Download</a>
-          <span class="note">Early version: champion stats are sample numbers for now.</span>
         </div>
         <img class="shot" src="img/home.webp" width="1440" height="900" alt="Crit's home screen: the Play button, rank, focus goal, champions and recent games" />
       </div>
@@ -44,7 +39,7 @@
               <span class="third"><b>1</b><span>Champion select</span></span>
               <h3>Your build in one click</h3>
               <ul>
-                <li>Runes, summoner spells and items, imported when you click.</li>
+                <li>Import runes, items and summoner spells.</li>
                 <li>Picks and bans for your lane, with their win rates.</li>
                 <li>Your record and notes against your lane opponent.</li>
               </ul>
@@ -55,10 +50,16 @@
           <div class="moment">
             <div>
               <span class="third"><b>2</b><span>In game</span></span>
-              <h3>Read at a glance</h3>
+              <h3>An overlay you read at a glance</h3>
               <ul>
-                <li>A small overlay: your CS against the usual, and the next skill and item.</li>
-                <li>A live screen for a second monitor, with your numbers and a timeline of the game.</li>
+                <li>Six small widgets over your game. Drag each one where you want it, or turn it off.</li>
+                <li><strong>Your numbers</strong> CS per minute against the usual for your champion, vision, and your goal.</li>
+                <li><strong>Lane</strong> Your level and CS against your lane opponent's.</li>
+                <li><strong>Power spikes</strong> A warning when your opponent finishes an item or levels their ultimate.</li>
+                <li><strong>Build</strong> The next skill to level and the next item to buy, with its parts.</li>
+                <li><strong>Jungle</strong> Your first clear timed camp by camp, and when camps and buffs come back.</li>
+                <li><strong>Death recap</strong> Who killed you and how, while you wait to respawn.</li>
+                <li>Got a second monitor? A live screen shows your numbers and a timeline of the game.</li>
               </ul>
             </div>
             <img class="shot" src="img/game.webp" width="1440" height="900" loading="lazy" alt="Crit's live screen in game: the player's numbers, CS and gold against the usual, a timeline and the build" />
@@ -70,24 +71,12 @@
               <h3>One thing to work on</h3>
               <ul>
                 <li>What went wrong in each death.</li>
-                <li>Your largest gap to your own usual, and one click to make it your goal.</li>
-                <li>Your goal tracked every game, with your streak.</li>
+                <li>The stat where you fell furthest below your usual.</li>
+                <li>Make it your goal, and Crit tracks it every game with your streak.</li>
               </ul>
             </div>
             <img class="shot" src="img/after.webp" width="1440" height="900" loading="lazy" alt="Crit after a game: the result, the player's numbers, the focus goal, badges and both teams' scoreboard" />
           </div>
-        </div>
-      </section>
-
-      <section id="rules">
-        <div class="wrap">
-          <h2>Inside Riot's rules</h2>
-          <ul class="rules">
-            <li><strong>No memory reads</strong><span>Crit reads only what the League client and the game offer to apps.</span></li>
-            <li><strong>Nothing without a click</strong><span>Crit never acts in the client on its own.</span></li>
-            <li><strong>Nothing hidden</strong><span>No enemy cooldowns or positions, no hidden players, no MMR guesses.</span></li>
-            <li><strong>Your games stay yours</strong><span>They are kept on your computer. No account.</span></li>
-          </ul>
         </div>
       </section>
     </main>

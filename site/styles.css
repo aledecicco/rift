@@ -163,10 +163,6 @@ h3,
 .button:hover {
   background: var(--live-hot);
 }
-.note {
-  color: var(--dim);
-  font-size: 14px;
-}
 .shot {
   display: block;
   width: 100%;
@@ -204,8 +200,7 @@ h2 {
   line-height: 1.05;
   letter-spacing: 0.02em;
 }
-.moment ul,
-.rules {
+.moment ul {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -218,23 +213,10 @@ h2 {
 .moment li:first-child {
   border-top: 0;
 }
-.rules {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 2px;
+.moment li strong {
+  margin-right: 6px;
+  color: var(--text);
 }
-.rules li {
-  padding: 18px 20px;
-  background: var(--bar);
-}
-.rules strong {
-  display: block;
-  margin-bottom: 4px;
-  font: 700 19px/1.1 var(--display);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-.rules span,
 .plain {
   color: var(--dim);
 }
