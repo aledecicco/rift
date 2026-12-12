@@ -210,6 +210,24 @@ export function Teams(props: Props) {
                   ?.number(p) ?? null
               );
             };
+            /** A team's result and score, and its gold where the game showed it, as lower thirds. */
+            const Result = (team: TeamView) => (
+              <>
+                <span class="third">
+                  <b>{RESULT[`${team.win}`]}</b>
+                  <span>
+                    {sum(team.players, (p) => p.kills)} / {sum(team.players, (p) => p.deaths)} /{" "}
+                    {sum(team.players, (p) => p.assists)}
+                  </span>
+                </span>
+                <Show when={gold()}>
+                  <span class="third">
+                    <b>Gold</b>
+                    <span>{thousands(sum(team.players, (p) => p.gold ?? 0))}</span>
+                  </span>
+                </Show>
+              </>
+            );
             const Chart = (stat: Stat) => {
               const most = () => Math.max(1, ...players().map((p) => stat.number(p) ?? 0));
               return (
@@ -252,7 +270,7 @@ export function Teams(props: Props) {
               <div class="lineups">
                 <Show when={tabbed()}>
                   <Tabs
-                    class="segmented lineup-views"
+                    class="lineup-views"
                     label="Game numbers"
                     tabs={VIEWS}
                     selected={view()}
@@ -264,28 +282,23 @@ export function Teams(props: Props) {
                   </Tabs>
                 </Show>
                 <Show when={tabbed() && view() === "Charts"}>
-                  <div class="stat-charts" id={panel} role="tabpanel" aria-labelledby={`${panel}-Charts`}>
-                    <For each={charted()}>{Chart}</For>
+                  <div id={panel} role="tabpanel" aria-labelledby={`${panel}-Charts`}>
+                    <p class="lineup-key">
+                      <For each={sides(t())}>
+                        {({ team, side }) => (
+                          <span class={{ ally: side === "ally", enemy: side === "enemy" }}>{Result(team)}</span>
+                        )}
+                      </For>
+                    </p>
+                    <div class="stat-charts">
+                      <For each={charted()}>{Chart}</For>
+                    </div>
                   </div>
                 </Show>
                 <For each={tabbed() && view() === "Charts" ? [] : sides(t())}>
                   {({ team, side }) => (
                     <table class={{ lineup: true, ally: side === "ally", enemy: side === "enemy" }}>
-                      <caption>
-                        <span class="third">
-                          <b>{RESULT[`${team.win}`]}</b>
-                          <span>
-                            {sum(team.players, (p) => p.kills)} / {sum(team.players, (p) => p.deaths)} /{" "}
-                            {sum(team.players, (p) => p.assists)}
-                          </span>
-                        </span>
-                        <Show when={gold()}>
-                          <span class="third">
-                            <b>Gold</b>
-                            <span>{thousands(sum(team.players, (p) => p.gold ?? 0))}</span>
-                          </span>
-                        </Show>
-                      </caption>
+                      <caption>{Result(team)}</caption>
                       <thead>
                         <tr>
                           <th scope="col">Player</th>

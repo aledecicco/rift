@@ -237,6 +237,13 @@ describe("ProfilePage", () => {
     expect(screen.queryAllByRole("table"), "the charts stand in the scoreboards' place").toEqual([]);
     const charts = screen.getByRole("tabpanel");
     expect(
+      [...charts.querySelectorAll(".lineup-key > span")].map((team) => [team.className, team.textContent]),
+      "each team's result, in the colour of its bars",
+    ).toEqual([
+      ["ally", "Victory5 / 2 / 9Gold12.0K"],
+      ["enemy", "Defeat1 / 8 / 3Gold14.4K"],
+    ]);
+    expect(
       within(charts)
         .getAllByRole("heading")
         .map((h) => h.textContent),
