@@ -3,7 +3,7 @@
     "gameTime": 224.12619018554688
   },
   "activePlayer": {
-    "riotId": "Myself#RIFT",
+    "riotId": "Myself#CRIT",
     "level": 4,
     "abilities": {
       "E": {
@@ -22,7 +22,7 @@
   },
   "allPlayers": [
     {
-      "riotId": "Player0#RIFT",
+      "riotId": "Player0#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Darius",
       "skinID": 15,
@@ -42,7 +42,7 @@
       ]
     },
     {
-      "riotId": "Player1#RIFT",
+      "riotId": "Player1#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_JarvanIV",
       "skinID": 7,
@@ -65,7 +65,7 @@
       ]
     },
     {
-      "riotId": "Player2#RIFT",
+      "riotId": "Player2#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Brand",
       "skinID": 0,
@@ -85,7 +85,7 @@
       ]
     },
     {
-      "riotId": "Player3#RIFT",
+      "riotId": "Player3#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_KogMaw",
       "skinID": 0,
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "riotId": "Player4#RIFT",
+      "riotId": "Player4#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Teemo",
       "skinID": 16,
@@ -131,7 +131,7 @@
       ]
     },
     {
-      "riotId": "Player5#RIFT",
+      "riotId": "Player5#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Kennen",
       "skinID": 4,
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "riotId": "Myself#RIFT",
+      "riotId": "Myself#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Brand",
       "skinID": 18,
@@ -174,7 +174,7 @@
       ]
     },
     {
-      "riotId": "Player7#RIFT",
+      "riotId": "Player7#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Ahri",
       "skinID": 0,
@@ -206,7 +206,7 @@
       ]
     },
     {
-      "riotId": "Player8#RIFT",
+      "riotId": "Player8#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_MissFortune",
       "skinID": 18,
@@ -229,7 +229,7 @@
       ]
     },
     {
-      "riotId": "Player9#RIFT",
+      "riotId": "Player9#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Leona",
       "skinID": 0,

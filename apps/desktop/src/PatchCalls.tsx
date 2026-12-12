@@ -31,8 +31,8 @@ function Track(props: { call: PatchCall }) {
 }
 
 /**
- * Rift's calls for a patch: for each champion whose numbers changed, its win rate on the patch
- * before, the win rate Rift called from the patch's numbers alone, the win rate the patch's own
+ * Crit's calls for a patch: for each champion whose numbers changed, its win rate on the patch
+ * before, the win rate Crit called from the patch's numbers alone, the win rate the patch's own
  * games show once it has them, that win rate day by day, and how far the call was off. Under it, how earlier patches' calls
  * went. Absent without the stats server, and when no champion's numbers changed.
  */
@@ -42,8 +42,8 @@ export function PatchCalls(props: { catalog: Catalog; patch?: string; onOpen: (s
     <Loading fallback={null}>
       <Show when={(calls()?.champions.length ?? 0) > 0 && calls()}>
         {(c) => (
-          <section class="patch-calls" aria-label="Rift's calls">
-            <h3>Rift's calls</h3>
+          <section class="patch-calls" aria-label="Crit's calls">
+            <h3>Crit's calls</h3>
             <table>
               <thead>
                 <tr>

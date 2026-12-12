@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rift_types::Ability;
+use crit_types::Ability;
 use serde::Deserialize;
 
 use crate::overlay::NextSkill;
@@ -123,7 +123,7 @@ impl Settings {
         }))
     }
 
-    /// Keeps the keys Rift reads from `(section, key, value)` entries. A value League would not
+    /// Keeps the keys Crit reads from `(section, key, value)` entries. A value League would not
     /// write is left out.
     fn from_entries<'a>(entries: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>) -> Self {
         let mut settings = Self::default();

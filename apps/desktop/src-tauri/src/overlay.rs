@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use crit_types::{Ability, Benchmark, Role, Spread};
 use lcu::live::LiveGame;
-use rift_types::{Ability, Benchmark, Role, Spread};
 use serde::Serialize;
 
 use crate::builds::BuildView;
@@ -448,7 +448,7 @@ fn next_skill(order: &[Ability], mut ranks: [u8; 4], level: u8, free_ranks: u8) 
 
 #[cfg(test)]
 mod tests {
-    use rift_types::RankFilter;
+    use crit_types::RankFilter;
 
     use super::*;
     use crate::{builds, ddragon};
@@ -471,7 +471,7 @@ mod tests {
 
     async fn build() -> BuildView {
         let data = ddragon::tests::game_data().await;
-        let patch = rift_types::Patch::from_ddragon_version("16.23.1").unwrap();
+        let patch = crit_types::Patch::from_ddragon_version("16.23.1").unwrap();
         let build = builds::mock(ddragon::tests::ahri().id, "Mage", Role::Middle, &patch, RankFilter::Emerald, &data);
         builds::resolve(&build.unwrap(), &data).unwrap()
     }
@@ -521,9 +521,9 @@ mod tests {
     fn benchmark() -> Benchmark {
         let spread = |mid: f64| Spread { low: mid - 10.0, mid, high: mid + 10.0 };
         Benchmark {
-            champion: rift_types::ChampionId(103),
+            champion: crit_types::ChampionId(103),
             role: Role::Middle,
-            patch: rift_types::Patch::from_ddragon_version("16.23.1").unwrap(),
+            patch: crit_types::Patch::from_ddragon_version("16.23.1").unwrap(),
             rank: RankFilter::All,
             games: 500,
             cs: (1..=20).map(|m| spread(f64::from(m) * 7.0)).collect(),

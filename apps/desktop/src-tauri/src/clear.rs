@@ -12,8 +12,8 @@
 
 use std::time::Duration;
 
+use crit_types::Role;
 use lcu::live::LiveGame;
-use rift_types::Role;
 use serde::{Deserialize, Serialize};
 
 /// Game time by which any first clear is over.

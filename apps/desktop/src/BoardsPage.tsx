@@ -18,7 +18,7 @@ const FOUND = 10;
 /** Global boards per role, of numbers Riot records for every ranked game. */
 export function BoardsPage(props: {
   catalog: Catalog;
-  /** Whether the Rift stats server answers: the boards live on it. */
+  /** Whether the Crit stats server answers: the boards live on it. */
   online?: boolean;
 }) {
   const [tab, setTab] = createSignal<Tab>("JUNGLE");

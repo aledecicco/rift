@@ -4,11 +4,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use futures_util::{StreamExt, TryStreamExt, stream};
-use rift_types::{
+use crit_types::{
     ChampionId, MatchDetail, MatchSummary, PlayerDetail, Profile, RankedEntry, RankedQueue, Region, RiotId, Role,
     TeamDetail, Tier,
 };
+use futures_util::{StreamExt, TryStreamExt, stream};
 use serde::Deserialize;
 
 use crate::riot::{Cluster, Error, Host, Riot};

@@ -1,4 +1,4 @@
-//! Reads every champion's abilities for a patch the way Rift does, and says how many it could
+//! Reads every champion's abilities for a patch the way Crit does, and says how many it could
 //! work out. Run it when a patch lands, or let the scheduled workflow do it: Riot changes its
 //! files without notice, and this is where a change in their shape shows first.
 //!
@@ -11,9 +11,9 @@
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
+use crit_model::kit::{Caster, Kit};
+use crit_model::{Base, Stats};
 use futures_util::{StreamExt, stream};
-use rift_model::kit::{Caster, Kit};
-use rift_model::{Base, Stats};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -150,7 +150,7 @@ async fn run(patch: Option<String>) -> Result<bool, reqwest::Error> {
     println!("{read} of {stated} abilities that state damage worked out ({:.0}%)", share * 100.0);
     let passed = share >= MIN_READ && unread.len() <= MAX_UNREAD && stated > 0;
     if !passed {
-        eprintln!("below what Rift needs: at least {:.0}% worked out, at most {MAX_UNREAD} unread", MIN_READ * 100.0);
+        eprintln!("below what Crit needs: at least {:.0}% worked out, at most {MAX_UNREAD} unread", MIN_READ * 100.0);
     }
     Ok(passed)
 }

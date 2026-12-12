@@ -69,7 +69,7 @@ describe("PlayButton", () => {
     await waitFor(async () => expect(await label()).toBe("Stop"));
     expect((await button()).className, "the form shows only while ready to queue").toBe("play-button searching");
     expect(calls).toEqual([{ roles: ["JUNGLE", "TOP"] }]);
-    expect(localStorage.getItem("rift.roles")).toBe('["JUNGLE","TOP"]');
+    expect(localStorage.getItem("crit.roles")).toBe('["JUNGLE","TOP"]');
 
     fireEvent.click(await button());
     await waitFor(async () => expect(await label()).toBe("Play"));
@@ -109,7 +109,7 @@ describe("PlayButton", () => {
     render(() => <PlayButton games={[]} pollMs={60_000} />);
     const second = within(await screen.findByRole("group", { name: "Second role" }));
     fireEvent.click(second.getByRole("button", { name: "Mid" }));
-    expect(localStorage.getItem("rift.roles")).toBe('["TOP","MIDDLE"]');
+    expect(localStorage.getItem("crit.roles")).toBe('["TOP","MIDDLE"]');
     const first = within(screen.getByRole("group", { name: "First role" }));
     await waitFor(() => expect(first.getByRole("button", { name: "Top" }).getAttribute("aria-pressed")).toBe("true"));
     expect(second.getByRole("button", { name: "Mid" }).getAttribute("aria-pressed")).toBe("true");
@@ -154,7 +154,7 @@ describe("PlayButton", () => {
     await waitFor(async () => expect(await label()).toBe("In game"));
   });
 
-  test("accepts a match found from Rift, or declines it", async () => {
+  test("accepts a match found from Crit, or declines it", async () => {
     const calls = serve("ready_check");
     render(() => <PlayButton games={[]} pollMs={60_000} />);
     await waitFor(async () => expect(await label()).toBe("Accept"));

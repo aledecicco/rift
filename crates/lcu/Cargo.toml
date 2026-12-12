@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-rift-types.workspace = true
+crit-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Says where in a Live Client snapshot a field failed to read, for the diagnostic log.

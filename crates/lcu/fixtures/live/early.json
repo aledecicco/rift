@@ -3,7 +3,7 @@
     "gameTime": 60.33389282226563
   },
   "activePlayer": {
-    "riotId": "Myself#RIFT",
+    "riotId": "Myself#CRIT",
     "level": 1,
     "abilities": {
       "E": {
@@ -22,7 +22,7 @@
   },
   "allPlayers": [
     {
-      "riotId": "Player0#RIFT",
+      "riotId": "Player0#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Pantheon",
       "position": "TOP",
@@ -34,7 +34,7 @@
       "items": []
     },
     {
-      "riotId": "Player1#RIFT",
+      "riotId": "Player1#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Jax",
       "position": "JUNGLE",
@@ -46,7 +46,7 @@
       "items": []
     },
     {
-      "riotId": "Player2#RIFT",
+      "riotId": "Player2#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Akali",
       "position": "MIDDLE",
@@ -68,7 +68,7 @@
       ]
     },
     {
-      "riotId": "Player3#RIFT",
+      "riotId": "Player3#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Caitlyn",
       "position": "BOTTOM",
@@ -80,7 +80,7 @@
       "items": []
     },
     {
-      "riotId": "Player4#RIFT",
+      "riotId": "Player4#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Lux",
       "position": "UTILITY",
@@ -92,7 +92,7 @@
       "items": []
     },
     {
-      "riotId": "Player5#RIFT",
+      "riotId": "Player5#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Ahri",
       "position": "TOP",
@@ -114,7 +114,7 @@
       ]
     },
     {
-      "riotId": "Myself#RIFT",
+      "riotId": "Myself#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Viego",
       "position": "JUNGLE",
@@ -133,7 +133,7 @@
       ]
     },
     {
-      "riotId": "Player7#RIFT",
+      "riotId": "Player7#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Jayce",
       "position": "MIDDLE",
@@ -155,7 +155,7 @@
       ]
     },
     {
-      "riotId": "Player8#RIFT",
+      "riotId": "Player8#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Lissandra",
       "position": "BOTTOM",
@@ -177,7 +177,7 @@
       ]
     },
     {
-      "riotId": "Player9#RIFT",
+      "riotId": "Player9#CRIT",
       "isBot": false,
       "rawChampionName": "game_character_displayname_Brand",
       "position": "UTILITY",

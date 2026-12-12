@@ -5,9 +5,9 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+use crit_model::{Casting, Effect, Foe, Kit, Stats, effect, ranks_at};
 use lcu::live::LiveGame;
 use lcu::scoreboard::Line;
-use rift_model::{Casting, Effect, Foe, Kit, Stats, effect, ranks_at};
 use serde::Serialize;
 
 use crate::ddragon::{Catalog, Item};
@@ -109,8 +109,8 @@ pub fn read(
 
 #[cfg(test)]
 mod tests {
+    use crit_types::{ChampionId, Patch};
     use lcu::scoreboard::Team;
-    use rift_types::{ChampionId, Patch};
     use serde_json::json;
 
     use super::*;

@@ -1,6 +1,6 @@
 import { CONSTRUCTION, type Feature } from "./construction";
 
-/** The screen in place of a feature Rift cannot show working yet. */
+/** The screen in place of a feature Crit cannot show working yet. */
 export function UnderConstruction(props: { feature: Feature }) {
   const name = () => CONSTRUCTION[props.feature];
   return (

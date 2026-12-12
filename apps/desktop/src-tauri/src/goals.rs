@@ -125,7 +125,7 @@ pub struct GoalBook {
 /// Each account's book, saved as JSON in the app's data folder. No account reads another's.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct GoalShelf {
-    /// The book kept before Rift knew whose it was, as the file held it then. The first account
+    /// The book kept before Crit knew whose it was, as the file held it then. The first account
     /// the client shows takes it.
     #[serde(flatten)]
     unowned: GoalBook,
@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn the_book_keeps_a_streak_and_survives_restarts() {
-        let dir = std::env::temp_dir().join(format!("rift-goals-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-goals-{}", std::process::id()));
         let path = book_path(&dir);
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(GoalShelf::load(&path), GoalShelf::default(), "no file yet");
@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn each_account_keeps_its_own_goal_and_the_first_takes_the_one_kept_before_accounts() {
         let goal = Goal::CsAtTen { target: 70 };
-        // The file as Rift wrote it before goals had an account.
+        // The file as Crit wrote it before goals had an account.
         let before = serde_json::json!({ "goal": goal, "results": [{ "goal": goal, "value": 72.0, "met": true }] });
         let mut shelf: GoalShelf = serde_json::from_value(before).unwrap();
         assert_eq!(shelf.of(None).streak(), 1);

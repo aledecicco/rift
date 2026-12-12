@@ -5,10 +5,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crit_model::kit::{Part, by_rank};
+use crit_model::{Kit, Stats};
+use crit_types::{Ability, AbilityChange, ChampionId, Patch, PatchPair};
 use futures_util::{StreamExt, stream};
-use rift_model::kit::{Part, by_rank};
-use rift_model::{Kit, Stats};
-use rift_types::{Ability, AbilityChange, ChampionId, Patch, PatchPair};
 use serde::Deserialize;
 use tokio::sync::{Mutex, OnceCell};
 
@@ -62,7 +62,7 @@ fn readings() -> [(&'static str, Stats); 6] {
 
 /// The amounts of an ability a patch can change: the damage its tooltip states first, its shield
 /// and its healing.
-fn amounts(ability: &rift_model::kit::Ability) -> [(&'static str, Option<&Part>); 3] {
+fn amounts(ability: &crit_model::kit::Ability) -> [(&'static str, Option<&Part>); 3] {
     [
         ("damage", ability.hit.as_ref().map(|(_, part)| part)),
         ("shield", ability.shield.as_ref()),
@@ -175,7 +175,7 @@ mod tests {
     use super::*;
 
     fn fixture(name: &str) -> Value {
-        let path = format!("{}/../../crates/rift-model/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+        let path = format!("{}/../../crates/crit-model/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
     }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds Rift's site into a folder: the static files as they are, plus PRIVACY.md and TERMS.md as pages.
+"""Builds Crit's site into a folder: the static files as they are, plus PRIVACY.md and TERMS.md as pages.
 
     python3 site/build.py _site
 
@@ -22,7 +22,7 @@ LINKS = {
     "LICENSE": "https://github.com/aledecicco/rift/blob/main/LICENSE",
 }
 NOTICE = (
-    "Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially "
+    "Crit isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially "
     "involved in producing or managing Riot Games properties. Riot Games, and all associated properties are "
     "trademarks or registered trademarks of Riot Games, Inc."
 )
@@ -82,12 +82,12 @@ def page(title: str, content: str) -> str:
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{title} · Rift</title>
+    <title>{title} · Crit</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="bug">
-      <a class="brand" href="./">Rift</a>
+      <a class="brand" href="./">Crit</a>
       <nav aria-label="Site">
         <a href="privacy.html">Privacy</a>
         <a href="terms.html">Terms</a>

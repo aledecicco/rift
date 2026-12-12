@@ -63,10 +63,10 @@ pub async fn wait_for_lockfile(path: &Path, poll: Duration) -> Result<Lockfile, 
     }
 }
 
-/// Where the client writes its lockfile: `RIFT_LOCKFILE` if set, else the default install.
+/// Where the client writes its lockfile: `CRIT_LOCKFILE` if set, else the default install.
 #[must_use]
 pub fn lockfile_path() -> PathBuf {
-    std::env::var_os("RIFT_LOCKFILE").map_or_else(Lockfile::default_path, PathBuf::from)
+    std::env::var_os("CRIT_LOCKFILE").map_or_else(Lockfile::default_path, PathBuf::from)
 }
 
 /// Whether a socket error just means the client went away. How that surfaces depends on the OS and on how the

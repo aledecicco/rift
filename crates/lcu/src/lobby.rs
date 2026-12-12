@@ -1,16 +1,16 @@
-//! Queues the player for a game from Rift, as the client's own Play and Find Match buttons do.
+//! Queues the player for a game from Crit, as the client's own Play and Find Match buttons do.
 //! Runs only on the player's click.
 //!
 //! The endpoint shapes come from the client's lobby screens and have not yet been checked against
 //! a recording.
 
-use rift_types::Role;
+use crit_types::Role;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::import::{Error, Rest};
 
-/// Ranked Solo/Duo, the queue Rift opens when the player is in no lobby.
+/// Ranked Solo/Duo, the queue Crit opens when the player is in no lobby.
 pub const RANKED_SOLO: u16 = 420;
 
 /// Where the player stands in the client, as far as queueing goes.

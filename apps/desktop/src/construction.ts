@@ -1,5 +1,5 @@
 /**
- * What Rift has built but cannot show working yet: each waits on something outside the app (Riot's
+ * What Crit has built but cannot show working yet: each waits on something outside the app (Riot's
  * production key and sign-in, a hosted server, a check on a real client). The app shows the Under
  * construction screen in its place.
  */

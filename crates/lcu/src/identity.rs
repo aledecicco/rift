@@ -1,10 +1,10 @@
-//! Who is signed in to the client, so Rift can ask Riot for the player's own games.
+//! Who is signed in to the client, so Crit can ask Riot for the player's own games.
 //!
 //! The platform comes from whichever of three client endpoints answers. On a real client (checked
 //! on 2026-12-10) the login data's namespace was gone (404), and the Riot Client's region-locale
 //! and the chat profile both named the platform.
 
-use rift_types::Region;
+use crit_types::Region;
 use serde::{Deserialize, Serialize};
 
 use crate::import::{Error, Rest};
@@ -109,7 +109,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn is_unknown_before_sign_in_or_on_a_platform_rift_does_not_know() {
+    async fn is_unknown_before_sign_in_or_on_a_platform_crit_does_not_know() {
         for (puuid, platform) in [("", "EUW1"), ("puuid-me", "PBE1")] {
             let (_server, rest) = client(puuid, platform).await;
             assert_eq!(me(&rest).await.unwrap(), None, "{puuid:?} on {platform}");

@@ -152,7 +152,7 @@ describe("duels", () => {
           player: { puuid: "them", name: "Mako" },
           champion: 62,
           mine: 103,
-          presence: { on_rift: true, online: true, record: { wins: 0, losses: 0 } },
+          presence: { on_crit: true, online: true, record: { wins: 0, losses: 0 } },
         };
       }
       if (cmd === "duel_runes") return [8112, 5008];
@@ -181,14 +181,14 @@ describe("duels", () => {
     expect(await findByText("Challenge sent.")).toBeTruthy();
   });
 
-  it("offers no duel when the lane opponent is not on Rift", async () => {
+  it("offers no duel when the lane opponent is not on Crit", async () => {
     mockIPC((cmd) => {
       if (cmd === "duel_target") {
         return {
           player: { puuid: "them", name: "Mako" },
           champion: 62,
           mine: 103,
-          presence: { on_rift: false, online: false, record: { wins: 0, losses: 0 } },
+          presence: { on_crit: false, online: false, record: { wins: 0, losses: 0 } },
         };
       }
       throw new Error(`unexpected ${cmd}`);

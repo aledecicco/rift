@@ -155,7 +155,7 @@ function OlderNotes(props: { patch: string; mine: ChampionId[]; catalog: Catalog
   );
 }
 
-/** Rift diffs Data Dragon between patches, so this lists exact numbers, and the champions you play come first. */
+/** Crit diffs Data Dragon between patches, so this lists exact numbers, and the champions you play come first. */
 export function PatchNotesPage(props: Props) {
   const notes = createMemo(() => fetchPatchNotes());
   const mine = createMemo(() => fetchMyChampions().catch((): ChampionId[] => []));

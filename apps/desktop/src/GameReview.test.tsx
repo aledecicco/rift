@@ -183,7 +183,7 @@ describe("GameReview", () => {
 
   test("films the game's highlights from one click and lists each clip", async () => {
     const filmed = gate();
-    const [first, second] = ["C:/Videos/Rift/42-1.webm", "C:/Videos/Rift/42-2.webm"];
+    const [first, second] = ["C:/Videos/Crit/42-1.webm", "C:/Videos/Crit/42-2.webm"];
     serve(
       {},
       {
@@ -205,7 +205,7 @@ describe("GameReview", () => {
     expect(clips.getByText(first)).toBeTruthy();
     expect(make.disabled).toBe(true);
     filmed.open();
-    expect(await clips.findByText("1 of 2 clips made, in your Videos folder under Rift.")).toBeTruthy();
+    expect(await clips.findByText("1 of 2 clips made, in your Videos folder under Crit.")).toBeTruthy();
     expect(make.disabled).toBe(false);
     expect(clips.queryByText(second)).toBeNull();
   });

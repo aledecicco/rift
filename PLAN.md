@@ -1,6 +1,6 @@
-# Rift: data sources, compliance, and build plan
+# Crit: data sources, compliance, and build plan
 
-> **History.** This is the plan Rift started from on 2026-12-04, kept for its notes on data sources and Riot's policies. Parts of it are out of date. [PRODUCT.md](PRODUCT.md) says what Rift does today, and [docs/riot-application.md](docs/riot-application.md) what Riot is asked to approve.
+> **History.** This is the plan Crit started from on 2026-12-04, kept for its notes on data sources and Riot's policies. Parts of it are out of date. [PRODUCT.md](PRODUCT.md) says what Crit does today, and [docs/riot-application.md](docs/riot-application.md) what Riot is asked to approve.
 
 Goal: a League of Legends companion app (builds, winrates, champ select, loading screen, auto-import, overlays, profiles) that stays within Riot's developer policies.
 
@@ -60,7 +60,7 @@ Judgment calls that no check catches:
 
 Windows only. The LCU and port 2999 exist only on a Windows PC running League, so champ select, import, loading screen and overlay are tested on a separate Windows machine.
 
-Winrates will come from our own crawler on a production key. Until then the app serves mock snapshots of the same shape, and `RIFT_STATS_URL` switches it to a real server. Cost depends on crawl volume. One region, Emerald and above, one patch is a sensible first budget.
+Winrates will come from our own crawler on a production key. Until then the app serves mock snapshots of the same shape, and `CRIT_STATS_URL` switches it to a real server. Cost depends on crawl volume. One region, Emerald and above, one patch is a sensible first budget.
 
 ## Testing
 
@@ -74,17 +74,17 @@ Tests never need League running.
 
 ## Releases and updates
 
-- **Repo:** public. Changes land only through PRs opened by the Rift GitHub App (`scripts/bot-token.sh` mints its one-hour tokens).
+- **Repo:** public. Changes land only through PRs opened by the Crit GitHub App (`scripts/bot-token.sh` mints its one-hour tokens).
 - **Channel:** GitHub Releases on the same repo. Each `v*` tag builds the NSIS installer and `latest.json`, and the app checks `releases/latest/download/latest.json`.
 - **Update signing:** the Tauri updater only installs bundles signed with our updater key. The private key lives in a GitHub secret. Losing it means installed copies can never update again, so you keep a backup.
 - **Code signing, at no cost.** Every release gets signed in CI, and we pay no certificate vendor. The free route that Windows trusts is the **SignPath Foundation**, which signs open-source projects for free from GitHub Actions. Its conditions: an OSI-approved license, a public repo, builds that run in CI from that repo, and an application that SignPath reviews. A self-signed certificate is also free but changes nothing for SmartScreen, so it is not worth doing. Until SignPath approves us, releases ship unsigned, and first installs show the SmartScreen prompt.
 
-## Riot Sign On (RSO) and Rift accounts
+## Riot Sign On (RSO) and Crit accounts
 
-Rift will have accounts, and RSO is how a player proves which Riot account is theirs. That needs:
+Crit will have accounts, and RSO is how a player proves which Riot account is theirs. That needs:
 
 - **a production key.** Riot only grants RSO with one, and sets up the integration after approving it.
-- **a backend** that runs the RSO OAuth flow, stores Rift accounts, and holds the API key. The same backend serves profiles and, later, the stats crawler.
+- **a backend** that runs the RSO OAuth flow, stores Crit accounts, and holds the API key. The same backend serves profiles and, later, the stats crawler.
 
 Until then, profile pages and match history work without login, looked up by Riot ID. The desktop app already knows the signed-in player from the local client. Custom-game history is the one thing only RSO can show, and only to its own player.
 
@@ -96,27 +96,27 @@ API keys matter sooner. Development keys expire every 24 hours, and personal key
 1. **Scaffold** (done). Tier list with role and rank filters, real Data Dragon champions, mock stats, strict tests.
 2. **GitHub** repo, CI, updater, first release `v0.1.0`, end-to-end tests.
 3. **Champion pages** (done). Abilities and descriptions from Data Dragon, mock build and runes from `ChampionBuild`.
-4. **Profiles and match history** (done). `apps/server` holds the API key and serves profiles from account-v1, summoner-v4, league-v4 and match-v5. The desktop app uses it when `RIFT_SERVER_URL` is set and the mock otherwise. Hosting it publicly waits on the production key.
+4. **Profiles and match history** (done). `apps/server` holds the API key and serves profiles from account-v1, summoner-v4, league-v4 and match-v5. The desktop app uses it when `CRIT_SERVER_URL` is set and the mock otherwise. Hosting it publicly waits on the production key.
 5. **Champ select** with one-click rune, spell and item set import (done). Still to try against a real client on Windows.
 6. **Loading screen stats** (done against the mock). Players come from port 2999, which answers from the loading screen on. Bots are skipped.
 7. **Overlay** with build path, skill order, and CS per minute (done). Gold diff waits on Riot.
-8. **Crawler** (done against recorded matches). `apps/server` seeds players per tier from league-v4, stores ranked solo games of the current patch in SQLite, and serves `/v1/stats` and `/v1/builds`. The desktop app uses them when `RIFT_STATS_URL` is set. A development key expires daily, so a lasting crawl waits on the production key.
+8. **Crawler** (done against recorded matches). `apps/server` seeds players per tier from league-v4, stores ranked solo games of the current patch in SQLite, and serves `/v1/stats` and `/v1/builds`. The desktop app uses them when `CRIT_STATS_URL` is set. A development key expires daily, so a lasting crawl waits on the production key.
 
-## What makes Rift different
+## What makes Crit different
 
-Other apps share the same complaints: heavy ads, freezes mid-game, and slow pages. Most of them run through Overwolf or read game memory, and Riot starts blocking memory access by default on 2026-10-06. Rift is ad-free and native, and uses only official APIs, so none of that applies to it. On top of that, five features no one else has:
+Other apps share the same complaints: heavy ads, freezes mid-game, and slow pages. Most of them run through Overwolf or read game memory, and Riot starts blocking memory access by default on 2026-10-06. Crit is ad-free and native, and uses only official APIs, so none of that applies to it. On top of that, five features no one else has:
 
 1. **Honest numbers** (done). Every win rate shows its 95% interval, and tiers rank by the win rate the games prove, so a champion on a lucky 40 games never tops the list. Rows with too few games say so instead of guessing.
-2. **Patch notes for your champions** (done). Rift diffs Data Dragon between patches and lists the exact number changes (cooldowns, costs, ranges, base stats, item gold and stats), each marked buff or nerf. The champions you played lately, read from the client, come first. Damage and scaling live in tooltip text that Data Dragon does not break down, so those show as "text changed"; CommunityDragon could fill that in later.
+2. **Patch notes for your champions** (done). Crit diffs Data Dragon between patches and lists the exact number changes (cooldowns, costs, ranges, base stats, item gold and stats), each marked buff or nerf. The champions you played lately, read from the client, come first. Damage and scaling live in tooltip text that Data Dragon does not break down, so those show as "text changed"; CommunityDragon could fill that in later.
 3. **Pace** (done). The crawler keeps CS and gold at every minute and when each core item was bought. The overlay shows your CS against the middle half of players on your champion and role at that minute, and champion pages show the usual CS, gold and item timings.
 4. **Draft help from your own pool** (done). In champ select, three picks from the champions you played lately, ranked by their record against the likely lane opponent (blended with their record overall, so a small matchup sample moves it only a little), each with its reason. Ranked hides enemy roles, so the opponent is the enemy pick most played in your role.
-5. **Focus goals** (done). Pick one goal: CS by 10 minutes, CS per minute, deaths before 10 minutes, or deaths in the game. The overlay tracks it live, with the pace for CS by 10, and Rift keeps your streak and the last ten games.
+5. **Focus goals** (done). Pick one goal: CS by 10 minutes, CS per minute, deaths before 10 minutes, or deaths in the game. The overlay tracks it live, with the pace for CS by 10, and Crit keeps your streak and the last ten games.
 
-A second five builds on a log of the player's own games, which Rift records on their computer from the Live Client Data API: CS at each minute, each death with its killer, the enemies credited, levels and unspent gold, the lane opponent and the result. Nothing in it leaves the computer.
+A second five builds on a log of the player's own games, which Crit records on their computer from the Live Client Data API: CS at each minute, each death with its killer, the enemies credited, levels and unspent gold, the lane opponent and the result. Nothing in it leaves the computer.
 
-6. **Death review** (done). After the game, each death with what the scoreboard showed: enemies on you, a killer levels up, a lost duel, a turret, gold unspent. A repeated cause becomes one line. One click opens the replay through the client and jumps to 15 seconds before the death through the game's Replay API, which Rift turns on at the click with `EnableReplayApi=1` in `game.cfg`, downloading the replay first when the client lacks it. The replay endpoints are not yet checked against a recording.
+6. **Death review** (done). After the game, each death with what the scoreboard showed: enemies on you, a killer levels up, a lost duel, a turret, gold unspent. A repeated cause becomes one line. One click opens the replay through the client and jumps to 15 seconds before the death through the game's Replay API, which Crit turns on at the click with `EnableReplayApi=1` in `game.cfg`, downloading the replay first when the client lacks it. The replay endpoints are not yet checked against a recording.
 7. **Ghost** (done, then removed). The overlay raced your CS against your own best game on the champion, at the same second. It left the overlay for CS against the expected: the live game gives CS only in tens, so the gap between two such numbers swung by up to nine.
-8. **Matchup journal** (done). After a game, one line for the next time against that lane opponent. When champ select points to them again, Rift shows your record against them and your latest notes. Notes name champions, never players.
+8. **Matchup journal** (done). After a game, one line for the next time against that lane opponent. When champ select points to them again, Crit shows your record against them and your latest notes. Notes name champions, never players.
 9. **Tilt guard** (done). From your own games: how you do in the first game of a session, on a losing streak, deep in a session, and late at night; where a streak and a long session start is read from your own games. Before the next game, when you are in one of those situations and your record there is clearly worse, the home page says so. It never blocks a game.
 10. **The one thing** (done). After each game, the biggest gap (CS at 10, mid-game farm, early deaths or many deaths) in one sentence with the numbers, and one click to make it your focus goal.
 

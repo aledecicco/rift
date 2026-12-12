@@ -655,6 +655,69 @@ dependencies = [
 ]
 
 [[package]]
+name = "crit-desktop"
+version = "0.9.0"
+dependencies = [
+ "crit-model",
+ "crit-types",
+ "futures-util",
+ "lcu",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-opener",
+ "tauri-plugin-updater",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "tracing-subscriber",
+ "winsafe",
+ "wiremock",
+]
+
+[[package]]
+name = "crit-model"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "crit-server"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "crit-model",
+ "crit-types",
+ "futures-util",
+ "getrandom 0.4.3",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "wiremock",
+]
+
+[[package]]
+name = "crit-types"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "crossbeam-channel"
 version = "0.5.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2197,9 +2260,9 @@ dependencies = [
 name = "kit-survey"
 version = "0.1.0"
 dependencies = [
+ "crit-model",
  "futures-util",
  "reqwest",
- "rift-model",
  "serde",
  "serde_json",
  "tokio",
@@ -2215,10 +2278,10 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 name = "lcu"
 version = "0.1.0"
 dependencies = [
+ "crit-types",
  "futures-util",
  "native-tls",
  "reqwest",
- "rift-types",
  "serde",
  "serde_json",
  "serde_path_to_error",
@@ -3257,69 +3320,6 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
-]
-
-[[package]]
-name = "rift-desktop"
-version = "0.9.0"
-dependencies = [
- "futures-util",
- "lcu",
- "reqwest",
- "rift-model",
- "rift-types",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-opener",
- "tauri-plugin-updater",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-tungstenite",
- "tracing",
- "tracing-subscriber",
- "winsafe",
- "wiremock",
-]
-
-[[package]]
-name = "rift-model"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "rift-server"
-version = "0.1.0"
-dependencies = [
- "axum",
- "futures-util",
- "getrandom 0.4.3",
- "reqwest",
- "rift-model",
- "rift-types",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
- "tokio",
- "tower",
- "tracing",
- "tracing-subscriber",
- "wiremock",
-]
-
-[[package]]
-name = "rift-types"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
 ]
 
 [[package]]

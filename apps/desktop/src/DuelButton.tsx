@@ -7,14 +7,14 @@ type Champions = "free" | "played" | "mirror";
 
 /**
  * After a game: challenge the enemy who played the player's role to a duel, when they are on
- * Rift too. The player picks what it is played to and with before sending. Shows nothing when
+ * Crit too. The player picks what it is played to and with before sending. Shows nothing when
  * there is no one to challenge.
  */
 export function DuelButton(props: { gameId: number; catalog: Catalog }) {
   const target = createMemo(() => fetchDuelTarget(props.gameId).catch((): DuelTarget | null => null));
   return (
     <Loading fallback={null}>
-      <Show when={target()?.presence.on_rift && target()}>
+      <Show when={target()?.presence.on_crit && target()}>
         {(t) => <Composer target={t()} catalog={props.catalog} />}
       </Show>
     </Loading>

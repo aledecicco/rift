@@ -162,7 +162,7 @@ describe("LiveItems", () => {
     ).toEqual(["affordable", "held"]);
   });
 
-  test("says an item held from before Rift watched is held, and shows nothing without a path", () => {
+  test("says an item held from before Crit watched is held, and shows nothing without a path", () => {
     const held = liveView().path.map((step, i) => (i === 0 ? { ...step, at: null } : step));
     render(() => <LiveItems view={liveView({ path: held, next: null })} version="16.23.1" />);
     expect(texts(screen.getByRole("list", { name: "Build path" }))[0]).toBe("1Luden's EchoHeld");

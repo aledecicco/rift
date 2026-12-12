@@ -33,7 +33,7 @@ const diff = (t: PlayerTimeline, minute: number, field: "cs" | "gold" | "xp") =>
   return a && b ? a[field] - b[field] : null;
 };
 
-/** The metrics Rift studies, curated for being early and in the player's hands. */
+/** The metrics Crit studies, curated for being early and in the player's hands. */
 export const METRICS: Metric[] = [
   { id: "cs_10", title: "CS at 10:00", read: (t) => at(t, 10)?.cs ?? null, higherIsBetter: true },
   {

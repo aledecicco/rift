@@ -2,7 +2,7 @@ import { Show } from "solid-js";
 import { ROLE_LABEL } from "./tier";
 import type { Role } from "./types";
 
-// Icons drawn for Rift on a 24 grid with a 2px stroke, so they share one weight. Each is a function:
+// Icons drawn for Crit on a 24 grid with a 2px stroke, so they share one weight. Each is a function:
 // a JSX element is one DOM node, and a second icon of the same name would take it from the first.
 const PATHS = {
   play: () => <path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none" />,

@@ -1,7 +1,7 @@
 //! Turns on the game's Replay API, which League ships off. Riot's docs enable it with
 //! `EnableReplayApi=1` under `[General]` in the game's `Config/game.cfg`
 //! (<https://developer.riotgames.com/docs/lol#game-client-api_replay-api>), as Riot's own League
-//! Director does. Rift writes it only on the player's click to watch or film a replay, while no
+//! Director does. Crit writes it only on the player's click to watch or film a replay, while no
 //! game runs, and leaves every other line of the file as it was.
 
 use std::path::Path;
@@ -138,7 +138,7 @@ mod tests {
 
     #[tokio::test]
     async fn writes_the_file_only_when_the_api_is_off() {
-        let dir = std::env::temp_dir().join(format!("rift-game-cfg-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-game-cfg-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("game.cfg");

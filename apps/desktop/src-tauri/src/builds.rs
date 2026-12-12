@@ -1,7 +1,7 @@
 //! Champion builds: a mock generator over real Data Dragon IDs, and the step that resolves a
 //! build's IDs into what the champion page shows.
 
-use rift_types::{Ability, Build, ChampionBuild, ChampionId, Patch, RankFilter, Role, RunePage};
+use crit_types::{Ability, Build, ChampionBuild, ChampionId, Patch, RankFilter, Role, RunePage};
 use serde::Serialize;
 
 use crate::Error;
@@ -272,7 +272,7 @@ pub fn mock(
         wins,
         runes: RunePage { primary_style: primary.id, sub_style: secondary.id, perks },
         summoner_spells: [FLASH, role_spell(role)],
-        skill_order: rift_types::skill_order(priority),
+        skill_order: crit_types::skill_order(priority),
         starting_items,
         core_items,
     };

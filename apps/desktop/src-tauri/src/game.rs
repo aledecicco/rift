@@ -14,7 +14,7 @@ use crate::diag::{self, Throttle};
 /// asked: longer than a lag spike or an alt-tab.
 pub const SILENCE: Duration = Duration::from_secs(30);
 
-/// The game Rift follows.
+/// The game Crit follows.
 struct Followed {
     own: live::Own,
     /// When the game last answered.
@@ -78,7 +78,7 @@ pub async fn watch<C: Future<Output = Option<Rest>>>(
             if game.as_ref().is_some_and(crate::clear::needs_precision) { crate::clear::FAST_POLL } else { interval };
         match (game, &mut followed) {
             (Some(game), Some(followed)) => on_change(Some(followed.answer(game))),
-            // A game already over starts nothing: Rift has reported its end, or opened on its end screen.
+            // A game already over starts nothing: Crit has reported its end, or opened on its end screen.
             (Some(game), None) if game.won.is_none() => {
                 tracing::info!("game: following a game {:.0}s in", game.game_time);
                 on_change(Some(followed.insert(Followed::new()).answer(game)));
@@ -355,7 +355,7 @@ mod tests {
         let possessed = fixture("possessed");
         let mut before = possessed.clone();
         let me =
-            before["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#RIFT").unwrap();
+            before["allPlayers"].as_array_mut().unwrap().iter_mut().find(|p| p["riotId"] == "Myself#CRIT").unwrap();
         me["rawChampionName"] = "game_character_displayname_Viego".into();
         let named = |champion: &str| Some(champion.to_owned());
 

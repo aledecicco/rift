@@ -1,9 +1,9 @@
-//! Rift's calls for a patch: which way each changed champion's win rate goes and by how much,
+//! Crit's calls for a patch: which way each changed champion's win rate goes and by how much,
 //! made from the patch's own numbers before anyone has played it, then set beside the win rate
 //! the patch's games show. The size of a call is learned from how earlier patches' changes moved
 //! win rates; until enough of those are known, a call is a direction only.
 
-use rift_types::{ChampionId, DayStats, Patch, Role, StatsSnapshot};
+use crit_types::{ChampionId, DayStats, Patch, Role, StatsSnapshot};
 use serde::Serialize;
 
 use crate::patch_notes::{Change, PatchNotes, Verdict};
@@ -285,7 +285,7 @@ pub fn record(patch: &Patch, calls: &[Call]) -> Record {
 
 #[cfg(test)]
 mod tests {
-    use rift_types::{ChampionRoleStats, RankFilter};
+    use crit_types::{ChampionRoleStats, RankFilter};
 
     use super::*;
     use crate::patch_notes::ChampionNotes;

@@ -23,6 +23,7 @@ mod patch_calls;
 mod patch_notes;
 mod player;
 mod profiles;
+mod renamed;
 mod replays;
 mod settings;
 mod stats;
@@ -36,6 +37,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use builds::BuildView;
+use crit_types::{ChampionId, GameClaim, Matchups, Patch, RankFilter, Region, RiotId, Role, StatsSnapshot};
 use ddragon::{Catalog, ChampionDetail, GameData};
 use futures_util::future::join_all;
 use lcu::champ_select::ChampSelect;
@@ -43,7 +45,6 @@ use lcu::import::Rest;
 use lcu::live::{LiveGame, LivePlayer};
 use lcu::scoreboard::Teams;
 use overlay::Overlay;
-use rift_types::{ChampionId, GameClaim, Matchups, Patch, RankFilter, Region, RiotId, Role, StatsSnapshot};
 use serde::Serialize;
 use stats::StatsSource;
 use tauri::{Emitter, Manager};
@@ -59,12 +60,12 @@ pub enum Error {
     Malformed(&'static str),
     #[error("update: {0}")]
     Updater(#[from] tauri_plugin_updater::Error),
-    /// The Rift server said no, in words for the player.
+    /// The Crit server said no, in words for the player.
     #[error("{0}")]
     Refused(String),
     #[error("sign in with Riot to duel")]
     NotSignedIn,
-    #[error("duels need the Rift server, which this build is not connected to")]
+    #[error("duels need the Crit server, which this build is not connected to")]
     NoServer,
     #[error("no update to install; check for one first")]
     NoPendingUpdate,
@@ -78,11 +79,11 @@ pub enum Error {
     NoSuchPlayer(String),
     #[error("could not save: {0}")]
     Io(#[from] std::io::Error),
-    #[error("Rift needs Riot's record of this game first. It arrives a few minutes after the game.")]
+    #[error("Crit needs Riot's record of this game first. It arrives a few minutes after the game.")]
     NoTimeline,
     #[error("no kills in this game to make clips of")]
     NothingToClip,
-    #[error("this game was recorded before Rift kept its kills")]
+    #[error("this game was recorded before Crit kept its kills")]
     NoKills,
     #[error("a game is still running")]
     InGame,
@@ -116,23 +117,23 @@ struct AppState {
     /// Where the game's own character files are read from; `None` reads none.
     cdragon_url: Option<String>,
     /// Each champion's abilities as numbers, read once; `None` for one that could not be read.
-    kits: Mutex<HashMap<String, Option<Arc<rift_model::Kit>>>>,
+    kits: Mutex<HashMap<String, Option<Arc<crit_model::Kit>>>>,
     stats: StatsSource,
-    /// Where profiles come from: the Rift server, or the mock.
+    /// Where profiles come from: the Crit server, or the mock.
     profiles: StatsSource,
     /// Each patch's notes, fetched once.
     patch_notes: Mutex<HashMap<Patch, Arc<OnceCell<patch_notes::PatchNotes>>>>,
     /// The build the overlay follows, chosen once per game.
     overlay_build: Mutex<Option<OverlayPlan>>,
     /// How often each badge is earned this patch, asked once a session.
-    badge_rarity: OnceCell<Vec<rift_types::BadgeRarity>>,
+    badge_rarity: OnceCell<Vec<crit_types::BadgeRarity>>,
 }
 
 /// One of each ability and an attack, at level 5 and at level 6, before items and resists.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 struct LevelSix {
     champion: ChampionId,
-    combo: rift_model::Change,
+    combo: crit_model::Change,
 }
 
 /// The levels a lane is told at: each one to the ultimate, then the levels that max an ability.
@@ -147,7 +148,7 @@ struct LaneLevel {
 }
 
 /// What the overlay follows for one champion and role: its build, and pace when known.
-type OverlayPlan = (String, Role, BuildView, Option<rift_types::Benchmark>);
+type OverlayPlan = (String, Role, BuildView, Option<crit_types::Benchmark>);
 
 #[derive(Debug, Serialize)]
 struct StatsResponse {
@@ -273,7 +274,7 @@ impl AppState {
         slug: &str,
         role: Role,
         rank: RankFilter,
-    ) -> Result<Option<rift_types::Benchmark>, Error> {
+    ) -> Result<Option<crit_types::Benchmark>, Error> {
         let champion = self.champion(slug).await?;
         let patch = &self.catalog().await?.patch;
         self.stats.benchmark(&self.http, champion.id, role, patch, rank).await
@@ -295,7 +296,7 @@ impl AppState {
     /// The champion's abilities as numbers, for the patch the catalog is on: formulas from the
     /// game's character file as `CommunityDragon` unpacks it, damage types from Data Dragon's
     /// tooltips. Asked once a champion; `None` when either file cannot be read.
-    async fn kit(&self, slug: &str) -> Option<Arc<rift_model::Kit>> {
+    async fn kit(&self, slug: &str) -> Option<Arc<crit_model::Kit>> {
         if let Some(kit) = self.kits.lock().await.get(slug) {
             return kit.clone();
         }
@@ -313,7 +314,7 @@ impl AppState {
         for &id in champions {
             let Some(champion) = catalog.champions.iter().find(|c| c.id == id) else { continue };
             let Some(kit) = self.kit(&champion.slug).await else { continue };
-            if let Some(combo) = rift_model::level_six(&kit, &champion.base) {
+            if let Some(combo) = crit_model::level_six(&kit, &champion.base) {
                 found.push(LevelSix { champion: id, combo });
             }
         }
@@ -335,14 +336,14 @@ impl AppState {
                 .into_iter()
                 .map(|level| LaneLevel {
                     level,
-                    yours: rift_model::combo_at(&my_kit, &mine.base, level),
-                    theirs: rift_model::combo_at(&their_kit, &theirs.base, level),
+                    yours: crit_model::combo_at(&my_kit, &mine.base, level),
+                    theirs: crit_model::combo_at(&their_kit, &theirs.base, level),
                 })
                 .collect(),
         ))
     }
 
-    async fn fetch_kit(&self, slug: &str) -> Option<rift_model::Kit> {
+    async fn fetch_kit(&self, slug: &str) -> Option<crit_model::Kit> {
         let base = self.cdragon_url.as_ref()?;
         let spells = self.champion(slug).await.ok()?.spells;
         // Data Dragon writes cooldowns by rank as `9/8/7/6/5`, or `7` when every rank has the same.
@@ -358,7 +359,7 @@ impl AppState {
                 continue;
             };
             if let Ok(file) = response.json::<serde_json::Value>().await {
-                return rift_model::Kit::read(&file, &tooltips).map(|kit| kit.with_cooldowns(&cooldowns));
+                return crit_model::Kit::read(&file, &tooltips).map(|kit| kit.with_cooldowns(&cooldowns));
             }
         }
         None
@@ -489,12 +490,12 @@ impl AppState {
 
     /// How often each badge is earned in ranked games of the current patch, of every rank. Empty
     /// without the stats server.
-    async fn badge_rarity(&self) -> Result<&[rift_types::BadgeRarity], Error> {
+    async fn badge_rarity(&self) -> Result<&[crit_types::BadgeRarity], Error> {
         let patch = &self.catalog().await?.patch;
         Ok(self.badge_rarity.get_or_try_init(|| self.stats.badge_rarity(&self.http, patch)).await?)
     }
 
-    /// Rift's calls for `patch`, the catalog's when `None`: which way each changed champion's win
+    /// Crit's calls for `patch`, the catalog's when `None`: which way each changed champion's win
     /// rate goes, sized by how the changes of up to `patch_calls::HISTORY` earlier patches moved
     /// win rates, beside the win rate the patch's own games show. `None` without the stats
     /// server, whose made-up numbers would teach nothing.
@@ -740,7 +741,7 @@ impl GameLog {
 const END_OF_GAME_WAIT: Duration = Duration::from_mins(3);
 const END_OF_GAME_POLL: Duration = Duration::from_secs(1);
 /// How long the client's match history may take to file a game that just ended, and how often it
-/// is asked; how often Rift looks for the client to fill in older games' scoreboards.
+/// is asked; how often Crit looks for the client to fill in older games' scoreboards.
 const MATCH_HISTORY_WAIT: Duration = Duration::from_mins(10);
 const MATCH_HISTORY_POLL: Duration = Duration::from_secs(30);
 
@@ -883,7 +884,7 @@ async fn submit_game(
         let history = log.history();
         let game = history.games.iter().find(|g| g.ended_at == ended_at).ok_or(Error::Malformed("no such game"))?;
         let (Some(game_id), Some(player)) = (game.game_id, game.player.as_ref()) else {
-            return Err(Error::Malformed("this game was recorded before Rift kept who played it"));
+            return Err(Error::Malformed("this game was recorded before Crit kept who played it"));
         };
         GameClaim { region: player.region, game_id, puuid: player.puuid.clone() }
     };
@@ -891,7 +892,7 @@ async fn submit_game(
     state.profiles.submit_game(&state.http, &claim, token.as_deref()).await
 }
 
-/// Whose place the boards show without a Rift sign-in: the player the client last showed, or
+/// Whose place the boards show without a Crit sign-in: the player the client last showed, or
 /// else the player of the latest recorded game.
 fn board_player(players: &player::Players, log: &GameLog) -> Option<String> {
     players
@@ -909,7 +910,7 @@ async fn boards(
     players: tauri::State<'_, player::Players>,
     role: Role,
     champion: Option<ChampionId>,
-) -> Result<Vec<rift_types::Board>, Error> {
+) -> Result<Vec<crit_types::Board>, Error> {
     let puuid = board_player(&players, &log);
     let token = accounts.token();
     state.profiles.boards(&state.http, role, champion, puuid.as_deref(), token.as_deref()).await
@@ -924,7 +925,7 @@ async fn badge_boards(
     accounts: tauri::State<'_, account::Accounts>,
     players: tauri::State<'_, player::Players>,
     champion: Option<ChampionId>,
-) -> Result<Vec<rift_types::BadgeBoard>, Error> {
+) -> Result<Vec<crit_types::BadgeBoard>, Error> {
     let puuid = board_player(&players, &log);
     let token = accounts.token();
     state.profiles.badge_boards(&state.http, champion, puuid.as_deref(), token.as_deref()).await
@@ -932,18 +933,18 @@ async fn badge_boards(
 
 /// How often each badge is earned in ranked games this patch; empty without the stats server.
 #[tauri::command]
-async fn badge_rarity(state: tauri::State<'_, AppState>) -> Result<Vec<rift_types::BadgeRarity>, Error> {
+async fn badge_rarity(state: tauri::State<'_, AppState>) -> Result<Vec<crit_types::BadgeRarity>, Error> {
     state.badge_rarity().await.map(<[_]>::to_vec)
 }
 
-/// The Riot account signed in to Rift, if any.
+/// The Riot account signed in to Crit, if any.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
-fn account(accounts: tauri::State<'_, account::Accounts>) -> Option<rift_types::Account> {
+fn account(accounts: tauri::State<'_, account::Accounts>) -> Option<crit_types::Account> {
     accounts.account()
 }
 
-/// Opens the folder that holds Rift's diagnostic log.
+/// Opens the folder that holds Crit's diagnostic log.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes the app handle by value")]
 fn open_log_folder(app: tauri::AppHandle) -> Result<(), Error> {
@@ -963,7 +964,7 @@ async fn sign_in(
     app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
     accounts: tauri::State<'_, account::Accounts>,
-) -> Result<rift_types::Account, Error> {
+) -> Result<crit_types::Account, Error> {
     use tauri_plugin_opener::OpenerExt;
     let start = state.profiles.start_sign_in(&state.http).await?.ok_or(Error::NoSignIn)?;
     app.opener().open_url(&start.url, None::<&str>)?;
@@ -1048,8 +1049,8 @@ async fn watch_moment(
 }
 
 /// Opens the game's replay and films its highlights, one video file each, in the player's Videos
-/// folder under `Rift`, telling the window each step on the way. They come from Riot's record of
-/// the game when Rift has it, else from the kills the game announced as it ran.
+/// folder under `Crit`, telling the window each step on the way. They come from Riot's record of
+/// the game when Crit has it, else from the kills the game announced as it ran.
 #[tauri::command]
 async fn make_clips(
     handle: tauri::AppHandle,
@@ -1064,7 +1065,7 @@ async fn make_clips(
     if shots.is_empty() {
         return Err(Error::NothingToClip);
     }
-    let folder = handle.path().video_dir().map_err(|_| Error::Malformed("no Videos folder"))?.join("Rift");
+    let folder = handle.path().video_dir().map_err(|_| Error::Malformed("no Videos folder"))?.join("Crit");
     std::fs::create_dir_all(&folder)?;
     let rest = client_rest().await?;
     replays::Replays::of_the_game()?.film(&rest, game_id, &shots, &folder, sender(&on_step)).await
@@ -1087,7 +1088,7 @@ fn highlights_of(
 }
 
 /// The player's kills in each clip of game `game_id`, in the order the clips are filmed; empty
-/// when Rift does not know the game's kills.
+/// when Crit does not know the game's kills.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command state by value")]
 fn clip_kills(
@@ -1100,13 +1101,13 @@ fn clip_kills(
         .map_or_else(|_| Vec::new(), |found| found.iter().map(|h| h.kills).collect())
 }
 
-/// `path` when it is a file in the folder Rift films its clips to, and nowhere else.
+/// `path` when it is a file in the folder Crit films its clips to, and nowhere else.
 fn own_clip(handle: &tauri::AppHandle, path: &str) -> Result<std::path::PathBuf, Error> {
-    let folder = handle.path().video_dir().map_err(|_| Error::Malformed("no Videos folder"))?.join("Rift");
-    stories::inside(&folder, std::path::Path::new(path)).ok_or(Error::Malformed("not one of Rift's clips"))
+    let folder = handle.path().video_dir().map_err(|_| Error::Malformed("no Videos folder"))?.join("Crit");
+    stories::inside(&folder, std::path::Path::new(path)).ok_or(Error::Malformed("not one of Crit's clips"))
 }
 
-/// The bytes of one of the clips Rift filmed, for the window to recut.
+/// The bytes of one of the clips Crit filmed, for the window to recut.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri passes command arguments by value")]
 fn read_clip(handle: tauri::AppHandle, path: String) -> Result<tauri::ipc::Response, Error> {
@@ -1174,7 +1175,7 @@ async fn history_teams(
 const DUEL_EVERY: Duration = Duration::from_secs(3);
 
 /// Follows the signed-in player's duels: asks the server, plays the duel that is on, and tells
-/// the window. A challenge that has just arrived asks for the player's attention, wherever Rift is.
+/// the window. A challenge that has just arrived asks for the player's attention, wherever Crit is.
 fn follow_duels(handle: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         // The game presents Riot's self-signed certificate, on 127.0.0.1 only.
@@ -1199,7 +1200,7 @@ fn follow_duels(handle: tauri::AppHandle) {
                 }
                 continue;
             };
-            // The client plays the duel only when it is signed in to the same account as Rift.
+            // The client plays the duel only when it is signed in to the same account as Crit.
             let mut rest = client_rest().await.ok();
             if let Some(client) = &rest {
                 match lcu::identity::me(client).await {
@@ -1237,7 +1238,7 @@ fn follow_duels(handle: tauri::AppHandle) {
     });
 }
 
-/// The Rift server as the signed-in player, or why duels cannot be asked about.
+/// The Crit server as the signed-in player, or why duels cannot be asked about.
 fn duel_server<'a>(state: &'a AppState, arena: &duel::Arena, token: &'a str) -> Result<duel::Server<'a>, Error> {
     let base_url = state.profiles.base_url().ok_or(Error::NoServer)?;
     let region = arena.region().ok_or(Error::ClientNotRunning)?;
@@ -1259,10 +1260,10 @@ async fn duel_challenge(
     arena: tauri::State<'_, duel::Arena>,
     accounts: tauri::State<'_, account::Accounts>,
     opponent: String,
-    terms: rift_types::DuelTerms,
-) -> Result<rift_types::Duel, Error> {
+    terms: crit_types::DuelTerms,
+) -> Result<crit_types::Duel, Error> {
     let token = accounts.token().ok_or(Error::NotSignedIn)?;
-    duel_server(&state, &arena, &token)?.challenge(&rift_types::DuelChallenge { opponent, terms }).await
+    duel_server(&state, &arena, &token)?.challenge(&crit_types::DuelChallenge { opponent, terms }).await
 }
 
 /// Answers the challenge `id`: `accept`, `decline`, or `cancel` for the player's own.
@@ -1273,7 +1274,7 @@ async fn duel_answer(
     accounts: tauri::State<'_, account::Accounts>,
     id: String,
     answer: String,
-) -> Result<rift_types::Duel, Error> {
+) -> Result<crit_types::Duel, Error> {
     let token = accounts.token().ok_or(Error::NotSignedIn)?;
     if !["accept", "decline", "cancel"].contains(&answer.as_str()) {
         return Err(Error::Malformed("no such answer"));
@@ -1299,7 +1300,7 @@ async fn duel_season(
     state: tauri::State<'_, AppState>,
     arena: tauri::State<'_, duel::Arena>,
     accounts: tauri::State<'_, account::Accounts>,
-) -> Result<rift_types::DuelStandings, Error> {
+) -> Result<crit_types::DuelStandings, Error> {
     let token = accounts.token().ok_or(Error::NotSignedIn)?;
     duel_server(&state, &arena, &token)?.season().await
 }
@@ -1310,7 +1311,7 @@ async fn duel_join(
     state: tauri::State<'_, AppState>,
     arena: tauri::State<'_, duel::Arena>,
     accounts: tauri::State<'_, account::Accounts>,
-) -> Result<rift_types::DuelSeason, Error> {
+) -> Result<crit_types::DuelSeason, Error> {
     let token = accounts.token().ok_or(Error::NotSignedIn)?;
     duel_server(&state, &arena, &token)?.join().await
 }
@@ -1318,15 +1319,15 @@ async fn duel_join(
 /// The enemy who played the player's role in a game, to challenge after it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 struct DuelTarget {
-    player: rift_types::DuelPlayer,
+    player: crit_types::DuelPlayer,
     /// What they played, and what the player did.
     champion: ChampionId,
     mine: ChampionId,
-    presence: rift_types::DuelPresence,
+    presence: crit_types::DuelPresence,
 }
 
 /// Who the player can challenge after game `game_id`: the enemy in their role, when that player
-/// is on Rift. Null when the game names no such enemy, or duels cannot be asked about.
+/// is on Crit. Null when the game names no such enemy, or duels cannot be asked about.
 #[tauri::command]
 async fn duel_target(
     state: tauri::State<'_, AppState>,
@@ -1341,7 +1342,7 @@ async fn duel_target(
     let Some((mine, theirs)) = lcu::match_history::laners(&game, &account.puuid) else { return Ok(None) };
     let presence = server.presence(&theirs.puuid).await?;
     Ok(Some(DuelTarget {
-        player: rift_types::DuelPlayer { puuid: theirs.puuid, name: theirs.name },
+        player: crit_types::DuelPlayer { puuid: theirs.puuid, name: theirs.name },
         champion: theirs.champion,
         mine: mine.champion,
         presence,
@@ -1356,7 +1357,7 @@ async fn duel_runes() -> Vec<u32> {
     lcu::duel::current_runes(&rest).await.unwrap_or_default()
 }
 
-/// The session token to share group names with, when the player signed in to Rift is the League
+/// The session token to share group names with, when the player signed in to Crit is the League
 /// account `puuid`: a group's name is its members', and the server knows a member by their sign-in.
 fn sharing_as(accounts: &account::Accounts, puuid: &str) -> Option<String> {
     accounts.account().filter(|account| account.puuid == puuid).and_then(|_| accounts.token())
@@ -1364,7 +1365,7 @@ fn sharing_as(accounts: &account::Accounts, puuid: &str) -> Option<String> {
 
 /// The groups the player keeps queuing with, from every game the client's match history has
 /// shown the app; the games it lists now are read first when the client is there. A group's name
-/// is the one its members share when the player is signed in to Rift, and a name only this
+/// is the one its members share when the player is signed in to Crit, and a name only this
 /// computer has is sent for the others then; otherwise the names are this computer's.
 #[tauri::command]
 async fn groups(
@@ -1393,7 +1394,7 @@ async fn groups(
     Ok(store.groups(&puuid))
 }
 
-/// Names one of the player's groups; an empty name takes it away. Signed in to Rift, the name is
+/// Names one of the player's groups; an empty name takes it away. Signed in to Crit, the name is
 /// for every member of the group.
 ///
 /// # Errors
@@ -1411,7 +1412,7 @@ async fn name_group(
     store.name(&puuid, &key, &name)?;
     if let Some(token) = sharing_as(&accounts, &puuid) {
         let group =
-            rift_types::GroupName { members: groups::Store::members(&puuid, &key), name: name.trim().to_owned() };
+            crit_types::GroupName { members: groups::Store::members(&puuid, &key), name: name.trim().to_owned() };
         if state.profiles.name_group(&state.http, &token, &group).await? {
             store.sent(&puuid, &key);
         }
@@ -1458,7 +1459,7 @@ async fn lane_levels(
     state.lane_levels(mine, theirs).await
 }
 
-/// Rift's calls for `patch`, the current one when absent; null without the stats server.
+/// Crit's calls for `patch`, the current one when absent; null without the stats server.
 #[tauri::command]
 async fn patch_calls(
     state: tauri::State<'_, AppState>,
@@ -1478,7 +1479,7 @@ async fn patch_notes(
 
 /// The player's Riot ID, level, icon, Solo/Duo rank and platform: as the client shows them now,
 /// or, without a client or before sign-in, as it last did, with when. `None` before the client
-/// has ever shown a player. The games Rift shows are this player's, so the window reads them
+/// has ever shown a player. The games Crit shows are this player's, so the window reads them
 /// again when the client shows another one.
 #[tauri::command]
 async fn me(
@@ -1539,7 +1540,7 @@ async fn benchmark(
     slug: String,
     role: Role,
     rank: RankFilter,
-) -> Result<Option<rift_types::Benchmark>, Error> {
+) -> Result<Option<crit_types::Benchmark>, Error> {
     state.benchmark(&slug, role, rank).await
 }
 
@@ -1666,7 +1667,7 @@ fn overlay_windows(app: &tauri::App, browser_args: &str) -> tauri::Result<Vec<ta
     overlay::Widget::ALL
         .into_iter()
         .map(|widget| {
-            over_game(app, widget.label(), "Rift overlay", (overlay::Widget::WIDTH, widget.height()), browser_args)
+            over_game(app, widget.label(), "Crit overlay", (overlay::Widget::WIDTH, widget.height()), browser_args)
         })
         .collect()
 }
@@ -1944,7 +1945,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     let owner = app.state::<player::Players>().puuid();
     place_overlay(app.handle(), &app.state::<settings::Store>().of(owner.as_deref()).overlay)?;
     let windows = widgets.clone();
-    let glow = over_game(app, "glow", "Rift skill glow", (66.0, 66.0), browser_args)?;
+    let glow = over_game(app, "glow", "Crit skill glow", (66.0, 66.0), browser_args)?;
     let (game_shown, shown_rx) = tokio::sync::watch::channel(false);
     hold_overlay_on_tab(app.handle().clone(), widgets, shown_rx);
     let (games, snapshots) = tokio::sync::watch::channel(None);
@@ -1963,7 +1964,7 @@ fn setup(app: &mut tauri::App, browser_args: &str) -> Result<(), Box<dyn std::er
     Ok(())
 }
 
-/// Closing the main window quits Rift. The windows over the game stay open, hidden, between games,
+/// Closing the main window quits Crit. The windows over the game stay open, hidden, between games,
 /// and Tauri quits only once the last window is gone, so they close with it.
 fn quit_with_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event: tauri::RunEvent) {
     if let tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { .. }, .. } = event
@@ -1977,12 +1978,13 @@ fn quit_with_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event: tauri::Ru
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let http = reqwest::Client::builder().user_agent(concat!("Rift/", env!("CARGO_PKG_VERSION"))).build()?;
+    let http = reqwest::Client::builder().user_agent(concat!("Crit/", env!("CARGO_PKG_VERSION"))).build()?;
     let mut state = AppState::new(http, ddragon::BASE_URL.to_owned(), StatsSource::from_env());
     state.profiles = StatsSource::profiles_from_env();
     state.cdragon_url = Some(CDRAGON_URL.to_owned());
 
     let mut context = tauri::generate_context!();
+    renamed::adopt(&context.config().identifier);
     let args = browser_args(std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok().as_deref());
     for window in &mut context.config_mut().app.windows {
         window.additional_browser_args = Some(args.clone());
@@ -2072,7 +2074,7 @@ mod tests {
 
     #[test]
     fn a_game_is_recorded_once_and_kept_across_restarts() {
-        let dir = std::env::temp_dir().join(format!("rift-app-games-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-app-games-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = history::history_path(&dir);
         let read = |name: &str| {
@@ -2112,7 +2114,7 @@ mod tests {
         use wiremock::matchers::path;
         use wiremock::{Mock, ResponseTemplate};
 
-        let dir = std::env::temp_dir().join(format!("rift-app-teams-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-app-teams-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (state, server) = state_with_ahri().await;
         ddragon::tests::serve_game_data(&server).await;
@@ -2191,7 +2193,7 @@ mod tests {
 
     #[tokio::test]
     async fn recorded_games_without_a_full_scoreboard_take_the_client_match_historys() {
-        let dir = std::env::temp_dir().join(format!("rift-app-history-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-app-history-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (state, _server) = state_with_ahri().await;
         let (_lcu, rest) = match_history().await;
@@ -2306,7 +2308,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_game_the_client_never_showed_the_end_of_waits_for_its_match_history() {
-        let dir = std::env::temp_dir().join(format!("rift-app-soon-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-app-soon-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (state, _server) = state_with_ahri().await;
         let (_lcu, rest) = match_history().await;
@@ -2323,7 +2325,7 @@ mod tests {
 
     #[test]
     fn a_goal_is_followed_through_a_game_and_its_result_kept() {
-        let dir = std::env::temp_dir().join(format!("rift-app-goals-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-app-goals-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = goals::book_path(&dir);
         let goal = goals::Goal::CsAtTen { target: 50 };
@@ -2376,7 +2378,7 @@ mod tests {
             .await;
         // CommunityDragon has not unpacked 16.23 here: only `latest` answers.
         let file: serde_json::Value =
-            serde_json::from_str(include_str!("../../../../crates/rift-model/fixtures/ahri-kit.json")).unwrap();
+            serde_json::from_str(include_str!("../../../../crates/crit-model/fixtures/ahri-kit.json")).unwrap();
         wiremock::Mock::given(wiremock::matchers::path("/latest/game/data/characters/ahri/ahri.bin.json"))
             .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(file))
             .mount(&server)
@@ -2441,9 +2443,9 @@ mod tests {
         use wiremock::{Mock, ResponseTemplate};
 
         let server = ddragon::tests::fake_ddragon().await;
-        let penta = rift_types::Badge { id: "penta".into(), title: "Penta".into(), description: String::new() };
-        let rarity = rift_types::BadgeRarity { badge: penta, games: 2, of: 3_000 };
-        Mock::given(path(rift_types::routes::BADGE_RARITY))
+        let penta = crit_types::Badge { id: "penta".into(), title: "Penta".into(), description: String::new() };
+        let rarity = crit_types::BadgeRarity { badge: penta, games: 2, of: 3_000 };
+        Mock::given(path(crit_types::routes::BADGE_RARITY))
             .and(query_param("patch", "16.23"))
             .respond_with(ResponseTemplate::new(200).set_body_json([&rarity]))
             .expect(1)
@@ -2695,7 +2697,7 @@ mod tests {
         let requests = lcu.received_requests().await.unwrap();
         let page: serde_json::Value =
             requests.iter().find(|r| r.method.as_str() == "POST").unwrap().body_json().unwrap();
-        assert_eq!(page["name"], "Rift: Ahri Mid");
+        assert_eq!(page["name"], "Crit: Ahri Mid");
         assert_eq!(page["selectedPerkIds"], serde_json::json!(build.alternatives[0].page.perks), "the chosen build");
         let spells: serde_json::Value =
             requests.iter().find(|r| r.method.as_str() == "PATCH").unwrap().body_json().unwrap();
@@ -2705,7 +2707,7 @@ mod tests {
         let set = &sets["itemSets"][0];
         assert_eq!(
             (&set["title"], &set["associatedChampions"]),
-            (&serde_json::json!("Rift: Ahri Mid"), &serde_json::json!([103]))
+            (&serde_json::json!("Crit: Ahri Mid"), &serde_json::json!([103]))
         );
         let core: Vec<String> = build.alternatives[1].core_items.iter().map(|i| i.id.to_string()).collect();
         let shown: Vec<&str> =

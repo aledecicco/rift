@@ -4,7 +4,7 @@
 //! A group is its members' PUUIDs. Only a member may name it or read its name, and the latest
 //! name stands.
 
-use rift_types::GroupName;
+use crit_types::GroupName;
 use rusqlite::{Connection, params};
 
 pub const SCHEMA: &str = "

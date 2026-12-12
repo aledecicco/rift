@@ -29,7 +29,7 @@ pub enum Step {
     Filming { made: Vec<String>, total: usize },
 }
 
-/// The game's replays, as Rift reaches them.
+/// The game's replays, as Crit reaches them.
 #[derive(Debug)]
 pub struct Replays {
     http: reqwest::Client,
@@ -184,7 +184,7 @@ mod tests {
     }
 
     fn replays(api: &MockServer, name: &str) -> Replays {
-        let config = std::env::temp_dir().join(format!("rift-replays-{name}-{}", std::process::id()));
+        let config = std::env::temp_dir().join(format!("crit-replays-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&config);
         std::fs::create_dir_all(&config).unwrap();
         std::fs::write(config.join("game.cfg"), CFG).unwrap();
@@ -256,7 +256,7 @@ mod tests {
         let shot = |from: f64| Shot { from, to: from + 2.0, focus: lcu::director::Focus::Player("Myself".into()) };
         let steps = Mutex::new(Vec::new());
 
-        let (folder, shots) = (Path::new("C:/Videos/Rift"), [shot(600.0), shot(900.0)]);
+        let (folder, shots) = (Path::new("C:/Videos/Crit"), [shot(600.0), shot(900.0)]);
         let opened = replays.film(&rest, 42, &shots, folder, |s| steps.lock().unwrap().push(s)).await.unwrap();
 
         assert_eq!(opened, Opened::Watching);

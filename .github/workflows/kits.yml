@@ -1,6 +1,6 @@
 name: kits
 
-# Reads every champion's abilities from Riot's current files the way Rift does. Riot changes the
+# Reads every champion's abilities from Riot's current files the way Crit does. Riot changes the
 # shape of those files without notice; a failed run here is the first sign of it.
 on:
   schedule:

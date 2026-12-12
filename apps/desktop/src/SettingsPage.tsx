@@ -36,7 +36,7 @@ function Switch(props: { label: string; on: boolean; onChange: (on: boolean) => 
 }
 
 /**
- * What the player can set about Rift. Each choice is kept as it is pressed, for the League account
+ * What the player can set about Crit. Each choice is kept as it is pressed, for the League account
  * the client shows (or last showed): another account has its own.
  */
 export function SettingsPage(props: {

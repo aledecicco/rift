@@ -74,7 +74,7 @@ export const fetchMatchDetail = (region: Region, riotId: string, matchId: string
 export const fetchPatchNotes = (patch?: string) => invoke<PatchNotes>("patch_notes", { patch: patch ?? null });
 /** What each champion gains the level its ultimate comes; champions that cannot be worked out are left out. */
 export const fetchLevelSix = (champions: ChampionId[]) => invoke<LevelSix[]>("level_six", { champions });
-/** What the app last saw of the player's duels; null when signed out or without the Rift server. */
+/** What the app last saw of the player's duels; null when signed out or without the Crit server. */
 export const fetchDuelView = () => invoke<DuelView | null>("duel_view");
 /** Each look the app takes at the player's duels, every few seconds. */
 export const onDuels = (callback: (view: DuelView | null) => void) =>
@@ -87,7 +87,7 @@ export const duelAnswer = (id: string, answer: "accept" | "decline" | "cancel") 
 export const duelQueue = (wait: boolean) => invoke<void>("duel_queue", { wait });
 export const fetchDuelSeason = () => invoke<DuelStandings>("duel_season");
 export const duelJoin = () => invoke<DuelSeason>("duel_join");
-/** Who the player can challenge after a game: the enemy in their role, when they are on Rift. */
+/** Who the player can challenge after a game: the enemy in their role, when they are on Crit. */
 export const fetchDuelTarget = (gameId: number) => invoke<DuelTarget | null>("duel_target", { gameId });
 /** The runes of the page selected in the client, to set a duel to. */
 export const fetchDuelRunes = () => invoke<number[]>("duel_runes");
@@ -99,7 +99,7 @@ export const nameGroup = (key: string, name: string) => invoke<void>("name_group
 /** The player's champion against the lane opponent, level by level; null when it cannot be worked out. */
 export const fetchLaneLevels = (mine: ChampionId, theirs: ChampionId) =>
   invoke<LaneLevel[] | null>("lane_levels", { mine, theirs });
-/** Rift's calls for `patch`, the current one when absent; null without the stats server. */
+/** Crit's calls for `patch`, the current one when absent; null without the stats server. */
 export const fetchPatchCalls = (patch?: string) => invoke<PatchCalls | null>("patch_calls", { patch: patch ?? null });
 /** Records against lane opponents for each champion, in one role. */
 export const fetchMatchups = (champions: ChampionId[], role: Role, rank: RankFilter) =>
@@ -180,7 +180,7 @@ export const fetchBadgeBoards = (champion: ChampionId | null) => invoke<BadgeBoa
 /** How often each badge is earned in ranked games this patch; empty without the stats server. */
 export const fetchBadgeRarity = () => invoke<BadgeRarity[]>("badge_rarity");
 
-/** The Riot account signed in to Rift, if any. */
+/** The Riot account signed in to Crit, if any. */
 export const fetchAccount = () => invoke<Account | null>("account");
 /** Opens Riot's sign-in page in the browser and resolves once the player has signed in there. */
 export const signIn = () => invoke<Account>("sign_in");
@@ -211,7 +211,7 @@ export const onGoals = (callback: (goals: GoalSummary) => void) =>
 
 export const checkUpdate = () => invoke<string | null>("check_update");
 export const installUpdate = () => invoke<void>("install_update");
-/** Opens the folder of Rift's diagnostic log, for a bug report. */
+/** Opens the folder of Crit's diagnostic log, for a bug report. */
 export const openLogFolder = () => invoke<void>("open_log_folder");
 
 export const championIcon = (version: string, slug: string) => `${DDRAGON}/${version}/img/champion/${slug}.png`;
@@ -225,14 +225,14 @@ export const runeIcon = (path: string) => `${DDRAGON}/img/${path}`;
 export type ArtKind = "splash" | "loading" | "tiles";
 /**
  * A champion's art in one skin, by its skin number; the default skin when `skin` is null. A chroma
- * has no art of its own, so Rift reads every skin as the one a chroma colours.
+ * has no art of its own, so Crit reads every skin as the one a chroma colours.
  */
 export const championArt = (kind: ArtKind, slug: string, skin: number | null = null) =>
   `${DDRAGON}/img/champion/${kind}/${slug}_${skin ?? 0}.jpg`;
 
 /** The player's kills in each clip of a game, in the order the clips are filmed. */
 export const fetchClipKills = (gameId: number) => invoke<number[]>("clip_kills", { gameId });
-/** One of the clips Rift filmed, as a video. */
+/** One of the clips Crit filmed, as a video. */
 export const readClip = async (path: string) => new Blob([await invoke<ArrayBuffer>("read_clip", { path })]);
 /** Saves the upright cut of the clip at `clip` beside it and answers where. */
 export const saveStory = async (clip: string, extension: string, video: Blob) =>

@@ -1,7 +1,7 @@
 //! Turns a ranked match and its timeline into one row per player: what they played, how it went,
 //! and the build they followed.
 
-use rift_types::{Ability, ChampionId, Patch, Role, RunePage};
+use crit_types::{Ability, ChampionId, Patch, Role, RunePage};
 use serde::{Deserialize, Serialize};
 
 use crate::badges::{self, Stats};

@@ -1,7 +1,7 @@
 import { readOwn, writeOwn } from "./own";
 import type { Ability, BuildView, ChampionId, OwnGame, PlayerTimeline, Role } from "./types";
 
-const STORE_KEY = "rift.experiments";
+const STORE_KEY = "crit.experiments";
 /** Points that max a basic ability. */
 const MAXED = 5;
 const ABILITY: Record<number, Ability> = { 1: "Q", 2: "W", 3: "E", 4: "R" };

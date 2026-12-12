@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use rift_types::ChampionId;
+use crit_types::ChampionId;
 
 /// How many of an account's latest bans are kept: enough to tell a habit, few enough to follow a
 /// change of mind within a few evenings.
@@ -61,7 +61,7 @@ mod tests {
 
     #[test]
     fn keeps_each_accounts_latest_bans_across_restarts() {
-        let dir = std::env::temp_dir().join(format!("rift-bans-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-bans-{}", std::process::id()));
         let path = bans_path(&dir);
         let _ = std::fs::remove_dir_all(&dir);
         let bans = Bans::open(path.clone());

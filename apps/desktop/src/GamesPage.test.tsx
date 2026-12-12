@@ -57,6 +57,6 @@ describe("GamesPage", () => {
 
   test("says how games appear before there are any", () => {
     page([]);
-    expect(screen.getByText(/Play a game with Rift open/)).toBeTruthy();
+    expect(screen.getByText(/Play a game with Crit open/)).toBeTruthy();
   });
 });

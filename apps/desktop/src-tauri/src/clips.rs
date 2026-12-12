@@ -1,9 +1,9 @@
 //! Picks the moments of a game worth a clip: from its match-v5 timeline, which says where each
 //! kill happened, or else from the player's kills as the game announced them while it ran.
 
+use crit_types::{PlayerTimeline, TimelineEvent};
 use lcu::director::{Focus, Shot};
 use lcu::live::Kills;
-use rift_types::{PlayerTimeline, TimelineEvent};
 
 /// Clips made from one game at most.
 pub const MAX_CLIPS: usize = 5;
@@ -92,8 +92,8 @@ fn pick(kills: impl IntoIterator<Item = Kill>) -> Vec<Highlight> {
 
 #[cfg(test)]
 mod tests {
+    use crit_types::ChampionId;
     use lcu::live::Kill as Announced;
-    use rift_types::ChampionId;
 
     use super::*;
 

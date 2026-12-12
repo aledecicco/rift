@@ -1,5 +1,5 @@
 //! The client's own match history: the player's latest games, and both teams of a past game, as
-//! Riot's match history keeps them, read through the client, so neither needs the Rift server or
+//! Riot's match history keeps them, read through the client, so neither needs the Crit server or
 //! the end-of-game screen.
 //!
 //! The shapes come from the client's schema for patch 16.21 (`LolMatchHistoryMatchHistoryList`,
@@ -8,7 +8,7 @@
 
 use std::cmp::Reverse;
 
-use rift_types::{ChampionId, MatchSummary, Region, RiotId, Role};
+use crit_types::{ChampionId, MatchSummary, Region, RiotId, Role};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -277,7 +277,7 @@ pub async fn latest(rest: &Rest) -> Result<Value, Error> {
 /// The player's games in a list the client answered, newest first, each as Riot's list of a
 /// player's games gives it: their own line, with a match-v5 id. `puuid` picks the player out where
 /// a game names more than one. Custom games are left out, as Riot's list leaves them out, and so is
-/// a game of another shape or on a platform Rift does not know.
+/// a game of another shape or on a platform Crit does not know.
 #[must_use]
 pub fn summaries(list: &Value, puuid: &str) -> Vec<MatchSummary> {
     let Ok(list) = RawList::deserialize(list) else { return Vec::new() };

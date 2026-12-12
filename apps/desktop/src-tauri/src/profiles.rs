@@ -1,11 +1,11 @@
-//! Summoner profiles: ranks and recent matches for a Riot ID. They come from the Rift server,
+//! Summoner profiles: ranks and recent matches for a Riot ID. They come from the Crit server,
 //! which holds the Riot API key, and from a deterministic mock until that server exists.
 
-use lcu::scoreboard::{Line, Teams};
-use rift_types::{
+use crit_types::{
     ChampionId, MatchDetail, MatchSummary, PlayerDetail, Profile, RankedEntry, RankedQueue, Region, RiotId, Role,
     TeamDetail, Tier,
 };
+use lcu::scoreboard::{Line, Teams};
 use serde::Serialize;
 
 use crate::ddragon::{Catalog, GameData, Item, SummonerSpell};

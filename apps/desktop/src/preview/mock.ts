@@ -1,8 +1,8 @@
 // A browser preview of the app with made-up data, for working on the UI without the Tauri shell or
 // League. Loaded only by `pnpm dev` in a plain browser (see main.tsx); it never ships.
 //
-// `?phase=home|draft|game|after` picks where the client is. `window.rift.phase(...)` moves it live.
-// It answers as the Rift server would, so every screen has its numbers; `?online=0` shows Rift
+// `?phase=home|draft|game|after` picks where the client is. `window.crit.phase(...)` moves it live.
+// It answers as the Crit server would, so every screen has its numbers; `?online=0` shows Crit
 // without its server. `?client=closed` closes the League client two hours ago, leaving the player
 // it last showed. `?form=steady|tilted|tired|cold|warm` sets the session the Play button reads. In the draft,
 // `?stage=bans|pick|locked` shows the ban phase, the player still to pick, or their pick locked in;
@@ -398,7 +398,7 @@ function history(now: number): GameRecord[] {
           ended_at: start + seconds * 1000,
           game_id: 7_300_000_000 + n,
           champion,
-          // Recorded before Rift kept skins.
+          // Recorded before Crit kept skins.
           skin: null,
           role: jungle ? "JUNGLE" : champion === "Jinx" ? "BOTTOM" : "MIDDLE",
           opponent: ["Kindred", "Zed", "Graves", "Syndra", "Caitlyn"][n % 5] ?? null,
@@ -411,7 +411,7 @@ function history(now: number): GameRecord[] {
           first_clear: jungle ? [94, 120, 143, 171, 198, 226] : [],
           player: { puuid: "puuid-me", region: "EUW1" },
           teams: null,
-          // Recorded before Rift read badges from the game or kept the goal with it.
+          // Recorded before Crit read badges from the game or kept the goal with it.
           badges: null,
           goal: null,
         };
@@ -977,7 +977,7 @@ function profile(riotId: string, catalog: Catalog, now: number): ProfileView {
   };
 }
 
-/** Games the player played without Rift open, each some time after the recent recorded game it follows. */
+/** Games the player played without Crit open, each some time after the recent recorded game it follows. */
 const UNRECORDED: { follows: number; champion: string; role: Role; queue: number; won: boolean; remake?: true }[] = [
   { follows: 0, champion: "Kindred", role: "JUNGLE", queue: 420, won: true },
   { follows: 1, champion: "Ahri", role: "MIDDLE", queue: 440, won: false },
@@ -988,7 +988,7 @@ const UNRECORDED: { follows: number; champion: string; role: Role; queue: number
   { follows: 9, champion: "Sylas", role: "MIDDLE", queue: 420, won: true },
 ];
 
-/** Riot's record of the games the player played without Rift open. */
+/** Riot's record of the games the player played without Crit open. */
 function unrecorded(catalog: Catalog, now: number): MatchView[] {
   const recent = games(now, false);
   return UNRECORDED.flatMap((u, n) => {
@@ -1020,7 +1020,7 @@ function unrecorded(catalog: Catalog, now: number): MatchView[] {
 }
 
 /**
- * The client's match history: its page of the player's latest games, the ones Rift recorded and the
+ * The client's match history: its page of the player's latest games, the ones Crit recorded and the
  * ones it did not, as Riot's record of them reads.
  */
 const clientHistory = (catalog: Catalog, now: number): MatchView[] =>
@@ -1060,7 +1060,7 @@ const DETAIL_NAMES = [
 ];
 
 /**
- * Both teams of one of the preview profile's games, or one the player played without Rift open: the
+ * Both teams of one of the preview profile's games, or one the player played without Crit open: the
  * player's own line and nine made-up players.
  */
 function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: number): MatchDetailView | null {
@@ -1136,7 +1136,7 @@ function matchDetail(riotId: string, matchId: string, catalog: Catalog, now: num
  * The scoreboard one of the player's recent games showed at its end: the same teams as Riot's
  * record of it, the player in the skin they wore. Every fourth game the client never showed its
  * end-of-game stats, so the scoreboard is the live game's last, without gold, damage or spells.
- * Older games were recorded before Rift kept scoreboards.
+ * Older games were recorded before Crit kept scoreboards.
  */
 function recordedTeams(r: GameRecord, catalog: Catalog, now: number): Teams | null {
   const detail = matchDetail("Fennec#EUW", `EUW1_${r.game_id}`, catalog, now);
@@ -1265,7 +1265,7 @@ export async function installPreview() {
   let gameAt = Number(params.get("at") ?? 900);
   const now = Date.now();
   const { catalog } = await loadCatalog();
-  // The Rift server answers, with stats, boards and the games put on them, unless `?online=0`.
+  // The Crit server answers, with stats, boards and the games put on them, unless `?online=0`.
   const online = params.get("online") !== "0";
   const closed = params.get("client") === "closed";
   const loading = params.get("phase") === "loading";
@@ -1443,7 +1443,7 @@ export async function installPreview() {
           return phase === "game" ? live() : null;
         case "games":
           return records;
-        // The client answers with or without the Rift server.
+        // The client answers with or without the Crit server.
         case "match_history":
           return clientHistory(catalog, now);
         case "history_teams":
@@ -1453,7 +1453,7 @@ export async function installPreview() {
           return r?.teams ? recordedTeams(r, catalog, now) : null;
         }
         case "timelines":
-          // Riot's timelines come through the Rift server.
+          // Riot's timelines come through the Crit server.
           return online
             ? { available: true, games: timelines(catalog, records), missing: 1 }
             : { available: false, games: [], missing: 0 };
@@ -1477,7 +1477,7 @@ export async function installPreview() {
             player: RIVAL,
             champion: 238,
             mine: 64,
-            presence: { on_rift: true, online: true, record: { wins: 2, losses: 1 } },
+            presence: { on_crit: true, online: true, record: { wins: 2, losses: 1 } },
           };
         case "duel_runes":
           return [8112, 8139, 8138, 8135, 8226, 8210, 5008, 5008, 5011];
@@ -1516,8 +1516,8 @@ export async function installPreview() {
           return "watching";
         case "make_clips": {
           const made = [
-            `C:\\Users\\you\\Videos\\Rift\\${a.gameId}-1.webm`,
-            `C:\\Users\\you\\Videos\\Rift\\${a.gameId}-2.webm`,
+            `C:\\Users\\you\\Videos\\Crit\\${a.gameId}-1.webm`,
+            `C:\\Users\\you\\Videos\\Crit\\${a.gameId}-2.webm`,
           ];
           (a.onStep as Channel<ReplayStep>).onmessage({ step: "filming", made, total: made.length });
           return "watching";
@@ -1557,7 +1557,7 @@ export async function installPreview() {
     await emit("live-view", next === "game" ? liveView(gameAt) : null);
     if (next === "after") await emit("games", null);
   };
-  (window as unknown as { rift: unknown }).rift = { phase: setPhase };
+  (window as unknown as { crit: unknown }).crit = { phase: setPhase };
   if (loading) setTimeout(() => void emit("champ-select", null), 500);
 
   if (phase === "draft" && params.get("stage") === "banned") {

@@ -68,7 +68,7 @@ const tiles = (name: string) =>
 /** An experiment on Ahri mid, started at 1500, that buys Luden's Companion. */
 const ludens = (started = 1500) =>
   localStorage.setItem(
-    "rift.experiments",
+    "crit.experiments",
     JSON.stringify([
       {
         id: "e",
@@ -115,7 +115,7 @@ describe("InsightsPage", () => {
     expect(await region("Experiments").findByText(/Luden's Companion · max Q > E > W · Electrocute/)).toBeTruthy();
     const thirds = [...(screen.getByRole("region", { name: "Experiments" }).querySelectorAll(".third") ?? [])];
     expect(thirds.map((t) => t.textContent)).toEqual(["Kept the plan0 games", "Before50%"]);
-    expect(JSON.parse(localStorage.getItem("rift.experiments") ?? "[]")).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem("crit.experiments") ?? "[]")).toHaveLength(1);
     fireEvent.click(region("Experiments").getByRole("button", { name: "End" }));
     await waitFor(() => expect(region("Experiments").queryByText(/Luden's Companion/)).toBeNull());
   });

@@ -20,5 +20,5 @@ async fn main() -> Result<(), lcu_recorder::Error> {
 
 fn default_output() -> PathBuf {
     let secs = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    PathBuf::from(format!("rift-recording-{secs}.jsonl"))
+    PathBuf::from(format!("crit-recording-{secs}.jsonl"))
 }

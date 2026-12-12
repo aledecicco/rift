@@ -5,11 +5,11 @@
 
 use std::path::{Path, PathBuf};
 
+use crit_types::badges::{self, Feats};
+use crit_types::{Badge, Role, Spread};
 use lcu::identity::Identity;
 use lcu::live::{DeathEvent, Kills, LiveGame};
 use lcu::scoreboard::Teams;
-use rift_types::badges::{self, Feats};
-use rift_types::{Badge, Role, Spread};
 use serde::{Deserialize, Serialize};
 
 use crate::clear::{ClearTimer, Respawn, Split, full_clear};
@@ -38,7 +38,7 @@ pub struct GameRecord {
     /// Data Dragon's champion id.
     pub champion: String,
     /// The skin the player wore, by Data Dragon skin number, a chroma as the skin it colours.
-    /// `None` for games recorded before Rift kept it, or when the game did not say.
+    /// `None` for games recorded before Crit kept it, or when the game did not say.
     #[serde(default)]
     pub skin: Option<u16>,
     pub role: Option<Role>,
@@ -49,7 +49,7 @@ pub struct GameRecord {
     pub seconds: u32,
     /// CS by the end of each minute, from minute 1.
     pub cs: Vec<u32>,
-    /// Vision score by the end of each minute, from minute 1. Empty for games recorded before Rift
+    /// Vision score by the end of each minute, from minute 1. Empty for games recorded before Crit
     /// kept it.
     #[serde(default)]
     pub vision: Vec<u32>,
@@ -57,11 +57,11 @@ pub struct GameRecord {
     /// The player's own line about the game, for the next time they meet this opponent.
     #[serde(default)]
     pub note: Option<String>,
-    /// The patch the game was played on, e.g. `16.23`. `None` for games recorded before Rift kept it.
+    /// The patch the game was played on, e.g. `16.23`. `None` for games recorded before Crit kept it.
     #[serde(default)]
     pub patch: Option<String>,
     /// When each camp of a jungler's first clear was done, in seconds: six for a full clear, fewer
-    /// when it ended early. Empty off the jungle. Games recorded before Rift timed only the first
+    /// when it ended early. Empty off the jungle. Games recorded before Crit timed only the first
     /// clear kept every gold jump until 6:00 as `clear`, which is no longer read.
     #[serde(default)]
     pub first_clear: Vec<f64>,
@@ -70,19 +70,19 @@ pub struct GameRecord {
     pub player: Option<Identity>,
     /// Both teams as the game showed them at its end, blue side first: the client's end-of-game
     /// stats once they come, the live game's last scoreboard until then. `None` for games recorded
-    /// before Rift kept them.
+    /// before Crit kept them.
     #[serde(default)]
     pub teams: Option<Teams>,
     /// The player's own kills as the game announced them, for highlight clips without Riot's
-    /// record of the game. `None` for games recorded before Rift kept them.
+    /// record of the game. `None` for games recorded before Crit kept them.
     #[serde(default)]
     pub kills: Option<Kills>,
-    /// The badges the game itself proved as it was played (`rift_types::badges::PROVABLE`), in the
-    /// order badges show. `None` for games recorded before Rift read them.
+    /// The badges the game itself proved as it was played (`crit_types::badges::PROVABLE`), in the
+    /// order badges show. `None` for games recorded before Crit read them.
     #[serde(default)]
     pub badges: Option<Vec<Badge>>,
     /// How the focus goal went in the game. `None` without a goal, in a game too short to count,
-    /// or in games recorded before Rift kept it.
+    /// or in games recorded before Crit kept it.
     #[serde(default)]
     pub goal: Option<GoalResult>,
 }
@@ -165,7 +165,7 @@ pub struct Tape {
     vision: Vec<u32>,
     deaths: Vec<Death>,
     /// Each item the lane opponent has held, with when it first showed on the scoreboard: `None`
-    /// for those they held when the tape began, as when Rift opens mid-game.
+    /// for those they held when the tape began, as when Crit opens mid-game.
     opponent_items: Vec<(u32, Option<f64>)>,
     /// The lane opponent's level as the scoreboard last showed it, and each level they reached
     /// while the tape ran, with when.
@@ -541,7 +541,7 @@ pub mod tests {
             ..snapshot(seconds, 0, vec![])
         };
         let mut tape = Tape::default();
-        // Rift opened mid-game, with Zhonya's Hourglass and the ward already held.
+        // Crit opened mid-game, with Zhonya's Hourglass and the ward already held.
         tape.update(&at(600.0, [3157, 0, 0, 0, 0, 0, 3340]));
         tape.update(&at(601.0, [3157, 1058, 0, 0, 0, 0, 3340]));
         tape.update(&at(700.0, [3157, 0, 0, 0, 4645, 0, 3340]));
@@ -562,7 +562,7 @@ pub mod tests {
             ..snapshot(seconds, 0, vec![])
         };
         let mut tape = Tape::default();
-        // Rift opened mid-game, with level 6 already reached.
+        // Crit opened mid-game, with level 6 already reached.
         tape.update(&at(400.0, 6));
         assert_eq!(tape.opponent_ultimate_since(0.0), None);
         tape.update(&at(500.0, 7));
@@ -722,7 +722,7 @@ pub mod tests {
 
     #[test]
     fn a_line_read_elsewhere_is_the_players_by_puuid_or_else_by_champion() {
-        let identity = |puuid: &str| Some(Identity { puuid: puuid.into(), region: rift_types::Region::Euw1 });
+        let identity = |puuid: &str| Some(Identity { puuid: puuid.into(), region: crit_types::Region::Euw1 });
         let game = GameRecord { player: identity("puuid-me"), ..played(20, 7) };
         assert!(game.is_mine("puuid-me", "Zed"));
         assert!(!game.is_mine("puuid-someone", "Ahri"));
@@ -735,7 +735,7 @@ pub mod tests {
     fn a_players_games_are_their_accounts_and_the_unowned_ones_while_no_other_account_played_here() {
         let on = |puuid: &str, ended_at| GameRecord {
             ended_at,
-            player: Some(Identity { puuid: puuid.into(), region: rift_types::Region::Euw1 }),
+            player: Some(Identity { puuid: puuid.into(), region: crit_types::Region::Euw1 }),
             ..played(20, 7)
         };
         let of = |history: &History, owner| history.of(owner).map(|g| g.ended_at).collect::<Vec<_>>();
@@ -772,7 +772,7 @@ pub mod tests {
 
     #[test]
     fn the_history_survives_restarts_and_keeps_the_latest_games() {
-        let dir = std::env::temp_dir().join(format!("rift-history-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("crit-history-{}", std::process::id()));
         let path = history_path(&dir);
         let mut history = History::load(&path);
         for ended_at in 0..i64::try_from(KEPT + 3).unwrap() {

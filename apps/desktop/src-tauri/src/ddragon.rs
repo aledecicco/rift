@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use rift_types::{Ability, ChampionId, Patch};
+use crit_types::{Ability, ChampionId, Patch};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -30,7 +30,7 @@ pub struct ChampionSummary {
     pub ratings: Ratings,
     /// The champion's stats at level 1 and what each level adds.
     #[serde(skip)]
-    pub base: rift_model::Base,
+    pub base: crit_model::Base,
 }
 
 /// How much of the kit is physical damage, magic damage and toughness, each 0–10.
@@ -60,7 +60,7 @@ struct RawChampion {
     #[serde(default)]
     info: Ratings,
     #[serde(default)]
-    stats: rift_model::Base,
+    stats: crit_model::Base,
 }
 
 /// One champion's kit, as its page shows it.
@@ -346,7 +346,7 @@ pub struct Item {
     pub from: Vec<u32>,
     /// What the item adds, from its stat block.
     #[serde(skip)]
-    pub stats: rift_model::Stats,
+    pub stats: crit_model::Stats,
 }
 
 impl Item {
@@ -517,7 +517,7 @@ pub async fn fetch_game_data(http: &reqwest::Client, base_url: &str, version: &s
                 finished: raw.into.is_none_or(|into| into.is_empty()),
                 depth: raw.depth.unwrap_or(1),
                 from,
-                stats: rift_model::item_stats(&raw.description),
+                stats: crit_model::item_stats(&raw.description),
             })
         })
         .map(|item| (item.id, item))
@@ -591,7 +591,7 @@ pub mod tests {
                     title: "the Nine-Tailed Fox".into(),
                     tags: vec!["Mage".into(), "Assassin".into()],
                     ratings: Ratings { attack: 3, magic: 8, defense: 4 },
-                    base: rift_model::Base::default(),
+                    base: crit_model::Base::default(),
                 },
                 ChampionSummary {
                     id: ChampionId(62),
@@ -600,7 +600,7 @@ pub mod tests {
                     title: "the Monkey King".into(),
                     tags: vec!["Fighter".into(), "Tank".into()],
                     ratings: Ratings { attack: 8, magic: 2, defense: 5 },
-                    base: rift_model::Base::default(),
+                    base: crit_model::Base::default(),
                 },
             ]
         );

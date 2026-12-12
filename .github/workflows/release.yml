@@ -16,9 +16,9 @@ jobs:
       - name: Tag matches the app version
         shell: bash
         run: |
-          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "rift-desktop") | .version')
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "crit-desktop") | .version')
           if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match rift-desktop version $version"
+            echo "::error::tag $GITHUB_REF_NAME does not match crit-desktop version $version"
             exit 1
           fi
 
@@ -45,6 +45,6 @@ jobs:
         with:
           projectPath: apps/desktop
           tagName: ${{ github.ref_name }}
-          releaseName: Rift ${{ github.ref_name }}
+          releaseName: Crit ${{ github.ref_name }}
           generateReleaseNotes: true
           updaterJsonPreferNsis: true

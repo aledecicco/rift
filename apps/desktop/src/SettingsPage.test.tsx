@@ -32,7 +32,7 @@ const pressed = (group: string) =>
     .filter((b) => b.getAttribute("aria-pressed") === "true")
     .map((b) => b.textContent);
 
-test("says whose settings they are and opens on Rift as it is", () => {
+test("says whose settings they are and opens on Crit as it is", () => {
   page();
   expect(screen.getByText("Fennec#EUW")).toBeTruthy();
   for (const group of [

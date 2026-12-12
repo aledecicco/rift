@@ -94,7 +94,7 @@ describe("experiments", () => {
     expect(loadExperiments()).toEqual([]);
     saveExperiments([exp]);
     expect(loadExperiments()).toEqual([exp]);
-    localStorage.setItem("rift.experiments", "{broken");
+    localStorage.setItem("crit.experiments", "{broken");
     expect(loadExperiments()).toEqual([]);
   });
 });

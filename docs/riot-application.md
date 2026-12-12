@@ -8,7 +8,7 @@ Riot asks two things of an application: is the use case approved, and does the d
 
 | | |
 |---|---|
-| Product name | Rift |
+| Product name | Crit |
 | What it is | A free, open-source League of Legends companion app for Windows |
 | Key requested | Production, Standard APIs. No Tournaments API. Riot Sign On later (section 4) |
 | Price | Free. No ads, no paid tier, no in-app purchases |
@@ -20,18 +20,18 @@ Riot asks two things of an application: is the use case approved, and does the d
 
 ## 2. Product description
 
-Rift helps a player get better from their own games. It shows champion builds and win rates by role and rank, follows the player through champion select and the game, and after each game turns what happened into one thing to work on.
+Crit helps a player get better from their own games. It shows champion builds and win rates by role and rank, follows the player through champion select and the game, and after each game turns what happened into one thing to work on.
 
-It is a native desktop app of a few megabytes. It never reads game memory and never injects into the game. It reads the League client and the game's Live Client Data API on the player's own computer, and Riot's web APIs only through Rift's server, which holds the API key. The key never ships in the app.
+It is a native desktop app of a few megabytes. It never reads game memory and never injects into the game. It reads the League client and the game's Live Client Data API on the player's own computer, and Riot's web APIs only through Crit's server, which holds the API key. The key never ships in the app.
 
-**How it helps players, measurably.** A player picks one focus goal (such as 70 CS by 10 minutes); Rift tracks it in every game and keeps the run of games that met it. After each game it explains each death from what the scoreboard showed, names the largest gap to the player's own usual, and offers it as the next goal. Insights show which early numbers go with the player's wins. All of it comes from the player's own games, recorded on their computer.
+**How it helps players, measurably.** A player picks one focus goal (such as 70 CS by 10 minutes); Crit tracks it in every game and keeps the run of games that met it. After each game it explains each death from what the scoreboard showed, names the largest gap to the player's own usual, and offers it as the next goal. Insights show which early numbers go with the player's wins. All of it comes from the player's own games, recorded on their computer.
 
 ## 3. User flow
 
-No account and no setup. The player installs Rift and opens it beside the League client.
+No account and no setup. The player installs Crit and opens it beside the League client.
 
-1. **Home.** Rift reads who is signed in to the League client and shows their Riot ID and rank, their focus goal, their last game, the patch's changes to the champions they play, and their recent games. A Play button joins the queue through the client, as the client's own button does. [screenshot]
-2. **Champion select.** Rift follows the picks and bans the client shows. It opens the build for the player's champion and lane, with alternatives, and imports runes, summoner spells and an item set when the player clicks. It suggests picks from the player's own champions and bans for their lane, each with the win rate behind it. [screenshot]
+1. **Home.** Crit reads who is signed in to the League client and shows their Riot ID and rank, their focus goal, their last game, the patch's changes to the champions they play, and their recent games. A Play button joins the queue through the client, as the client's own button does. [screenshot]
+2. **Champion select.** Crit follows the picks and bans the client shows. It opens the build for the player's champion and lane, with alternatives, and imports runes, summoner spells and an item set when the player clicks. It suggests picks from the player's own champions and bans for their lane, each with the win rate behind it. [screenshot]
 3. **Loading.** The player's champion and both teams as champion select left them. Once the game names the players, the rank of each visible player. [screenshot]
 4. **In game.** Three small overlay windows over the game, read in a glance: the player's CS per minute against the usual for their champion, the build path with finished items checked off, the next skill. The app's own window, on a second monitor, is a live screen of the player's numbers, a timeline of the kill feed's lines that involve them, and their build. [screenshot]
 5. **After the game.** The result, both teams' scoreboard, how the focus goal went, the badges the game earned, and the review: each death explained, the one thing to work on, a note for the next time against that lane opponent. [screenshot]
@@ -47,7 +47,7 @@ Four features are built but shut in the app behind an Under construction screen.
 |---|---|---|
 | Sign in with Riot | Riot Sign On, `openid` scope, so a player can put their Riot ID beside their places on the boards. The server uses Riot's tokens once to read `accounts/me`, then discards them; it keeps the PUUID, the Riot ID and a hash of its own session token | The production key, then an RSO client |
 | Boards | Global boards per role of match-v5 challenge values (such as jungle CS by 10 minutes). A player sends only which ranked game to add; the server reads every number from match-v5. Names show only for signed-in players | RSO, a hosted server, and Riot's answer to question 9 |
-| Duels | 1v1 custom games between two Rift players who both signed in, with a record against each opponent. Ranked play is a monthly tournament per region: players join (from three days before the month, or at any time during it), play starts on the first once 20 have joined, the queue pairs only that tournament's players, and its standings by points (3 a win, 1 off a loss) end with the month. Nothing carries over but past placements. No rating, no Elo, and no ladder outside a tournament | RSO, a hosted server, the Tournaments API for tournament codes, and Riot's answer to question 14 |
+| Duels | 1v1 custom games between two Crit players who both signed in, with a record against each opponent. Ranked play is a monthly tournament per region: players join (from three days before the month, or at any time during it), play starts on the first once 20 have joined, the queue pairs only that tournament's players, and its standings by points (3 a win, 1 off a loss) end with the month. Nothing carries over but past placements. No rating, no Elo, and no ladder outside a tournament | RSO, a hosted server, the Tournaments API for tournament codes, and Riot's answer to question 14 |
 | Highlight clips | Films the player's kill streaks from a replay through the game's Replay API and saves them to their Videos folder | A check on a Windows client |
 
 ## 5. Features in this application
@@ -84,11 +84,11 @@ Four features are built but shut in the app behind an Under construction screen.
 
 **Patch notes.** Data Dragon compared between patches, with the player's champions first, and for each changed champion its win rate before and after.
 
-**Replays.** League ships the Replay API off, and Riot's docs turn it on with `EnableReplayApi=1` under `[General]` in `Config/game.cfg` ([Replay API](https://developer.riotgames.com/docs/lol#game-client-api_replay-api)), as League Director does. Rift writes that one line when the player clicks to watch a replay, never while a game runs, and leaves the rest of the file as it was.
+**Replays.** League ships the Replay API off, and Riot's docs turn it on with `EnableReplayApi=1` under `[General]` in `Config/game.cfg` ([Replay API](https://developer.riotgames.com/docs/lol#game-client-api_replay-api)), as League Director does. Crit writes that one line when the player clicks to watch a replay, never while a game runs, and leaves the rest of the file as it was.
 
 ## 6. Data sources
 
-### Riot web APIs, called only by Rift's server
+### Riot web APIs, called only by Crit's server
 
 | API | Use |
 |---|---|
@@ -103,7 +103,7 @@ Responses are cached: matches for good, profiles for 2 minutes. The server count
 
 ### League client API (LCU), on the player's computer
 
-Rift knows this API is unsupported and may change without notice. A failed call disables the feature that needed it and nothing else. Every write follows a click.
+Crit knows this API is unsupported and may change without notice. A failed call disables the feature that needed it and nothing else. Every write follows a click.
 
 | Endpoint | Method | Use |
 |---|---|---|
@@ -114,7 +114,7 @@ Rift knows this API is unsupported and may change without notice. A failed call 
 | `/lol-perks/v1/pages`, `/lol-perks/v1/pages/{id}`, `/lol-perks/v1/inventory`, `/lol-perks/v1/currentpage` | GET, POST, PUT, DELETE | Rune page import, on a click. When every slot is taken it overwrites the selected page |
 | `/lol-item-sets/v1/item-sets/{summonerId}/sets` | GET, PUT | Item set import, on a click |
 | `/lol-lobby/v2/lobby`, `/lol-lobby/v2/lobby/members/localMember/position-preferences`, `/lol-lobby/v2/lobby/matchmaking/search` | GET, POST, PUT, DELETE | The Play button: make a ranked lobby with the player's two roles, start and stop the search, each on a click |
-| `/lol-matchmaking/v1/ready-check`, `.../accept`, `.../decline` | GET, POST | Accept and Decline, each on a click. Rift never accepts on its own |
+| `/lol-matchmaking/v1/ready-check`, `.../accept`, `.../decline` | GET, POST | Accept and Decline, each on a click. Crit never accepts on its own |
 | `/lol-end-of-game/v1/eog-stats-block` | GET | The scoreboard after a game |
 | `/lol-match-history/v1/products/lol/current-summoner/matches`, `/lol-match-history/v1/games/{id}` | GET | The player's own match history, and Groups |
 | `/lol-champion-mastery/v1/local-player/champion-mastery` | GET | The player's champions |
@@ -137,7 +137,7 @@ Duels, which are not in this application, would add `/lol-lobby/v2/lobby/invitat
 ## 7. Data handling
 
 - **On the player's computer:** their recorded games (their own numbers each minute, each death, the end-of-game scoreboard as the game showed it), notes, goals, settings, and a diagnostic log that holds no player names and no game snapshots. Kept per League account. None of it is sent anywhere.
-- **On Rift's server:** Riot's responses for matches and profiles, and aggregates built from ranked matches. No account is needed and nothing is stored about a player beyond what Riot's API returns for a lookup.
+- **On Crit's server:** Riot's responses for matches and profiles, and aggregates built from ranked matches. No account is needed and nothing is stored about a player beyond what Riot's API returns for a lookup.
 - **Never:** MMR or Elo estimates, lookups of players the game hides, custom-game data, or data sold or passed to a third party.
 - The Riot API key stays on the server. `scripts/check-policy.sh` runs in CI and fails any desktop build that contains a Riot API host or key.
 - Until a production key is granted, the server runs only on the developer's own PC, on a development key that is typed in at each start and never saved. Public releases do not include the server, and show clearly labelled mock stats in its place.
@@ -145,11 +145,11 @@ Duels, which are not in this application, would add `/lol-lobby/v2/lobby/invitat
 
 ## 8. Policy points
 
-| Rule | How Rift meets it |
+| Rule | How Crit meets it |
 |---|---|
-| No unfair advantage; nothing a player could not learn in regular play | The overlay and live screen show the player's own numbers, pre-game static data, and what the Tab scoreboard and kill feed show. No enemy gold, positions, cooldowns or ultimate timers. Questions 10 to 12 ask about the three places Rift repeats or combines visible data |
+| No unfair advantage; nothing a player could not learn in regular play | The overlay and live screen show the player's own numbers, pre-game static data, and what the Tab scoreboard and kill feed show. No enemy gold, positions, cooldowns or ultimate timers. Questions 10 to 12 ask about the three places Crit repeats or combines visible data |
 | Do not dictate decisions | Builds show alternatives; picks and bans come in threes with their numbers; nothing is imported, queued or accepted without a click |
-| No alternative to the ranked ladder; no MMR or Elo | Only league-v4's official ranks. The duel ladder Rift was first built with is gone; duels are ranked only inside a monthly tournament (question 14) |
+| No alternative to the ranked ladder; no MMR or Elo | Only league-v4's official ranks. The duel ladder Crit was first built with is gone; duels are ranked only inside a monthly tournament (question 14) |
 | Do not de-anonymize or analyze hidden players | Ranked allies in champion select are never read. Loading-screen lookups use only names the game shows |
 | No Arena or Augment win rates | None |
 | Custom games | Never served or shown |
@@ -157,31 +157,31 @@ Duels, which are not in this application, would add `/lol-lobby/v2/lobby/invitat
 | No ads in Riot properties; a free tier | No ads anywhere; free |
 | Legal notice | In the app's footer on every screen, in the README and on the site |
 | API key not in a distributed binary | Server only, checked in CI |
-| One product per key | Rift only |
+| One product per key | Crit only |
 
 ## 9. Working prototype
 
 - **Install:** the latest installer from [Releases](https://github.com/aledecicco/rift/releases). [It is not code-signed yet, so Windows SmartScreen asks before it runs; signing through SignPath Foundation is in progress.]
 - **What a reviewer sees:** every feature of section 5 that reads the League client or the game works as described. Stats, builds and profiles show made-up numbers under a "Mock stats" label, because the server is not hosted until there is a key to host it with.
-- **With real numbers:** [a hosted test server's address, once there is one], or the README's "Run Rift with your development key", which runs the server on the reviewer's own PC.
+- **With real numbers:** [a hosted test server's address, once there is one], or the README's "Run Crit with your development key", which runs the server on the reviewer's own PC.
 - **Tests:** unit and component tests at 90% line coverage and end-to-end tests against a Windows build run on every pull request.
 
 ## 10. Questions for Riot
 
-1. Is an estimated enemy gold difference, computed from items visible on the scoreboard, allowed? Rift does not show one.
+1. Is an estimated enemy gold difference, computed from items visible on the scoreboard, allowed? Crit does not show one.
 2. Is a build overlay with checked-off progress and the next item's recipe acceptable, given that the build and its alternatives are chosen before the game?
 3. Do loading-screen ranks for visible players meet the hidden-player rule?
 4. Is import of runes, spells and item sets through the League client, on a click, acceptable for this product?
 5. Is session form acceptable? It is the player's own win rate in the same situation, worded fresh, cold, warmed up, steady, tilted or tired, and never a prediction.
-6. May Rift's server fetch match-v5 timelines of a player's own games when their app asks, with the PUUID the client gives the app?
-7. May Rift set `EnableReplayApi=1` in `game.cfg` when the player clicks to watch a replay, as Riot's docs describe? And later, may clips be recorded through the Replay API to the player's disk?
-8. What does a Riot Sign On client need, for the `openid` scope and a redirect to Rift's server?
+6. May Crit's server fetch match-v5 timelines of a player's own games when their app asks, with the PUUID the client gives the app?
+7. May Crit set `EnableReplayApi=1` in `game.cfg` when the player clicks to watch a replay, as Riot's docs describe? And later, may clips be recorded through the Replay API to the player's disk?
+8. What does a Riot Sign On client need, for the `openid` scope and a redirect to Crit's server?
 9. Are global boards per role of match-v5 challenge values acceptable, showing names only for players who signed in and added their own games?
 10. May the overlay repeat what the Tab scoreboard shows of the lane opponent: their level while above the player's, and a legendary item they just finished, for 20 seconds, with no advice attached?
 11. May the live screen state damage dealt to and taken from the enemy team, worked out from champion base stats, levels and the items the Tab scoreboard shows, beside each item of the player's pre-game build?
 12. May a separate window draw a ring over the game's own skill button for the skill the pre-game build levels next?
-13. May Rift read ability formulas and position icons from CommunityDragon, and play ability clips from Riot's CDN?
-14. Later, and not in this application: may Rift run monthly 1v1 tournaments under the tournament policy? Each month is one tournament per region with sign-up through Riot Sign On, a fixed start and end, 20 players or more with no upper limit, late entry allowed, free entry and no prizes or wagers. During it, a player who joined queues and is paired with another player of the same tournament on similar points; every game would be made from a tournament code, so Riot's servers report the result. The only ranking is that tournament's standings table (3 points a win, 1 off a loss), shown to its players and ended with the month. Nothing carries over but a player's past placements. It holds no rating, no Elo and no ladder outside a tournament. Is that a tournament in Riot's eyes, or an alternative to the ranked ladder? If the second, what would have to change?
+13. May Crit read ability formulas and position icons from CommunityDragon, and play ability clips from Riot's CDN?
+14. Later, and not in this application: may Crit run monthly 1v1 tournaments under the tournament policy? Each month is one tournament per region with sign-up through Riot Sign On, a fixed start and end, 20 players or more with no upper limit, late entry allowed, free entry and no prizes or wagers. During it, a player who joined queues and is paired with another player of the same tournament on similar points; every game would be made from a tournament code, so Riot's servers report the result. The only ranking is that tournament's standings table (3 points a win, 1 off a loss), shown to its players and ended with the month. Nothing carries over but a player's past placements. It holds no rating, no Elo and no ladder outside a tournament. Is that a tournament in Riot's eyes, or an alternative to the ranked ladder? If the second, what would have to change?
 
 ## 11. Rate limits
 

@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use rift_types::{ChampionId, RiotId};
+use crit_types::{ChampionId, RiotId};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -170,7 +170,7 @@ fn skin_in(path: &str, champion: u32) -> Option<u16> {
 
 #[cfg(test)]
 mod tests {
-    use rift_types::Role;
+    use crit_types::Role;
     use serde_json::json;
     use wiremock::matchers::path;
     use wiremock::{Mock, MockServer, ResponseTemplate};

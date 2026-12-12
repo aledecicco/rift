@@ -1,5 +1,5 @@
-//! Where the upright cuts of Rift's clips are kept: beside the clip they were cut from, and
-//! never outside the folder Rift films to.
+//! Where the upright cuts of Crit's clips are kept: beside the clip they were cut from, and
+//! never outside the folder Crit films to.
 
 use std::path::{Path, PathBuf};
 
@@ -47,9 +47,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_file_in_the_clips_folder_is_one_of_rifts_clips() {
+    fn only_a_file_in_the_clips_folder_is_one_of_crits_clips() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("Rift");
+        let folder = dir.path().join("Crit");
         std::fs::create_dir_all(folder.join("deeper")).unwrap();
         std::fs::write(folder.join("42-1.webm"), b"clip").unwrap();
         std::fs::write(dir.path().join("secret.txt"), b"no").unwrap();
@@ -64,16 +64,16 @@ mod tests {
 
     #[test]
     fn a_story_is_saved_beside_its_clip_as_a_video() {
-        let clip = Path::new("/videos/Rift/42-1.webm");
-        assert_eq!(beside(clip, "mp4"), Some(PathBuf::from("/videos/Rift/42-1-story.mp4")));
-        assert_eq!(beside(clip, "webm"), Some(PathBuf::from("/videos/Rift/42-1-story.webm")));
+        let clip = Path::new("/videos/Crit/42-1.webm");
+        assert_eq!(beside(clip, "mp4"), Some(PathBuf::from("/videos/Crit/42-1-story.mp4")));
+        assert_eq!(beside(clip, "webm"), Some(PathBuf::from("/videos/Crit/42-1-story.webm")));
         assert_eq!(beside(clip, "exe"), None);
         assert_eq!(beside(clip, "../x"), None);
     }
 
     #[test]
     fn unescapes_a_path_sent_as_a_header() {
-        assert_eq!(unescape("C%3A%5CVideos%5CRift%5C42-1.webm"), "C:\\Videos\\Rift\\42-1.webm");
+        assert_eq!(unescape("C%3A%5CVideos%5CCrit%5C42-1.webm"), "C:\\Videos\\Crit\\42-1.webm");
         assert_eq!(unescape("Vid%C3%A9os%2F1.webm"), "Vidéos/1.webm");
         assert_eq!(unescape("100%"), "100%");
     }

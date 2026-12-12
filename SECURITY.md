@@ -9,7 +9,7 @@
 
 ## Reporting a Vulnerability
 
-If you have found a potential security threat, vulnerability or exploit in Rift or one of its upstream dependencies, please DON'T create a pull-request and DON'T file an issue on GitHub.
+If you have found a potential security threat, vulnerability or exploit in Crit or one of its upstream dependencies, please DON'T create a pull-request and DON'T file an issue on GitHub.
 
 **Please submit your report via the [GitHub Private Vulnerability Disclosure functionality](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability#privately-reporting-a-security-vulnerability).**
 

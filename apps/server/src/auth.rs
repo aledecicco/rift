@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use rift_types::{Account, RiotId, Session};
+use crit_types::{Account, RiotId, Session};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -82,7 +82,7 @@ impl Rso {
         api_base: String,
     ) -> Result<Self, Error> {
         let http = reqwest::Client::builder()
-            .user_agent(concat!("rift-server/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("crit-server/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(10))
             .build()?;
         Ok(Self { http, client_id, secret, redirect_uri, auth_base, api_base })
@@ -219,7 +219,7 @@ fn hex(bytes: &[u8]) -> String {
 pub fn page(message: &str) -> String {
     let escaped = message.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     format!(
-        "<!doctype html><meta charset=utf-8><title>Rift</title>\
+        "<!doctype html><meta charset=utf-8><title>Crit</title>\
          <body style=\"font-family:system-ui;background:#111827;color:#e5e7eb;display:grid;place-items:center;height:90vh\">\
          <p>{escaped}</p>"
     )

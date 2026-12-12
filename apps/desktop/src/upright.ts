@@ -35,11 +35,11 @@ export const streakName = (kills: number): string | null =>
 export interface Caption {
   /** The champion. */
   title: string;
-  /** The play, when Rift knows it. */
+  /** The play, when Crit knows it. */
   line: string | null;
 }
 
-/** Draws the caption over the bottom of a story frame: a shade, the play, the champion, Rift's mark. */
+/** Draws the caption over the bottom of a story frame: a shade, the play, the champion, Crit's mark. */
 export function drawCaption(ctx: CanvasRenderingContext2D, caption: Caption) {
   const { width, height } = STORY;
   const shade = ctx.createLinearGradient(0, height - 620, 0, height);
@@ -58,12 +58,12 @@ export function drawCaption(ctx: CanvasRenderingContext2D, caption: Caption) {
     ctx.font = `700 64px ${display}`;
     ctx.fillText(caption.line.toUpperCase(), 72, height - 380, width - 144);
   }
-  // Rift's mark: the score bug's red block.
+  // Crit's mark: the score bug's red block.
   ctx.fillStyle = "#ff2d55";
   ctx.fillRect(72, height - 190, 148, 68);
   ctx.fillStyle = "#f4f4f6";
   ctx.font = `700 52px ${display}`;
-  ctx.fillText("RIFT", 92, height - 138);
+  ctx.fillText("CRIT", 92, height - 138);
 }
 
 /**

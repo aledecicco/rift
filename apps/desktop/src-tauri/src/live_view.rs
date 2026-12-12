@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
+use crit_types::{Badge, Benchmark, RankFilter, Role, Spread, badges};
 use lcu::live::{LiveGame, Moment};
-use rift_types::{Badge, Benchmark, RankFilter, Role, Spread, badges};
 use serde::Serialize;
 use tauri::{Emitter, Manager};
 use tokio::sync::watch;
@@ -30,7 +30,7 @@ pub struct LiveView {
     pub pace: Pace,
     /// The kill feed from the player's side, oldest first. Their deaths are `deaths`.
     pub feed: Vec<Moment>,
-    /// Each finished item the player holds that they got while Rift watched, oldest first.
+    /// Each finished item the player holds that they got while Crit watched, oldest first.
     pub built: Vec<Built>,
     /// Each death so far, as the after-game review keeps them.
     pub deaths: Vec<Death>,
@@ -56,7 +56,7 @@ pub struct Score {
     pub cs: u32,
     pub vision: u32,
     /// Gold earned: the gold in hand and the shop's price of every item held, plus every rise of
-    /// the two since Rift began watching. Spending, selling and using up an item lower them, so
+    /// the two since Crit began watching. Spending, selling and using up an item lower them, so
     /// only what the player earns adds up.
     pub gold: u32,
 }
@@ -98,7 +98,7 @@ pub struct Built {
 pub struct Step {
     pub item: Item,
     pub owned: bool,
-    /// When it first showed in the player's slots; `None` when not owned, or already held when Rift
+    /// When it first showed in the player's slots; `None` when not owned, or already held when Crit
     /// began watching.
     pub at: Option<u32>,
 }
@@ -114,7 +114,7 @@ const ASK_AGAIN: u32 = 30;
 #[derive(Debug, Default)]
 pub struct Screen {
     /// Each item in the player's slots, with when it first showed: `None` for those held when the
-    /// screen began, as when Rift opens mid-game.
+    /// screen began, as when Crit opens mid-game.
     held: Vec<(u32, Option<u32>)>,
     /// The gold in hand and the shop's price of the items held, at the last snapshot.
     worth: Option<u32>,
@@ -384,8 +384,8 @@ pub async fn run(handle: tauri::AppHandle, snapshots: watch::Receiver<Option<Liv
 
 #[cfg(test)]
 mod tests {
+    use crit_types::badges::Feats;
     use lcu::live::{DeathEvent, Objective};
-    use rift_types::badges::Feats;
     use wiremock::matchers::path;
     use wiremock::{Mock, ResponseTemplate};
 
@@ -478,7 +478,7 @@ mod tests {
         assert_eq!(built, [(400, GREAVES), (900, KRAKEN)], "boots that may still upgrade count; a component does not");
 
         let opened = follow_all(std::slice::from_ref(&game), &store);
-        assert_eq!(opened.view(&game, &store, None).built, [], "items held when Rift began have no time to show");
+        assert_eq!(opened.view(&game, &store, None).built, [], "items held when Crit began have no time to show");
     }
 
     #[tokio::test]
@@ -521,9 +521,9 @@ mod tests {
             (1..=10).map(|m| f64::from(m) * each).map(|mid| Spread { low: mid * 0.9, mid, high: mid * 1.1 }).collect()
         };
         Benchmark {
-            champion: rift_types::ChampionId(103),
+            champion: crit_types::ChampionId(103),
             role: Role::Middle,
-            patch: rift_types::Patch::from_ddragon_version("16.23.1").unwrap(),
+            patch: crit_types::Patch::from_ddragon_version("16.23.1").unwrap(),
             rank: RankFilter::All,
             games: 1_000,
             cs: per_minute(8.0),
@@ -582,7 +582,7 @@ mod tests {
     #[tokio::test]
     async fn the_path_shows_when_each_item_came_and_the_next_one_as_the_overlay_prices_it() {
         let data = ddragon::tests::game_data().await;
-        let patch = rift_types::Patch::from_ddragon_version("16.23.1").unwrap();
+        let patch = crit_types::Patch::from_ddragon_version("16.23.1").unwrap();
         let build =
             builds::mock(ddragon::tests::ahri().id, "Mage", Role::Middle, &patch, RankFilter::All, &data).unwrap();
         let build = builds::resolve(&build, &data).unwrap();

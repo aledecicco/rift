@@ -4,7 +4,7 @@
 //! It shows only what the client itself shows the player. Enemy hovers arrive as champion 0, and
 //! names hidden in ranked arrive empty; neither is read here.
 
-use rift_types::{ChampionId, Role};
+use crit_types::{ChampionId, Role};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 

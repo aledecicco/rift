@@ -47,7 +47,7 @@ describe("PatchCalls", () => {
   it("sets each call beside the win rates around it, and tells how earlier calls went", async () => {
     answer(calls);
     const { getByRole, getAllByRole } = render(() => <PatchCalls catalog={catalog} onOpen={() => {}} />);
-    const section = await waitFor(() => getByRole("region", { name: "Rift's calls" }));
+    const section = await waitFor(() => getByRole("region", { name: "Crit's calls" }));
     const rows = getAllByRole("row").map((r) => [...r.children].map((cell) => cell.textContent?.trim()));
     expect(rows).toEqual([
       ["Champion", "On 16.22", "Called", "On 16.23", "Day by day", "Off by"],
@@ -64,10 +64,10 @@ describe("PatchCalls", () => {
     answer(null);
     const first = render(() => <PatchCalls catalog={catalog} onOpen={() => {}} />);
     await Promise.resolve();
-    expect(first.queryByRole("region", { name: "Rift's calls" })).toBeNull();
+    expect(first.queryByRole("region", { name: "Crit's calls" })).toBeNull();
     answer({ ...calls, champions: [] });
     const second = render(() => <PatchCalls catalog={catalog} onOpen={() => {}} />);
     await Promise.resolve();
-    expect(second.queryByRole("region", { name: "Rift's calls" })).toBeNull();
+    expect(second.queryByRole("region", { name: "Crit's calls" })).toBeNull();
   });
 });

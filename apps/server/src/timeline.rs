@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use rift_types::{ChampionId, Minute, PlayerTimeline, Region, Role, TimelineEvent};
+use crit_types::{ChampionId, Minute, PlayerTimeline, Region, Role, TimelineEvent};
 use serde::Deserialize;
 
 use crate::badges;

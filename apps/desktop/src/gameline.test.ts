@@ -110,7 +110,7 @@ describe("ownLines and profileLines", () => {
     region: "EUW1" as const,
     records: [recorded, game({ ended_at: NOW - 99, game_id: null })],
     timelines: [{ ended_at: NOW - 10, timeline: timeline({ badges: [penta] }) }],
-    // The client's match history and the Rift server both hold the recorded game.
+    // The client's match history and the Crit server both hold the recorded game.
     matches: [ahri, aram, ahri],
   };
 
@@ -127,7 +127,7 @@ describe("ownLines and profileLines", () => {
       "the build from Riot's record",
     ).toEqual(["Rabadon's Deathcap"]);
     expect(lines[1]).toMatchObject({ kills: null, badges: [], mine: true });
-    expect(lines[2], "a game Rift did not record").toMatchObject({ champion: "MonkeyKing", record: null, mine: true });
+    expect(lines[2], "a game Crit did not record").toMatchObject({ champion: "MonkeyKing", record: null, mine: true });
   });
 
   test("show once a recorded game that does not say who played it, on the player's region", () => {

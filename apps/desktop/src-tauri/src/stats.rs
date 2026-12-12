@@ -1,7 +1,7 @@
-//! Champion stats. Comes from the Rift stats server once it exists; until then from a
+//! Champion stats. Comes from the Crit stats server once it exists; until then from a
 //! deterministic mock with the same shape.
 
-use rift_types::{
+use crit_types::{
     AbilityChange, BadgeBoard, BadgeRarity, Benchmark, Board, ChampionBuild, ChampionId, ChampionRoleStats, DayStats,
     GameClaim, LENGTHS, LengthStats, MatchDetail, Matchup, Matchups, Patch, PatchPair, PlayerTimeline, Profile,
     RankFilter, Region, RiotId, Role, Session, SignInFinish, SignInStart, Spread, StatsSnapshot, routes,
@@ -19,15 +19,15 @@ pub enum StatsSource {
 }
 
 impl StatsSource {
-    /// `RIFT_STATS_URL` points at a stats server. Unset or empty means mock data.
+    /// `CRIT_STATS_URL` points at a stats server. Unset or empty means mock data.
     pub fn from_env() -> Self {
-        Self::from_url(std::env::var("RIFT_STATS_URL").ok())
+        Self::from_url(std::env::var("CRIT_STATS_URL").ok())
     }
 
-    /// `RIFT_SERVER_URL` points at the Rift server, which serves profiles from the Riot API.
+    /// `CRIT_SERVER_URL` points at the Crit server, which serves profiles from the Riot API.
     /// Unset or empty means mock profiles. Stats stay separate until the crawler runs there.
     pub fn profiles_from_env() -> Self {
-        Self::from_url(std::env::var("RIFT_SERVER_URL").ok())
+        Self::from_url(std::env::var("CRIT_SERVER_URL").ok())
     }
 
     fn from_url(url: Option<String>) -> Self {
@@ -409,7 +409,7 @@ impl StatsSource {
         &self,
         http: &reqwest::Client,
         token: &str,
-    ) -> Result<Option<Vec<rift_types::GroupName>>, Error> {
+    ) -> Result<Option<Vec<crit_types::GroupName>>, Error> {
         let Self::Remote { base_url } = self else { return Ok(None) };
         let url = format!("{base_url}{}", routes::GROUP_NAMES);
         Ok(Some(http.get(url).bearer_auth(token).send().await?.error_for_status()?.json().await?))
@@ -421,7 +421,7 @@ impl StatsSource {
         &self,
         http: &reqwest::Client,
         token: &str,
-        group: &rift_types::GroupName,
+        group: &crit_types::GroupName,
     ) -> Result<bool, Error> {
         let Self::Remote { base_url } = self else { return Ok(false) };
         let url = format!("{base_url}{}", routes::GROUP_NAMES);
@@ -447,7 +447,7 @@ pub enum Submitted {
     NotYet,
     /// It does not go on the boards, and why.
     Rejected { reason: String },
-    /// No Rift server to send it to.
+    /// No Crit server to send it to.
     NoServer,
 }
 
@@ -733,7 +733,7 @@ mod tests {
 
     #[tokio::test]
     async fn signs_in_through_the_server_and_out() {
-        use rift_types::{Account, RiotId};
+        use crit_types::{Account, RiotId};
         use wiremock::matchers::{body_partial_json, header, method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -786,7 +786,7 @@ mod tests {
         use wiremock::matchers::{body_json, header, method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
-        let group = rift_types::GroupName { members: vec!["ana".into(), "me".into()], name: "Thursdays".into() };
+        let group = crit_types::GroupName { members: vec!["ana".into(), "me".into()], name: "Thursdays".into() };
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/v1/groups/names"))
@@ -814,7 +814,7 @@ mod tests {
 
     #[tokio::test]
     async fn sends_a_game_for_the_boards_and_reads_them() {
-        use rift_types::{Better, BoardRow, Unit};
+        use crit_types::{Better, BoardRow, Unit};
         use wiremock::matchers::{body_partial_json, method, path, query_param};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -873,7 +873,7 @@ mod tests {
 
     #[tokio::test]
     async fn reads_the_badge_boards() {
-        use rift_types::{Badge, BadgeRow};
+        use crit_types::{Badge, BadgeRow};
         use wiremock::matchers::{header, path, query_param};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -899,7 +899,7 @@ mod tests {
 
     #[tokio::test]
     async fn badge_rarity_comes_from_the_server_and_never_from_the_mock() {
-        use rift_types::Badge;
+        use crit_types::Badge;
         use wiremock::matchers::{path, query_param};
         use wiremock::{Mock, MockServer, ResponseTemplate};
 
